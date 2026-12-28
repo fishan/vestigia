@@ -5,7 +5,7 @@ import { agentsFor, removeAgents } from './agents.ts'
 import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
-import { openMemory } from './memories.ts'
+import { openMemory, showShared } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { newKey, open, openKey, seal } from './vault.ts'
 
@@ -18,6 +18,7 @@ const DAY = 24 * 3_600_000
 const INVITE_MS = 14 * DAY
 const MAX_PEOPLE = 200
 const MAX_WAITING = 10
+const MAX_OWN = 30
 const REQUEST_MS = 90 * DAY
 const MAX_REQUESTS = 50
 const id = z.uuid()
@@ -45,6 +46,8 @@ export async function answerAsk(s: Core, tx: ClientSession, memory: Memory, askI
   const ask = await s.db.asks.findOneAndUpdate({ _id: askId, to: memory.owner_id, answer: null }, { $set: { answer: memory._id } }, { session: tx })
   if (!ask) return null
   await untell(s, tx, { subject: ask._id })
+  // A question the person brought from a conversation is nobody else's.
+  if (ask.from === ask.to) return words(s, ask)
   const from = (await s.db.users.findOne({ _id: ask.from }, { session: tx }))?.display_name ?? (await s.db.agents.findOne({ _id: ask.from }, { session: tx }))?.name
   return `${from ? `${from}: ` : ''}${words(s, ask)}`
 }
@@ -65,18 +68,64 @@ async function asksOf(s: Member) {
   const me = s.auth.user._id
   const [agents, asks, people] = await Promise.all([s.db.agents.find({ user_id: me, expires_at: null }).toArray(), s.db.asks.find({ $or: [{ to: me }, { from: me }] }).sort({ _id: -1 }).limit(200).toArray(), peopleOf(s, me)])
   const agentOf = (from: string) => agents.find((a) => a._id === from)
-  const nameOf = (user: string) => people.find((p) => p.id === user)?.name ?? agentOf(user)?.name
+  const nameOf = (user: string) => (user === me ? '' : people.find((p) => p.id === user)?.name ?? agentOf(user)?.name)
   const memories = await s.db.memories.find({ _id: { $in: asks.flatMap((a) => [a.about, a.answer]).filter((m) => m !== null) }, status: 'saved' }).toArray()
   /** Only what this person may open anyway. */
   const seen = (memoryId: string | null) => {
     const m = memories.find((x) => x._id === memoryId)
     return m && (m.owner_id === me || m.access.people?.some((p) => p.id === me)) ? { id: m._id, title: m.title } : null
   }
-  const view = (a: Ask, person: string) => ({ id: a._id, text: words(s, a), person: { id: person, name: nameOf(person)! }, ai: agentOf(person) ? { sees_new: Boolean(agentOf(person)!.fresh_from) } : null, about: seen(a.about), at: a.created_at })
+  const view = (a: Ask, person: string) => ({ id: a._id, own: a.from === a.to, text: words(s, a), person: { id: person, name: nameOf(person)! }, ai: agentOf(person) ? { sees_new: Boolean(agentOf(person)!.fresh_from) } : null, about: seen(a.about), at: a.created_at })
   return {
-    to_me: asks.filter((a) => a.to === me && !a.answer && nameOf(a.from)).map((a) => view(a, a.from)),
+    to_me: asks.filter((a) => a.to === me && !a.answer && nameOf(a.from) !== undefined).map((a) => view(a, a.from)),
     // Whether an answer has been recorded but not shared stays the business of its author.
-    from_me: asks.filter((a) => a.from === me && nameOf(a.to)).map((a) => ({ ...view(a, a.to), answer: seen(a.answer) })),
+    from_me: asks.filter((a) => a.from === me && a.to !== me && nameOf(a.to)).map((a) => ({ ...view(a, a.to), answer: seen(a.answer) })),
+  }
+}
+
+/** What has passed between the two, for the list of close people. */
+async function withCounts(s: Member) {
+  const me = s.auth.user._id
+  const people = await peopleOf(s, me)
+  const ids = people.map((p) => p.id)
+  const [stories, { to_me, from_me }] = await Promise.all([
+    s.db.memories.find({ status: 'saved', $or: [{ owner_id: { $in: ids }, 'access.people.id': me }, { owner_id: me, 'access.people.id': { $in: ids } }] }, { projection: { owner_id: 1, 'access.people': 1 } }).toArray(),
+    asksOf(s),
+  ])
+  return people.map((p) => {
+    const theirs = stories.filter((m) => m.owner_id === p.id)
+    return {
+      ...p,
+      stories: theirs.length,
+      fresh: theirs.filter((m) => !m.access.people?.find((x) => x.id === me)?.heard_at).length,
+      open: stories.filter((m) => m.owner_id === me && m.access.people?.some((x) => x.id === p.id)).length,
+      waiting: from_me.filter((a) => a.person.id === p.id && !a.answer).length,
+      asks: to_me.filter((a) => a.person.id === p.id).length,
+    }
+  })
+}
+
+/** Everything between me and one person close to me: their stories, mine, and the questions of both. */
+async function personPage(s: Member) {
+  const me = s.auth.user._id
+  const person = (await peopleOf(s, me)).find((p) => p.id === s.req.params.person)
+  if (!person) throw missing()
+  const [theirs, mine, asks, answered] = await Promise.all([
+    s.db.memories.find({ owner_id: person.id, status: 'saved', 'access.people.id': me }).sort({ _id: -1 }).limit(300).toArray(),
+    s.db.memories.find({ owner_id: me, status: 'saved' }, { projection: { title: 1, recorded_at: 1, 'access.people': 1 } }).sort({ _id: -1 }).limit(1000).toArray(),
+    asksOf(s),
+    s.db.asks.find({ from: person.id, to: me, answer: { $ne: null } }).sort({ _id: -1 }).limit(100).toArray(),
+  ])
+  const given = (m: Pick<Memory, 'access'>) => m.access.people?.find((p) => p.id === person.id)
+  return {
+    person,
+    stories: await showShared(s, theirs),
+    mine: mine.map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, open: Boolean(given(m)), heard_at: given(m)?.heard_at ?? null, sign: given(m)?.sign ?? null })),
+    from_me: asks.from_me.filter((a) => a.person.id === person.id),
+    answered: answered.flatMap((a) => {
+      const m = mine.find((x) => x._id === a.answer)
+      return m ? [{ id: a._id, text: words(s, a), answer: { id: m._id, title: m.title }, open: Boolean(given(m)) }] : []
+    }),
   }
 }
 
@@ -133,6 +182,8 @@ export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) 
   await s.db.invites.deleteMany({ from: userId }, { session: tx })
   await s.db.friendRequests.deleteMany({ $or: [{ from: userId }, { to: userId }] }, { session: tx })
   await s.db.friendCards.deleteOne({ _id: userId }, { session: tx })
+  await s.db.asks.deleteMany({ from: userId }, { session: tx })
+  await s.db.readings.deleteMany({ user_id: userId }, { session: tx })
   await untell(s, tx, { from: userId })
   await untell(s, tx, { to: userId })
   await s.db.devices.deleteMany({ user_id: userId }, { session: tx })
@@ -193,9 +244,10 @@ export const peopleRoutes: Route[] = [
   {
     method: 'get', path: '/people', who: 'member',
     async run(s) {
-      return { items: await peopleOf(s, s.auth.user._id) }
+      return { items: await withCounts(s) }
     },
   },
+  { method: 'get', path: '/people/:person', who: 'member', run: personPage },
   {
     // One invitation is for one person, so a link that was passed on lets in nobody else.
     method: 'post', path: '/invites', who: 'member',
@@ -331,6 +383,16 @@ export const peopleRoutes: Route[] = [
       await tell(s, undefined, body.to, 'question', from, _id)
       knock(s, body.to)
       return asksOf(s)
+    },
+  },
+  {
+    // Something worth recording came up in a conversation elsewhere, for example with an AI.
+    method: 'post', path: '/asks/own', who: 'member',
+    async run(s) {
+      const { text } = z.strictObject({ text: z.string().trim().min(3).max(300) }).parse(s.req.body)
+      const me = s.auth.user._id
+      if ((await s.db.asks.countDocuments({ from: me, to: me, answer: null })) >= MAX_OWN) throw new ApiError('enough_questions', 'There are already many questions waiting for an answer.')
+      return { id: await putAsk(s, { from: me, to: me, about: null, text }) }
     },
   },
   {

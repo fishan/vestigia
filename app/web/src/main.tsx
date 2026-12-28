@@ -6,8 +6,9 @@ import { api, ApiFailure, type CardSecrets, type Device, type LogEntry, type Pro
 import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
 import { Choice, Memories, MemoryPage } from './memories.tsx'
 import { Agents, ConnectScreen, keptConnect, takeConnectFromAddress } from './ai.tsx'
+import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from './chat.tsx'
 import { KnockOffer, KnockSetting, NewsBar, NewsList, useKnocking, useNews } from './news.tsx'
-import { AskedYou, AskPage, InviteBanner, InviteScreen, People, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendRequests, FriendScreen, useInvite } from './people.tsx'
+import { AskedYou, AskPage, InviteBanner, InviteScreen, People, PersonPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendRequests, FriendScreen, useInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
 import { Answer, Tell } from './tell.tsx'
@@ -21,6 +22,7 @@ const scanned = takeCardFromAddress()
 takeInviteFromAddress()
 takeConnectFromAddress()
 takeFriendFromAddress()
+takeQuestionFromAddress()
 // These answers concern the ways to sign in, so the person returns to the page they came from.
 if (['linked', 'linked_elsewhere', 'confirmed', 'other_account'].includes(arrived ?? '')) history.replaceState(null, '', '#/settings')
 
@@ -28,7 +30,8 @@ if (['linked', 'linked_elsewhere', 'confirmed', 'other_account'].includes(arrive
 function usePage() {
   const [page, setPage] = useState(location.hash)
   useEffect(() => {
-    const change = () => { setPage(location.hash); scrollTo(0, 0) }
+    // A link such as an invitation opened in a page that is already here is taken from the address on loading.
+    const change = () => { if (/^#\w+=/.test(location.hash)) return location.reload(); setPage(location.hash); scrollTo(0, 0) }
     addEventListener('hashchange', change)
     return () => removeEventListener('hashchange', change)
   }, [])
@@ -269,6 +272,7 @@ function App() {
   const [notSent, setNotSent] = useState(false)
   useEffect(() => { watchStories(user?.id ?? null) }, [user?.id])
   const [connect, setConnect] = useState(keptConnect)
+  const [question, setQuestion] = useState(keptQuestion)
   const [invite, inviteDone] = useInvite(user === undefined ? undefined : user?.id ?? 'guest')
   const [friend, friendDone] = useFriend(user === undefined ? undefined : user?.id ?? 'guest')
   const language = user?.display_name ? user.language : guestLanguage
@@ -304,6 +308,8 @@ function App() {
   const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : undefined
   useEffect(() => { if (known) news.seen([known]) }, [known])
   const knocking = useKnocking(t, user)
+  // Only the settings stand in two columns.
+  const broad = Boolean(user?.display_name) && !card && !connect && !question && !friend && (!invite || invite.state === 'open') && page.name === 'settings'
   const message = outcome && t.outcomes[outcome]
 
   return (
@@ -319,13 +325,13 @@ function App() {
         {user?.display_name && !card && (
           <nav>
             <a className="link" href="#/" aria-current={page.name === '' ? 'page' : undefined}>{t.home.archive}{news.items.length > 0 && <span className="count" aria-label={t.news.title}>{news.items.length}</span>}</a>
-            <a className="link" href="#/people" aria-current={page.name === 'people' ? 'page' : undefined}>{t.people.title}</a>
+            <a className="link" href="#/people" aria-current={['people', 'person'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
             <button className="link out" onClick={() => signOut()}>{t.home.signOut}</button>
           </nav>
         )}
       </header>
-      <main>
+      <main className={broad ? 'broad' : undefined}>
         {message && user !== undefined && <p className={['linked', 'joined', 'confirmed', 'email_taken'].includes(outcome) ? 'good' : 'problem'} role="status">{message}</p>}
         {!isSecureContext && <Problem>{t.errors.insecure!}</Problem>}
         {offline && <Problem>{t.errors.offline!}</Problem>}
@@ -333,18 +339,22 @@ function App() {
         {user === null && invite && <InviteBanner t={t} invite={invite} />}
         {user === null && friend && <FriendBanner t={t} friend={friend} />}
         {user === null && connect && <p className="good" role="status">{t.ai.signInFirst}</p>}
+        {user === null && question && <p className="good" role="status">{t.chat.signInFirst}</p>}
         {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} />}
         {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} onLeave={() => signOut()} />}
         {user?.display_name && card && <CardScreen t={t} user={user} card={card} leaving={leaving} onDone={() => { setCard(null); setLeaving(false); noteChange() }} onLeave={signOut} />}
         {user?.display_name && !card && (
           <>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
-            {['people', 'settings', 'memory', 'ask'].includes(page.name) && <NewsBar t={t} items={news.items} />}
+            {['people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items} />}
             {connect ? <ConnectScreen t={t} language={language} request={connect} onDone={() => setConnect('')} />
               : invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
+              : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
               : page.name === 'people' ? <People t={t} user={user} />
-              : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => goTo(page.extra)} />
+              : page.name === 'person' ? <PersonPage key={page.detail} t={t} language={language} id={page.detail} />
+              : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
+              : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} language={language} id={page.detail} video={page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} language={language} memory={page.detail} onDone={goTo} />

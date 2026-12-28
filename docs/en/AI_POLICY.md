@@ -96,6 +96,13 @@ Rules for such an agent:
 - its actions are recorded in the person's private event log;
 - before connecting, the person is told which company will receive the text.
 
+Many chats, above all on phones, cannot be connected. For them a person makes a secret link to the text of chosen stories, or sends the text itself:
+
+- no story is chosen in advance, and only text leaves, never a recording;
+- the person is told beforehand that the company that owns the chat will receive the text, and that anyone who has the link can read it;
+- the link stops working after 7 days or as soon as the person closes it, and they see how many times it was opened;
+- the conversation in the chat does not come back into the archive. If the AI offers a question worth recording, the person answers it in Vestigia with their voice.
+
 Connecting one's own agent is optional. People without an AI subscription must be able to do everything in the MVP.
 
 Our own models work by default; the remaining details are in [question 2](OPEN_QUESTIONS.md).

@@ -25,9 +25,18 @@ export type Memory = {
   media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null }[]
 }
 export type Person = { id: string; name: string; since: string }
+/** With what has passed between the two. */
+export type Close = Person & { stories: number; fresh: number; open: number; waiting: number; asks: number }
+export type PersonPage = {
+  person: Person
+  stories: Memory[]
+  mine: { id: string; title: string; recorded_at: string; open: boolean; heard_at: string | null; sign: Sign | null }[]
+  from_me: AskState['from_me']
+  answered: { id: string; text: string; answer: { id: string; title: string }; open: boolean }[]
+}
 export type Listener = { id: string; name: string; open: boolean; heard_at: string | null; sign: Sign | null; waiting: boolean }
 export type Agent = { id: string; name: string; host: string; company: string | null; here: boolean; memories: string[]; fresh_from: string | null; created_at: string; last_at: string | null }
-type Ask = { id: string; ai: { sees_new: boolean } | null; text: string; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
+type Ask = { id: string; own: boolean; ai: { sees_new: boolean } | null; text: string; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
 export type AskState = { to_me: Ask[]; from_me: (Ask & { answer: { id: string; title: string } | null })[] }
 export type Fact = { id: string; kind: 'person' | 'place' | 'date'; value: string; note: string; confirmed_by_author: boolean }
 export type Assistant = {

@@ -20,6 +20,7 @@ import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
 import { memoryRoutes, tidyUp } from '../server/memories.ts'
 import { agentRoutes } from '../server/agents.ts'
+import { inParts, readingRoutes } from '../server/reading.ts'
 import { newsRoutes } from '../server/news.ts'
 import { createProviders } from '../server/providers.ts'
 import { createPush, isPushAddress } from '../server/push.ts'
@@ -29,7 +30,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -71,7 +72,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -1720,4 +1721,106 @@ test('old and new clients of MCP are both understood', async () => {
   assert.deepEqual([(await modern('tools/call', { name: 'list_stories' }, { 'Mcp-Name': 'read_story' })).body.error.code, (await modern('nothing')).status], [-32020, 404])
   const future = await modern('tools/list', {}, {}, '2030-01-01')
   assert.deepEqual([future.status, future.body.error.code, future.body.error.data.requested], [400, -32022, '2030-01-01'])
+})
+
+// ---- Close people: everything between two persons, and the text for a chat
+
+test('the page of someone close shows what each has opened to the other, and nothing else', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('x@example.com', 'Чужой')
+  const [open, closed] = [await tell(mary.cookie), await tell(mary.cookie)]
+  await share(mary, open.memory, peter)
+  await ask(peter, mary, 'А что было потом?', open.memory)
+  await ask(peter, mary, 'Какой была школа?')
+  const at = async (who: Someone, whom: Someone) => get(who, `/people/${whom.id}`)
+  let page = await at(peter, mary)
+  assert.deepEqual([page.person.name, page.stories.map((m: any) => m.id), page.mine, page.from_me.map((a: any) => a.answer), page.answered], ['Мария', [open.memory], [], [null, null], []])
+  assert.deepEqual((await get(peter, '/people')).items.map(({ stories, fresh, open, waiting, asks }: any) => ({ stories, fresh, open, waiting, asks })), [{ stories: 1, fresh: 1, open: 0, waiting: 2, asks: 0 }])
+  assert.deepEqual((await get(mary, '/people')).items.map(({ stories, fresh, open, waiting, asks }: any) => ({ stories, fresh, open, waiting, asks })), [{ stories: 0, fresh: 0, open: 1, waiting: 0, asks: 2 }])
+
+  // Recorded but not opened: the author sees it, and whoever asked does not.
+  const question = (await get(mary, '/asks')).to_me.find((a: any) => !a.about)
+  const { memory } = await answer(mary, question.id)
+  page = await at(mary, peter)
+  assert.deepEqual(page.answered.map((a: any) => [a.text, a.answer.id, a.open]), [['Какой была школа?', memory, false]])
+  assert.deepEqual(page.mine.map((m: any) => [m.id, m.open]).sort(), [[open.memory, true], [closed.memory, false], [memory, false]].sort())
+  page = await at(peter, mary)
+  assert.ok(!JSON.stringify(page).includes(memory) && !JSON.stringify(page).includes(closed.memory))
+  await share(mary, memory, peter)
+  assert.deepEqual((await at(peter, mary)).from_me.map((a: any) => a.answer?.id ?? null).sort(), [memory, null].sort())
+  assert.ok((await newsFor(peter)).some((n) => n.memory?.id === memory && n.text === 'Мария: an answer to your question'), JSON.stringify(await newsFor(peter)))
+  assert.equal((await call('GET', `/people/${mary.id}`, undefined, stranger.cookie)).status, 404)
+})
+
+test('a link gives a chat the text of the chosen stories and nothing else', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const peter = await named('peter@example.com', 'Пётр')
+  await call('PATCH', '/me', { version: (await get(mary, '/me')).user.version, language: 'ru' }, mary.cookie)
+  const [first, second, foreign] = [await tell(mary.cookie), await tell(mary.cookie), await tell(peter.cookie)]
+  assert.equal((await call('POST', '/readings', { memories: [first.memory] }, mary.cookie)).body.error.code, 'no_text')
+  await allow(mary.cookie, first.memory)
+  await allow(peter.cookie, foreign.memory)
+  await work()
+  await call('PATCH', `/memories/${first.memory}`, { version: (await get(mary, `/memories/${first.memory}`)).memory.version, title: 'Сад <script>alert(1)</script>' }, mary.cookie)
+  assert.deepEqual((await get(mary, '/readings')).stories.map((x: any) => [x.id, x.text]).sort(), [[second.memory, false], [first.memory, true]].sort())
+  assert.equal((await call('POST', '/readings', { memories: [foreign.memory] }, mary.cookie)).body.error.code, 'no_text')
+  const { link, message } = (await call('POST', '/readings', { memories: [first.memory, foreign.memory] }, mary.cookie)).body
+  assert.ok(message.includes(link))
+  const path = new URL(link).pathname
+  assert.ok(!JSON.stringify(await db.readings.find().toArray()).includes(path.split('/')[2]!))
+
+  const page = await outside(path)
+  const html = await page.text()
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-type')!, /text\/html/)
+  assert.deepEqual(['cache-control', 'referrer-policy', 'x-robots-tag'].map((h) => page.headers.get(h)), ['no-store', 'no-referrer', 'noindex, nofollow'])
+  assert.ok(html.includes('бабушкин сад') && html.includes('Воспоминания: Мария') && html.includes('/#question='))
+  assert.doesNotMatch(html, /<script|@example|\/media\//)
+  // Not confirmed by the person, so it is only a guess of the program.
+  assert.doesNotMatch(html, /Автор подтвердил/)
+  for (const wrong of ['/read/x', `/read/${'a'.repeat(43)}`, `${path}/2`, `${path}/0`, `${path}/x`]) assert.equal((await outside(wrong)).status, 404, wrong)
+
+  const [shown] = (await get(mary, '/readings')).links
+  assert.deepEqual([shown.stories, shown.opened], [1, 1])
+  assert.equal((await call('DELETE', `/readings/${shown.id}`, {}, peter.cookie)).status, 200)
+  assert.equal((await outside(path)).status, 200)
+  assert.equal((await call('DELETE', `/readings/${shown.id}`, {}, mary.cookie)).body.links.length, 0)
+  assert.equal((await outside(path)).status, 404)
+  assert.deepEqual((await get(mary, '/me/events?limit=3')).items.map((e: any) => e.type), ['ReadingClosed', 'ReadingOpened', 'ReadingMade'])
+
+  // The same as text; a link ends by itself; a deleted story is no longer read; an account takes its links with it.
+  assert.match((await call('POST', '/readings/text', { memories: [first.memory] }, mary.cookie)).body.message, /бабушкин сад/)
+  const again = async () => new URL((await call('POST', '/readings', { memories: [first.memory] }, mary.cookie)).body.link).pathname
+  const old = await again()
+  clock += 8 * DAY
+  assert.equal((await outside(old)).status, 404)
+  const next = await again()
+  await call('DELETE', `/memories/${first.memory}`, {}, mary.cookie)
+  assert.equal((await outside(next)).status, 404)
+  const { cookie } = await signIn('mary@example.com')
+  assert.equal((await call('DELETE', '/me', {}, cookie)).status, 200)
+  assert.equal(await db.readings.countDocuments({ user_id: mary.id }), 0)
+})
+
+test('a long text is cut between words and nothing is lost', () => {
+  const text = Array.from({ length: 900 }, (_, i) => `слово${i}`).join(' ')
+  const parts = inParts(text, 1000)
+  assert.ok(parts.length > 5 && parts.every((p) => p.length <= 1000))
+  assert.equal(parts.join(' '), text)
+  assert.deepEqual(inParts('а'.repeat(25), 10).map((p) => p.length), [10, 10, 5])
+})
+
+test('a question from a conversation waits for the person and is answered with a voice', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  assert.equal((await call('POST', '/asks/own', { text: 'Позвоните 8 912 345 67 89 01' }, mary.cookie)).body.error.code, 'no_contacts')
+  const { id } = (await call('POST', '/asks/own', { text: 'Каким было море?' }, mary.cookie)).body
+  const asks = await get(mary, '/asks')
+  assert.deepEqual([asks.to_me.map((a: any) => [a.id, a.own, a.text]), asks.from_me], [[[id, true, 'Каким было море?']], []])
+  assert.equal((await newsFor(mary)).length, 0)
+  const story = await answer(mary, id)
+  assert.equal(story.saved.media[0].question, 'Каким было море?')
+  assert.equal((await get(mary, '/asks')).to_me.length, 0)
+  await call('POST', '/asks/own', { text: 'А каким был лес?' }, mary.cookie)
+  await call('DELETE', '/me', {}, mary.cookie)
+  assert.equal(await db.asks.countDocuments(), 0)
 })

@@ -2,13 +2,12 @@ import { createHash } from 'node:crypto'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { companyOf, isLoopback, removeAgents, seesMemory } from './agents.ts'
-import { heard, thoughtsOf } from './assistant.ts'
 import { newId, newToken, sameHash, sha256 } from './crypto.ts'
 import type { Agent, Memory, User } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, countAttempt, limit, type Services } from './http.ts'
-import { questionOf } from './memories.ts'
 import { putAsk } from './people.ts'
+import { storyText } from './reading.ts'
 
 /**
  * The door for a person's own AI: OAuth 2.1 with PKCE, and the Model Context Protocol over HTTP.
@@ -93,23 +92,17 @@ const CALLS: Record<string, (s: Services, who: Caller, input: unknown) => Promis
     const { story_id, page } = z.object({ story_id: z.string(), page: z.number().int().min(1).default(1) }).parse(input)
     const memory = await openStory(s, who, story_id)
     if (!memory) return say('This story is not opened to you, or it does not exist.', true)
-    const [parts, media, insight] = await Promise.all([
-      heard(s, memory), s.db.media.find({ memory_id: memory._id }).sort({ part: 1, _id: 1 }).toArray(), s.db.insights.findOne({ _id: memory._id }),
-    ])
-    if (!parts.length) return say('This story has no text yet, only a recording that you cannot hear. The person can let the assistant of Vestigia turn it into text on the page of the story.')
-    const text = parts.map((p) => {
-      const question = questionOf(s, memory, media.find((m) => m._id === p.media_id)!)
-      return `${question ? `[Question: ${question}]\n` : ''}${p.segments.map((x) => x.text).join(' ')}`
-    }).join('\n\n')
-    const facts = thoughtsOf(s, memory, insight).facts.filter((f) => f.confirmed_by_author).map((f) => `- ${f.kind}: ${f.value}${f.note ? ` (${f.note})` : ''}`)
+    const story = await storyText(s, memory, 'Question')
+    if (!story) return say('This story has no text yet, only a recording that you cannot hear. The person can let the assistant of Vestigia turn it into text on the page of the story.')
+    const { text, facts } = story
     const pages = Math.max(1, Math.ceil(text.length / PAGE))
     if (page > pages) return say(`This story has ${pages} page(s).`, true)
     // Once a day for each story, so that the person sees in their log what was read.
     if ((await countAttempt(s, 'agent-read', `${who.agent._id}:${memory._id}`, DAY)).count === 1) await log(s, who, 'AgentRead', { memory: memory._id })
     return say([
-      `Title: ${memory.title || '(no title yet)'}\nRecorded: ${day(memory.recorded_at)}\nPage ${page} of ${pages}. ${parts.some((p) => p.kind === 'machine') ? 'The text was made from the voice by a machine and may contain mistakes, above all in names.' : 'The person has corrected the text.'}`,
+      `Title: ${memory.title || '(no title yet)'}\nRecorded: ${day(memory.recorded_at)}\nPage ${page} of ${pages}. ${story.machine ? 'The text was made from the voice by a machine and may contain mistakes, above all in names.' : 'The person has corrected the text.'}`,
       `<story>\n${text.slice((page - 1) * PAGE, page * PAGE)}\n</story>`,
-      ...(facts.length && page === 1 ? [`Confirmed by the person:\n${facts.join('\n')}`] : []),
+      ...(facts.length && page === 1 ? [`Confirmed by the person:\n${facts.map((f) => `- ${f}`).join('\n')}`] : []),
     ].join('\n\n'))
   },
   async leave_question(s, who, input) {

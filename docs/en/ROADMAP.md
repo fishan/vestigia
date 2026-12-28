@@ -55,6 +55,7 @@ Status: draft v0.1.
 - [x] The text of the story can be corrected
 - [ ] Topics, and the timeline of a life
 - [x] Invite your own AI for conversations (MCP)
+- [x] Give stories to any chat by a link or as text
 - [ ] Processing in an isolated environment without network access on the real server
 
 ## After the MVP

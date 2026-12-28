@@ -13,6 +13,7 @@ const STATUS = {
   no_contacts: 400,
   secret_known: 400,
   hint_tells: 400,
+  no_text: 400,
   sign_in_required: 401,
   wrong_code: 401,
   wrong_card: 401,

@@ -39,6 +39,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | AI is a replaceable module |
 | 2026-12-28 | People will be able to connect their own AI agent through MCP; the project does not charge for this |
 | 2026-12-28 | Voices are recorded by Vestigia, not by the agent |
+| 2026-12-28 | Most people talk with an AI in a chat on their phone, where nothing can be connected. For them there is a secret link to the text of chosen stories, or the text itself; MCP stays for those who can use it |
 | 2026-12-28 | The application is tried out at app.vestigia.men from the founder's computer through Cloudflare Tunnel, before there is a server. It has its own database and keys |
 | 2026-12-28 | During the trial new people come only by invitation from someone who is already here, one invitation for one person, with 1 GB for each (tentative) |
 | 2026-12-28 | The built-in assistant stays small. For conversations a person invites their own AI through MCP; this is done before the MVP is complete |

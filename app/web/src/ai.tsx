@@ -103,6 +103,7 @@ export function Agents({ t, language, onLog }: { t: Text; language: Language; on
     <section>
       <h2>{t.ai.title}</h2>
       <p>{t.ai.lead}</p>
+      <p className="row"><a className="quiet button" href="#/chat">{t.chat.easier}</a></p>
       <ul className="list">
         {state.items.map((a) => (
           <li key={a.id} className="person">

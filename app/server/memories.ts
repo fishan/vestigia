@@ -48,7 +48,7 @@ async function openToHear(s: Member, memoryId: unknown, statuses: Memory['status
 }
 
 /** What a listener sees. Descriptions, facts, and texts stay with the owner. */
-async function showShared(s: Member, list: Memory[]) {
+export async function showShared(s: Member, list: Memory[]) {
   const owners = await s.db.users.find({ _id: { $in: list.map((m) => m.owner_id) } }, { projection: { display_name: 1 } }).toArray()
   const media = await s.db.media.find({ memory_id: { $in: list.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
   return list.map((m) => {

@@ -81,6 +81,7 @@ The API trusts neither the device nor the content of files. Processing receives 
 | T25 | A swindler connects their own “AI” to an older person’s archive, or a real one is tricked by words inside a story | The page of consent shows the real address and the company; unknown services come with a warning; nothing is chosen beforehand; only the text of chosen stories is given; there are no tools to delete, publish, or share; questions cannot contain links or numbers; every reading is in the person’s log; one button disconnects | A person may still agree on the phone. What has been read stays with the company that read it |
 | T21 | Swindlers or harassers contact storytellers through following and letters | The module is off until the author turns it on; the rules are in [COMMUNITY.md](COMMUNITY.md) | Older people are a frequent target of fraud |
 | T22 | A person’s own AI agent does more than it was allowed to | Separate limited access that can be revoked; no publishing, deleting, or voting ([AI_POLICY.md](AI_POLICY.md)) | The text goes to the company that runs the agent |
+| T26 | The secret link made for a chat falls into other hands, or a swindler asks an older person to make one | It is random and stored only as a hash; it gives only the text of the stories ticked by hand, for 7 days; the page is closed to search engines; the person sees how often it was opened and can close it | Whoever has the link can read and copy these stories; the company of the chat may keep the text |
 
 ## What we do not promise
 

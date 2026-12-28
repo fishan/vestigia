@@ -217,6 +217,8 @@ export type AgentClient = { _id: string; name: string; redirect_uris: string[]; 
 export type AgentRequest = { _id: string; client_id: string; name: string; host: string; redirect_uri: string; state: string | null; challenge: string; expires_at: Date }
 /** One-time codes and keys; the id is the hash of the secret. */
 export type AgentKey = { _id: string; agent_id: string; kind: 'code' | 'access' | 'refresh'; used_at: Date | null; redirect_uri: string | null; challenge: string | null; expires_at: Date }
+/** A secret link to the text of chosen stories, for a chat that a person talks with. */
+export type Reading = { _id: string; token_hash: string; user_id: string; memories: string[]; created_at: Date; expires_at: Date; opened: number; last_at: Date | null }
 /** `subject` is the memory or the question it is about. */
 export type News = { _id: string; to: string; kind: 'question' | 'story' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
 /** Where to knock when there is something new; the id is the hash of the address. */
@@ -260,6 +262,7 @@ export type Db = {
   agentClients: Collection<AgentClient>
   agentRequests: Collection<AgentRequest>
   agentKeys: Collection<AgentKey>
+  readings: Collection<Reading>
   news: Collection<News>
   devices: Collection<Device>
   friendCards: Collection<FriendCard>
@@ -298,6 +301,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     agentClients: base.collection('agent_clients'),
     agentRequests: base.collection('agent_requests'),
     agentKeys: base.collection('agent_keys'),
+    readings: base.collection('readings'),
     news: base.collection('news'),
     devices: base.collection('devices'),
     friendCards: base.collection('friend_cards'),
@@ -335,6 +339,9 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.agents.createIndex({ user_id: 1 }),
     db.agentKeys.createIndex({ agent_id: 1 }),
     ...[db.agents, db.agentClients, db.agentRequests, db.agentKeys].map((c) => (c as unknown as Collection).createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 })),
+    db.readings.createIndex({ token_hash: 1 }, { unique: true }),
+    db.readings.createIndex({ user_id: 1 }),
+    db.readings.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.news.createIndex({ to: 1, seen: 1, _id: -1 }),
     db.news.createIndex({ subject: 1 }),
     db.news.createIndex({ from: 1 }),

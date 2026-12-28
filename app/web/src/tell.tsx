@@ -127,7 +127,7 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
     <section className="card">
       {recording ? <Live t={t} recording={recording} paused={paused} kind={kind} /> : (
         <>
-          <h1>{answer?.from ? `${answer.from.name} ${t.people.asks}` : answer ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
+          <h1>{answer?.from ? `${answer.from.name} ${t.people.asks}` : answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
           <p>{t.tell.lead}</p>
         </>
       )}

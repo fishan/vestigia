@@ -75,6 +75,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | Request | Who | What it does |
 |---|---|---|
 | `GET /people` | U | People close to me |
+| `GET /people/{id}` | U | Everything between us: stories open to me, mine that are open to this person, the questions of both |
 | `DELETE /people/{id}` | U | Part: shared stories and questions close at once, in both directions |
 | `POST /invites` | U | An invitation for one person, valid for 14 days. While registration is by invitation, requests that create an account carry it as `invite` |
 | `POST /invites/look` | — | See who the invitation is from; limited by address |
@@ -93,6 +94,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `DELETE /devices` | U | Stop sending them here |
 | `GET /asks` | U | Questions to me and from me |
 | `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
+| `POST /asks/own` | U | Keep a question for myself, for example from a conversation with an AI |
 | `DELETE /asks/{id}` | U | Take a question away; either side may do it |
 
 People cannot be searched for. Links, addresses, and long numbers are refused in questions.
@@ -235,6 +237,21 @@ There are no tools to publish, delete, share, or change anything. In the applica
 | `PUT /agents/{id}` | U | Choose the stories again; `fresh` opens the future ones |
 | `PUT, DELETE /agents/{id}/memories/{memory}` | U | Open or close one story |
 | `DELETE /agents/{id}` | U | Disconnect; its keys stop working at once |
+
+### Stories for a chat by a link
+
+Most chats on a phone cannot connect to anything, so a person can give them a secret link or the text itself.
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /readings` | U | Which of my stories have a text, and the links that work now |
+| `POST /readings` | U | Make a link to chosen stories. It works for 7 days and is shown only once |
+| `POST /readings/text` | U | The same stories as text, to be sent to the chat |
+| `DELETE /readings/{id}` | U | Close the link at once |
+
+`GET /read/{secret}` is a plain page without scripts, outside `/api/v1`. It holds the text of the chosen stories, the facts the person has confirmed, and advice for the AI. Long texts have parts: `/read/{secret}/2`. Recordings are never given.
+
+An AI may offer the link `/#question=…`. Vestigia shows this question, and the person decides whether to answer it with their voice.
 
 ## Errors
 

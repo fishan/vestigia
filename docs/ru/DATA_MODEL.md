@@ -111,6 +111,7 @@ interface Agent        { _id: Id; user_id: Id; client_id: string; name: string; 
 interface AgentClient  { _id: string; name: string; redirect_uris: string[]; expires_at: Time | null }
 interface AgentRequest { _id: string; client_id: string; name: string; host: string; redirect_uri: string; state: string | null; challenge: string; expires_at: Time }
 interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'access' | 'refresh'; used_at: Time | null; redirect_uri: string | null; challenge: string | null; expires_at: Time }
+interface Reading      { _id: Id; token_hash: string; user_id: Id; memories: Id[]; created_at: Time; expires_at: Time; opened: number; last_at: Time | null }   // for a chat: a secret link to the text of chosen stories
 interface Ask {
   _id: Id
   from: Id

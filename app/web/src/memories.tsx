@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Memory, type Sign } from './api.ts'
 import { AssistantPart } from './assistant.tsx'
-import { Listeners } from './people.tsx'
+import { AskedAbout, Listeners } from './people.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
@@ -17,11 +17,13 @@ const Icon = ({ kind }: { kind: Kind }) => (
     {kind === 'video' ? <path d="M3 7h12v10H3zM15 11l6-3v8l-6-3" /> : <path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3" />}
   </svg>
 )
+const Talk = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9.5h8M8 12.5h5" /></svg>
 export function Choice({ t }: { t: Text }) {
   return (
     <div className="choice">
       <a href="#/tell/audio"><Icon kind="audio" />{t.memories.byVoice}</a>
       <a href="#/tell/video"><Icon kind="video" />{t.memories.onVideo}</a>
+      <a className="talk" href="#/chat"><Talk />{t.chat.title}</a>
     </div>
   )
 }
@@ -59,7 +61,7 @@ export function Memories({ t, language }: { t: Text; language: Language }) {
         {items?.map((m) => (
           <li key={m.id}><a href={`#/memory/${m.id}`}>
             <Icon kind={m.media[0]?.kind ?? 'audio'} />
-            <span><b>{nameOf(t, m)}</b><small>{day(language, m.recorded_at)}{lasting(m)}</small></span>
+            <span><b>{nameOf(t, m)}</b><small>{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
             {m.access && m.access.signs.length > 0 && <span className="face" role="img" aria-label={[...new Set(m.access.signs)].map((x) => t.signs[x]).join(', ')}>{m.access.signs.map((x) => FACES[x]).join(' ')}</span>}
           </a></li>
         ))}
@@ -120,11 +122,12 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
   return (
     <section className="card wide">
       <h1>{nameOf(t, memory)}</h1>
-      <p>{t.people.tells} <b>{owner.name}</b><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
+      <p>{t.people.tells} <a className="link" href={`#/person/${owner.id}`}><b>{owner.name}</b></a><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
       <Recordings t={t} memory={memory} onPlay={heard} />
       <p className="hint after">{t.people.heardHint}</p>
       <Warmth t={t} memory={memory} name={owner.name} />
       <p className="big later"><a className="main button" href={`#/ask/${owner.id}/${memory.id}`}>{t.people.askAbout}</a></p>
+      <AskedAbout t={t} memory={memory.id} />
       <p className="links"><a className="link" href="#/">{t.memories.back}</a></p>
     </section>
   )
@@ -158,6 +161,7 @@ export function MemoryPage({ t, language, id, onLeave }: { t: Text; language: La
       {waiting && <p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p>}
       <AssistantPart t={t} memory={memory} news={latest} onName={save} />
       <Listeners t={t} memory={memory.id} onChange={setShared} />
+      <p className="big"><a className="quiet button center" href={`#/chat/${memory.id}`}>{t.chat.aboutStory}</a></p>
       <Form onSubmit={() => save()}>
         <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
         <Problem>{error}</Problem>

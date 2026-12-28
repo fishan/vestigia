@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react'
+import { api } from './api.ts'
+import { Problem, useAction } from './parts.tsx'
+import type { Language, Text } from './text.ts'
+
+/** A question that an AI has offered to answer in Vestigia. It waits here while the person signs in. */
+const KEPT = 'vestigia-question'
+export function takeQuestionFromAddress() {
+  const found = location.hash.match(/^#question=(.+)$/)?.[1]
+  if (!found) return
+  let text = ''
+  // Chats write spaces in different ways, and some cut a long address in the middle of a letter.
+  try { text = decodeURIComponent(found.replaceAll('+', ' ')) } catch { try { text = decodeURIComponent(found.replaceAll('+', ' ').replace(/(%[\dA-F]{0,2})+$/i, '')) } catch { /* nothing readable is left */ } }
+  text = text.trim().slice(0, 300)
+  if (text.length > 2) sessionStorage.setItem(KEPT, text)
+  history.replaceState(null, '', location.pathname + location.search)
+}
+export const keptQuestion = () => sessionStorage.getItem(KEPT) ?? ''
+
+export function QuestionScreen({ t, text, onDone }: { t: Text; text: string; onDone: () => void }) {
+  const { busy, error, run } = useAction(t)
+  const leave = (page: string) => { sessionStorage.removeItem(KEPT); onDone(); location.hash = page }
+  const keep = (page: (id: string) => string) => run(async () => leave(page((await api<{ id: string }>('POST', '/asks/own', { text })).id)))
+  return (
+    <section className="card">
+      <h1>{t.chat.fromChat}</h1>
+      <p className="panel question">{text}</p>
+      <Problem>{error}</Problem>
+      <div className="big">
+        <button className="main" disabled={busy} onClick={() => keep((id) => `#/reply/${id}`)}>{t.assistant.answer}</button>
+        <button className="quiet" disabled={busy} onClick={() => keep(() => '#/')}>{t.chat.keep}</button>
+        <button className="link" onClick={() => leave('#/')}>{t.chat.drop}</button>
+      </div>
+    </section>
+  )
+}
+
+type Link = { id: string; stories: number; expires_at: string; opened: number; last_at: string | null }
+type State = { stories: { id: string; title: string; recorded_at: string; text: boolean }[]; links: Link[] }
+const CHATS = { ChatGPT: 'https://chatgpt.com/', Claude: 'https://claude.ai/new', Gemini: 'https://gemini.google.com/app', 'Le Chat': 'https://chat.mistral.ai/chat', DeepSeek: 'https://chat.deepseek.com/' }
+
+/** Stories for a chat that cannot be connected: it opens a link, or the person sends it the text. */
+export function ChatPage({ t, language, memory }: { t: Text; language: Language; memory?: string }) {
+  const [state, setState] = useState<State | null>(null)
+  const [chosen, setChosen] = useState<string[]>([])
+  const [made, setMade] = useState<{ kind: 'link' | 'text'; message: string } | null>(null)
+  const [copied, setCopied] = useState(false)
+  const { busy, error, run } = useAction(t)
+  useEffect(() => {
+    run(async () => {
+      const found = await api<State>('GET', '/readings')
+      setState(found)
+      setChosen(found.stories.filter((s) => s.id === memory && s.text).map((s) => s.id))
+    })
+  }, [memory])
+  if (!state) return <Problem>{error}</Problem>
+  const day = (at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
+  const ready = state.stories.filter((s) => s.text)
+  const every = chosen.length === ready.length
+  const choose = (ids: string[]) => { setChosen(ids); setMade(null) }
+  const make = (kind: 'link' | 'text') => run(async () => {
+    const { message } = await api<{ message: string }>('POST', kind === 'link' ? '/readings' : '/readings/text', { memories: chosen })
+    setMade({ kind, message })
+    setCopied(false)
+    if (kind === 'link') setState(await api<State>('GET', '/readings'))
+  })
+  const copy = () => run(async () => { await navigator.clipboard.writeText(made!.message); setCopied(true) })
+  // Closing the list of programs is not a mistake.
+  const send = () => run(async () => { await navigator.share({ text: made!.message }).catch((e) => { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e }) })
+  return (
+    <section>
+      <h1>{t.chat.title}</h1>
+      <p className="lead">{t.chat.lead}</p>
+      {ready.length === 0 && <p className="panel">{state.stories.length ? t.chat.noText : t.chat.none}</p>}
+      {state.stories.length > 0 && (
+        <>
+          <h2>1. {t.chat.choose}</h2>
+          <ul className="list">
+            {state.stories.map((s) => (
+              <li key={s.id} className="pick">
+                <label className="tick"><input type="checkbox" disabled={!s.text || busy} checked={chosen.includes(s.id)} onChange={() => choose(chosen.includes(s.id) ? chosen.filter((x) => x !== s.id) : [...chosen, s.id])} />
+                  <span>{s.title || t.memories.untitled}<small>{day(s.recorded_at)}{!s.text && ` · ${t.chat.silent}`}</small></span></label>
+                {!s.text && <a className="link" href={`#/memory/${s.id}`}>{t.chat.toWords}</a>}
+              </li>
+            ))}
+          </ul>
+          {ready.length > 1 && <p className="links"><button className="link" onClick={() => choose(every ? [] : ready.map((s) => s.id))}>{every ? t.ai.nothing : t.ai.all}</button></p>}
+        </>
+      )}
+      {ready.length > 0 && (
+        <>
+          <h2 className="later">2. {t.chat.give}</h2>
+          <p>{t.chat.careful}</p>
+          <div className="ways">
+            <div><button className="main" disabled={busy || !chosen.length} onClick={() => make('link')}>{t.chat.link}</button><p>{t.chat.linkHint}</p></div>
+            <div><button className="quiet" disabled={busy || !chosen.length} onClick={() => make('text')}>{t.chat.text}</button><p>{t.chat.textHint}</p></div>
+          </div>
+          <Problem>{error}</Problem>
+        </>
+      )}
+      {made && (
+        <section className="panel ask">
+          <h2>3. {t.chat.pass}</h2>
+          <p>{made.kind === 'link' ? t.chat.passLink : t.chat.passText}</p>
+          <div className="big">
+            <button className="main" disabled={busy} onClick={copy}>{copied ? t.chat.copied : t.chat.copy}</button>
+            {'share' in navigator && <button className="quiet" disabled={busy} onClick={send}>{t.chat.send}</button>}
+          </div>
+          {copied && (
+            <>
+              <p role="status" className="after-list">{t.chat.paste}</p>
+              <p className="row">{Object.entries(CHATS).map(([name, url]) => <a key={name} className="quiet button" href={url} target="_blank" rel="noreferrer">{name}</a>)}</p>
+            </>
+          )}
+          <details><summary>{t.chat.look}</summary><p className="message">{made.message}</p></details>
+        </section>
+      )}
+      {state.links.length > 0 && (
+        <section className="later">
+          <h2>{t.chat.links}</h2>
+          <ul className="list">
+            {state.links.map((l) => (
+              <li key={l.id}>
+                <span><b>{t.chat.stories}: {l.stories}</b><small>{t.chat.until} {day(l.expires_at)} · {l.opened ? `${t.chat.opened}: ${l.opened}` : t.chat.notOpened}</small></span>
+                <button className="quiet" disabled={busy} onClick={() => run(async () => setState(await api<State>('DELETE', `/readings/${l.id}`)))}>{t.chat.close}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="hint after later">{t.chat.connector} <a className="link" href="#/settings">{t.home.settings}</a></p>
+    </section>
+  )
+}

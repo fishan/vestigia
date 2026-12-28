@@ -6,6 +6,7 @@ import { assistantRoutes } from './assistant.ts'
 import { memoryRoutes } from './memories.ts'
 import { agentRoutes } from './agents.ts'
 import { createMcp } from './mcp.ts'
+import { createReading, readingRoutes } from './reading.ts'
 import { newsRoutes } from './news.ts'
 import { peopleRoutes } from './people.ts'
 import { routes } from './routes.ts'
@@ -32,7 +33,8 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes]))
+  app.use(createReading(services))
   app.use(createMcp(services))
 
   const web = services.config.webDir

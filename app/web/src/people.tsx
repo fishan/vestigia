@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, ApiFailure, type AskState, type Listener, type Memory, type Person, type User } from './api.ts'
+import { api, ApiFailure, type AskState, type Close, type Listener, type Memory, type Person, type PersonPage as Between, type User } from './api.ts'
 import { Qr } from './card.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { Tell } from './tell.tsx'
@@ -204,16 +204,16 @@ function useFresh<T>(path: string) {
   return [data, setData] as const
 }
 
-export function AskedYou({ t, all = false }: { t: Text; all?: boolean }) {
+export function AskedYou({ t, all = false, person }: { t: Text; all?: boolean; person?: string }) {
   const [asks, setAsks] = useFresh<AskState>('/asks')
   const { busy, error, run } = useAction(t)
   // The question that has waited longest comes first.
-  const questions = asks?.to_me.toReversed() ?? []
+  const questions = asks?.to_me.filter((q) => !person || q.person.id === person).toReversed() ?? []
   return (
     <>
       {questions.slice(0, all ? undefined : 2).map((q) => (
         <section key={q.id} className="panel ask notice">
-          <p><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && ` ${t.people.about} «${q.about.title || t.memories.untitled}»`}:</p>
+          <p>{q.own ? t.chat.ownQuestion : <><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && ` ${t.people.about} «${q.about.title || t.memories.untitled}»`}:</>}</p>
           <p className="question">{q.text}</p>
           <div className="big"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
           <p className="row links">
@@ -282,49 +282,162 @@ function NewInvite({ t }: { t: Text }) {
   )
 }
 
-export function People({ t, user }: { t: Text; user: User }) {
-  const [people, setPeople] = useFresh<{ items: Person[] }>('/people')
-  const [asks, setAsks] = useFresh<AskState>('/asks')
-  const [leaving, setLeaving] = useState('')
-  const { busy, error, run } = useAction(t)
-  const part = (p: Person) => run(async () => { await api('DELETE', `/people/${p.id}`); setPeople(await api('GET', '/people')); setAsks(await api('GET', '/asks')); setLeaving('') })
+type Mine = AskState['from_me']
+/** Every question leads to its story, answered or not, because there may be something to add. */
+function Questions({ t, asks, named = false, here, onDrop }: { t: Text; asks: Mine; named?: boolean; here?: string; onDrop?: (id: string) => void }) {
   return (
-    <section className="narrow">
+    <ul className="list memories">
+      {asks.map((a) => {
+        const story = a.answer ?? a.about
+        const to = story ? (story.id === here ? undefined : `#/memory/${story.id}`) : named ? `#/person/${a.person.id}` : undefined
+        const inside = (
+          <>
+            <span><b>{a.text}</b><small>{[named && a.person.name, story && story.id !== here && `${t.people.story} «${story.title || t.memories.untitled}»`].filter(Boolean).join(' · ')}</small>
+              <span className={a.answer ? 'new' : 'asked'}>{a.answer ? t.people.answered : t.people.waiting}</span></span>
+          </>
+        )
+        return (
+          <li key={a.id} className="ask-row">
+            {to ? <a className="go" href={to}>{inside}</a> : <div className="still">{inside}</div>}
+            {!a.answer && onDrop && <button className="link" onClick={() => onDrop(a.id)}>{t.assistant.drop}</button>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Under a story of someone close: what this person has already asked about it. */
+export function AskedAbout({ t, memory }: { t: Text; memory: string }) {
+  const [asks] = useFresh<AskState>('/asks')
+  const mine = asks?.from_me.filter((a) => a.about?.id === memory || a.answer?.id === memory) ?? []
+  return mine.length === 0 ? null : (
+    <section className="later">
+      <h2>{t.people.myQuestions}</h2>
+      <Questions t={t} asks={mine} here={memory} />
+    </section>
+  )
+}
+
+export function People({ t, user }: { t: Text; user: User }) {
+  const [people, setPeople] = useFresh<{ items: Close[] }>('/people')
+  const [asks, setAsks] = useFresh<AskState>('/asks')
+  const { error, run } = useAction(t)
+  const between = (p: Close) => [[t.people.toYou, p.stories], [t.people.toThem, p.open], [t.people.theyAsk, p.asks], [t.people.noAnswer, p.waiting]].filter(([, n]) => n).map(([what, n]) => `${what}: ${n}`).join(' · ')
+  return (
+    <section>
       <h1>{t.people.title}</h1>
       <p className="lead">{t.people.lead}</p>
       <FriendRequests t={t} onAccept={() => run(async () => setPeople(await api('GET', '/people')))} />
-      <AskedYou t={t} all />
       {people?.items.length === 0 && <p>{t.people.nobody}</p>}
-      <ul className="list">
+      <ul className="list memories">
         {people?.items.map((p) => (
-          <li key={p.id} className="person">
-            <b>{p.name}</b>
-            {leaving === p.id ? (
-              <span>
-                <p>{t.people.partLead}</p>
-                <span className="row"><button className="danger" disabled={busy} onClick={() => part(p)}>{t.people.partFinal}</button><button className="link" onClick={() => setLeaving('')}>{t.confirm.cancel}</button></span>
-              </span>
-            ) : <span className="row tight"><a className="quiet button" href={`#/ask/${p.id}`}>{t.people.ask}</a><button className="link" onClick={() => setLeaving(p.id)}>{t.people.part}</button></span>}
-          </li>
+          <li key={p.id}><a className="go" href={`#/person/${p.id}`}>
+            <span><b className="name">{p.name}</b><small>{between(p) || t.people.nothingYet}</small></span>
+            {p.fresh > 0 && <span className="new">{t.people.fresh}</span>}
+          </a></li>
         ))}
       </ul>
+      <AskedYou t={t} all />
       <Problem>{error}</Problem>
+      {asks && asks.from_me.length > 0 && (
+        <section className="later">
+          <h2>{t.people.myQuestions}</h2>
+          <Questions t={t} asks={asks.from_me} named onDrop={(id) => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${id}`)))} />
+        </section>
+      )}
+      <div className="later" />
       <NewInvite t={t} />
       <FriendCard t={t} name={user.display_name} />
-      {asks && asks.from_me.length > 0 && (
+    </section>
+  )
+}
+
+const FEW = 6
+/** Everything between the two people in one place. */
+export function PersonPage({ t, language, id }: { t: Text; language: Language; id: string }) {
+  const [data, setData] = useState<Between | null | undefined>(undefined)
+  const [leaving, setLeaving] = useState(false)
+  const [every, setEvery] = useState(false)
+  const { busy, error, run } = useAction(t)
+  const load = useCallback(async () => setData(await api<Between>('GET', `/people/${id}`)), [id])
+  useEffect(() => {
+    load().catch(() => setData(null))
+    const look = () => { if (document.visibilityState === 'visible') load().catch(() => {}) }
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [load])
+  if (data === undefined) return null
+  const back = <p className="links"><a className="link" href="#/people">{t.people.backToAll}</a></p>
+  if (!data) return <section className="card"><Problem>{t.people.notClose}</Problem>{back}</section>
+  const { person, stories, mine, from_me, answered } = data
+  const day = (at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
+  // The stories already open come first; the order does not change while the person is choosing.
+  const shown = every ? mine : mine.filter((m, i) => m.open || i < FEW)
+  const flip = (m: Between['mine'][number]) => run(async () => { await allow(m.id, id, !m.open); setData({ ...data, mine: mine.map((x) => (x.id === m.id ? { ...x, open: !m.open, heard_at: null, sign: null } : x)), answered: answered.map((a) => (a.answer.id === m.id ? { ...a, open: !m.open } : a)) }) })
+  return (
+    <section>
+      <h1>{person.name}</h1>
+      <div className="big first"><a className="main button" href={`#/ask/${id}`}>{t.people.ask}</a></div>
+      <Problem>{error}</Problem>
+      <AskedYou t={t} all person={id} />
+
+      <h2 className="later">{t.people.shared}</h2>
+      {stories.length === 0 ? <p>{t.people.noStories}</p> : (
+        <ul className="list memories">
+          {stories.map((m) => (
+            <li key={m.id}><a className="go" href={`#/memory/${m.id}`}>
+              <span><b>{m.title || t.memories.untitled}</b><small>{day(m.recorded_at)}</small></span>
+              {!m.heard ? <span className="new">{t.people.fresh}</span> : m.sign && <span className="face" role="img" aria-label={t.signs[m.sign]}>{FACES[m.sign]}</span>}
+            </a></li>
+          ))}
+        </ul>
+      )}
+
+      {from_me.length > 0 && (
         <>
           <h2 className="later">{t.people.myQuestions}</h2>
-          <ul className="list">
-            {asks.from_me.map((a) => (
-              <li key={a.id}>
-                <span><b>{a.text}</b><small>{a.person.name}{!a.answer && ` · ${t.people.waiting}`}</small></span>
-                {a.answer ? <a className="quiet button" href={`#/memory/${a.answer.id}`}>{t.people.hear}</a>
-                  : <button className="link" disabled={busy} onClick={() => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${a.id}`)))}>{t.assistant.drop}</button>}
-              </li>
+          <Questions t={t} asks={from_me} onDrop={(ask) => run(async () => { await api('DELETE', `/asks/${ask}`); await load() })} />
+        </>
+      )}
+      {answered.length > 0 && (
+        <>
+          <h2 className="later">{t.people.yourAnswers}</h2>
+          <ul className="list memories">
+            {answered.map((a) => (
+              <li key={a.id}><a className="go" href={`#/memory/${a.answer.id}`}>
+                <span><b>{a.text}</b><small>{t.people.story} «{a.answer.title || t.memories.untitled}»</small>
+                  <span className={a.open ? 'new' : 'asked'}>{a.open ? t.people.isOpen : t.people.isClosed}</span></span>
+              </a></li>
             ))}
           </ul>
         </>
       )}
+
+      <h2 className="later">{t.people.mayHear}</h2>
+      {mine.length === 0 ? <p>{t.memories.empty}</p> : <p>{t.people.mayHearLead}</p>}
+      <ul className="list">
+        {shown.map((m) => (
+          <li key={m.id} className="pick">
+            <label className="tick"><input type="checkbox" checked={m.open} disabled={busy} onChange={() => flip(m)} />
+              <span>{m.title || t.memories.untitled}<small>{day(m.recorded_at)}{m.open && ` · ${m.sign ? t.signs[m.sign] : m.heard_at ? t.people.heard : t.people.notHeard}`}</small></span>
+              {m.sign && <span className="face" aria-hidden="true">{FACES[m.sign]}</span>}
+            </label>
+            <a className="link" href={`#/memory/${m.id}`}>{t.people.look}</a>
+          </li>
+        ))}
+      </ul>
+      {shown.length < mine.length && <button className="quiet" onClick={() => setEvery(true)}>{t.people.allMine}: {mine.length}</button>}
+
+      <div className="later">
+        {leaving ? (
+          <div className="panel">
+            <p>{t.people.partLead}</p>
+            <p className="row"><button className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/people/${id}`); location.hash = '#/people' })}>{t.people.partFinal}</button><button className="link" onClick={() => setLeaving(false)}>{t.confirm.cancel}</button></p>
+          </div>
+        ) : <button className="link" onClick={() => setLeaving(true)}>{t.people.partFinal}</button>}
+      </div>
+      {back}
     </section>
   )
 }
@@ -365,7 +478,7 @@ export function Reply({ t, user, language, id, video, onDone }: { t: Text; user:
   useEffect(() => { api<AskState>('GET', '/asks').then((s) => setAsk(s.to_me.find((a) => a.id === id) ?? null), () => setAsk(null)) }, [id])
   if (ask === undefined) return null
   if (!ask) return <section className="card"><Problem>{t.people.noQuestion}</Problem><a className="link" href="#/">{t.memories.back}</a></section>
-  return <Tell t={t} user={user} language={language} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
+  return <Tell t={t} user={user} language={language} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: ask.own ? undefined : { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
 }
 
 // ---- Opening a story to someone
