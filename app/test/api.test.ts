@@ -1,12 +1,14 @@
-import { get as httpGet } from 'node:http'
+import { get as httpGet, request as httpRequest } from 'node:http'
 import assert from 'node:assert/strict'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, generateKeyPairSync } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
 import { createApp } from '../server/app.ts'
+// @ts-expect-error The website is plain JavaScript.
+import { relay } from '../../site/worker.js'
 import { peopleRoutes } from '../server/people.ts'
 import { fitting, QUESTIONS } from '../server/ai/questions.ts'
 import { assistantRoutes, checkFacts, workOnce } from '../server/assistant.ts'
@@ -1164,5 +1166,34 @@ test('at the home address Google works on the computer of the server, and a phon
     assert.equal((await at('home.test:5174', '/auth/google/callback?code=1&state=home')).location, 'https://home.test:5174/?sign_in=failed')
   } finally {
     services.config.phoneOrigin = null
+  }
+})
+
+test('a phone at home returns from Google through our website', async () => {
+  const home = 'https://192.168.1.20:5174'
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  Object.assign(services.config, { phoneOrigin: home, relay: { key: privateKey, url: 'https://site.test/auth/google' } })
+  let cookie = ''
+  const phone = (method: string, path: string, body?: object) => new Promise<{ body: string; location?: string }>((done, fail) => {
+    const r = httpRequest(`${base}${path}`, { method, headers: { Host: '192.168.1.20:5174', Origin: home, Cookie: cookie, 'X-Forwarded-For': '192.168.1.77', 'Content-Type': 'application/json' } }, (reply) => {
+      for (const c of reply.headers['set-cookie'] ?? []) if (!/=;/.test(c)) cookie = [cookie, c.split(';')[0]].filter(Boolean).join('; ')
+      let text = ''
+      reply.on('data', (d) => { text += d }).on('end', () => done({ body: text, location: reply.headers.location }))
+    }).on('error', fail)
+    r.end(body && JSON.stringify(body))
+  })
+  try {
+    assert.deepEqual(JSON.parse((await phone('GET', '/auth/providers')).body), { items: ['google'], at_home: false })
+    assert.equal(JSON.parse((await phone('POST', '/auth/providers/microsoft', { language: 'ru' })).body).error.code, 'not_found')
+    const { url } = JSON.parse((await phone('POST', '/auth/providers/google', { language: 'ru' })).body)
+    assert.equal(new URL(url).searchParams.get('redirect_uri'), 'https://site.test/auth/google')
+    const query = provider.agree(url, { sub: 'g-phone', email: 'olga@gmail.com', email_verified: true, name: 'Olga' })
+    const site = await relay(new Request(`https://site.test/auth/google${query}`), publicKey.export({ format: 'jwk' }))
+    const next = site.headers.get('location')!
+    assert.ok(next.startsWith(`${home}/api/v1/auth/google/callback?`))
+    assert.equal((await phone('GET', next.split('/api/v1')[1]!)).location, `${home}/?sign_in=done`)
+    assert.equal(JSON.parse((await phone('GET', '/me')).body).user.email, 'olga@gmail.com')
+  } finally {
+    Object.assign(services.config, { phoneOrigin: null, relay: null })
   }
 })

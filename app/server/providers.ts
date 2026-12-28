@@ -1,3 +1,4 @@
+import { sign } from 'node:crypto'
 import * as oidc from 'openid-client'
 import type { Config, ProviderName } from './config.ts'
 
@@ -11,8 +12,9 @@ export type Account = {
 }
 export type Providers = {
   names: ProviderName[]
-  start(name: ProviderName, purpose: 'sign_in' | 'link' | 'confirm'): Promise<{ url: string; state: string; verifier: string; nonce: string }>
-  finish(name: ProviderName, query: string, expected: { state: string; verifier: string; nonce: string }): Promise<Account>
+  /** `home` is the address in a home network to return to through our website. */
+  start(name: ProviderName, purpose: 'sign_in' | 'link' | 'confirm', home?: string): Promise<{ url: string; state: string; verifier: string; nonce: string }>
+  finish(name: ProviderName, query: string, expected: { state: string; verifier: string; nonce: string; relayed: boolean }): Promise<Account>
 }
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -29,7 +31,12 @@ export function trustedEmail(name: ProviderName, claims: Record<string, unknown>
 
 export function createProviders(config: Config): Providers {
   const ready = new Map<ProviderName, Promise<oidc.Configuration>>()
-  const callback = (name: ProviderName) => `${config.origin}/api/v1/auth/${name}/callback`
+  const callback = (name: ProviderName, relayed: boolean) => (relayed ? config.relay!.url : `${config.origin}/api/v1/auth/${name}/callback`)
+  /** The signature proves to our website that the return address is ours. */
+  function signedState(home: string) {
+    const value = `${oidc.randomState()}.${Buffer.from(home).toString('base64url')}`
+    return `${value}.${sign('sha256', Buffer.from(value), { key: config.relay!.key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`
+  }
 
   function connect(name: ProviderName) {
     const settings = config.providers[name]
@@ -46,10 +53,10 @@ export function createProviders(config: Config): Providers {
 
   return {
     names: Object.keys(config.providers) as ProviderName[],
-    async start(name, purpose) {
-      const [state, verifier, nonce] = [oidc.randomState(), oidc.randomPKCECodeVerifier(), oidc.randomNonce()]
+    async start(name, purpose, home) {
+      const [state, verifier, nonce] = [home ? signedState(home) : oidc.randomState(), oidc.randomPKCECodeVerifier(), oidc.randomNonce()]
       const url = oidc.buildAuthorizationUrl(await connect(name), {
-        redirect_uri: callback(name),
+        redirect_uri: callback(name, Boolean(home)),
         scope: 'openid email profile',
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
         code_challenge_method: 'S256',
@@ -61,7 +68,7 @@ export function createProviders(config: Config): Providers {
       return { url: url.href, state, verifier, nonce }
     },
     async finish(name, query, expected) {
-      const tokens = await oidc.authorizationCodeGrant(await connect(name), new URL(callback(name) + query), {
+      const tokens = await oidc.authorizationCodeGrant(await connect(name), new URL(callback(name, expected.relayed) + query), {
         expectedState: expected.state,
         expectedNonce: expected.nonce,
         pkceCodeVerifier: expected.verifier,

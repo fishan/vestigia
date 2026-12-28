@@ -55,6 +55,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | Relatives and friends can find each other, ask questions, and share memories already in the first version |
 | 2026-12-28 | People find each other only by a personal invitation, a link or a QR code. There is no search, because swindlers would use it to find older people (tentative) |
 | 2026-12-28 | An answer is opened to the person who asked only when the author says so |
+| 2026-12-28 | During development Google returns a phone in the home network through vestigia.men, which leads only to addresses signed by our own server. The real service will have its own Google keys without this path |
 
 ## The name
 

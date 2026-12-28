@@ -156,6 +156,8 @@ export type ProviderRequest = {
   language: Language
   /** Asked for at the home address, which Google does not know; see `atHome` in routes.ts. */
   at_home?: boolean
+  /** The provider returns the person through our website. */
+  relayed?: boolean
   expires_at: Date
 }
 /** Two people who know each other. The id is made of both, so there is one bond at most. */

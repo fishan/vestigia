@@ -138,22 +138,27 @@ function onThisComputer(s: Guest) {
   return Object.values(networkInterfaces()).flat().some((a) => a?.address === from)
 }
 
+/** On a phone at home Google can return people only through our website. */
+const needsRelay = (s: Guest) => atHome(s) && !onThisComputer(s)
+const relayable = (s: Guest, name: ProviderName) => name === 'google' && Boolean(s.config.relay)
+
 const requestCookie = (s: Services) => (s.config.production ? '__Host-provider' : 'provider')
 
 /** Prepares a trip to Google or Microsoft. The cookie ties the answer to the browser that asked. */
 async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userId: string | null, lang: User['language']) {
   const name = providerName.parse(s.req.params.provider)
-  if (!s.providers.names.includes(name)) throw new ApiError('not_found', 'Not found.')
+  const relayed = needsRelay(s)
+  if (!s.providers.names.includes(name) || (relayed && !relayable(s, name))) throw new ApiError('not_found', 'Not found.')
   await limit(s, 'provider-address', s.req.ip ?? '', 60, 60 * MINUTE)
   let trip: Awaited<ReturnType<Services['providers']['start']>>
   try {
-    trip = await s.providers.start(name, purpose)
+    trip = await s.providers.start(name, purpose, relayed ? s.config.phoneOrigin! : undefined)
   } catch (error) {
     console.error(`${name} did not answer:`, error instanceof Error ? error.message : 'unknown error')
     throw new ApiError('provider_unavailable', 'This service does not answer. Please try again later or sign in another way.')
   }
   await s.db.providerRequests.insertOne({
-    _id: sha256(trip.state), provider: name, purpose, user_id: userId, verifier: trip.verifier, nonce: trip.nonce, language: lang, at_home: atHome(s),
+    _id: sha256(trip.state), provider: name, purpose, user_id: userId, verifier: trip.verifier, nonce: trip.nonce, language: lang, at_home: atHome(s), relayed,
     expires_at: new Date(s.now().getTime() + PROVIDER_MS),
   })
   setCookie(s, s.res, requestCookie(s), trip.state, PROVIDER_MS)
@@ -174,7 +179,7 @@ async function returnFromProvider(s: Guest): Promise<Outcome> {
   let account: { provider: ProviderName } & Account
   try {
     const query = s.req.originalUrl.slice(s.req.originalUrl.indexOf('?'))
-    account = { provider, ...(await s.providers.finish(provider, query, { state, verifier: request.verifier, nonce: request.nonce })) }
+    account = { provider, ...(await s.providers.finish(provider, query, { state, verifier: request.verifier, nonce: request.nonce, relayed: request.relayed ?? false })) }
   } catch (error) {
     console.error(`Sign-in with ${provider} failed:`, error instanceof Error ? error.message : 'unknown error')
     return 'failed'
@@ -537,8 +542,8 @@ export const routes: Route[] = [
     method: 'get', path: '/auth/providers', who: 'anyone',
     async run(s) {
       // Google and Microsoft do not return people to addresses inside a home network.
-      const closed = atHome(s) && !onThisComputer(s)
-      return { items: closed ? [] : s.providers.names, at_home: closed && s.providers.names.length > 0 }
+      const items = s.providers.names.filter((name) => !needsRelay(s) || relayable(s, name))
+      return { items, at_home: !items.length && s.providers.names.length > 0 }
     },
   },
   {

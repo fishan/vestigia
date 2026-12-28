@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, createPrivateKey, type KeyObject } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -12,6 +12,9 @@ const schema = z.object({
   APP_ORIGIN: z.url().default('http://localhost:5173'),
   // For trying the application on a phone in the same network; see scripts/dev.ts.
   PHONE_ORIGIN: z.url().optional(),
+  // Lets Google return a phone in the home network through our website; see `relay` in site/worker.js.
+  RELAY_KEY: z.base64().optional(),
+  RELAY_URL: z.url().default('https://vestigia.men/auth/google'),
   // Protects sign-in codes and network addresses stored in the database.
   APP_SECRET: z.string().min(32).optional(),
   // Opens the keys of all memories: 32 random bytes in base64. If it is lost, every recording is lost.
@@ -56,6 +59,7 @@ export type Config = {
   mongoDb: string
   origin: string
   phoneOrigin: string | null
+  relay: { key: KeyObject; url: string } | null
   secret: string
   masterKey: Buffer
   filesDir: string
@@ -79,7 +83,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     if (!e.APP_SECRET) throw new Error('APP_SECRET is required in production')
     if (!e.MASTER_KEY) throw new Error('MASTER_KEY is required in production')
     if (!e.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production')
-    if (e.PHONE_ORIGIN) throw new Error('PHONE_ORIGIN is only for development')
+    if (e.PHONE_ORIGIN || e.RELAY_KEY) throw new Error('PHONE_ORIGIN and RELAY_KEY are only for development')
     if (!e.APP_ORIGIN.startsWith('https://')) throw new Error('APP_ORIGIN must use https in production')
   }
   const ai: AiConfig = {
@@ -96,6 +100,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     mongoDb: e.MONGO_DB,
     origin: new URL(e.APP_ORIGIN).origin,
     phoneOrigin: e.PHONE_ORIGIN ? new URL(e.PHONE_ORIGIN).origin : null,
+    relay: e.RELAY_KEY ? { key: createPrivateKey({ key: Buffer.from(e.RELAY_KEY, 'base64'), format: 'der', type: 'pkcs8' }), url: e.RELAY_URL } : null,
     secret: e.APP_SECRET ?? 'development-only-secret-do-not-use',
     masterKey: e.MASTER_KEY ? Buffer.from(e.MASTER_KEY, 'base64') : createHash('sha256').update('development-only').digest(),
     filesDir: e.FILES_DIR,

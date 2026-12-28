@@ -1,4 +1,4 @@
-// Serves the static site and one endpoint: the contact form, delivered through Resend.
+// Serves the static site, the contact form, delivered through Resend, and the way back from Google for trying the app at home.
 // Secret: RESEND_API_KEY (Cloudflare dashboard). The key is never stored in the repository.
 const TO = 'vestigia.men@gmail.com'
 const FROM = 'Vestigia <site@vestigia.men>'
@@ -67,8 +67,37 @@ export async function contact(request, env) {
   return json(200, { ok: true })
 }
 
+/**
+ * Google returns people only to public addresses, and an application being tried on a phone has an address inside a home network.
+ * So Google returns them here, and this page leads them on. It leads only to addresses signed by the project's own
+ * development server; otherwise anyone could have other people's sign-ins sent to themselves. The code in the address
+ * is of no use without the secret that only that server has. This is the public half of the server's RELAY_KEY.
+ */
+const RELAY_KEY = { kty: 'EC', crv: 'P-256', x: '3g8AdReMELjBOXVM4DB3Lve_VU68UsNlFn5mn677lHE', y: 'dsGPSTNYTLhfTDWhb27JJ7yWiEZYNI--itxqK6XcB_8' }
+const HOME = /^https:\/\/(192\.168|10\.\d{1,3}|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}:\d{2,5}$/
+const decode = (v) => Uint8Array.from(atob(v.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+
+export async function relay(request, jwk = RELAY_KEY) {
+  const { search, searchParams } = new URL(request.url)
+  const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }
+  try {
+    const [random, home, signature, ...rest] = (searchParams.get('state') ?? '').split('.')
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+    const signed = new TextEncoder().encode(`${random}.${home}`)
+    const origin = new TextDecoder().decode(decode(home))
+    if (request.method === 'GET' && !rest.length && HOME.test(origin) && (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, decode(signature), signed))) {
+      return new Response(null, { status: 302, headers: { ...headers, Location: `${origin}/api/v1/auth/google/callback${search}` } })
+    }
+  } catch {
+    // A damaged address is the same as a foreign one.
+  }
+  return new Response('This sign-in did not begin in Vestigia. / Этот вход начат не в Vestigia.', { status: 400, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } })
+}
+
 export default {
   fetch(request, env) {
-    return new URL(request.url).pathname === '/api/contact' ? contact(request, env) : env.ASSETS.fetch(request)
+    const { pathname } = new URL(request.url)
+    if (pathname === '/api/contact') return contact(request, env)
+    return pathname === '/auth/google' ? relay(request) : env.ASSETS.fetch(request)
   },
 }
