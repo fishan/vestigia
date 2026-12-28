@@ -23,19 +23,27 @@ function write(path, text) {
   writeFileSync(file, text)
 }
 
-// The trace: a voice waveform, faint in the past and solid towards the present.
+// The trace: several voices speaking in turn, each in its own colour.
 function waveform() {
-  const n = 150
+  const n = 120
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   let d = ''
   for (let i = 0; i < n; i++) {
-    const phrase = Math.min(1, Math.max(0, Math.sin(i / 5.3 + 0.9) * 0.5 + Math.sin(i / 13.7 + 2.4) * 0.35 + 0.3))
-    const h = 3 + phrase * (22 + rnd() * 50)
-    const x = i * 8 + 4
-    d += `<line x1="${x}" x2="${x}" y1="${(80 - h).toFixed(1)}" y2="${(80 + h * 0.85).toFixed(1)}" opacity="${(0.1 + 0.9 * (i / n) ** 1.3).toFixed(2)}"/>`
+    const turn = i % 20
+    const phrase = Math.sin(((turn + 0.5) / 20) * Math.PI)
+    const h = 6 + phrase * (18 + rnd() * 46)
+    const x = i * 10 + 5
+    d += `<line class="v${Math.floor(i / 20) % 4} d${i % 10}" x1="${x}" x2="${x}" y1="${(75 - h).toFixed(1)}" y2="${(75 + h).toFixed(1)}"/>`
   }
-  return `<svg class="trace" viewBox="0 0 1200 160" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${d}</svg>`
+  return `<svg class="trace" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${d}</svg>`
+}
+
+function miniWave(k) {
+  const hs = [5, 9, 14, 8, 16, 11, 6, 13, 9, 4]
+  return `<svg class="mini" viewBox="0 0 80 36" aria-hidden="true">${hs
+    .map((h, i) => `<line class="d${(i * 3 + k) % 10}" x1="${i * 8 + 4}" x2="${i * 8 + 4}" y1="${18 - h}" y2="${18 + h}"/>`)
+    .join('')}</svg>`
 }
 
 function layout(t, { page, title, description, body, main = '' }) {
@@ -49,7 +57,7 @@ function layout(t, { page, title, description, body, main = '' }) {
         ? `<li><span aria-current="true" lang="${l.code}">${l.name}</span></li>`
         : `<li><a href="${url(l)}" lang="${l.code}" hreflang="${l.code}">${l.name}</a></li>`)
     .join('')
-  const nav = Object.keys(DOCS)
+  const nav = `<li><a href="${t.path}#plan">${t.nav.plan}</a></li>` + Object.keys(DOCS)
     .map((k) => `<li><a href="${t.path}${k}/"${page === k ? ' aria-current="page"' : ''}>${t.nav[k]}</a></li>`)
     .join('')
   return `<!DOCTYPE html>
@@ -70,12 +78,13 @@ ${alternates}
 <meta property="og:image" content="${SITE}/og-${t.code}.png">
 <meta property="og:locale" content="${t.code}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffce3a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/fonts/literata-${t.code === 'ru' ? 'cyrillic' : 'latin'}.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/rubik-${t.code === 'ru' ? 'cyrillic' : 'latin'}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
 </head>
-<body>
+<body class="${page ? 'page-doc' : 'page-home'}">
 <a class="skip" href="#main">${t.skip}</a>
 <header class="top">
 <a class="mark" href="${t.path}" lang="la">Vestigia</a>
@@ -99,31 +108,67 @@ const mail = (t, label) =>
   `<!--email_off--><a href="mailto:${EMAIL}?subject=${encodeURIComponent(t.contact.subject)}">${label}</a><!--/email_off-->`
 
 function home(t) {
-  const pairs = (items) => items.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')
+  const list = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
   return `<section class="hero">
 <h1>${t.hero.heading}</h1>
+<div class="hero-text">
 <p class="lead">${t.hero.lead}</p>
-<p class="actions"><a class="button" href="#contact">${t.hero.primary}</a> <a href="${t.path}manifesto/">${t.hero.secondary}</a></p>
-<p class="status">${t.hero.status}</p>
-</section>
+<p class="actions"><a class="button" href="#contact">${t.hero.primary}</a> <a class="plain" href="#plan">${t.hero.secondary}</a></p>
+</div>
+<div class="voices">
+${t.hero.voices.map(([who, says], i) => `<figure class="voice b${i}"><blockquote>${says}</blockquote><figcaption>${miniWave(i)}${who}</figcaption></figure>`).join('\n')}
+</div>
 ${waveform()}
-<section class="prose"><h2>${t.why.heading}</h2>
-${t.why.paragraphs.map((p) => `<p>${p}</p>`).join('\n')}
+<p class="fine">${t.hero.note} <button type="button" class="motion" data-stop="${t.motion.stop}" data-start="${t.motion.start}">${t.motion.stop}</button></p>
 </section>
-<section><h2>${t.goals.heading}</h2>
-<dl class="pairs">${pairs(t.goals.items)}</dl>
+
+<section class="ask">
+<div><h2>${t.ask.heading}</h2><p>${t.ask.text}</p></div>
+<div class="ask-card"><ul class="deck" aria-live="polite" data-tone="0">${t.ask.questions.map((q) => `<li>${q}</li>`).join('')}</ul>
+<button type="button" class="button next">${t.ask.button}</button></div>
 </section>
-<section class="prose now"><h2>${t.honest.heading}</h2>
-<ul>${t.honest.items.map((i) => `<li>${i}</li>`).join('\n')}</ul>
-<p><a href="${REPO}/blob/main/docs/${t.code}/ROADMAP.md">${t.honest.link}</a></p>
+
+<section class="demo">
+<div class="intro"><h2>${t.demo.heading}</h2><p>${t.demo.text}</p></div>
+<div class="demo-row reveal">
+<ol class="chat">${t.demo.chat.map(([who, says]) => `<li class="${who}"><b>${t.demo[who]}</b><span>${says}</span></li>`).join('')}</ol>
+<div class="result"><h3>${t.demo.card}</h3>
+<dl>${t.demo.fields.map(([k, v, src]) => `<div><dt>${k}</dt><dd>${v} <small>${src}</small></dd></div>`).join('')}</dl>
+<p>${t.demo.original}</p></div>
+</div>
 </section>
-<section><h2>${t.join.heading}</h2>
-<dl class="pairs">${pairs(t.join.items)}</dl>
+
+<section class="life">
+<div class="intro"><h2>${t.life.heading}</h2><p>${t.life.text}</p></div>
+<ol class="ages reveal">${t.life.ages.map(([age, says]) => `<li><b>${age}</b><span>${says}</span></li>`).join('')}</ol>
 </section>
-<section class="contact" id="contact"><h2>${t.contact.heading}</h2>
+
+<section class="plan" id="plan">
+<div class="intro"><h2>${t.plan.heading}</h2><p>${t.plan.text}</p></div>
+<div class="groups">${t.plan.groups.map(([h, items]) => `<div class="group"><h3>${h}</h3>${list(items)}</div>`).join('\n')}</div>
+</section>
+
+<section class="path">
+<h2>${t.steps.heading}</h2>
+<ol>${t.steps.stages.map(([when, what, items]) => `<li><p class="when">${when}</p><h3>${what}</h3>${list(items)}</li>`).join('\n')}</ol>
+<p><a href="${REPO}/blob/main/docs/${t.code}/ROADMAP.md">${t.steps.link}</a></p>
+</section>
+
+<section class="faq">
+<h2>${t.faq.heading}</h2>
+<div>${t.faq.items.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n')}</div>
+</section>
+
+<section class="join">
+<h2>${t.join.heading}</h2>
+<dl>${t.join.items.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('\n')}</dl>
+</section>
+
+<section class="contact" id="contact">
+<h2>${t.contact.heading}</h2>
 <p>${t.contact.text}</p>
-<dl><div><dt>${t.contact.email}</dt><dd>${mail(t, EMAIL)}</dd></div>
-<div><dt>${t.contact.github}</dt><dd><a href="${REPO}/issues/new">${t.contact.githubText}</a></dd></div></dl>
+<p class="address">${mail(t, EMAIL)}</p>
+<p><a href="${REPO}/issues/new">${t.contact.githubText}</a></p>
 <p class="note">${t.contact.note}</p>
 </section>`
 }
@@ -150,11 +195,13 @@ ${html}
 
 rmSync(dist, { recursive: true, force: true })
 cpSync(join(root, 'static'), dist, { recursive: true })
-const fonts = join(root, 'node_modules/@fontsource-variable/literata/files')
-for (const set of ['latin', 'cyrillic']) {
-  cpSync(join(fonts, `literata-${set}-wght-normal.woff2`), join(dist, 'fonts', `literata-${set}.woff2`))
+for (const font of ['rubik', 'shantell-sans']) {
+  const from = join(root, 'node_modules/@fontsource-variable', font)
+  for (const set of ['latin', 'cyrillic']) {
+    cpSync(join(from, 'files', `${font}-${set}-wght-normal.woff2`), join(dist, 'fonts', `${font}-${set}.woff2`))
+  }
+  cpSync(join(from, 'LICENSE'), join(dist, 'fonts', `LICENSE-${font}.txt`))
 }
-cpSync(join(fonts, '..', 'LICENSE'), join(dist, 'fonts', 'LICENSE.txt'))
 
 const urls = []
 for (const t of languages) {
@@ -173,7 +220,7 @@ write('404.html', `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · Vestigia</title><meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
-<body><header class="top"><a class="mark" href="/" lang="la">Vestigia</a></header>
+<body class="page-doc"><header class="top"><a class="mark" href="/" lang="la">Vestigia</a></header>
 <main class="missing"><h1>There is no page here</h1><p><a href="/">Go to the home page</a></p>
 <p lang="ru">Такой страницы нет. <a href="/ru/">На главную</a></p></main></body></html>
 `)
@@ -184,7 +231,7 @@ ${urls.map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}
 `)
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`)
 write('_headers', `/*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()

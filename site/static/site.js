@@ -1,0 +1,42 @@
+// Optional extras: the page is complete without this script.
+const root = document.documentElement
+root.classList.add('js')
+
+const deck = document.querySelector('.deck')
+if (deck) {
+  const cards = [...deck.children]
+  let at = 0
+  cards[at].classList.add('on')
+  document.querySelector('.next').addEventListener('click', () => {
+    cards[at].classList.remove('on')
+    at = (at + 1) % cards.length
+    cards[at].classList.add('on')
+    deck.dataset.tone = at % 4
+  })
+}
+
+const seen = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (e.isIntersecting) {
+      e.target.classList.add('seen')
+      seen.unobserve(e.target)
+    }
+  }
+}, { threshold: 0.2 })
+document.querySelectorAll('.reveal').forEach((el) => seen.observe(el))
+
+// Motion follows the system setting until the visitor chooses otherwise.
+const motion = document.querySelector('.motion')
+if (motion) {
+  let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const show = () => {
+    root.classList.toggle('still', !moving)
+    root.classList.toggle('moving', moving)
+    motion.textContent = moving ? motion.dataset.stop : motion.dataset.start
+  }
+  motion.addEventListener('click', () => {
+    moving = !moving
+    show()
+  })
+  show()
+}
