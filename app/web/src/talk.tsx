@@ -5,6 +5,7 @@ import { Problem, useAction } from './parts.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import type { Language, Text } from './text.ts'
+import { Voice } from './voice.tsx'
 
 const WAKE_MS = 2 * 60_000
 const ALOUD = 'vestigia-aloud'
@@ -110,7 +111,11 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
         return (
           <div key={m.id} className="turn">
             {m.question && <p className="says">{m.question}</p>}
-            <p className="told">{said || (said === '' ? t.assistant.noWords : t.talk.voiceOnly)}</p>
+            <div className="told">
+              <p>{said || (said === '' ? t.assistant.noWords : t.talk.voiceOnly)}</p>
+              {/* An old answer must not sound into the recording of a new one. */}
+              {!voice.recording && <Voice t={t} memory={id!} media={m} />}
+            </div>
           </div>
         )
       })}
