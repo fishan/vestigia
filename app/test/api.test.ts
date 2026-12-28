@@ -1,3 +1,4 @@
+import { get as httpGet } from 'node:http'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -1142,4 +1143,26 @@ test('parting closes everything at once, in both directions', async () => {
   const again = await signIn('peter@example.com')
   assert.equal((await call('DELETE', '/me', {}, again.cookie)).status, 200)
   assert.deepEqual([await db.bonds.countDocuments(), (await get(mary, `/memories/${a.memory}/access`)).people.length, (await db.memories.findOne({ _id: a.memory }))!.access.people], [0, 0, []])
+})
+
+test('at the home address Google works on the computer of the server, and a phone is told that it does not', async () => {
+  services.config.phoneOrigin = 'https://home.test:5174'
+  try {
+    const at = (host: string, path: string, from = '') => new Promise<{ body: string; location?: string }>((done, fail) => {
+      httpGet(`${base}${path}`, { headers: { Host: host, ...(from ? { 'X-Forwarded-For': from } : {}) } }, (r) => {
+        let body = ''
+        r.on('data', (d) => { body += d }).on('end', () => done({ body, location: r.headers.location }))
+      }).on('error', fail)
+    })
+    assert.deepEqual(JSON.parse((await at('home.test:5174', '/auth/providers', '::ffff:127.0.0.1')).body), { items: ['google', 'microsoft'], at_home: false })
+    assert.deepEqual(JSON.parse((await at('home.test:5174', '/auth/providers', '203.0.113.7')).body), { items: [], at_home: true })
+    // Google returns to the usual address; from there the person is led back, but only if they began at home.
+    const trip = { provider: 'google' as const, purpose: 'sign_in' as const, user_id: null, verifier: '', nonce: '', language: 'ru' as const, expires_at: new Date(clock + 60_000) }
+    await db.providerRequests.insertMany([{ ...trip, _id: sha(Buffer.from('home')), at_home: true }, { ...trip, _id: sha(Buffer.from('usual')), at_home: false }])
+    assert.equal((await at('localhost', '/auth/google/callback?code=1&state=home')).location, 'https://home.test:5174/api/v1/auth/google/callback?code=1&state=home')
+    assert.equal((await at('localhost', '/auth/google/callback?code=1&state=usual')).location, `${ORIGIN}/?sign_in=failed`)
+    assert.equal((await at('home.test:5174', '/auth/google/callback?code=1&state=home')).location, 'https://home.test:5174/?sign_in=failed')
+  } finally {
+    services.config.phoneOrigin = null
+  }
 })

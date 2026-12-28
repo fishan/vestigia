@@ -1,3 +1,4 @@
+import { networkInterfaces } from 'node:os'
 import { MongoServerError, type ClientSession } from 'mongodb'
 import { z } from 'zod'
 import { isCardNumber, newCard, type CardSecrets } from './card.ts'
@@ -129,6 +130,14 @@ async function linkAccount(s: Services, userId: string, account: Outside) {
   })
 }
 
+/** In development the same application is also open at an address inside the home network. */
+const atHome = (s: Guest) => Boolean(s.config.phoneOrigin && s.req.headers.host === new URL(s.config.phoneOrigin).host)
+/** Google returns people to localhost. The computer where the server works understands that, a phone does not. */
+function onThisComputer(s: Guest) {
+  const from = String(s.req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim().replace('::ffff:', '')
+  return Object.values(networkInterfaces()).flat().some((a) => a?.address === from)
+}
+
 const requestCookie = (s: Services) => (s.config.production ? '__Host-provider' : 'provider')
 
 /** Prepares a trip to Google or Microsoft. The cookie ties the answer to the browser that asked. */
@@ -144,7 +153,7 @@ async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userI
     throw new ApiError('provider_unavailable', 'This service does not answer. Please try again later or sign in another way.')
   }
   await s.db.providerRequests.insertOne({
-    _id: sha256(trip.state), provider: name, purpose, user_id: userId, verifier: trip.verifier, nonce: trip.nonce, language: lang,
+    _id: sha256(trip.state), provider: name, purpose, user_id: userId, verifier: trip.verifier, nonce: trip.nonce, language: lang, at_home: atHome(s),
     expires_at: new Date(s.now().getTime() + PROVIDER_MS),
   })
   setCookie(s, s.res, requestCookie(s), trip.state, PROVIDER_MS)
@@ -528,8 +537,8 @@ export const routes: Route[] = [
     method: 'get', path: '/auth/providers', who: 'anyone',
     async run(s) {
       // Google and Microsoft do not return people to addresses inside a home network.
-      const atHome = s.config.phoneOrigin && s.req.headers.host === new URL(s.config.phoneOrigin).host
-      return { items: atHome ? [] : s.providers.names, at_home: Boolean(atHome && s.providers.names.length) }
+      const closed = atHome(s) && !onThisComputer(s)
+      return { items: closed ? [] : s.providers.names, at_home: closed && s.providers.names.length > 0 }
     },
   },
   {
@@ -542,13 +551,17 @@ export const routes: Route[] = [
     // The browser comes here from Google or Microsoft, so the answer is a page, not data.
     method: 'get', path: '/auth/:provider/callback', who: 'anyone',
     async run(s) {
+      // The person asked at the home address, and their cookies are there. The way continues where it began.
+      if (s.config.phoneOrigin && !atHome(s) && typeof s.req.query.state === 'string' && (await s.db.providerRequests.countDocuments({ _id: sha256(s.req.query.state), at_home: true }))) {
+        return s.res.redirect(303, `${s.config.phoneOrigin}/api/v1${s.req.url}`)
+      }
       let outcome: Outcome = 'failed'
       try {
         outcome = await returnFromProvider(s)
       } catch (error) {
         console.error(s.res.locals.requestId, error instanceof Error ? (error.stack ?? error.message) : 'unknown error')
       }
-      s.res.redirect(303, `${s.config.origin}/?sign_in=${outcome}`)
+      s.res.redirect(303, `${atHome(s) ? s.config.phoneOrigin : s.config.origin}/?sign_in=${outcome}`)
     },
   },
   {
