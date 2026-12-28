@@ -397,7 +397,7 @@ export const memoryRoutes: Route[] = [
         throw missing()
       }
       // Listening while the person speaks only saves time later, so a failure here must not disturb the recording.
-      if (n % 3 === 0) await followRecording(s, memory, upload).catch((e) => console.error('Could not follow a recording:', e instanceof Error ? e.message : ''))
+      if (n > 1) await followRecording(s, memory, upload).catch((e) => console.error('Could not follow a recording:', e instanceof Error ? e.message : ''))
     },
   },
   {

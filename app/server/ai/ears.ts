@@ -19,40 +19,46 @@ const MAX_SECONDS = 20
 /** Short phrases are heard together: from a few words alone the model makes twice as many mistakes. */
 const ENOUGH_SECONDS = 10
 const LONGEST_PAUSE = 3
+/** Two tracks: the sound as it is, and a copy with every word equally loud. Pauses are looked for in the copy, or a quiet voice would be
+ *  taken for silence; the model hears the first one. The recording itself stays as it is. */
+const TRACKS = ['-filter_complex', `[0:a:0]aresample=${RATE},aformat=channel_layouts=mono,asplit[a][b];[b]speechnorm=e=50:p=0.9[c];[a][c]amerge=inputs=2`]
+/** The model makes twice as many mistakes with a quiet voice, so every phrase is made equally loud as a whole. */
+function louder(samples: Float32Array) {
+  const peak = samples.reduce((m, x) => Math.max(m, Math.abs(x)), 0)
+  return peak ? samples.map((x) => (x * 0.9) / peak) : samples
+}
+/** No phrase begins earlier than this before the present moment. */
+const KEPT = 30 * RATE
 
 type Sherpa = {
   OfflineRecognizer: new (config: object) => { createStream(): { acceptWaveform(w: { sampleRate: number; samples: Float32Array }): void }; decode(s: object): void; getResult(s: object): { text: string } }
   Vad: new (config: object, seconds: number) => { acceptWaveform(s: Float32Array): void; isEmpty(): boolean; front(): { start: number; samples: Float32Array }; pop(): void; flush(): void }
 }
 
-const ENGINES = {
-  parakeet: { name: 'Parakeet TDT 0.6B', version: 'v3-int8', folder: 'parakeet', encoder: 'encoder.int8.onnx', decoder: 'decoder.int8.onnx', joiner: 'joiner.int8.onnx', features: 80 },
-  gigaam: { name: 'GigaAM', version: 'v4-ru-en-2026-11-28', folder: 'speech', encoder: 'encoder.int8.onnx', decoder: 'decoder.onnx', joiner: 'joiner.onnx', features: 64 },
-}
+const ENGINE = { name: 'Parakeet TDT 0.6B', version: 'v3-int8', folder: 'parakeet', encoder: 'encoder.int8.onnx', decoder: 'decoder.int8.onnx', joiner: 'joiner.int8.onnx', features: 80 }
 
-export const hasEars = (c: AiConfig) => existsSync(join(c.folder, ENGINES[c.ears].folder, ENGINES[c.ears].encoder)) && existsSync(join(c.folder, 'vad.onnx')) && Boolean(c.ffmpeg && existsSync(c.ffmpeg))
+export const hasEars = (c: AiConfig) => existsSync(join(c.folder, ENGINE.folder, ENGINE.encoder)) && existsSync(join(c.folder, 'vad.onnx')) && Boolean(c.ffmpeg && existsSync(c.ffmpeg))
 
 /** Works on this very computer: nothing is sent anywhere. */
 export function localEars(c: AiConfig): Ears {
-  const engine = ENGINES[c.ears]
-  const at = (file: string) => join(c.folder, engine.folder, file)
+  const at = (file: string) => join(c.folder, ENGINE.folder, file)
   let loaded: { sherpa: Sherpa; recognizer: InstanceType<Sherpa['OfflineRecognizer']> } | undefined
   function load() {
     const sherpa = createRequire(import.meta.url)('sherpa-onnx-node') as Sherpa
     const recognizer = new sherpa.OfflineRecognizer({
-      featConfig: { sampleRate: RATE, featureDim: engine.features },
-      modelConfig: { transducer: { encoder: at(engine.encoder), decoder: at(engine.decoder), joiner: at(engine.joiner) }, tokens: at('tokens.txt'), numThreads: c.threads, provider: 'cpu', modelType: 'nemo_transducer' },
+      featConfig: { sampleRate: RATE, featureDim: ENGINE.features },
+      modelConfig: { transducer: { encoder: at(ENGINE.encoder), decoder: at(ENGINE.decoder), joiner: at(ENGINE.joiner) }, tokens: at('tokens.txt'), numThreads: c.threads, provider: 'cpu', modelType: 'nemo_transducer' },
     })
     return { sherpa, recognizer }
   }
 
   return {
-    name: engine.name,
-    version: engine.version,
+    name: ENGINE.name,
+    version: ENGINE.version,
     async listen(audio, { from_ms, more } = { from_ms: 0, more: false }) {
       const { sherpa, recognizer } = (loaded ??= load())
       // The decoder is a separate program. It gets the bytes of one recording and nothing else: no files, no network, no settings.
-      const decoder = spawn(c.ffmpeg!, ['-v', 'error', '-protocol_whitelist', 'pipe', '-i', 'pipe:0', '-vn', '-ac', '1', '-ar', String(RATE), '-f', 'f32le', 'pipe:1'], { env: {}, windowsHide: true })
+      const decoder = spawn(c.ffmpeg!, ['-v', 'error', '-protocol_whitelist', 'pipe', '-i', 'pipe:0', '-vn', ...TRACKS, '-ac', '2', '-ar', String(RATE), '-f', 'f32le', 'pipe:1'], { env: {}, windowsHide: true })
       const closed = new Promise<number | null>((r) => decoder.once('close', r))
       const failed = new Promise<never>((_, no) => decoder.once('error', no))
       failed.catch(() => {})
@@ -76,25 +82,29 @@ export function localEars(c: AiConfig): Ears {
         for (const p of phrases) samples.set(p.samples, p.start - start)
         phrases = []
         const stream = recognizer.createStream()
-        stream.acceptWaveform({ sampleRate: RATE, samples })
+        stream.acceptWaveform({ sampleRate: RATE, samples: louder(samples) })
         recognizer.decode(stream)
         const text = recognizer.getResult(stream).text.trim()
         upto = start + samples.length
         if (text) segments.push({ start_ms: ms(start), end_ms: ms(upto), text })
       }
+      // The sound as it is, for the last seconds.
+      const recent = new Float32Array(KEPT)
+      let count = 0
       const collect = () => {
         while (!vad.isEmpty()) {
-          const { start, samples } = vad.front()
+          const { start, samples: { length: size } } = vad.front()
           vad.pop()
+          const samples = Float32Array.from({ length: size }, (_, i) => (start + i < count ? recent[(start + i) % KEPT]! : 0))
           if (phrases.length && (start - phrases[0]!.start + samples.length > MAX_SECONDS * RATE || start - phrases[0]!.start - length() > LONGEST_PAUSE * RATE)) hear()
-          phrases.push({ start, samples: Float32Array.from(samples) })
+          phrases.push({ start, samples })
           if (length() >= ENOUGH_SECONDS * RATE) hear()
         }
       }
       try {
         let rest = Buffer.alloc(0) as Buffer
         // What was heard before is decoded again, because a recording can only be read from its beginning, but not listened to again.
-        let skip = from * 4
+        let skip = from * 8
         for await (let piece of decoder.stdout as AsyncIterable<Buffer>) {
           if (skip) {
             const known = Math.min(skip, piece.length)
@@ -102,10 +112,13 @@ export function localEars(c: AiConfig): Ears {
             piece = piece.subarray(known)
           }
           rest = rest.length ? Buffer.concat([rest, piece]) : piece
-          const whole = rest.length - (rest.length % (WINDOW * 4))
+          const whole = rest.length - (rest.length % (WINDOW * 8))
           const samples = new Float32Array(new Uint8Array(rest.subarray(0, whole)).buffer)
-          for (let i = 0; i < samples.length; i += WINDOW) vad.acceptWaveform(samples.slice(i, i + WINDOW))
-          collect()
+          for (let i = 0; i < samples.length; i += WINDOW * 2) {
+            for (let k = 0; k < WINDOW; k++) recent[count++ % KEPT] = samples[i + k * 2]!
+            vad.acceptWaveform(Float32Array.from({ length: WINDOW }, (_, k) => samples[i + k * 2 + 1]!))
+            collect()
+          }
           rest = rest.subarray(whole)
         }
         const code = await Promise.race([closed, failed])

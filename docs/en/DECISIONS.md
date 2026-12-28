@@ -72,7 +72,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | Recording video is turned off on the server and hidden, but not removed. It may become a paid feature later (tentative); the community decides |
 | 2026-12-28 | The first page, opened by the name of the project, shows what waits for the person today, their archive, the people close to them, and the state of the project. Totals of the project appear from 10 people on, so that they tell nothing about anyone |
 | 2026-12-28 | A conversation begins with the person and not with a prepared question: they speak at once, name a subject, or take a question from someone close. A suggestion is given only when asked for |
-| 2026-12-28 | Speech becomes text with Parakeet v3 (25 European languages) while the person is still speaking. On samples of read Russian speech cut at pauses it was as accurate as GigaAM, which knows only Russian and English and is now switched off but kept (`EARS=gigaam`) |
+| 2026-12-28 | Speech becomes text with Parakeet v3 (25 European languages) while the person is still speaking. On samples of read Russian speech cut at pauses it was as accurate as GigaAM, which knows only Russian and English and has therefore been removed. Gemma stays as a reserve on the server for languages that Parakeet does not know |
 
 ## The name
 

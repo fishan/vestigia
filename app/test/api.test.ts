@@ -1851,10 +1851,10 @@ async function converse(who: Someone, talk: { opening: string | null; title: str
 test('a long answer is heard while the person is still speaking', async () => {
   const mary = await named('mary@example.com', 'Мария')
   const h = helpers({ next: ['Кто ухаживал за садом?', 'Сад бабушки'], said: ['Конец рассказа.'] })
-  const { memory, upload } = await converse(mary, { opening: 'Что вы помните?', title: 'Сад' }, 7, () => work(h))
-  // Every three parts the finished phrases are written down, and the text model reads them beforehand.
+  const { memory, upload } = await converse(mary, { opening: 'Что вы помните?', title: 'Сад' }, 3, () => work(h))
+  // From the second part on, the finished phrases are written down, and the text model reads them beforehand.
   assert.deepEqual(h.got.since, [{ from_ms: 0, more: true }, { from_ms: 12_000, more: true }])
-  assert.equal(h.got.sound[1]!.toString(), 'part 1 part 2 part 3 part 4 part 5 part 6 ')
+  assert.equal(h.got.sound[1]!.toString(), 'part 1 part 2 part 3 ')
   assert.deepEqual(h.got.turns.map((x) => x.slice(1)), [['Что вы помните?', 'Фраза 0.'], ['Что вы помните?', 'Фраза 0. Фраза 12.']])
   assert.doesNotMatch(JSON.stringify([await db.hearings.find().toArray()]), /Фраза/)
   await work(h)
@@ -1883,7 +1883,7 @@ test('nobody listens to a recording without permission, and a withdrawn permissi
     await work(h)
   })
   await work(h)
-  assert.deepEqual([h.got.sound.length, await db.hearings.countDocuments(), await db.transcripts.countDocuments()], [1, 0, 0])
+  assert.deepEqual([h.got.sound.length, await db.hearings.countDocuments(), await db.transcripts.countDocuments()], [2, 0, 0])
   // An erased account takes along what was heard so far.
   await converse(mary, { opening: null, title: '' }, 3, () => work(h)).catch(() => {})
   await call('DELETE', '/me', {}, mary.cookie)

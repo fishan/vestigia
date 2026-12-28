@@ -34,8 +34,6 @@ const schema = z.object({
   WEB_DIR: z.string().default(join(import.meta.dirname, '../web/dist')),
   // The assistant. TEXT_MODEL_URL is for a stronger server of ours; without it a model works on this computer. TEXT_MODEL is its name there.
   AI_DIR: z.string().default(join(import.meta.dirname, '../.data/ai')),
-  // What turns speech into text: Parakeet knows 25 European languages, GigaAM only Russian and English.
-  EARS: z.enum(['parakeet', 'gigaam']).default('parakeet'),
   AI_THREADS: z.coerce.number().int().min(1).default(2),
   FFMPEG: z.string().optional(),
   TEXT_MODEL_URL: z.url().optional(),
@@ -60,7 +58,7 @@ const ISSUERS: Record<ProviderName, string> = {
   microsoft: 'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0',
 }
 
-export type AiConfig = { folder: string; ears: 'parakeet' | 'gigaam'; threads: number; ffmpeg: string | null; textUrl: string | null; textModel: string }
+export type AiConfig = { folder: string; threads: number; ffmpeg: string | null; textUrl: string | null; textModel: string }
 
 export type Config = {
   ai: AiConfig
@@ -107,7 +105,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     if (!e.APP_ORIGIN.startsWith('https://')) throw new Error('APP_ORIGIN must use https in production')
   }
   const ai: AiConfig = {
-    folder: e.AI_DIR, ears: e.EARS, threads: e.AI_THREADS, textUrl: e.TEXT_MODEL_URL?.replace(/\/$/, '') ?? null, textModel: e.TEXT_MODEL,
+    folder: e.AI_DIR, threads: e.AI_THREADS, textUrl: e.TEXT_MODEL_URL?.replace(/\/$/, '') ?? null, textModel: e.TEXT_MODEL,
     ffmpeg: e.FFMPEG ?? (createRequire(import.meta.url)('ffmpeg-static') as string | null),
   }
   return {
