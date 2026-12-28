@@ -1,0 +1,75 @@
+# The Role of AI
+
+Status: draft v0.1.
+
+## The main rule
+
+AI is an archivist, not an author. It does not write memories in a person's place, does not own memory, and does not govern people.
+
+## Recording assistant
+
+The assistant is part of the MVP and helps fill in the fields through conversation, so that the person records a memory instead of struggling with a form.
+
+```text
+story → AI understands the context → extracts information → notices gaps
+      → asks a few questions → shows the result → the person checks it
+```
+
+Rules of behavior:
+
+- the person tells the story first, then the system structures it;
+- do not interrupt; ask only after a natural break in the story;
+- ask one fitting question, not a "title, date, place" questionnaire;
+- do not create new memories without permission;
+- do not keep an endless conversation going for its own sake.
+
+Opening line: "Tell it in your own words. Where would you like to start?"
+
+### Modes
+
+| Mode | What it does |
+|---|---|
+| Free storytelling (default) | the person speaks, the system structures |
+| Recall more | suggests returning to something mentioned |
+| Timeline | helps put events in order |
+| Family history | suggests a separate memory about a person |
+
+### Checking the result
+
+After the story, the person sees "Did I get this right?" with the title, when, where, who, and what it is about. Actions: "All correct," "Edit," "Add."
+
+### What to keep
+
+By default, the original recording, the transcript, and the structured information are kept. The AI's questions and answers, summary, and analysis are kept only if the person wants them. The conversation with AI does not have to become part of the memory.
+
+## Stated and inferred
+
+Three states are distinguished: stated by the person, inferred by AI, and unknown. The fields are described in [EVIDENCE.md](EVIDENCE.md). Even years later, authors must be able to see which details they gave themselves and which the model suggested.
+
+## Audio processing
+
+Technical pauses are removed only in a derived version. Both the cleaned and the original versions are available.
+
+## AI training
+
+- This is not the goal of the project. A person first leaves a memory to people, and only with that person's permission does it become part of shared knowledge.
+- Separate consent is required ([PRIVACY.md](PRIVACY.md)).
+- Private recordings are not used for training.
+
+## Partnerships with AI companies
+
+An idea for the future: discounts on AI for users, and funding in return for the use of materials people have provided.
+
+Conditions:
+
+- only materials people have consented to share;
+- no exclusivity and no sale of personal archives;
+- terms and results are public;
+- the company funds the archive, and part of the money goes to preserving the corpus;
+- users can see what access was granted for.
+
+One proposal is to give people something in return for consent, such as extra quota or free AI tools. This may conflict with consent being freely given: [question 13](OPEN_QUESTIONS.md).
+
+## Undecided before coding begins
+
+Whether to send recordings to an external AI service or process them on the project's own server. Privacy, cost, and architecture depend on the answer: [question 2](OPEN_QUESTIONS.md).

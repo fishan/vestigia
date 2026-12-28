@@ -1,0 +1,15 @@
+# Локальная история Chronex
+.chronicles/
+
+# Настройки редактора
+.vscode/
+
+# Секреты и зависимости
+.env
+.env.*
+!.env.example
+node_modules/
+
+# Локальные рабочие материалы
+/dialog.md
+/SOURCES.local.md

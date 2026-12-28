@@ -1,0 +1,42 @@
+# Decision Log
+
+## The founder's positions
+
+Items marked "tentative" were voiced as suggestions, not as final decisions.
+
+| No. | Decision |
+|---|---|
+| 1 | People, above all older people, leave audio and video memories for their descendants |
+| 2 | This is a place to leave one's humanity, not a chat |
+| 3 | People can choose to make recordings open, including for training neural networks |
+| 4 | Smart recording: remove pauses, add tags, take older people into account |
+| 5 | The project is non-profit, funded by donations, fully open, and governed by voting |
+| 6 | People own their memories; exploiting them for profit is ruled out |
+| 7 | Voting and the discussion of proposals and risks are the second half of the project |
+| 8 | Voting is open, with comments; decisions and discussions are memory too |
+| 9 | Those who disagree are given the conditions they prefer, not forbidden them or pushed into conflict |
+| 10 | Mentions of people are testimony; falsehood and interpretation are handled by voting and profile settings (tentative) |
+| 11 | There must be permanent principles, and rules that can be changed by voting |
+| 12 | No annoying notifications; a small circle does not decide for everyone; results can be turned on in settings (tentative) |
+| 13 | Protection against false reports of death is needed |
+| 14 | Do not lose what is valuable, but do not pay for someone's cloud storage with shared funds |
+| 15 | Storing the data of people who have died must not consume all the funds |
+| 16 | Quotas can be increased for publicly available memories (tentative) |
+| 17 | Ancestors' materials are for the future |
+| 18 | Cooperation with AI companies is possible: discounts and funding (tentative) |
+| 19 | An AI assistant fills in the fields through conversation from the first version (tentative) |
+
+## Decisions by date
+
+| Date | Decision |
+|---|---|
+| 2026-12-28 | The name is Vestigia, the domain is vestigia.men |
+| 2026-12-28 | Public repository on GitHub |
+| 2026-12-28 | Documentation in English and Russian, other languages later |
+| 2026-12-28 | The code license is AGPL-3.0 |
+
+## The name
+
+- **Vestigia** is Latin for "traces, footprints, vestiges."
+- Subtitle: Archivum Memoriae Humanae, "Archive of Human Memory."
+- Motto: "Every life leaves a trace."

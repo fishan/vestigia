@@ -1,0 +1,41 @@
+# Roadmap
+
+Status: draft v0.1.
+
+## Up to the MVP
+
+| Stage | Result | Criteria from [MVP_SPEC.md](MVP_SPEC.md) |
+|---|---|---|
+| 0. Groundwork | constitution, manifesto, data model, threat model | — |
+| 1. Identity | registration, profile | 1 |
+| 2. Recording | audio and video, original, SHA-256, event log | 2, 3, 19 |
+| 3. AI assistant | conversation, transcription, structure, human review | 4, 5, 16 |
+| 4. Personal archive | my memories, collections, access, export, deletion | 6, 7, 8, 17 |
+| 5. Public memory | publishing an individual recording, quota | 9 |
+| 6. Governance | initiatives, discussions, open votes, decisions, notifications | 10–14, 18 |
+| 7. Posthumous wishes | executors, wishes, basic statuses | 15 |
+| 8. Finances | accounting and the "Where the money goes" page | outside the criteria |
+
+## Status of stage 0
+
+- [x] Manifesto, draft
+- [x] Constitution, draft
+- [x] Entities and events, draft
+- [ ] Decisions on [questions 1–3](OPEN_QUESTIONS.md)
+- [ ] Threat model (a list of threats is in [ARCHITECTURE.md](ARCHITECTURE.md))
+- [ ] API and database schemas
+- [ ] Legal review before public launch
+
+## After the MVP
+
+The order has not been set:
+
+- groups and parallel options;
+- distributed storage and publication of a Merkle root;
+- family archive and ancestors' materials;
+- inheritance and carrying out posthumous wishes;
+- testimony module;
+- councils, auditors, vote delegation;
+- archive fund;
+- research access;
+- partnerships with AI companies.

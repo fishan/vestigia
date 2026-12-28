@@ -1,0 +1,38 @@
+# Vestigia
+
+**English** · [Русский](README.ru.md)
+
+*Archivum Memoriae Humanae*: an archive of human memory.
+
+> Every life leaves a trace.
+
+Vestigia is an open, non-profit project. People record their memories in their own voice or on video, keep the original, and decide who can see it. AI helps them tell and organize the story but never becomes its author. Participants govern the archive through open voting.
+
+It is not a social network, a cloud drive, or a data collection effort for AI.
+
+**Status:** stage 0, design. There is no code yet; everything described here is a plan, not a working feature.
+
+## Documents
+
+| Document | What it covers |
+|---|---|
+| [Manifesto](docs/en/MANIFESTO.md) | why the project exists |
+| [Constitution](docs/en/CONSTITUTION.md) | what cannot be changed, and what a vote can change |
+| [MVP](docs/en/MVP_SPEC.md) | scope of the first version, main flow, screens |
+| [Roadmap](docs/en/ROADMAP.md) | stages and their status |
+| [Architecture](docs/en/ARCHITECTURE.md) | modules, entities, events, threats |
+| [Governance](docs/en/GOVERNANCE.md) | initiatives, voting, quorum, decision modes |
+| [Access and mentions](docs/en/PRIVACY.md) | access levels, consents, other people in stories |
+| [Testimony](docs/en/EVIDENCE.md) | reliability and contradictions |
+| [The role of AI](docs/en/AI_POLICY.md) | recording assistant, limits, partnerships |
+| [Preservation](docs/en/PRESERVATION.md) | originals, copies, quotas, export |
+| [Death and legacy](docs/en/DEATH_AND_LEGACY.md) | verifying a death, executors |
+| [Organization and funding](docs/en/FUNDING.md) | foundation, donations, reporting |
+| [Decision log](docs/en/DECISIONS.md) | what has been decided |
+| [Open questions](docs/en/OPEN_QUESTIONS.md) | what is undecided, and the current defaults |
+
+The documents are maintained in English and Russian. If they differ, the English version prevails.
+
+## License
+
+[GNU AGPL-3.0](LICENSE). The license covers the code and documents in this repository. It does not cover people's memories, which belong to their authors.
