@@ -1,17 +1,11 @@
 // Starts everything for development: a separate database, the API, the assistant, and the web interface.
 // It also opens a protected address for phones in the same network: without https they give no microphone or camera.
 import { spawn } from 'node:child_process'
-import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { createServer } from 'vite'
+import { homeAddress, usualAddress } from './home.ts'
 import { startMongo } from './mongo.ts'
-
-/** The address of this computer in the home network. Virtual networks of Docker, WSL, and VPN usually have other ranges. */
-function homeAddress() {
-  const all = Object.values(networkInterfaces()).flat().filter((a) => a?.family === 'IPv4' && !a.internal).map((a) => a!.address)
-  return all.find((a) => a.startsWith('192.168.')) ?? all.find((a) => a.startsWith('10.')) ?? all[0]
-}
 
 const root = join(import.meta.dirname, '..')
 const address = homeAddress()
@@ -28,11 +22,11 @@ const worker = run('server/worker.ts')
 const servers = [await createServer({ root: join(root, 'web') })]
 if (phoneOrigin) {
   servers.push(await createServer({
-    root: join(root, 'web'), cacheDir: join(root, 'node_modules/.vite-phone'), plugins: [basicSsl()], server: { host: true, port: 5174 },
+    root: join(root, 'web'), cacheDir: join(root, 'node_modules/.vite-phone'), plugins: [basicSsl(), usualAddress('http://localhost:5173')], server: { host: true, port: 5174 },
   }))
 }
 for (const s of servers) await s.listen()
-console.log('\nOpen http://localhost:5173\nSign-in codes appear in this window.\n')
+console.log('\nOn this computer open http://localhost:5173\nSign-in codes appear in this window.\n')
 if (phoneOrigin) console.log(`On a phone in the same Wi-Fi network open ${phoneOrigin}\nThe phone will warn about the certificate: it was made by this computer. Choose "Advanced" and continue.\n`)
 
 async function stop() {
