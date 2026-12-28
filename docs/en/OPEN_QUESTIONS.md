@@ -64,5 +64,5 @@ Default: not in the MVP. We say openly that the project technically can read rec
 **18. How should [following and conversation](COMMUNITY.md) work?**
 Default: off until the author turns it on; follower counts are not shown.
 
-**19. How can a person without email or any other account join?** One option: a relative creates the account and opens it on the older person’s device with a one-time link or QR code, and later sign-ins use a fingerprint or face. But then the relative can get into the account at the start ([threat T15](THREAT_MODEL.md)).
-Default: not available until this is decided.
+**19. How can a person without a phone, tablet, or computer tell their story?** Accounts without email already work: one button and a paper card. But some people have only an ordinary telephone. Possible ways: a phone number that people call to tell a story, and helpers in libraries, clubs, and social services.
+Default: helpers with a tablet first; a phone number after the MVP, because calls cost money.

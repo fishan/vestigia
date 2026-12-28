@@ -17,6 +17,8 @@ p { margin: 0 0 1rem; }
 label { display: block; font-weight: 600; margin-bottom: 1.1rem; }
 input, select { display: block; width: 100%; margin-top: 0.35rem; padding: 0.75rem 0.9rem; border: 2px solid var(--line); border-radius: 0.8rem; background: var(--paper); color: var(--ink); font: inherit; font-weight: 400; }
 .code { font-size: 2rem; letter-spacing: 0.3em; font-weight: 600; max-width: 13rem; }
+.number { font-size: 1.35rem; font-weight: 600; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.number::placeholder { color: var(--line); font-weight: 400; }
 .hint { margin-top: -0.8rem; font-size: 0.9rem; color: var(--quiet); }
 button { font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; border-radius: 999px; border: 0; padding: 0.75rem 1.5rem; min-height: 2.6rem; }
 button:disabled { opacity: 0.55; cursor: default; }
@@ -37,6 +39,15 @@ main > .good, main > .problem { max-width: 38rem; margin-bottom: 1.6rem; }
 .or { display: flex; align-items: center; gap: 1rem; margin: 0.6rem 0 0; color: var(--quiet); }
 .or::before, .or::after { content: ''; flex: 1; border-top: 2px solid var(--sky); }
 .panel { background: var(--sky); border-radius: 1.2rem; padding: 1.2rem 1.3rem; margin-bottom: 1rem; }
+form + .panel, .panel form { margin-top: 0.8rem; }
+.hint.after { margin: 0; }
+.notice { max-width: 38rem; margin-bottom: 2.5rem; }
+.notice .row { margin: 0; }
+.wide { max-width: 40rem; }
+.paper { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border: 3px solid var(--ink); border-radius: 1.2rem; padding: 1.2rem 1.4rem; margin: 0 0 1.2rem; }
+.paper p { margin: 0.3rem 0 0; }
+.paper .digits { font-size: clamp(1.25rem, 6vw, 1.8rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+.qr { width: 9rem; flex: none; }
 .panel .links { margin: 0.8rem 0 0; }
 .list { list-style: none; margin: 0 0 1rem; padding: 0; }
 .list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0; border-bottom: 2px solid var(--sky); }
@@ -44,3 +55,4 @@ main > .good, main > .problem { max-width: 38rem; margin-bottom: 1.6rem; }
 small { display: block; font-size: 0.88rem; color: var(--quiet); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 @media (max-width: 52rem) { html { font-size: 112.5%; } .columns { grid-template-columns: minmax(0, 1fr); } }
+@media print { body * { visibility: hidden; } .paper, .paper * { visibility: visible; } .paper { position: absolute; top: 0; left: 0; width: 16cm; } .qr { width: 4.5cm; } }

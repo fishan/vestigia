@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/rubik/index.css'
 import './style.css'
 import { api, ApiFailure, type Device, type LogEntry, type Provider, type User } from './api.ts'
+import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { texts, type Language, type Text } from './text.ts'
 import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
@@ -10,13 +11,15 @@ import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 // What came back from Google or Microsoft. The address is cleaned so that a reload does not repeat the message.
 const arrived = new URLSearchParams(location.search).get('sign_in')
 if (arrived) history.replaceState(null, '', location.pathname)
+const scanned = takeCardFromAddress()
 
-function SignIn({ t, language, joining, onDone }: { t: Text; language: Language; joining: boolean; onDone: (u: User, outcome?: string) => void }) {
+function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: Language; joining: boolean; onDone: (u: User, outcome?: string) => void; onCard: (number: string) => void }) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [note, setNote] = useState('')
   const [others, setOthers] = useState<Provider[]>([])
+  const [withCard, setWithCard] = useState(Boolean(scanned))
   const { busy, error, run } = useAction(t)
   // The mailbox is known already, so the person does not have to type it.
   useEffect(() => { if (joining) api<{ email: string | null }>('GET', '/auth/join').then((r) => setEmail((v) => v || (r.email ?? ''))).catch(() => {}) }, [joining])
@@ -33,6 +36,13 @@ function SignIn({ t, language, joining, onDone }: { t: Text; language: Language;
   })
   const separate = () => run(async () => onDone((await api<{ user: User }>('POST', '/auth/join/separate', { language })).user))
 
+  const start = () => run(async () => {
+    const reply = await api<{ user: User; card: string }>('POST', '/auth/start', { language })
+    onCard(reply.card)
+    onDone(reply.user)
+  })
+
+  if (withCard) return <CardSignIn t={t} initial={scanned} onDone={onDone} onBack={() => setWithCard(false)} />
   if (others.length) {
     return (
       <section className="card">
@@ -69,6 +79,14 @@ function SignIn({ t, language, joining, onDone }: { t: Text; language: Language;
         <Problem>{error}</Problem>
         <button className="main" disabled={busy}>{t.signIn.send}</button>
       </Form>
+      {!joining && (
+        <div className="providers">
+          <p className="or">{t.card.noEmail}</p>
+          <button className="quiet" disabled={busy} onClick={start}>{t.card.start}</button>
+          <p className="hint after">{t.card.helper}</p>
+          <button className="provider" onClick={() => setWithCard(true)}>{t.card.have}</button>
+        </div>
+      )}
     </section>
   )
 }
@@ -188,7 +206,7 @@ function Log({ t, language, version }: { t: Text; language: Language; version: s
   )
 }
 
-function Remove({ t, user, onLeave }: { t: Text; user: User; onLeave: () => void }) {
+function Remove({ t, user, onLeave, onLog }: { t: Text; user: User; onLeave: () => void; onLog: () => void }) {
   const [asked, setAsked] = useState(false)
   const { busy, error, run, pending, forget } = useGuarded(t)
   const remove = () => run(async () => { await api('DELETE', '/me'); onLeave() })
@@ -196,7 +214,7 @@ function Remove({ t, user, onLeave }: { t: Text; user: User; onLeave: () => void
     <section>
       <h2>{t.remove.title}</h2>
       <p>{t.remove.lead}</p>
-      {pending ? <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={() => { forget(); setAsked(false) }} />
+      {pending ? <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={() => { forget(); setAsked(false) }} onLost={onLog} />
         : asked ? <p className="row"><button className="danger" disabled={busy} onClick={remove}>{t.remove.final}</button> <button className="quiet" onClick={() => setAsked(false)}>{t.remove.cancel}</button></p>
           : <button className="quiet" onClick={() => setAsked(true)}>{t.remove.start}</button>}
       <Problem>{error}</Problem>
@@ -210,6 +228,7 @@ function App() {
   const [offline, setOffline] = useState(false)
   const [changes, setChanges] = useState(0)
   const [outcome, setOutcome] = useState(arrived)
+  const [card, setCard] = useState('')
   const language = user?.display_name ? user.language : guestLanguage
   const t = texts[language]
   useEffect(() => { document.documentElement.lang = language }, [language])
@@ -219,7 +238,17 @@ function App() {
       setOffline(!(e instanceof ApiFailure) || e.code !== 'sign_in_required')
     })
   }, [])
-  const leave = () => { setGuestLanguage(language); setOutcome(null); setUser(null) }
+  const leave = () => { setGuestLanguage(language); setOutcome(null); setCard(''); setUser(null) }
+  const signOut = async () => {
+    try {
+      await api('DELETE', '/auth/sessions/current')
+      leave()
+    } catch (e) {
+      if (!(e instanceof ApiFailure) || e.code !== 'card_first') return setOffline(true)
+      await api<{ card: string }>('POST', '/auth/card').then((r) => setCard(r.card), () => setOffline(true))
+    }
+  }
+  const noteChange = () => setChanges((n) => n + 1)
 
   const message = outcome && t.outcomes[outcome]
 
@@ -232,23 +261,26 @@ function App() {
             {Object.entries(texts).map(([k, v]) => <button key={k} className="link" lang={k} aria-pressed={k === language} onClick={() => setGuestLanguage(k as Language)}>{v.languageName}</button>)}
           </nav>
         )}
+        {user?.display_name && !card && <button className="link" onClick={signOut}>{t.home.signOut}</button>}
       </header>
       <main>
         {message && user !== undefined && <p className={['linked', 'joined', 'confirmed', 'email_taken'].includes(outcome) ? 'good' : 'problem'} role="status">{message}</p>}
-        {offline && user === null && <Problem>{t.errors.offline!}</Problem>}
-        {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} />}
+        {offline && <Problem>{t.errors.offline!}</Problem>}
+        {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} />}
         {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} />}
-        {user?.display_name && (
+        {user?.display_name && card && <CardScreen t={t} user={user} number={card} onDone={() => { setCard(''); noteChange() }} />}
+        {user?.display_name && !card && (
           <>
             <h1>{t.home.hello}, {user.display_name}!</h1>
             <p className="lead">{t.home.soon}</p>
+            <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
             <div className="columns">
               <Profile t={t} user={user} onChange={setUser} />
               <div>
-                <Ways t={t} user={user} onChange={setUser} onLog={() => setChanges((n) => n + 1)} />
+                <Ways t={t} user={user} onChange={setUser} onLog={noteChange} onCard={setCard} />
                 <Devices t={t} language={language} onLeave={leave} />
                 <Log t={t} language={language} version={`${user.version}-${changes}`} />
-                <Remove t={t} user={user} onLeave={leave} />
+                <Remove t={t} user={user} onLeave={leave} onLog={noteChange} />
               </div>
             </div>
           </>

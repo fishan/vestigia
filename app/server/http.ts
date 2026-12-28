@@ -10,12 +10,14 @@ const STATUS = {
   invalid_request: 400,
   sign_in_required: 401,
   wrong_code: 401,
+  wrong_card: 401,
   confirmation_required: 403,
   wrong_origin: 403,
   not_found: 404,
   version_conflict: 409,
   email_taken: 409,
   last_method: 409,
+  card_first: 409,
   too_many_requests: 429,
   letter_not_sent: 502,
   provider_unavailable: 502,
@@ -37,6 +39,8 @@ export const CONFIRMATION_MS = 10 * 60_000
 const DAY_MS = 24 * 3_600_000
 /** Counted from the last visit. */
 export const SESSION_MS = 180 * DAY_MS
+
+export const isConfirmed = (s: Member) => s.now().getTime() - s.auth.session.confirmed_at.getTime() <= CONFIRMATION_MS
 
 /** Every route must say who may call it. There is no default that lets a request through. */
 export type Route =
@@ -115,8 +119,7 @@ export function createApi(services: Services, routes: Route[]) {
         result = await route.run(context)
       } else {
         if (!auth) throw new ApiError('sign_in_required', 'Please sign in.')
-        const age = services.now().getTime() - auth.session.confirmed_at.getTime()
-        if (route.who === 'confirmed' && age > CONFIRMATION_MS) {
+        if (route.who === 'confirmed' && !isConfirmed({ ...context, auth })) {
           throw new ApiError('confirmation_required', 'Please confirm that it is you.')
         }
         result = await route.run({ ...context, auth })

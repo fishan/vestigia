@@ -48,7 +48,7 @@ beforeEach(async () => {
   mailWorks = true
   provider.setWorks(true)
   clock = Date.now()
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins].map((c) => (c as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards].map((c) => (c as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -71,7 +71,7 @@ const wrongFor = (code: string) => (code === '000000' ? '111111' : '000000')
 
 test('every protected route refuses a visitor without a session', async () => {
   const open = routes.filter((r) => r.who === 'anyone').map((r) => r.path)
-  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback'])
+  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback'])
   for (const r of routes.filter((r) => r.who !== 'anyone')) {
     for (const cookie of ['', 'session=made-up']) {
       const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google'), r.method === 'get' ? undefined : {}, cookie)
@@ -455,4 +455,102 @@ test('half of a proof gives nothing to a stranger', async () => {
   clock += 15 * 60_000
   assert.equal((await verify('anna@yandex.ru', late.join)).body.joined, false)
   assert.equal(await db.identities.countDocuments(), 1)
+})
+
+const DAY = 24 * 3_600_000
+async function startWithCard() {
+  const reply = await call('POST', '/auth/start', { language: 'ru' })
+  assert.equal(reply.status, 200)
+  return { cookie: reply.cookie, card: reply.body.card as string, id: reply.body.user.id as string }
+}
+const cardOf = async (cookie: string) => (await call('GET', '/auth/methods', undefined, cookie)).body.card
+
+test('a person without email gets an account and comes back with a card', async () => {
+  const { cookie, card, id } = await startWithCard()
+  assert.match(card, /^\d{16}$/)
+  assert.deepEqual(await cardOf(cookie), { state: 'unsaved', ready_at: null, only: true })
+  await call('POST', '/auth/card/saved', {}, cookie)
+  assert.equal((await cardOf(cookie)).state, 'saved')
+  const written = card.replace(/(.{4})(?=.)/g, '$1 - ')
+  const back = await call('POST', '/auth/card/sign-in', { card: written })
+  assert.equal((await call('GET', '/me', undefined, back.cookie)).body.user.id, id)
+  assert.ok(!JSON.stringify([await db.cards.find().toArray(), await db.events.find().toArray()]).includes(card))
+})
+
+test('nobody leaves without a way back', async () => {
+  const { cookie } = await startWithCard()
+  assert.equal((await call('DELETE', '/auth/sessions/current', {}, cookie)).body.error.code, 'card_first')
+  await call('POST', '/auth/card/saved', {}, cookie)
+  assert.equal((await call('DELETE', '/auth/sessions/current', {}, cookie)).status, 200)
+})
+
+test('card numbers cannot be guessed, and accounts cannot be made in bulk', async () => {
+  clock = Math.floor(clock / 3_600_000) * 3_600_000
+  const { card } = await startWithCard()
+  const slip = card.slice(0, 15) + ((Number(card[15]) + 1) % 10)
+  for (const wrong of [slip, '', '1234', '0000000000000000', 'x'.repeat(16)]) {
+    assert.equal((await call('POST', '/auth/card/sign-in', { card: wrong })).body.error.code, 'wrong_card', wrong)
+  }
+  for (let i = 0; i < 25; i++) await call('POST', '/auth/card/sign-in', { card: slip })
+  assert.equal((await call('POST', '/auth/card/sign-in', { card })).status, 429)
+  for (let i = 0; i < 9; i++) await startWithCard()
+  assert.equal((await call('POST', '/auth/start', { language: 'ru' })).status, 429)
+})
+
+test('a card confirms its owner and nobody else', async () => {
+  const anna = await startWithCard()
+  const ivan = await startWithCard()
+  await call('POST', '/auth/card/saved', {}, anna.cookie)
+  clock += 11 * 60_000
+  assert.equal((await call('POST', '/auth/card', {}, anna.cookie)).status, 403)
+  assert.equal((await call('POST', '/auth/confirm', { card: ivan.card }, anna.cookie)).body.error.code, 'wrong_card')
+  assert.equal((await call('POST', '/auth/confirm', { card: anna.card }, anna.cookie)).status, 200)
+  const next = (await call('POST', '/auth/card', {}, anna.cookie)).body.card
+  assert.equal((await call('POST', '/auth/card/sign-in', { card: anna.card })).status, 401)
+  assert.equal((await call('POST', '/auth/card/sign-in', { card: next })).status, 200)
+  assert.equal((await call('DELETE', '/me', {}, anna.cookie)).status, 200)
+  assert.equal(await db.cards.countDocuments(), 1)
+})
+
+test('a card that was never written down can be made again', async () => {
+  const { cookie } = await startWithCard()
+  clock += DAY
+  assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 200)
+})
+
+test('a lost card is replaced after a week, and the owner can stop it', async () => {
+  const { cookie, card } = await startWithCard()
+  await call('POST', '/auth/card/saved', {}, cookie)
+  clock += DAY
+  assert.equal((await call('POST', '/auth/card/lost', {}, cookie)).body.state, 'lost')
+  clock += 6 * DAY
+  await call('POST', '/auth/card/lost', {}, cookie)
+  assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 403)
+  assert.equal((await call('DELETE', '/auth/card/lost', {}, cookie)).body.state, 'saved')
+  clock += 2 * DAY
+  assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 403)
+
+  await call('POST', '/auth/card/lost', {}, cookie)
+  await call('POST', '/auth/card/sign-in', { card })
+  assert.equal((await cardOf(cookie)).state, 'saved')
+  await call('POST', '/auth/card/lost', {}, cookie)
+  clock += 7 * DAY
+  assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 200)
+  assert.equal((await call('POST', '/auth/card/sign-in', { card })).status, 401)
+})
+
+test('the short way for a lost card is closed to accounts with another way to confirm', async () => {
+  const { cookie } = await signIn()
+  await call('POST', '/auth/card', {}, cookie)
+  clock += 11 * 60_000
+  assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 403)
+  assert.equal((await call('POST', '/auth/card/lost', {}, cookie)).status, 403)
+})
+
+test('a saved card counts as a way to sign in, an unsaved one does not', async () => {
+  const { cookie } = await through('microsoft', { sub: 'm-1' })
+  await call('POST', '/auth/card', {}, cookie)
+  assert.equal((await call('DELETE', '/auth/methods/microsoft', {}, cookie)).body.error.code, 'last_method')
+  await call('POST', '/auth/card/saved', {}, cookie)
+  assert.equal((await call('DELETE', '/auth/methods/microsoft', {}, cookie)).status, 200)
 })

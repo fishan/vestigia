@@ -11,7 +11,8 @@ export type LogEntry = { id: string; seq: number; type: string; data: { device?:
 export type Device = { id: string; device: string; created_at: string; current: boolean }
 
 export type Provider = 'google' | 'microsoft'
-export type Methods = { email: string | null; providers: { name: Provider; available: boolean; linked: boolean; label: string | null }[] }
+export type CardState = { state: 'none' | 'unsaved' | 'saved' | 'lost'; ready_at: string | null; only: boolean }
+export type Methods = { email: string | null; card: CardState; providers: { name: Provider; available: boolean; linked: boolean; label: string | null }[] }
 
 export class ApiFailure extends Error {
   code: string

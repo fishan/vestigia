@@ -36,6 +36,8 @@ export type Session = {
 }
 export type SignInCode = { _id: string; email: string; code_hash: string; attempts: number; expires_at: Date }
 export type Identity = { _id: string; provider: ProviderName; subject: string; user_id: string; label: string | null; created_at: Date }
+/** A paper card with a number: a way in for people without email. */
+export type Card = { _id: string; user_id: string; number_hash: string; saved_at: Date | null; lost_at: Date | null; created_at: Date }
 /** Half of a proof that two ways to sign in belong to one person. The other half must come from the same browser. */
 export type PendingJoin = {
   _id: string
@@ -77,6 +79,7 @@ export type Db = {
   identities: Collection<Identity>
   providerRequests: Collection<ProviderRequest>
   joins: Collection<PendingJoin>
+  cards: Collection<Card>
   events: Collection<Event>
   chains: Collection<Chain>
   limits: Collection<Limit>
@@ -94,6 +97,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     identities: base.collection('identities'),
     providerRequests: base.collection('provider_requests'),
     joins: base.collection('pending_joins'),
+    cards: base.collection('cards'),
     events: base.collection('events'),
     chains: base.collection('chains'),
     limits: base.collection('limits'),
@@ -106,6 +110,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.identities.createIndex({ provider: 1, subject: 1 }, { unique: true }),
     db.identities.createIndex({ user_id: 1, provider: 1 }, { unique: true }),
     db.identities.createIndex({ label: 1 }),
+    db.cards.createIndex({ user_id: 1 }, { unique: true }),
+    db.cards.createIndex({ number_hash: 1 }, { unique: true }),
     db.joins.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.providerRequests.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.sessions.createIndex({ token_hash: 1 }, { unique: true }),

@@ -33,6 +33,12 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 |---|---|---|
 | `POST /auth/code` | — | Send a one-time code to an email address |
 | `POST /auth/verify` | — | Exchange the code for a session; a new person registers here |
+| `POST /auth/start` | — | Create an account without email; the answer contains the card number, shown only once |
+| `POST /auth/card/sign-in` | — | Sign in with the card number |
+| `POST /auth/card` | C | Make a new card; the old one stops working. Confirmation is not needed if the card is the only way in and was not saved yet, or was reported lost a week ago |
+| `POST /auth/card/saved` | U | The number is written down or printed |
+| `POST /auth/card/lost` | U | Report the card lost and start the one-week wait |
+| `DELETE /auth/card/lost` | U | The card has been found |
 | `GET /auth/join` | — | What this browser has already proven, to fill in the email address |
 | `POST /auth/join/separate` | — | Create a separate account if the one found belongs to someone else |
 | `POST /auth/passkey/options` | — | Start sign-in or registration with a passkey |
@@ -40,7 +46,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /auth/providers` | — | Which outside services are switched on |
 | `POST /auth/providers/{provider}` | — | Start sign-in with Google or Microsoft; the answer is the address to open |
 | `GET /auth/{provider}/callback` | — | The browser returns here from the service; opens the main page with `?sign_in=` and the result |
-| `POST /auth/confirm` | U | Confirm identity again for dangerous actions, with an emailed code |
+| `POST /auth/confirm` | U | Confirm identity again for dangerous actions, with an emailed code or a card number |
 | `POST /auth/confirm/{provider}` | U | The same through an added service |
 | `GET /auth/methods` | U | My ways to sign in |
 | `POST /auth/methods/{provider}` | C | Add a service |
@@ -199,7 +205,9 @@ GET /api/v1/initiatives/{id}
 | 404 | `not_found` | It does not exist or is not open to you |
 | 409 | `version_conflict` | The object has changed in the meantime |
 | 409 | `email_taken` | The address belongs to another account |
+| 401 | `wrong_card` | There is no card with this number |
 | 409 | `last_method` | This is the only way to sign in |
+| 409 | `card_first` | There is no way back yet: the card number has not been kept |
 | 409 | `wrong_stage` | Not allowed at this stage of the initiative |
 | 413 | `quota_exceeded` | Not enough space |
 | 422 | `hash_mismatch` | The file was damaged in transfer |

@@ -44,6 +44,9 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | The website contact form sends messages through Resend |
 | 2026-12-28 | Sign-in with Google and other services in addition to email; email is not required |
 | 2026-12-28 | Ways to sign in with exactly the same address are joined into one account; similar addresses, for example with and without a dot, are not |
+| 2026-12-28 | People without email or relatives nearby come first: they can join with one button and return with a paper card |
+| 2026-12-28 | One application for all systems, running in the browser. WebAssembly is used where heavy work is done on the device (tentative) |
+| 2026-12-28 | Sign-in with Apple is postponed until the project grows |
 
 ## The name
 

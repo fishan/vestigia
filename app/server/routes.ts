@@ -1,10 +1,11 @@
-import { MongoServerError } from 'mongodb'
+import { MongoServerError, type ClientSession } from 'mongodb'
 import { z } from 'zod'
+import { isCardNumber, newCardNumber } from './card.ts'
 import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
 import { CATEGORIES, LANGUAGES, type Identity, type PendingJoin, type ProviderRequest, type Session, type User } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, CONFIRMATION_MS, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
+import { ApiError, CONFIRMATION_MS, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { codeLetter } from './mail.ts'
 import type { Account } from './providers.ts'
 
@@ -14,6 +15,7 @@ const MINUTE = 60_000
 const CODE_MS = 10 * MINUTE
 const PROVIDER_MS = 10 * MINUTE
 const JOIN_MS = 15 * MINUTE
+const LOST_CARD_MS = 7 * 24 * 60 * MINUTE
 const MAX_ATTEMPTS = 5
 const BASE_QUOTA = 10 * 1024 ** 3
 
@@ -21,6 +23,7 @@ const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
 const code = z.string().trim().regex(/^\d{6}$/)
 const language = z.enum(LANGUAGES)
 const providerName = z.enum(PROVIDERS)
+const cardNumber = z.string().max(40).transform((v) => v.replace(/\D/g, ''))
 
 const showUser = (u: User) => ({
   id: u._id,
@@ -57,7 +60,7 @@ async function useCode(s: Services, address: string, value: string) {
 
 const isDuplicate = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
-async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'language'>, account?: Outside) {
+async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'language'>, also?: (userId: string, at: Date, tx: ClientSession) => Promise<unknown>) {
   const at = s.now()
   const user: User = {
     _id: newId(at.getTime()),
@@ -75,7 +78,7 @@ async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'lan
   }
   await s.db.transaction(async (tx) => {
     await s.db.users.insertOne(user, { session: tx })
-    if (account) await s.db.identities.insertOne(newIdentity(user._id, account, at), { session: tx })
+    await also?.(user._id, at, tx)
     await record(s.db, tx, { chain: userChain(user._id), type: 'UserJoined', actor: { kind: 'user', id: user._id }, subject: { kind: 'user', id: user._id }, at })
   })
   return user
@@ -200,7 +203,7 @@ async function signInWith(s: Guest, account: { provider: ProviderName } & Accoun
     return 'email_taken'
   }
   try {
-    user = await createUser(s, { email: trustedEmail, name: account.name?.slice(0, 120) ?? null, language: lang }, account)
+    user = await createUser(s, { email: trustedEmail, name: account.name?.slice(0, 120) ?? null, language: lang }, (id, at, tx) => s.db.identities.insertOne(newIdentity(id, account, at), { session: tx }))
   } catch (error) {
     // The same person arrived twice at the same moment; now their account can be found.
     if (again || !isDuplicate(error)) throw error
@@ -256,10 +259,55 @@ async function takeJoin(s: Guest) {
   return s.db.joins.findOneAndDelete(joinFilter(s))
 }
 
+const cardHash = (s: Services, number: string) => hmac(s.config.secret, `card:${number}`)
+
+/** Gives the person a new card; the previous one stops working at once. */
+async function makeCard(s: Services, tx: ClientSession, userId: string, at: Date) {
+  const number = newCardNumber()
+  await s.db.cards.updateOne(
+    { user_id: userId },
+    { $set: { number_hash: cardHash(s, number), saved_at: null, lost_at: null, created_at: at }, $setOnInsert: { _id: newId(at.getTime()) } },
+    { upsert: true, session: tx },
+  )
+  return number
+}
+
+async function findCard(s: Guest, number: string) {
+  await limit(s, 'card-address', s.req.ip ?? '', 30, 60 * MINUTE)
+  const card = isCardNumber(number) ? await s.db.cards.findOne({ number_hash: cardHash(s, number) }) : null
+  if (!card) throw new ApiError('wrong_card', 'There is no card with this number.')
+  // Whoever types the number has the card at hand.
+  await s.db.cards.updateOne({ _id: card._id }, { $set: { saved_at: card.saved_at ?? s.now(), lost_at: null } })
+  return card
+}
+
+const readyAt = (lost: Date) => new Date(lost.getTime() + LOST_CARD_MS)
+
+/** People with nothing but a card cannot confirm themselves once it is lost, so they have rules of their own. */
+async function onlyCard(s: Member) {
+  return !s.auth.user.email && !(await s.db.identities.countDocuments({ user_id: s.auth.user._id }))
+}
+
+async function changeCard(s: Member, change: { lost_at: Date | null }, type: 'CardLost' | 'CardFound') {
+  const { _id: id } = s.auth.user
+  await s.db.transaction(async (tx) => {
+    const card = await s.db.cards.findOneAndUpdate({ user_id: id, lost_at: change.lost_at ? null : { $ne: null } }, { $set: change }, { session: tx })
+    if (card) await record(s.db, tx, { chain: userChain(id), type, actor: { kind: 'user', id }, subject: { kind: 'card', id: card._id }, at: s.now() })
+  })
+}
+
 async function methodsOf(s: Member) {
-  const identities = await s.db.identities.find({ user_id: s.auth.user._id }).toArray()
+  const [identities, card] = await Promise.all([
+    s.db.identities.find({ user_id: s.auth.user._id }).toArray(),
+    s.db.cards.findOne({ user_id: s.auth.user._id }),
+  ])
   return {
     email: s.auth.user.email,
+    card: {
+      state: !card ? 'none' : card.lost_at ? 'lost' : card.saved_at ? 'saved' : 'unsaved',
+      ready_at: card?.lost_at ? readyAt(card.lost_at) : null,
+      only: !s.auth.user.email && !identities.length,
+    },
     providers: PROVIDERS.filter((p) => s.providers.names.includes(p) || identities.some((i) => i.provider === p)).map((name) => {
       const found = identities.find((i) => i.provider === name)
       return { name, available: s.providers.names.includes(name), linked: Boolean(found), label: found?.label ?? null }
@@ -335,6 +383,67 @@ export const routes: Route[] = [
     },
   },
   {
+    // For people without email: an account at once, and a card to come back with.
+    method: 'post', path: '/auth/start', who: 'anyone',
+    async run(s) {
+      const body = z.object({ language }).parse(s.req.body)
+      await limit(s, 'start-address', s.req.ip ?? '', 10, 60 * MINUTE)
+      let card = ''
+      const user = await createUser(s, { email: null, name: null, language: body.language }, async (id, at, tx) => { card = await makeCard(s, tx, id, at) })
+      await openSession(s, user)
+      return { user: showUser(user), card }
+    },
+  },
+  {
+    method: 'post', path: '/auth/card/sign-in', who: 'anyone',
+    async run(s) {
+      const card = await findCard(s, z.object({ card: cardNumber }).parse(s.req.body).card)
+      const user = (await s.db.users.findOne({ _id: card.user_id }))!
+      await openSession(s, user)
+      return { user: showUser(user) }
+    },
+  },
+  {
+    // The number is shown only now: later we cannot tell it ourselves.
+    method: 'post', path: '/auth/card', who: 'member',
+    async run(s) {
+      const { _id: id } = s.auth.user
+      const card = await s.db.cards.findOne({ user_id: id })
+      const waited = card?.lost_at && readyAt(card.lost_at) <= s.now()
+      if (!isConfirmed(s) && !((await onlyCard(s)) && (!card?.saved_at || waited))) throw new ApiError('confirmation_required', 'Please confirm that it is you.')
+      const at = s.now()
+      return {
+        card: await s.db.transaction(async (tx) => {
+          const number = await makeCard(s, tx, id, at)
+          await record(s.db, tx, { chain: userChain(id), type: 'CardMade', actor: { kind: 'user', id }, subject: { kind: 'user', id }, at })
+          return number
+        }),
+      }
+    },
+  },
+  {
+    method: 'post', path: '/auth/card/saved', who: 'member',
+    async run(s) {
+      await s.db.cards.updateOne({ user_id: s.auth.user._id, saved_at: null }, { $set: { saved_at: s.now() } })
+    },
+  },
+  {
+    // After a week a new card can be made without the old one. Until then the owner sees a notice and can cancel.
+    method: 'post', path: '/auth/card/lost', who: 'member',
+    async run(s) {
+      if (!(await onlyCard(s))) throw new ApiError('confirmation_required', 'Please confirm that it is you in another way.')
+      await changeCard(s, { lost_at: s.now() }, 'CardLost')
+      return (await methodsOf(s)).card
+    },
+  },
+  {
+    method: 'delete', path: '/auth/card/lost', who: 'member',
+    async run(s) {
+      await changeCard(s, { lost_at: null }, 'CardFound')
+      return (await methodsOf(s)).card
+    },
+  },
+  {
     // What this browser has proven so far.
     method: 'get', path: '/auth/join', who: 'anyone',
     async run(s) {
@@ -357,9 +466,13 @@ export const routes: Route[] = [
   {
     method: 'post', path: '/auth/confirm', who: 'member',
     async run(s) {
-      const body = z.object({ code }).parse(s.req.body)
-      if (!s.auth.user.email) throw new ApiError('wrong_code', 'This account has no email address.')
-      await useCode(s, s.auth.user.email, body.code)
+      const body = z.union([z.object({ code }), z.object({ card: cardNumber })]).parse(s.req.body)
+      if ('card' in body) {
+        if ((await findCard(s, body.card)).user_id !== s.auth.user._id) throw new ApiError('wrong_card', 'This is a card of another account.')
+      } else {
+        if (!s.auth.user.email) throw new ApiError('wrong_code', 'This account has no email address.')
+        await useCode(s, s.auth.user.email, body.code)
+      }
       const at = s.now()
       await s.db.sessions.updateOne({ _id: s.auth.session._id }, { $set: { confirmed_at: at } })
       return { confirmed_until: new Date(at.getTime() + CONFIRMATION_MS) }
@@ -417,7 +530,8 @@ export const routes: Route[] = [
         const removed = await s.db.identities.findOneAndDelete({ user_id: id, provider }, { session: tx })
         if (!removed) throw new ApiError('not_found', 'Not found.')
         const user = await s.db.users.findOne({ _id: id }, { session: tx })
-        if (!user?.email && !(await s.db.identities.countDocuments({ user_id: id }, { session: tx }))) {
+        const others = (await s.db.identities.countDocuments({ user_id: id }, { session: tx })) + (await s.db.cards.countDocuments({ user_id: id, saved_at: { $ne: null } }, { session: tx }))
+        if (!user?.email && !others) {
           throw new ApiError('last_method', 'This is the only way to sign in. Please add another one first.')
         }
         // Writing to the same chain also stops two removals from running side by side.
@@ -448,6 +562,10 @@ export const routes: Route[] = [
     method: 'delete', path: '/auth/sessions/:id', who: 'member',
     async run(s) {
       const id = s.req.params.id === 'current' ? s.auth.session._id : String(s.req.params.id)
+      // Without a card, email, or anything else there would be no way back.
+      if (id === s.auth.session._id && (await onlyCard(s)) && !(await s.db.cards.countDocuments({ user_id: s.auth.user._id, saved_at: { $ne: null } }))) {
+        throw new ApiError('card_first', 'Please keep the number of your card first, or you will not be able to return.')
+      }
       await s.db.transaction(async (tx) => {
         const { deletedCount } = await s.db.sessions.deleteOne({ _id: id, user_id: s.auth.user._id }, { session: tx })
         if (!deletedCount) throw new ApiError('not_found', 'Not found.')
@@ -505,6 +623,7 @@ export const routes: Route[] = [
         await s.db.users.deleteOne({ _id: id }, { session: tx })
         await s.db.sessions.deleteMany({ user_id: id }, { session: tx })
         await s.db.identities.deleteMany({ user_id: id }, { session: tx })
+        await s.db.cards.deleteMany({ user_id: id }, { session: tx })
         await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
         if (s.auth.user.email) {
           await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })

@@ -37,7 +37,7 @@ The API trusts neither the device nor the content of files. Processing receives 
 
 | No. | Threat | Protection | What remains |
 |---|---|---|---|
-| T1 | Someone takes over an account, for example through the owner’s email | Sign-in by one-time code, Google, Microsoft, or passkey, no passwords; an outside account joins an existing one by address only when Google itself runs that mailbox, otherwise only after a code sent to it; alerts about new devices; a repeated check before export, publication, deletion, and changing executors | Whoever controls the mailbox or the Google or Microsoft account can still sign in unless a passkey is required. An unlocked device stays signed in for up to 180 days after the last visit; alerts are not ready yet |
+| T1 | Someone takes over an account, for example through the owner’s email | Sign-in by one-time code, Google, Microsoft, or passkey, no passwords; an outside account joins an existing one by address only when Google itself runs that mailbox, otherwise only after a code sent to it; alerts about new devices; a repeated check before export, publication, deletion, and changing executors | Whoever controls the mailbox or the Google or Microsoft account can still sign in unless a passkey is required. Whoever has seen a paper card can sign in too; the owner can replace it. A person with only a card can replace a lost one after a week, and during that week a notice is shown that lets them cancel. An unlocked device stays signed in for up to 180 days after the last visit; alerts are not ready yet |
 | T2 | A programming error shows a private recording to a stranger | One access module for every request; denied by default; files are served only through the API; an automated test for each route and each access level | Errors are still possible, so external review is needed |
 | T3 | An administrator or host reads private recordings | Files are encrypted, keys are kept apart from storage; every administrative access is written to the owner’s log | Someone who controls both the server and the keys can read the data. We must say so openly |
 | T4 | A database, disk, or backup is stolen | A separate key for each memory; encrypted backups; the master key is never stored in backups | Metadata in the database is protected less strongly than files |
@@ -57,7 +57,7 @@ The API trusts neither the device nor the content of files. Processing receives 
 |---|---|---|---|
 | T13 | Dangerous information about another person is published | A reminder before publication; anyone can report it; it is hidden until reviewed; the decision is logged and can be appealed | People may see it before it is hidden; reports can be abused |
 | T14 | A public voice is copied to create a fake one | A clear warning; the option to publish only the text; limits on bulk downloading | This cannot be prevented for a public recording |
-| T15 | A relative or carer uses an older person’s account against their will | Alerts about important actions; deletion and publication can be undone for a limited time | Hard to detect by technical means |
+| T15 | A relative or carer uses an older person’s account against their will | Alerts about important actions; deletion and publication can be undone for a limited time | Hard to detect by technical means. A helper does not get access: the account is created on the person’s own device, and only the card opens it elsewhere |
 
 ### Before voting
 

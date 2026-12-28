@@ -21,7 +21,7 @@ type DateRange = {
 
 ## Люди и вход
 
-Паролей нет: человек входит по коду из письма, через аккаунт Google или Microsoft либо по ключу доступа. Почта необязательна, но хотя бы один способ входа есть всегда.
+Паролей нет: человек входит по коду из письма, через аккаунт Google или Microsoft, по бумажной карточке либо по ключу доступа. Почта необязательна, но хотя бы один способ входа есть всегда.
 
 Один почтовый ящик — один аккаунт. Если внешний аккаунт показывает адрес, за который не отвечает сам Google, нужны два подтверждения: код из письма и вход в этот внешний аккаунт, оба в одном браузере в течение 15 минут. Адреса должны совпадать точно, кроме регистра букв: `anna.petrova@` и `annapetrova@` — разные люди.
 
@@ -61,6 +61,14 @@ type Executor = { name: string; email: string; user_id: Id | null; accepted_at: 
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
 interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; created_at: Time }
+interface Card {
+  _id: Id
+  user_id: Id
+  number_hash: string           // keyed hash; the number itself is never stored
+  saved_at: Time | null         // the person has written the number down
+  lost_at: Time | null          // reported lost; replaceable after a week
+  created_at: Time
+}
 interface PendingJoin {
   _id: string                   // hash of a one-time value kept in the browser
   email: string | null          // proven with a code
@@ -351,6 +359,7 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 | `users` | `email` | уникальный, если указан |
 | `identities` | `provider, subject` | один внешний аккаунт открывает один аккаунт Vestigia |
 | `identities` | `user_id, provider` | у человека по одному аккаунту каждого вида |
+| `cards` | `user_id`, `number_hash` | каждое уникально |
 | `identities` | `label` | поиск аккаунта с тем же адресом |
 | `sessions, sign_in_codes, provider_requests, pending_joins, uploads` | `expires_at` | удаляются сами по истечении срока |
 | `memories` | `owner_id, status, recorded_at` | личный архив |
