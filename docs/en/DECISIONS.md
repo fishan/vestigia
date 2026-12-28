@@ -71,6 +71,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | During development Google returns a phone in the home network through vestigia.men, which leads only to addresses signed by our own server. The real service will have its own Google keys without this path |
 | 2026-12-28 | Recording video is turned off on the server and hidden, but not removed. It may become a paid feature later (tentative); the community decides |
 | 2026-12-28 | The first page, opened by the name of the project, shows what waits for the person today, their archive, the people close to them, and the state of the project. Totals of the project appear from 10 people on, so that they tell nothing about anyone |
+| 2026-12-28 | A conversation begins with the person and not with a prepared question: they speak at once, name a subject, or take a question from someone close. A suggestion is given only when asked for |
 
 ## The name
 

@@ -4,13 +4,13 @@ import { z } from 'zod'
 import type { Ears } from './ai/ears.ts'
 import type { Mind } from './ai/mind.ts'
 import { fitting } from './ai/questions.ts'
-import { nextQuestion, warmUp } from './ai/talk.ts'
+import { beginWith, nameFor, nextQuestion, suggest, warmUp } from './ai/talk.ts'
 import { newId } from './crypto.ts'
 import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { keyOf, openMemory, originalPath, questionOf } from './memories.ts'
-import { getFile, open, seal } from './vault.ts'
+import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
 const MINUTE = 60_000
 const LOCK_MS = 60 * MINUTE
@@ -73,6 +73,7 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }): 
   const mine = { _id: job._id, ticket: job.ticket }
   try {
     if (job.kind === 'wake' && ai.mind) await warmUp(ai.mind, job.media_id as Language)
+    if (job.kind === 'topic') await openTopic(s, ai.mind, job.memory_id)
     const memory = await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' })
     if (memory && (await agreed(s, memory._id, job.kind === 'listen' ? 'ai_transcription' : 'ai_structuring'))) {
       if (job.kind === 'listen') await listen(s, ai.ears, memory, job.media_id!)
@@ -220,7 +221,13 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
     const told = story.map((p) => ({ question: questionOf(s, memory, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
     const skipped = before.asked.slice(before.asked.findLastIndex((q) => told.some((x) => x.question === q)) + 1)
     const asked = [...before.asked, ...told.flatMap((x) => x.question ?? [])]
-    return save({ question: { id: randomUUID(), text: await nextQuestion(mind, memory.language, told, asked, skipped, memory.title) } })
+    const text = await nextQuestion(mind, memory.language, told, asked, skipped, memory.title)
+    await save({ question: { id: randomUUID(), text } })
+    // The person is already reading the question. Meanwhile the conversation gets a name, which they can change.
+    if (!mind || memory.title || before.title || plain(words).split(' ').length < 5) return
+    const name = await nameFor(mind, memory.language, told, memory.title, text).catch(() => '')
+    if (mentions(words, name) && !name.includes('?')) await save({ title: name })
+    return
   }
 
   let question: string | undefined
@@ -239,7 +246,7 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
   if (!mind || plain(words).split(' ').length < 5) return
   const raw = answerOf.facts.parse(await mind.answer(TASKS[memory.language].facts, shorten(words), FACTS_FORM, 1200))
   const title = raw.title.replace(/^[«"“]|[»"”.]+$/g, '').trim().slice(0, 80)
-  await save({ title: mentions(words, title) ? title : '', facts: checkFacts(raw, story) })
+  await save({ title: before.title || (mentions(words, title) ? title : ''), facts: checkFacts(raw, story) })
 
   async function save(news: Partial<Thoughts>) {
     await s.db.transaction(async (tx) => {
@@ -257,6 +264,34 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
       }, { engine: mind && { name: mind.name, version: mind.version } })
     })
   }
+}
+
+// ---- What to talk about, while there is no story yet
+
+type Subject = { topic: string | null; before: string[]; question: string | null }
+const topicKey = (s: Core, t: { _id: string; wrapped_key: string }) => openKey(s.config.masterKey, t._id, t.wrapped_key)
+
+async function openTopic(s: Core, mind: Mind | null, topicId: string) {
+  const topic = await s.db.topics.findOne({ _id: topicId })
+  if (!topic) return
+  const subject = open(topicKey(s, topic), 'topic', topic.sealed) as Subject
+  const question = subject.topic ? await beginWith(mind, topic.language, subject.topic) : await suggest(mind, topic.language, await toldBefore(s, topic.owner_id), subject.before)
+  await s.db.topics.updateOne({ _id: topicId }, { $set: { sealed: seal(topicKey(s, topic), 'topic', { ...subject, question }) } })
+}
+
+/** Names of stories with the people and places in them. Only stories the assistant was allowed to know, and only what is confirmed. */
+async function toldBefore(s: Core, userId: string) {
+  const stories = await s.db.memories.find({ owner_id: userId, status: 'saved' }).sort({ _id: -1 }).limit(30).toArray()
+  const insights = await s.db.insights.find({ _id: { $in: stories.map((m) => m._id) } }).toArray()
+  const lines: string[] = []
+  for (const m of stories) {
+    const insight = insights.find((i) => i._id === m._id)
+    if (!insight || !(await agreed(s, m._id, 'ai_structuring'))) continue
+    const facts = thoughtsOf(s, m, insight).facts.filter((f) => f.confirmed_by_author && f.kind !== 'date').map((f) => (f.note ? `${f.value}, ${f.note}` : f.value))
+    if (m.title || facts.length) lines.push([m.title && `«${m.title}»`, facts.length && `(${facts.slice(0, 5).join('; ')})`].filter(Boolean).join(' '))
+  }
+  // In a different order every time, so that the suggestions differ too.
+  return lines.map((line) => ({ line, at: Math.random() })).sort((a, b) => a.at - b.at).map((x) => x.line)
 }
 
 // ---- What the person sees
@@ -305,10 +340,34 @@ export const assistantRoutes: Route[] = [
     },
   },
   {
+    // The person names a subject, or asks to suggest one. The first question comes a little later.
+    method: 'post', path: '/talk/topics', who: 'member',
+    async run(s) {
+      const { topic, before } = z.strictObject({ topic: z.string().trim().min(2).max(200).nullable().default(null), before: z.array(z.string().max(300)).max(20).default([]) }).parse(s.req.body)
+      if (!s.config.assistant) throw new ApiError('not_found', 'The assistant is not available here.')
+      const { _id: me, language } = s.auth.user
+      await limit(s, 'topic', me, 200, 24 * 60 * MINUTE)
+      const _id = newId(s.now().getTime())
+      const wrapped_key = newKey(s.config.masterKey, _id)
+      const subject: Subject = { topic, before, question: null }
+      await s.db.topics.insertOne({ _id, owner_id: me, language, wrapped_key, sealed: seal(topicKey(s, { _id, wrapped_key }), 'topic', subject), expires_at: new Date(s.now().getTime() + 24 * 60 * MINUTE) })
+      await plan(s, undefined, { _id, owner_id: me }, 'topic', null, true)
+      return { id: _id }
+    },
+  },
+  {
+    method: 'get', path: '/talk/topics/:id', who: 'member',
+    async run(s) {
+      const topic = await s.db.topics.findOne({ _id: String(s.req.params.id), owner_id: s.auth.user._id })
+      if (!topic) throw new ApiError('not_found', 'Not found.')
+      return { question: (open(topicKey(s, topic), 'topic', topic.sealed) as Subject).question }
+    },
+  },
+  {
     // Begins a conversation about a story, or ends it. The page says beforehand that the assistant will listen.
     method: 'put', path: '/memories/:id/talk', who: 'member',
     async run(s) {
-      const body = z.strictObject({ on: z.boolean(), opening: z.string().trim().min(3).max(300).nullable().default(null) }).parse(s.req.body)
+      const body = z.strictObject({ on: z.boolean(), opening: z.string().trim().min(3).max(300).nullable().default(null), title: z.string().trim().max(200).default('') }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
       if (body.on && !s.config.assistant) throw new ApiError('not_found', 'The assistant is not available here.')
       await s.db.transaction(async (tx) => {
@@ -317,12 +376,20 @@ export const assistantRoutes: Route[] = [
         // The first answer was recorded before the story existed, so its question is written down now.
         if (body.opening && media.length === 1 && !media[0]!.question_sealed) await s.db.media.updateOne({ _id: media[0]!._id }, { $set: { question_sealed: seal(keyOf(s, memory), media[0]!._id, body.opening) } }, { session: tx })
         const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
+        const name = async (title: string) => {
+          if (!title || memory.title) return
+          const { modifiedCount } = await s.db.memories.updateOne({ _id: memory._id, title: '' }, { $set: { title, updated_at: s.now() }, $inc: { version: 1 } }, { session: tx })
+          if (modifiedCount) await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { fields: ['title'] }, at: s.now() })
+        }
         if (!body.on) {
           if (!thoughts.talk) return
+          // The name was before the person's eyes all the time, and they could change it.
+          await name(thoughts.title)
           await keepThoughts(s, tx, memory, { ...thoughts, talk: false, enough: true, question: null, asked: thoughts.question ? [...thoughts.asked, thoughts.question.text] : thoughts.asked })
           if (await agreed(s, memory._id, 'ai_structuring', tx)) await plan(s, tx, memory, 'think', null)
           return
         }
+        await name(body.title)
         // A question left from before the conversation knows nothing about it.
         const question = thoughts.talk ? thoughts.question : null
         await keepThoughts(s, tx, memory, { ...thoughts, question, talk: true, enough: false })

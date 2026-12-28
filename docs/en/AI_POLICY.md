@@ -86,6 +86,9 @@ One proposal is to give people something in return for consent, such as extra qu
 A person can talk with the built-in assistant: it asks, they answer with their voice, the answer is written down in words, and the next question is about what they have just told.
 
 - Everything happens on our own side; neither the voice nor the text goes to other companies.
+- There is no list of first questions. The person begins to speak at once, names a subject with their voice or in writing, or takes a question from someone close. Whoever does not know what to begin with can ask for a suggestion.
+- A suggestion comes from the names of the person's own stories and from people and places they have confirmed, and only from stories the assistant is allowed to know.
+- The assistant names the conversation from the person's words. The name is always in sight, and the person can change it.
 - The page says that this is a program and that it will listen. Beginning the conversation is the consent for this story.
 - Every answer is kept in its original voice, together with the question. The conversation is one story in the archive.
 - The assistant is a companion: it responds with a short phrase, asks one question, and keeps to the subject. A new subject comes from the person. Asked who it is, it says that it is a program.

@@ -115,7 +115,7 @@ export type Job = {
   memory_id: string
   owner_id: string
   /** `wake` belongs to no story: someone has come to talk, so the models get ready. Its `media_id` is the language. */
-  kind: 'listen' | 'think' | 'wake'
+  kind: 'listen' | 'think' | 'wake' | 'topic'
   media_id: string | null
   /** Someone is waiting for it in front of the screen. */
   urgent?: boolean
@@ -220,6 +220,8 @@ export type AgentClient = { _id: string; name: string; redirect_uris: string[]; 
 export type AgentRequest = { _id: string; client_id: string; name: string; host: string; redirect_uri: string; state: string | null; challenge: string; expires_at: Date }
 /** One-time codes and keys; the id is the hash of the secret. */
 export type AgentKey = { _id: string; agent_id: string; kind: 'code' | 'access' | 'refresh'; used_at: Date | null; redirect_uri: string | null; challenge: string | null; expires_at: Date }
+/** Something to talk about, before there is a story. The first question about it waits here for the page. */
+export type Topic = { _id: string; owner_id: string; language: Language; wrapped_key: string; sealed: string; expires_at: Date }
 /** A secret link to the text of chosen stories, for a chat that a person talks with. */
 export type Reading = { _id: string; token_hash: string; user_id: string; memories: string[]; created_at: Date; expires_at: Date; opened: number; last_at: Date | null }
 /** `subject` is the memory or the question it is about. */
@@ -266,6 +268,7 @@ export type Db = {
   agentRequests: Collection<AgentRequest>
   agentKeys: Collection<AgentKey>
   readings: Collection<Reading>
+  topics: Collection<Topic>
   news: Collection<News>
   devices: Collection<Device>
   friendCards: Collection<FriendCard>
@@ -305,6 +308,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     agentRequests: base.collection('agent_requests'),
     agentKeys: base.collection('agent_keys'),
     readings: base.collection('readings'),
+    topics: base.collection('topics'),
     news: base.collection('news'),
     devices: base.collection('devices'),
     friendCards: base.collection('friend_cards'),
@@ -342,6 +346,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.agents.createIndex({ user_id: 1 }),
     db.agentKeys.createIndex({ agent_id: 1 }),
     ...[db.agents, db.agentClients, db.agentRequests, db.agentKeys].map((c) => (c as unknown as Collection).createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 })),
+    db.topics.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    db.topics.createIndex({ owner_id: 1 }),
     db.readings.createIndex({ token_hash: 1 }, { unique: true }),
     db.readings.createIndex({ user_id: 1 }),
     db.readings.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),

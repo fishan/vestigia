@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Assistant, type Memory, type User } from './api.ts'
+import { api, type AskState, type Assistant, type Memory, type User } from './api.ts'
 import { useAssistant } from './assistant.tsx'
-import { Problem, useAction } from './parts.tsx'
+import { Form, Problem, useAction } from './parts.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import type { Language, Text } from './text.ts'
@@ -37,12 +37,101 @@ function useAloud(language: Language, question: string | undefined, quiet: boole
   return { possible: Boolean(voice), on, turn: () => { if (on) localStorage.removeItem(ALOUD); else localStorage.setItem(ALOUD, '1'); setOn(!on) } }
 }
 
+type Start = { topic: string; question: string | null; ask: string | null }
+
+/** The gentle way in: speak at once, name a subject, take a question from someone close, or ask for a suggestion. */
+function Beginning({ t, busy, start, onStart, onSpeak }: { t: Text; busy: boolean; start: Start; onStart: (s: Start) => void; onSpeak: () => void }) {
+  const [topic, setTopic] = useState(start.topic)
+  const [asked, setAsked] = useState<{ id: string; topic: string } | null>(null)
+  const [before, setBefore] = useState<string[]>([])
+  const [suggested, setSuggested] = useState('')
+  const [close, setClose] = useState<AskState['to_me']>([])
+  const { busy: sending, error, run } = useAction(t)
+  // Questions about a story already told are answered inside that story.
+  useEffect(() => { api<AskState>('GET', '/asks').then((r) => setClose(r.to_me.filter((a) => !a.about).toReversed().slice(0, 3)), () => {}) }, [])
+  useEffect(() => {
+    if (!asked) return
+    let current = true
+    const look = () => api<{ question: string | null }>('GET', `/talk/topics/${asked.id}`).then((r) => {
+      if (!current) return
+      if (!r.question) { timer = setTimeout(look, 1000); return }
+      setAsked(null)
+      if (asked.topic) onStart({ topic: asked.topic, question: r.question, ask: null })
+      else { setSuggested(r.question); setBefore((b) => [...b, r.question!].slice(-20)) }
+    }, () => { if (current) timer = setTimeout(look, 3000) })
+    let timer = setTimeout(look, 1000)
+    return () => { current = false; clearTimeout(timer) }
+  }, [asked])
+  const ask = (subject: string) => run(async () => {
+    setSuggested('')
+    // Whoever begins to speak without waiting keeps the subject all the same.
+    onStart({ topic: subject, question: null, ask: null })
+    setAsked({ id: (await api<{ id: string }>('POST', '/talk/topics', subject ? { topic: subject } : { before })).id, topic: subject })
+  })
+  return (
+    <>
+      <p className="says now">{t.talk.ask}</p>
+      <div className="big"><button className="record" disabled={busy} onClick={onSpeak}>{t.talk.speak}</button></div>
+      <p className="hint under-big">{t.talk.speakHint}</p>
+      {asked && <div className="says waiting" role="status"><p>{t.talk.thinking}<Dots /></p><small>{t.talk.firstTime} {t.talk.orWait}</small></div>}
+      {suggested && (
+        <div className="panel ask">
+          <p className="question">{suggested}</p>
+          <div className="big"><button className="main" onClick={() => onStart({ topic: '', question: suggested, ask: null })}>{t.talk.topicGo}</button></div>
+        </div>
+      )}
+      <Problem>{error}</Problem>
+      <Form onSubmit={() => ask(topic.trim())}>
+        <label>{t.talk.topic}<input name="topic" maxLength={200} value={topic} placeholder={t.talk.topicExample} onChange={(e) => setTopic(e.target.value)} /></label>
+        <p className="row"><button className="quiet" disabled={sending || Boolean(asked) || topic.trim().length < 2}>{t.talk.topicGo}</button>
+          <button type="button" className="link" disabled={sending || Boolean(asked)} onClick={() => ask('')}>{before.length ? t.talk.suggestAgain : t.talk.suggest}</button></p>
+      </Form>
+      {close.length > 0 && (
+        <section className="later">
+          <h2>{t.talk.closeAsk}</h2>
+          <ul className="list memories">
+            {close.map((a) => <li key={a.id}><button className="go plain" onClick={() => onStart({ topic: '', question: a.text, ask: a.id })}><span><b>{a.text}</b><small>{a.own ? t.chat.ownQuestion.replace(/:$/, '') : a.person.name}</small></span></button></li>)}
+          </ul>
+        </section>
+      )}
+    </>
+  )
+}
+
+const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+
+/** What the conversation is about. The name comes from the first words, and the person can change it at any moment. */
+function Subject({ t, memory, name, onChange }: { t: Text; memory: Memory; name: string; onChange: (m: Memory) => void }) {
+  const shown = memory.title || name
+  const [draft, setDraft] = useState<string | null>(null)
+  const { busy, error, run } = useAction(t)
+  const save = () => run(async () => {
+    const title = draft!.trim()
+    if (title && title !== memory.title) {
+      const { memory: now } = await api<{ memory: Memory }>('GET', `/memories/${memory.id}`)
+      onChange((await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, { version: now.version, title })).memory)
+    }
+    setDraft(null)
+  })
+  if (draft !== null) {
+    return (
+      <Form onSubmit={save}>
+        <label>{t.talk.subject}<input name="subject" maxLength={200} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
+        <Problem>{error}</Problem>
+        <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button><button type="button" className="link" onClick={() => setDraft(null)}>{t.confirm.cancel}</button></p>
+      </Form>
+    )
+  }
+  return shown ? <p className="subject">{t.talk.subject}: <b>{shown}</b> <button className="link" onClick={() => setDraft(shown)}>{t.talk.change}</button></p> : null
+}
+
 /** A conversation: a question, an answer with the voice, and the next question about what has been told. It is kept as one story. */
 export function TalkPage({ t, user, language, id }: { t: Text; user: User; language: Language; id?: string }) {
   const [available, setAvailable] = useState<boolean | null>(null)
   const [memory, setMemory] = useState<Memory | null>(null)
   const [sent, setSent] = useState<string | null>(null)
-  const [opening, setOpening] = useState(() => Math.floor(Math.random() * t.talk.openings.length))
+  // How a new conversation begins: with a question about a subject, with one from someone close, or simply with a story.
+  const [start, setStart] = useState<Start>({ topic: '', question: null, ask: null })
   const { arrived, stories, problem: sending } = useStories()
   const { busy, error, run } = useAction(t)
   const voice = useVoice(t, user, language, 'audio', setSent)
@@ -69,14 +158,14 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
         setSent(null)
       } else {
         // The first answer has become a story: from now on the conversation has an address, and can be continued later.
-        await api('PUT', `/memories/${came.id}/talk`, { on: true, opening: t.talk.openings[opening] })
+        await api('PUT', `/memories/${came.id}/talk`, { on: true, opening: start.ask ? null : start.question, title: start.topic })
         location.replace(`#/talk/${came.id}`)
       }
     })
   }, [came])
 
   const talking = !id || state?.talk
-  const question = id ? state?.question : { id: null, text: t.talk.openings[opening]! }
+  const question = id ? state?.question : start.question ? { id: start.ask, text: start.question } : null
   const aloud = useAloud(language, talking && !sent ? question?.text : undefined, Boolean(voice.recording))
   const count = memory?.media.length ?? 0
   useEffect(() => { present.current = Date.now() }, [Boolean(voice.recording), question?.text])
@@ -109,7 +198,8 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
   return (
     <section className="talk">
       <h1>{t.talk.title}</h1>
-      {!id && <p className="lead">{t.talk.lead} {t.talk.how}</p>}
+      {!id && <p className="lead">{t.talk.lead}</p>}
+      {id && <Subject t={t} memory={memory!} name={state!.title} onChange={setMemory} />}
       {memory?.media.map((m) => {
         const said = words(m.id)
         return (
@@ -136,20 +226,22 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
         <>
           <div className="big"><button className="record" disabled={voice.busy || busy} onClick={() => voice.start({ memory: id, question: question.id })}>{t.assistant.answer}</button></div>
           <p className="row links">
-            <button className="link" disabled={busy} onClick={() => (id ? change('POST', 'assistant/skip', { question_id: question.id }) : setOpening((opening + 1) % t.talk.openings.length))}>{t.assistant.other}</button>
+            <button className="link" disabled={busy} onClick={() => (id ? change('POST', 'assistant/skip', { question_id: question.id }) : setStart({ topic: '', question: null, ask: null }))}>{id ? t.assistant.other : t.talk.otherway}</button>
             {aloud.possible && <button className="link" aria-pressed={aloud.on} onClick={aloud.turn}>{aloud.on ? t.talk.silent : t.talk.aloud}</button>}
           </p>
         </>
+      ) : !id && !sent ? (
+        <Beginning t={t} busy={voice.busy} start={start} onStart={setStart} onSpeak={() => voice.start({ question: null })} />
       ) : working && (
         <div className="says waiting" role="status">
-          <p>{working === 'sending' ? (sending && waiting ? delayed(t, sending) : t.talk.sending) : t.talk[working]}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>
+          <p>{working === 'sending' ? (sending && waiting ? delayed(t, sending) : t.talk.sending) : t.talk[working]}<Dots /></p>
           {working === 'thinking' && count < 2 && <small>{t.talk.firstTime}</small>}
         </div>
       )}
       {state?.state === 'failed' && !sent && !question && <div className="panel"><p>{t.assistant.failed}</p><button className="quiet pale" disabled={busy} onClick={() => change('PUT', 'talk', { on: true })}>{t.assistant.retry}</button></div>}
       <Problem>{voice.problem || voice.error || error}</Problem>
       {id && !voice.recording && !sent && <p className="big later"><button className="quiet" disabled={busy} onClick={finish}>{t.talk.finish}</button></p>}
-      {!id && !voice.recording && !sent && elsewhere}
+      {!id && !voice.recording && !sent && <><p className="hint after later">{t.talk.how}</p>{elsewhere}</>}
       <div ref={end} />
     </section>
   )

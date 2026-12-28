@@ -1836,8 +1836,8 @@ test('in a conversation every answer brings the next question about it, for as l
   const mary = await named('mary@example.com', 'Мария')
   const { memory } = await tell(mary.cookie)
   const talk = (body: object) => call('PUT', `/memories/${memory}/talk`, body, mary.cookie)
-  const opening = TALK.ru.openings[0]!
-  const h = helpers({ next: ['Кто ухаживал за садом?', 'Кем работал Иван Петрович?', 'Какой был номер вашего паспорта?', 'Как пахло в саду?', 'Чему вас научил отец?', 'Что ещё росло у бабушки?'] })
+  const opening = 'Что вы помните самым первым?'
+  const h = helpers({ next: ['Кто ухаживал за садом?', '«Сад бабушки».', 'Кем работал Иван Петрович?', 'Какой был номер вашего паспорта?', 'Как пахло в саду?', 'Чему вас научил отец?', 'Что ещё росло у бабушки?'] })
   const begun = (await talk({ on: true, opening })).body
   assert.deepEqual([begun.talk, begun.allowed, begun.state, begun.question], [true, true, 'listening', null])
   await work(h)
@@ -1845,6 +1845,8 @@ test('in a conversation every answer brings the next question about it, for as l
   assert.equal((await question()).text, 'Кто ухаживал за садом?')
   assert.deepEqual(h.got.turns[0], [TALK.ru.hello, opening, SAID.join(' ')])
   assert.equal(h.got.tasks.length, 0, 'names and places wait until the end')
+  // The name of the conversation is asked for once, after the question, and is only a suggestion.
+  assert.deepEqual([(await assistant(mary.cookie, memory)).title, h.got.turns[1]!.at(-1), h.got.turns.length], ['Сад бабушки', TALK.ru.name, 2])
 
   // More than three, which is the limit outside a conversation. What swindlers ask about is replaced.
   const seen: string[] = []
@@ -1867,11 +1869,67 @@ test('in a conversation every answer brings the next question about it, for as l
   assert.equal((await talk({ on: false })).body.question, null)
   await work(h)
   const done = await assistant(mary.cookie, memory)
-  assert.deepEqual([done.talk, done.question, done.title], [false, null, 'Бабушкин сад'])
+  assert.deepEqual([done.talk, done.question, (await get(mary, `/memories/${memory}`)).memory.title], [false, null, 'Сад бабушки'])
   assert.ok(done.facts.length > 1)
 
   const peter = await named('peter@example.com', 'Пётр')
   assert.equal((await call('PUT', `/memories/${memory}/talk`, { on: true }, peter.cookie)).status, 404)
+})
+
+test('a person names the subject, and the first question is about it', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const peter = await named('peter@example.com', 'Пётр')
+  await db.users.updateMany({}, { $set: { language: 'ru' } })
+  const about = async (who: Someone, body: object, h: ReturnType<typeof helpers>) => {
+    const { id } = (await call('POST', '/talk/topics', body, who.cookie)).body
+    assert.equal((await get(who, `/talk/topics/${id}`)).question, null)
+    await work(h)
+    return { id, question: (await get(who, `/talk/topics/${id}`)).question }
+  }
+  const h = helpers({ next: ['Хорошая тема. Где вы ловили рыбу?', 'не знаю'] })
+  const first = await about(mary, { topic: 'Рыбалка с отцом' }, h)
+  assert.equal(first.question, 'Хорошая тема. Где вы ловили рыбу?')
+  assert.match(h.got.turns[0]![0]!, /«Рыбалка с отцом»/)
+  assert.equal((await call('GET', `/talk/topics/${first.id}`, undefined, peter.cookie)).status, 404)
+  assert.doesNotMatch(JSON.stringify(await db.topics.find().toArray()), /Рыбалка|ловили/)
+  assert.equal((await about(mary, { topic: 'Лес' }, h)).question, TALK.ru.begin)
+  assert.equal((await call('POST', '/talk/topics', { topic: ' ' }, mary.cookie)).status, 400)
+
+  // The subject becomes the name of the story, and is not replaced by the model or by a later beginning.
+  const { memory } = await tell(mary.cookie)
+  await call('PUT', `/memories/${memory}/talk`, { on: true, opening: first.question, title: 'Рыбалка с отцом' }, mary.cookie)
+  await work(h)
+  await call('PUT', `/memories/${memory}/talk`, { on: true, title: 'Другое' }, mary.cookie)
+  const { memory: story } = await get(mary, `/memories/${memory}`)
+  assert.deepEqual([story.title, story.media[0].question], ['Рыбалка с отцом', first.question])
+  assert.ok(!h.got.turns.some((x) => x.at(-1) === TALK.ru.name))
+  await call('DELETE', '/me', {}, mary.cookie)
+  assert.equal(await db.topics.countDocuments(), 0)
+})
+
+test('a suggestion knows only the stories that the assistant may know', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  await db.users.updateMany({}, { $set: { language: 'ru' } })
+  const [open, closed] = [await tell(mary.cookie), await tell(mary.cookie)]
+  for (const [story, title] of [[open, 'Бабушкин сад'], [closed, 'Моя тайна']] as const) {
+    await allow(mary.cookie, story.memory)
+    await work()
+    await call('POST', `/memories/${story.memory}/confirm`, { facts: [{ kind: 'person', value: title === 'Моя тайна' ? 'Аркадий' : 'Иван Петрович' }] }, mary.cookie)
+    const { memory } = await get(mary, `/memories/${story.memory}`)
+    assert.equal((await call('PATCH', `/memories/${story.memory}`, { version: memory.version, title }, mary.cookie)).status, 200)
+  }
+  await allow(mary.cookie, closed.memory, false)
+  const h = helpers({ next: ['Кем был Иван Петрович?', 'Кем был Иван Петрович?'] })
+  const suggested = async (before: string[]) => {
+    const { id } = (await call('POST', '/talk/topics', { before }, mary.cookie)).body
+    await work(h)
+    return (await get(mary, `/talk/topics/${id}`)).question
+  }
+  const first = await suggested([])
+  assert.equal(first, 'Кем был Иван Петрович?')
+  assert.match(h.got.turns[0]![0]!, /Бабушкин сад.*Иван Петрович/)
+  assert.doesNotMatch(h.got.turns[0]![0]!, /тайна|Аркадий/)
+  assert.ok(TALK.ru.openings.includes(await suggested([first])), 'the same suggestion does not come twice')
 })
 
 test('a conversation goes on without the text model, and the models get ready beforehand', async () => {

@@ -6,7 +6,7 @@ import { fitting } from './questions.ts'
  * A conversation: the person answers with their voice, and the model responds to what it has just heard and asks the next question.
  * Here the model finds the words itself, so everything it says is checked before the person sees it.
  */
-export const TALK: Record<Language, { task: string; hello: string; about: string; again: string; other: string; silence: string; openings: string[] }> = {
+export const TALK: Record<Language, { task: string; hello: string; ask: string; begin: string; subject: string; told: string; suggest: string; not: string; name: string; about: string; again: string; other: string; silence: string; openings: string[] }> = {
   ru: {
     task: `Ты собеседник в архиве воспоминаний Vestigia. Человек, часто пожилой, голосом рассказывает о своей жизни. Ты слушаешь и помогаешь ему вспоминать.
 Каждый твой ответ: сначала одна короткая человеческая фраза в отклик на его последние слова, потом один вопрос. Всего не больше 25 слов.
@@ -18,7 +18,7 @@ export const TALK: Record<Language, { task: string; hello: string; about: string
 Человек: «Отец по вечерам чинил сети у печки». Ты: «Хорошие, видно, были вечера. О чём отец говорил с вами за этой работой?»
 Человек: «Тётя Люба пироги пекла, вся улица сбегалась». Ты: «Представляю этот запах на всю улицу! С чем были её пироги?»
 Человек: «Собаку мою Дружком звали, он старый уже был, умер зимой». Ты: «Жалко Дружка. Какие проделки за ним водились, пока он был молодым?»`,
-    hello: 'Здравствуйте.', about: 'Мой рассказ называется', again: 'Задайте, пожалуйста, другой вопрос о том же.', other: 'Давайте поговорим о чём-нибудь другом из моей жизни.', silence: 'Сейчас мне нечего сказать, спросите иначе.',
+    hello: 'Здравствуйте.', ask: 'О чём вам хочется поговорить?', begin: 'С чего бы вы начали этот рассказ?', subject: 'Хочу поговорить о таком:', told: 'Я уже рассказывал здесь:', suggest: 'Предложите, о чём нам поговорить сегодня: выберите одного человека, место или случай из моей жизни и спросите о нём.', not: 'Об этом меня уже спрашивали:', name: 'Как коротко назвать то, о чём я рассказываю? Напишите только название, от 2 до 5 слов.', about: 'Мой рассказ называется', again: 'Задайте, пожалуйста, другой вопрос о том же.', other: 'Давайте поговорим о чём-нибудь другом из моей жизни.', silence: 'Сейчас мне нечего сказать, спросите иначе.',
     openings: ['Что вы помните самым первым?', 'Какими были ваши родители, когда вы были маленькими?', 'В какие игры вы играли в детстве?', 'Кого из друзей детства вы вспоминаете чаще других?', 'Как в вашей семье отмечали праздники?', 'Какой была ваша первая работа?', 'О чём вы мечтали в молодости?', 'Какой день вы с радостью прожили бы ещё раз?'],
   },
   en: {
@@ -32,7 +32,7 @@ Examples.
 Person: "In the evenings Father mended nets by the stove." You: "Those must have been good evenings. What did your father talk about while he worked?"
 Person: "Aunt Lucy baked pies, and the whole street came running." You: "I can imagine that smell all down the street! What was in her pies?"
 Person: "My dog was called Buddy, he was old, he died that winter." You: "Poor Buddy. What tricks did he get up to when he was young?"`,
-    hello: 'Hello.', about: 'My story is called', again: 'Please ask me another question about the same thing.', other: 'Let us talk about something else in my life.', silence: 'I have nothing to say right now, please ask in another way.',
+    hello: 'Hello.', ask: 'What would you like to talk about?', begin: 'Where would you begin this story?', subject: 'I would like to talk about this:', told: 'I have already told here:', suggest: 'Suggest what we could talk about today: choose one person, place, or event from my life and ask about it.', not: 'I have already been asked about this:', name: 'What would be a short name for what I am telling about? Write only the name, 2 to 5 words.', about: 'My story is called', again: 'Please ask me another question about the same thing.', other: 'Let us talk about something else in my life.', silence: 'I have nothing to say right now, please ask in another way.',
     openings: ['What is the very first thing you remember?', 'What were your parents like when you were small?', 'What games did you play as a child?', 'Which childhood friend do you think of most often?', 'How did your family celebrate holidays?', 'What was your first job like?', 'What did you dream of when you were young?', 'Which day would you gladly live through once more?'],
   },
 }
@@ -47,7 +47,7 @@ const KEPT = 1500
  *  in large pieces and not a little every time: otherwise the model would read everything anew before each question. */
 export function turnsOf(language: Language, told: { question: string | null; text: string }[], skipped: string[] = [], title = ''): Turn[] {
   const t = TALK[language]
-  const all = told.map((x) => ({ question: x.question ?? t.openings[0]!, text: plain(x.text) ? brief(x.text) : t.silence }))
+  const all = told.map((x) => ({ question: x.question ?? t.ask, text: plain(x.text) ? brief(x.text) : t.silence }))
   let start = 0
   let size = 0
   all.forEach((x, i) => {
@@ -99,3 +99,26 @@ export async function nextQuestion(mind: Mind | null, language: Language, told: 
 
 /** The model reads its instructions beforehand, so the first question comes as quickly as the others. */
 export const warmUp = (mind: Mind, language: Language) => mind.next(TALK[language].task, [{ role: 'user', content: TALK[language].hello }], 1)
+
+/** The first question about a subject the person has named. */
+export async function beginWith(mind: Mind | null, language: Language, subject: string): Promise<string> {
+  const t = TALK[language]
+  const said = mind && (await mind.next(t.task, [{ role: 'user', content: `${t.hello} ${t.subject} «${subject}».` }], 90).catch(() => null))
+  return (said && goodReply(said, [])) || t.begin
+}
+
+/** For those who do not know what to begin with: something from what they have told before, not from a common list. */
+export async function suggest(mind: Mind | null, language: Language, told: string[], before: string[]): Promise<string> {
+  const t = TALK[language]
+  const known = told.length ? ` ${t.told} ${told.join('; ').slice(0, 500)}.` : ''
+  const asked = before.length ? ` ${t.not} ${before.slice(-5).join(' ').slice(0, 500)}` : ''
+  const said = mind && (await mind.next(t.task, [{ role: 'user', content: `${t.hello}${known}${asked} ${t.suggest}` }], 90).catch(() => null))
+  const left = t.openings.filter((q) => !before.includes(q))
+  return (said && goodReply(said, before)) || (left.length ? left : t.openings)[Math.floor(Math.random() * (left.length || t.openings.length))]!
+}
+
+/** A name for the conversation, asked for inside it: so the model does not have to read everything anew. */
+export async function nameFor(mind: Mind, language: Language, told: { question: string | null; text: string }[], title: string, question: string): Promise<string> {
+  const said = await mind.next(TALK[language].task, [...turnsOf(language, told, [], title), { role: 'assistant', content: question }, { role: 'user', content: TALK[language].name }], 24)
+  return said.trim().split('\n')[0]!.replace(/^[\s«"“*]+|[\s»"”*.]+$/g, '').slice(0, 80)
+}
