@@ -21,3 +21,16 @@ export function newCard() {
 export type CardSecrets = ReturnType<typeof newCard>
 
 export const isCardNumber = (v: string) => /^\d{12}$/.test(v) && checkDigit(v.slice(0, 11)) === v[11]
+
+/** Capital letters, accents, hyphens, and "ё" typed as "е" make no difference. */
+const words = (v: string) => v.normalize('NFKD').replace(/\p{Mn}/gu, '').toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
+
+/**
+ * People may type a part of their name ("Maria" for "Maria Petrova") or more than they once wrote ("Maria Petrova" for "Maria").
+ * A list of different names does not fit, so one attempt cannot try many of them.
+ */
+export function sameName(typed: string, own: string) {
+  const a = words(typed), b = words(own)
+  if (!a.length || !b.length) return false
+  return a.every((w) => b.includes(w)) || b.every((w, i) => a[i] === w)
+}

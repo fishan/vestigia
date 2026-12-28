@@ -34,7 +34,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /auth/code` | — | Send a one-time code to an email address |
 | `POST /auth/verify` | — | Exchange the code for a session; a new person registers here |
 | `POST /auth/start` | — | Create an account without email; the answer contains the card, shown only once |
-| `POST /auth/card/sign-in` | — | Sign in with the QR code of the card or its 12 digits |
+| `POST /auth/card/sign-in` | — | Sign in with the QR code of the card, or with its 12 digits and the person’s present name |
 | `POST /auth/card` | C | Make a new card; the old one stops working. Confirmation is not needed if the card is the only way in and was not saved yet, or was reported lost a week ago |
 | `POST /auth/card/saved` | U | The number is written down or printed |
 | `POST /auth/card/lost` | U | Report the card lost and start the one-week wait |
@@ -212,7 +212,7 @@ GET /api/v1/initiatives/{id}
 | 404 | `not_found` | It does not exist or is not open to you |
 | 409 | `version_conflict` | The object has changed in the meantime |
 | 409 | `email_taken` | The address belongs to another account |
-| 401 | `wrong_card` | There is no card with this number |
+| 401 | `wrong_card` | There is no card with this number, or the name is not the one of its owner; the answer is the same |
 | 409 | `last_method` | This is the only way to sign in |
 | 409 | `card_first` | There is no way back yet: the card number has not been kept |
 | 409 | `parts_missing` | Not all parts have arrived yet |

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { encode } from 'uqr'
 import { api, type CardSecrets, type CardState, type Methods, type User } from './api.ts'
-import { Problem, useAction } from './parts.tsx'
+import { Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
 const inFours = (v: string) => v.replace(/(.{4})(?=.)/g, '$1 ')
-export type Shown = { token: string } | { number: string } | { last_digits: string }
+export type Shown = { token: string } | { number: string; name: string } | { last_digits: string }
 
 /** The secret stays after `#`, so opening the link never sends it to a server or writes it to logs. */
 const cardLink = (token: string) => `${location.origin}/#card=${token}`
@@ -99,18 +99,42 @@ function Digits({ t, groups, busy, onReady }: { t: Text; groups: number; busy: b
   )
 }
 
+/** The last digit follows from the others, as on bank cards. The same rule is in server/card.ts. */
+const withoutSlips = (number: string) => [...number].reverse().reduce((sum, d, i) => sum + (i % 2 ? (Number(d) * 2) % 10 + Math.floor(Number(d) / 5) : Number(d)), 0) % 10 === 0
+
+/** The digits alone could be found by trying, so the name written on the card is asked for too. */
+function DigitsAndName({ t, busy, name, onName, onReady }: { t: Text; busy: boolean; name: string; onName: (name: string) => void; onReady: (shown: Shown) => void }) {
+  const [number, setNumber] = useState('')
+  const [slips, setSlips] = useState(0)
+  // A slip of the pen is noticed at once, before the person goes on to the name.
+  const check = (typed: string) => { if (withoutSlips(typed)) setNumber(typed); else setSlips(slips + 1) }
+  if (!number) return <><Digits key={slips} t={t} groups={3} busy={busy} onReady={check} />{slips > 0 && <Problem>{t.card.slip}</Problem>}</>
+  return (
+    <Form onSubmit={() => onReady({ number, name })}>
+      <label>{t.card.whose}<input name="card_name" autoComplete="off" autoFocus required maxLength={200} disabled={busy} value={name} onChange={(e) => onName(e.target.value)} aria-describedby="card-name-hint" /></label>
+      <p className="hint" id="card-name-hint">{t.card.whoseHint}</p>
+      <p className="sofar">{inFours(number)}</p>
+      <button className="main" disabled={busy}>{t.signIn.enter}</button>
+      <p className="links"><button type="button" className="link" disabled={busy} onClick={() => setNumber('')}>{t.card.again}</button></p>
+    </Form>
+  )
+}
+
 /** Showing the card to the camera comes first; digits are for those who copied it by hand or have no camera. */
 export function ShowCard({ t, short = false, busy, error, onCard }: { t: Text; short?: boolean; busy: boolean; error: string; onCard: (shown: Shown) => void }) {
   const [way, setWay] = useState<'choose' | 'camera' | 'digits'>('choose')
   const [attempt, setAttempt] = useState(0)
   const [noCamera, setNoCamera] = useState(false)
+  const [name, setName] = useState('')
   // After a mistake the digits start anew.
   useEffect(() => { if (error) { setAttempt((n) => n + 1); setWay((w) => (w === 'camera' ? 'choose' : w)) } }, [error])
   return (
     <div className="big">
       {way === 'camera' && <Camera t={t} onToken={(token) => { setWay('choose'); onCard({ token }) }} onFail={() => { setNoCamera(true); setWay('digits') }} />}
       {noCamera && way === 'digits' && <p role="status">{t.card.noCamera}</p>}
-      {way === 'digits' && <div><Digits key={attempt} t={t} groups={short ? 1 : 3} busy={busy} onReady={(d) => onCard(short ? { last_digits: d } : { number: d })} /></div>}
+      {way === 'digits' && <div>{short
+        ? <Digits key={attempt} t={t} groups={1} busy={busy} onReady={(d) => onCard({ last_digits: d })} />
+        : <DigitsAndName key={attempt} t={t} busy={busy} name={name} onName={setName} onReady={onCard} />}</div>}
       <Problem>{error}</Problem>
       {way !== 'camera' && !noCamera && <button type="button" className={way === 'choose' ? 'main' : 'quiet'} disabled={busy} onClick={() => setWay('camera')}>{t.card.show}</button>}
       {way !== 'digits' && <button type="button" className="quiet" disabled={busy} onClick={() => setWay('digits')}>{short ? t.card.typeLast : t.card.type}</button>}
@@ -158,7 +182,7 @@ export function CardScreen({ t, user, card, leaving, onDone, onLeave }: { t: Tex
       <div className="paper">
         <div>
           <b className="mark">Vestigia</b>
-          <p>{user.display_name}</p>
+          <p className="owner">{user.display_name}</p>
           <p className="digits">{inFours(card.number)}</p>
           <p>{location.host}</p>
         </div>

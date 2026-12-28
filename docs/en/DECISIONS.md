@@ -49,6 +49,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | Ways to sign in with exactly the same address are joined into one account; similar addresses, for example with and without a dot, are not |
 | 2026-12-28 | People without email or relatives nearby come first: they can join with one button and return with a paper card |
 | 2026-12-28 | An older person should not have to type long numbers: the card is shown to the camera, and 12 digits are only a spare way |
+| 2026-12-28 | The 12 digits of a card open an account only together with the person’s present name, so digits alone cannot be found by trying; the QR code needs no name |
 | 2026-12-28 | One application for all systems, running in the browser. WebAssembly is used where heavy work is done on the device (tentative) |
 | 2026-12-28 | Sign-in with Apple is postponed until the project grows |
 | 2026-12-28 | Deleting a memory asks for no confirmation, because it can be restored for 14 days. Deleting the account does |

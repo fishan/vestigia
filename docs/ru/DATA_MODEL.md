@@ -65,7 +65,7 @@ interface Card {
   _id: Id
   user_id: Id
   token_hash: string            // of the secret in the QR code; only keyed hashes are stored
-  number_hash: string           // of the 12 digits for people who copy the card by hand
+  number_hash: string           // of the 12 digits for people who copy the card by hand; they work only with the user's present name
   last_hash: string             // of the last 4 digits, to confirm a person who is signed in
   saved_at: Time | null         // the person has written the number down
   lost_at: Time | null          // reported lost; replaceable after a week

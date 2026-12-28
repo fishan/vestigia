@@ -484,9 +484,10 @@ test('half of a proof gives nothing to a stranger', async () => {
 })
 
 const DAY = 24 * 3_600_000
-async function startWithCard() {
+async function startWithCard(name = 'Мария') {
   const reply = await call('POST', '/auth/start', { language: 'ru' })
   assert.equal(reply.status, 200)
+  assert.equal((await call('PATCH', '/me', { version: reply.body.user.version, display_name: name }, reply.cookie)).status, 200)
   return { cookie: reply.cookie, card: reply.body.card.number as string, token: reply.body.card.token as string, id: reply.body.user.id as string }
 }
 const cardOf = async (cookie: string) => (await call('GET', '/auth/methods', undefined, cookie)).body.card
@@ -498,7 +499,7 @@ test('a person without email gets an account and comes back with a card', async 
   await call('POST', '/auth/card/saved', {}, cookie)
   assert.equal((await cardOf(cookie)).state, 'saved')
   const written = card.replace(/(.{4})(?=.)/g, '$1 - ')
-  for (const shown of [{ number: written }, { token }]) {
+  for (const shown of [{ number: written, name: 'мария' }, { token }]) {
     const back = await call('POST', '/auth/card/sign-in', shown)
     assert.equal((await call('GET', '/me', undefined, back.cookie)).body.user.id, id)
   }
@@ -536,12 +537,40 @@ test('card numbers cannot be guessed, and accounts cannot be made in bulk', asyn
   const { card } = await startWithCard()
   const slip = card.slice(0, 11) + ((Number(card[11]) + 1) % 10)
   for (const wrong of [slip, '', '1234', '000000000000', 'x'.repeat(12)]) {
-    assert.equal((await call('POST', '/auth/card/sign-in', { number: wrong })).body.error.code, 'wrong_card', wrong)
+    assert.equal((await call('POST', '/auth/card/sign-in', { number: wrong, name: 'Мария' })).body.error.code, 'wrong_card', wrong)
   }
   for (let i = 0; i < 25; i++) await call('POST', '/auth/card/sign-in', { number: slip })
-  assert.equal((await call('POST', '/auth/card/sign-in', { number: card })).status, 429)
+  assert.equal((await call('POST', '/auth/card/sign-in', { number: card, name: 'Мария' })).status, 429)
   for (let i = 0; i < 9; i++) await startWithCard()
   assert.equal((await call('POST', '/auth/start', { language: 'ru' })).status, 429)
+})
+
+test('the digits open an account only together with the present name', async () => {
+  const { cookie, card, token, id } = await startWithCard('Алёна Петрова')
+  await call('POST', '/auth/card/lost', {}, cookie)
+  const enter = (shown: object) => call('POST', '/auth/card/sign-in', shown)
+  const unknown = await enter({ number: '000000000000', name: 'Алёна' })
+  for (const name of [undefined, '', ' - ', 'Мария', 'Алёна Мария', 'Ал', 'Мария Алёна Петрова']) {
+    const reply = await enter({ number: card, name })
+    assert.equal(reply.status, 401, String(name))
+    assert.deepEqual([reply.body.error.code, reply.body.error.message], [unknown.body.error.code, unknown.body.error.message])
+  }
+  assert.equal((await cardOf(cookie)).state, 'lost')
+  for (const name of ['Алёна', 'АЛЕНА', ' алена  петрова ', 'Петрова, Алёна', 'Алёна Петрова Ивановна']) assert.equal((await enter({ number: card, name })).body.user?.id, id, name)
+  const { version } = (await call('GET', '/me', undefined, cookie)).body.user
+  await call('PATCH', '/me', { version, display_name: 'Анна-Мария', name: 'Анна Соколова' }, cookie)
+  assert.equal((await enter({ number: card, name: 'Алёна' })).status, 401)
+  for (const name of ['анна мария', 'Соколова']) assert.equal((await enter({ number: card, name })).body.user?.id, id, name)
+  assert.equal((await enter({ token })).body.user.id, id)
+})
+
+test('an account does not help to find out whether a card exists', async () => {
+  const anna = await startWithCard()
+  const ivan = await startWithCard('Иван')
+  await call('POST', '/auth/card/lost', {}, ivan.cookie)
+  const answers = await Promise.all([{ number: ivan.card }, { token: ivan.token }, { number: '000000000000' }].map((shown) => call('POST', '/auth/confirm', shown, anna.cookie)))
+  assert.deepEqual(answers.map((a) => [a.status, a.body.error.code, a.body.error.message]), Array(3).fill([answers[2]!.status, 'wrong_card', answers[2]!.body.error.message]))
+  assert.equal((await cardOf(ivan.cookie)).state, 'lost')
 })
 
 test('a card confirms its owner and nobody else', async () => {
@@ -553,7 +582,7 @@ test('a card confirms its owner and nobody else', async () => {
   assert.equal((await call('POST', '/auth/confirm', { number: ivan.card }, anna.cookie)).body.error.code, 'wrong_card')
   assert.equal((await call('POST', '/auth/confirm', { token: anna.token }, anna.cookie)).status, 200)
   const next = (await call('POST', '/auth/card', {}, anna.cookie)).body.card
-  assert.equal((await call('POST', '/auth/card/sign-in', { number: anna.card })).status, 401)
+  assert.equal((await call('POST', '/auth/card/sign-in', { number: anna.card, name: 'Мария' })).status, 401)
   assert.equal((await call('POST', '/auth/card/sign-in', { token: anna.token })).status, 401)
   assert.equal((await call('POST', '/auth/card/sign-in', { token: next.token })).status, 200)
   assert.equal((await call('DELETE', '/me', {}, anna.cookie)).status, 200)
@@ -579,12 +608,12 @@ test('a lost card is replaced after a week, and the owner can stop it', async ()
   assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 403)
 
   await call('POST', '/auth/card/lost', {}, cookie)
-  await call('POST', '/auth/card/sign-in', { number: card })
+  await call('POST', '/auth/card/sign-in', { number: card, name: 'Мария' })
   assert.equal((await cardOf(cookie)).state, 'saved')
   await call('POST', '/auth/card/lost', {}, cookie)
   clock += 7 * DAY
   assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 200)
-  assert.equal((await call('POST', '/auth/card/sign-in', { number: card })).status, 401)
+  assert.equal((await call('POST', '/auth/card/sign-in', { number: card, name: 'Мария' })).status, 401)
 })
 
 test('the short way for a lost card is closed to accounts with another way to confirm', async () => {
@@ -795,7 +824,7 @@ test('four digits confirm the owner, with few attempts and only in their own acc
   const wrong = last === '0000' ? '1111' : '0000'
   assert.equal((await confirm(wrong)).body.error.code, 'wrong_card')
   assert.equal((await confirm(last)).status, 200)
-  assert.equal((await call('POST', '/auth/card/sign-in', { number: last })).status, 401)
+  assert.equal((await call('POST', '/auth/card/sign-in', { number: last, name: 'Мария' })).status, 401)
   for (let i = 0; i < 4; i++) await confirm(wrong)
   assert.equal((await confirm(last)).status, 429)
   assert.equal((await call('POST', '/auth/confirm', { token }, cookie)).status, 200)

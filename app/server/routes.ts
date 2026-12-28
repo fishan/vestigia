@@ -1,7 +1,7 @@
 import { networkInterfaces } from 'node:os'
 import { MongoServerError, type ClientSession } from 'mongodb'
 import { z } from 'zod'
-import { isCardNumber, newCard, type CardSecrets } from './card.ts'
+import { isCardNumber, newCard, sameName, type CardSecrets } from './card.ts'
 import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
 import { CATEGORIES, LANGUAGES, type Card, type Identity, type PendingJoin, type ProviderRequest, type Session, type User } from './db.ts'
@@ -27,7 +27,11 @@ const language = z.enum(LANGUAGES)
 const providerName = z.enum(PROVIDERS)
 /** Only the hash is used further on. */
 const invite = z.string().min(20).max(100).nullable().default(null).transform((v) => v && sha256(v))
-const wholeCard = z.union([z.object({ token: z.string().max(100) }), z.object({ number: z.string().max(40).transform((v) => v.replace(/\D/g, '')) })])
+const cardToken = z.object({ token: z.string().max(100) })
+const cardNumber = z.object({ number: z.string().max(40).transform((v) => v.replace(/\D/g, '')) })
+const wholeCard = z.union([cardToken, cardNumber])
+/** The name is asked for only with the digits: the secret in the QR code is long enough by itself. */
+const cardToEnter = z.union([cardToken, cardNumber.extend({ name: z.string().max(200).default('') })])
 
 const showUser = (u: User) => ({
   id: u._id,
@@ -296,10 +300,14 @@ async function makeCard(s: Services, tx: ClientSession, userId: string, at: Date
   return card
 }
 
-/** Whoever shows the card or knows its number has it at hand. */
+/** Whoever shows the card or knows its number and name has it at hand. */
 const cardSeen = (s: Services, card: Card) => s.db.cards.updateOne({ _id: card._id }, { $set: { saved_at: card.saved_at ?? s.now(), lost_at: null } })
 
-async function findCard(s: Guest, shown: z.infer<typeof wholeCard>) {
+/**
+ * To sign in with the digits a person also gives a name. It is compared with the present one, so a changed name works at once.
+ * A right number with a wrong name gets the same answer as a number that does not exist.
+ */
+async function findCard(s: Guest, shown: z.infer<typeof cardToEnter> | z.infer<typeof wholeCard>, ownerId?: string) {
   await limit(s, 'card-address', s.req.ip ?? '', 30, 60 * MINUTE)
   let card: Card | null = null
   if ('token' in shown) card = await s.db.cards.findOne({ token_hash: cardHash(s, 'token', shown.token) })
@@ -308,9 +316,17 @@ async function findCard(s: Guest, shown: z.infer<typeof wholeCard>) {
     await limit(s, 'card-numbers', 'all', 300, 60 * MINUTE)
     if (isCardNumber(shown.number)) card = await s.db.cards.findOne({ number_hash: cardHash(s, 'number', shown.number) })
   }
-  if (!card) throw noCard()
+  const user = await s.db.users.findOne({ _id: card?.user_id ?? '' })
+  if (!card || !user) throw noCard()
+  if (ownerId) {
+    // Somebody else's card is not told apart from one that does not exist, or an account would help to guess numbers.
+    if (user._id !== ownerId) throw noCard()
+  } else if ('number' in shown) {
+    const typed = 'name' in shown ? shown.name : ''
+    if (![user.display_name, user.name ?? ''].some((own) => sameName(typed, own))) throw noCard()
+  }
   await cardSeen(s, card)
-  return card
+  return user
 }
 
 const readyAt = (lost: Date) => new Date(lost.getTime() + LOST_CARD_MS)
@@ -459,8 +475,7 @@ export const routes: Route[] = [
   {
     method: 'post', path: '/auth/card/sign-in', who: 'anyone',
     async run(s) {
-      const card = await findCard(s, wholeCard.parse(s.req.body))
-      const user = (await s.db.users.findOne({ _id: card.user_id }))!
+      const user = await findCard(s, cardToEnter.parse(s.req.body))
       await openSession(s, user)
       return { user: showUser(user) }
     },
@@ -536,7 +551,7 @@ export const routes: Route[] = [
         if (!card) throw noCard()
         await cardSeen(s, card)
       } else if (!('code' in body)) {
-        if ((await findCard(s, body)).user_id !== s.auth.user._id) throw new ApiError('wrong_card', 'This is a card of another account.')
+        await findCard(s, body, s.auth.user._id)
       } else {
         if (!s.auth.user.email) throw new ApiError('wrong_code', 'This account has no email address.')
         await useCode(s, s.auth.user.email, body.code)

@@ -156,6 +156,7 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
       <h2>{t.profile.title}</h2>
       <Form onSubmit={save}>
         <label>{t.profile.displayName}<input name="display_name" required maxLength={80} value={draft.display_name} onChange={(e) => edit({ display_name: e.target.value })} /></label>
+        {draft.display_name.trim() !== user.display_name && <p className="hint" role="status">{t.profile.newName}</p>}
         <label>{t.profile.name}<input name="name" autoComplete="name" maxLength={120} value={draft.name ?? ''} onChange={(e) => edit({ name: e.target.value })} aria-describedby="name-hint" /></label>
         <p className="hint" id="name-hint">{t.profile.nameHint}</p>
         <label>{t.profile.language}
