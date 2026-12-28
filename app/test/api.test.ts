@@ -11,7 +11,7 @@ import { createApp } from '../server/app.ts'
 import { relay } from '../../site/worker.js'
 import { peopleRoutes } from '../server/people.ts'
 import { fitting, QUESTIONS } from '../server/ai/questions.ts'
-import { goodQuestion, TALK, turnsOf } from '../server/ai/talk.ts'
+import { goodReply, TALK, turnsOf } from '../server/ai/talk.ts'
 import { assistantRoutes, checkFacts, workOnce } from '../server/assistant.ts'
 import { readConfig } from '../server/config.ts'
 import { newId } from '../server/crypto.ts'
@@ -1862,7 +1862,7 @@ test('in a conversation every answer brings the next question about it, for as l
   const put = await question()
   await call('POST', `/memories/${memory}/assistant/skip`, { question_id: put.id }, mary.cookie)
   await work(h)
-  assert.deepEqual(h.got.turns.at(-1)!.slice(-2), [put.text, TALK.ru.other])
+  assert.deepEqual(h.got.turns.at(-1)!.slice(-2), [put.text, TALK.ru.again])
   assert.notEqual((await question()).text, put.text)
   assert.equal((await talk({ on: false })).body.question, null)
   await work(h)
@@ -1887,11 +1887,29 @@ test('a conversation goes on without the text model, and the models get ready be
   assert.ok((await assistant(mary.cookie, memory)).question.text.length > 5)
 })
 
-test('a question of the model is shown only if it is one plain question', () => {
-  assert.equal(goodQuestion('«Каким был ваш отец?»', []), 'Каким был ваш отец?')
-  assert.equal(goodQuestion('Как звали сестру? Она была старше?', []), 'Как звали сестру?')
-  for (const bad of ['', 'Хорошо', 'Как звали сестру', 'Назовите номер карты?', 'Зайдите на www.example.com?', 'а'.repeat(300) + '?']) assert.equal(goodQuestion(bad, []), null, bad)
-  assert.equal(goodQuestion('Каким был ваш отец?', ['каким был ваш отец']), null)
+test('what the model says is shown only if it is a short response with one question', () => {
+  assert.equal(goodReply('«Каким был ваш отец?»', []), 'Каким был ваш отец?')
+  assert.equal(goodReply('Тёплый был вечер. Как звали сестру? Она была старше?', []), 'Тёплый был вечер. Как звали сестру?')
+  assert.ok(goodReply('Долгая дорога. На каком номере трамвая вы ездили в школу?', []), 'an ordinary number is not a secret')
+  for (const bad of ['', 'Хорошо', 'Как звали сестру', 'Назовите номер карты?', 'Какой у вас домашний адрес, ваш адрес?', 'Зайдите на www.example.com?', 'Да. Нет. Вот. Как звали сестру?', 'а'.repeat(300) + '?']) assert.equal(goodReply(bad, []), null, bad)
+  assert.equal(goodReply('Понимаю. Каким был ваш отец?', ['Да уж. Каким был ваш отец?']), null)
+  assert.ok(goodReply('Чему ещё научил вас отец?', ['Каким был ваш отец?']))
+})
+
+test('a conversation keeps to its subject', async () => {
+  const turns = turnsOf('ru', [{ question: 'Кто сажал сад?', text: 'Бабушка.' }], ['Что росло?', 'Кто поливал?'], 'Бабушкин сад').map((x) => x.content)
+  assert.deepEqual(turns, ['Здравствуйте. Мой рассказ называется «Бабушкин сад».', 'Кто сажал сад?', 'Бабушка.', 'Что росло?', TALK.ru.again, 'Кто поливал?', TALK.ru.other])
+  // A question left from before the conversation is replaced by one about the story as a whole.
+  const mary = await named('mary@example.com', 'Мария')
+  const { memory } = await tell(mary.cookie)
+  await allow(mary.cookie, memory)
+  await work()
+  const old = (await assistant(mary.cookie, memory)).question.text
+  assert.equal((await call('PUT', `/memories/${memory}/talk`, { on: true }, mary.cookie)).body.question, null)
+  await work(helpers({ next: ['Хорошо', 'Синяя скамейка под яблоней. Кто на ней сидел по вечерам?'] }))
+  const now = (await assistant(mary.cookie, memory)).question.text
+  assert.notEqual(now, old)
+  assert.equal(now, 'Синяя скамейка под яблоней. Кто на ней сидел по вечерам?', 'the second try counts')
 })
 
 test('a long conversation is shortened rarely and in large pieces', () => {

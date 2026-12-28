@@ -8,6 +8,8 @@ import type { Language, Text } from './text.ts'
 import { Voice } from './voice.tsx'
 
 const WAKE_MS = 2 * 60_000
+/** A page that was left open must not hold the memory of the computer. */
+const PRESENT_MS = 6 * 60_000
 const ALOUD = 'vestigia-aloud'
 /** Only a voice that lives on the device: others send the words to the company of the browser. */
 const voiceFor = (language: Language) => ('speechSynthesis' in window ? speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(language)) : undefined)
@@ -49,12 +51,13 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
   const end = useRef<HTMLDivElement>(null)
 
   // The models sleep to spare the computer. They are asked to get ready, and not to fall asleep during a long answer.
+  const present = useRef(Date.now())
   useEffect(() => {
-    const wake = () => { if (document.visibilityState === 'visible') api<{ available: boolean }>('POST', '/talk').then((r) => setAvailable(r.available), () => setAvailable((v) => v ?? true)) }
+    const wake = () => { if (document.visibilityState === 'visible' && (voice.recording || Date.now() - present.current < PRESENT_MS)) api<{ available: boolean }>('POST', '/talk').then((r) => setAvailable(r.available), () => setAvailable((v) => v ?? true)) }
     wake()
     const timer = setInterval(wake, WAKE_MS)
     return () => clearInterval(timer)
-  }, [])
+  }, [Boolean(voice.recording)])
   useEffect(() => { if (id) run(async () => setMemory((await api<{ memory: Memory }>('GET', `/memories/${id}`)).memory)) }, [id])
   useEffect(() => {
     if (!came) return
@@ -76,6 +79,7 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
   const question = id ? state?.question : { id: null, text: t.talk.openings[opening]! }
   const aloud = useAloud(language, talking && !sent ? question?.text : undefined, Boolean(voice.recording))
   const count = memory?.media.length ?? 0
+  useEffect(() => { present.current = Date.now() }, [Boolean(voice.recording), question?.text])
   useEffect(() => { if (id && talking) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [question?.text, sent, count, Boolean(voice.recording), state?.state])
 
   const change = (method: 'PUT' | 'POST', path: string, body: object) => run(async () => setState(await api<Assistant>(method, `/memories/${id}/${path}`, body)))

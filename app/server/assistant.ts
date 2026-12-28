@@ -220,7 +220,7 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
     const told = story.map((p) => ({ question: questionOf(s, memory, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
     const skipped = before.asked.slice(before.asked.findLastIndex((q) => told.some((x) => x.question === q)) + 1)
     const asked = [...before.asked, ...told.flatMap((x) => x.question ?? [])]
-    return save({ question: { id: randomUUID(), text: await nextQuestion(mind, memory.language, told, asked, skipped) } })
+    return save({ question: { id: randomUUID(), text: await nextQuestion(mind, memory.language, told, asked, skipped, memory.title) } })
   }
 
   let question: string | undefined
@@ -323,11 +323,13 @@ export const assistantRoutes: Route[] = [
           if (await agreed(s, memory._id, 'ai_structuring', tx)) await plan(s, tx, memory, 'think', null)
           return
         }
-        await keepThoughts(s, tx, memory, { ...thoughts, talk: true, enough: false })
+        // A question left from before the conversation knows nothing about it.
+        const question = thoughts.talk ? thoughts.question : null
+        await keepThoughts(s, tx, memory, { ...thoughts, question, talk: true, enough: false })
         const heardAlready = await s.db.transcripts.distinct('media_id', { memory_id: memory._id }, { session: tx })
         const left = media.filter((m) => !heardAlready.includes(m._id))
         for (const m of left) await plan(s, tx, memory, 'listen', m._id, true)
-        if (!left.length && !thoughts.question) await plan(s, tx, memory, 'think', null, true)
+        if (!left.length && !question) await plan(s, tx, memory, 'think', null, true)
       })
       return stateOf(s, memory)
     },

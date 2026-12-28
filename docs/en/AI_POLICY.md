@@ -88,7 +88,8 @@ A person can talk with the built-in assistant: it asks, they answer with their v
 - Everything happens on our own side; neither the voice nor the text goes to other companies.
 - The page says that this is a program and that it will listen. Beginning the conversation is the consent for this story.
 - Every answer is kept in its original voice, together with the question. The conversation is one story in the archive.
-- A question is shown only if it is one plain question, without links and numbers and not about documents or money. Otherwise a question written by people is asked.
+- The assistant is a companion: it responds with a short phrase, asks one question, and keeps to the subject. A new subject comes from the person. Asked who it is, it says that it is a program.
+- What it says is shown only if it is a short response with one question, without links and not about passwords, documents, or money. Otherwise it tries once more, and then a question written by people is asked.
 - The person can ask for another question or end the conversation at any moment, and go on with it another day.
 
 ## Replaceable AI and the user's own agent
