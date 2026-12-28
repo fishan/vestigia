@@ -23,13 +23,12 @@ type DateRange = {
 
 There are no passwords: a person signs in with a code sent by email, with a Google or Microsoft account, or with a passkey. Email is optional, but there is always at least one way to sign in.
 
-One mailbox means one account. If an outside account shows an address that Google itself does not vouch for, two proofs are needed: a code from the letter and a sign-in to that outside account, both in the same browser within 15 minutes. Different spellings of one Gmail address count as one mailbox.
+One mailbox means one account. If an outside account shows an address that Google itself does not vouch for, two proofs are needed: a code from the letter and a sign-in to that outside account, both in the same browser within 15 minutes. Addresses must match exactly, apart from letter case: `anna.petrova@` and `annapetrova@` are different people.
 
 ```ts
 interface User {
   _id: Id
-  email: string | null          // lowercase, never shown to others
-  mailbox: string | null        // the same for every spelling of one mailbox; unique
+  email: string | null          // unique, lowercase, never shown to others
   name: string | null           // private
   display_name: string          // real name or pseudonym
   language: string              // BCP 47: "en", "ru"
@@ -61,10 +60,9 @@ type Executor = { name: string; email: string; user_id: Id | null; accepted_at: 
 
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
-interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; mailbox: string | null; created_at: Time }
+interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; created_at: Time }
 interface PendingJoin {
   _id: string                   // hash of a one-time value kept in the browser
-  mailbox: string
   email: string | null          // proven with a code
   account: { provider: 'google' | 'microsoft'; subject: string; label: string | null } | null   // proven by signing in there
   expires_at: Time
@@ -350,10 +348,10 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 
 | Collection | Fields | Purpose |
 |---|---|---|
-| `users` | `mailbox` | unique if set |
+| `users` | `email` | unique if set |
 | `identities` | `provider, subject` | one outside account opens one Vestigia account |
 | `identities` | `user_id, provider` | one account of each kind per person |
-| `identities` | `mailbox` | finding an account with the same mailbox |
+| `identities` | `label` | finding an account with the same address |
 | `sessions, sign_in_codes, provider_requests, pending_joins, uploads` | `expires_at` | removed automatically when they expire |
 | `memories` | `owner_id, status, recorded_at` | personal archive |
 | `memories` | `access.level, access.published_at` | public memories |

@@ -284,7 +284,7 @@ test('Google joins the account that already has the same mailbox', async () => {
   const byGoogle = await through('google', GMAIL)
   assert.equal((await call('GET', '/me', undefined, byGoogle.cookie)).body.user.id, byMail.body.user.id)
   assert.deepEqual((await call('GET', '/auth/methods', undefined, byMail.cookie)).body.providers, [
-    { name: 'google', available: true, linked: true, label: 'Anna@gmail.com' },
+    { name: 'google', available: true, linked: true, label: 'anna@gmail.com' },
     { name: 'microsoft', available: true, linked: false, label: null },
   ])
 })
@@ -401,21 +401,22 @@ const verify = async (email: string, cookie = '') => {
   return call('POST', '/auth/verify', { email, code: lastCode(), language: 'en' }, cookie)
 }
 
-test('one mailbox means one account, whatever comes first and however it is written', async () => {
+test('only exactly the same address joins accounts', async () => {
   const google = await through('google', { ...GMAIL, email: 'anna.petrova@gmail.com' })
   const id = (await call('GET', '/me', undefined, google.cookie)).body.user.id
-  for (const email of ['anna.petrova@gmail.com', 'AnnaPetrova@gmail.com', 'annapetrova+vestigia@googlemail.com']) {
+  assert.equal((await verify('Anna.Petrova@gmail.com')).body.user.id, id)
+  for (const email of ['annapetrova@gmail.com', 'anna.petrova+vestigia@gmail.com', 'anna.petrova@googlemail.com']) {
     const reply = await verify(email)
-    assert.deepEqual([reply.body.is_new, reply.body.user.id], [false, id], email)
+    assert.equal(reply.body.is_new, true, email)
+    assert.notEqual(reply.body.user.id, id, email)
   }
-  assert.notEqual((await verify('anna.petrova@example.com')).body.user.id, (await verify('annapetrova@example.com')).body.user.id)
 })
 
 test('email first, then an outside account on the same mailbox: a code joins them', async () => {
   const mail = await signIn('anna@yandex.ru')
   const trip = await through('google', YANDEX)
   assert.equal(trip.outcome, 'email_taken')
-  assert.deepEqual((await call('GET', '/auth/join', undefined, trip.join)).body, { email: 'Anna@yandex.ru', provider: 'google' })
+  assert.deepEqual((await call('GET', '/auth/join', undefined, trip.join)).body, { email: 'anna@yandex.ru', provider: 'google' })
   assert.deepEqual((await call('GET', '/auth/join')).body, { email: null, provider: null })
   const reply = await verify('anna@yandex.ru', trip.join)
   assert.deepEqual([reply.body.joined, reply.body.user.id], [true, mail.body.user.id])

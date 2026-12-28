@@ -23,13 +23,12 @@ type DateRange = {
 
 Паролей нет: человек входит по коду из письма, через аккаунт Google или Microsoft либо по ключу доступа. Почта необязательна, но хотя бы один способ входа есть всегда.
 
-Один почтовый ящик — один аккаунт. Если внешний аккаунт показывает адрес, за который не отвечает сам Google, нужны два подтверждения: код из письма и вход в этот внешний аккаунт, оба в одном браузере в течение 15 минут. Разные написания одного адреса Gmail считаются одним ящиком.
+Один почтовый ящик — один аккаунт. Если внешний аккаунт показывает адрес, за который не отвечает сам Google, нужны два подтверждения: код из письма и вход в этот внешний аккаунт, оба в одном браузере в течение 15 минут. Адреса должны совпадать точно, кроме регистра букв: `anna.petrova@` и `annapetrova@` — разные люди.
 
 ```ts
 interface User {
   _id: Id
-  email: string | null          // lowercase, never shown to others
-  mailbox: string | null        // the same for every spelling of one mailbox; unique
+  email: string | null          // unique, lowercase, never shown to others
   name: string | null           // private
   display_name: string          // real name or pseudonym
   language: string              // BCP 47: "en", "ru"
@@ -61,10 +60,9 @@ type Executor = { name: string; email: string; user_id: Id | null; accepted_at: 
 
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
-interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; mailbox: string | null; created_at: Time }
+interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; created_at: Time }
 interface PendingJoin {
   _id: string                   // hash of a one-time value kept in the browser
-  mailbox: string
   email: string | null          // proven with a code
   account: { provider: 'google' | 'microsoft'; subject: string; label: string | null } | null   // proven by signing in there
   expires_at: Time
@@ -350,10 +348,10 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 
 | Коллекция | Поля | Назначение |
 |---|---|---|
-| `users` | `mailbox` | уникальный, если указан |
+| `users` | `email` | уникальный, если указан |
 | `identities` | `provider, subject` | один внешний аккаунт открывает один аккаунт Vestigia |
 | `identities` | `user_id, provider` | у человека по одному аккаунту каждого вида |
-| `identities` | `mailbox` | поиск аккаунта с тем же ящиком |
+| `identities` | `label` | поиск аккаунта с тем же адресом |
 | `sessions, sign_in_codes, provider_requests, pending_joins, uploads` | `expires_at` | удаляются сами по истечении срока |
 | `memories` | `owner_id, status, recorded_at` | личный архив |
 | `memories` | `access.level, access.published_at` | открытые воспоминания |

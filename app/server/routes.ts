@@ -6,7 +6,6 @@ import { CATEGORIES, LANGUAGES, type Identity, type PendingJoin, type ProviderRe
 import { record, userChain } from './events.ts'
 import { ApiError, CONFIRMATION_MS, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { codeLetter } from './mail.ts'
-import { mailbox } from './mailbox.ts'
 import type { Account } from './providers.ts'
 
 type Outside = { provider: ProviderName } & Pick<Account, 'subject' | 'label'>
@@ -63,7 +62,6 @@ async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'lan
   const user: User = {
     _id: newId(at.getTime()),
     ...start,
-    mailbox: start.email && mailbox(start.email),
     display_name: '',
     role: 'participant',
     identity_status: 'unverified',
@@ -84,7 +82,7 @@ async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'lan
 }
 
 const newIdentity = (user_id: string, a: Outside, at: Date): Identity => ({
-  _id: newId(at.getTime()), provider: a.provider, subject: a.subject, user_id, label: a.label, mailbox: a.label && mailbox(a.label), created_at: at,
+  _id: newId(at.getTime()), provider: a.provider, subject: a.subject, user_id, label: a.label, created_at: at,
 })
 
 async function createByEmail(s: Services, address: string, lang: User['language']) {
@@ -92,7 +90,7 @@ async function createByEmail(s: Services, address: string, lang: User['language'
     return { user: await createUser(s, { email: address, name: null, language: lang }), isNew: true }
   } catch (error) {
     // The same person signed in on two devices at the same moment.
-    const other = isDuplicate(error) && (await s.db.users.findOne({ mailbox: mailbox(address) }))
+    const other = isDuplicate(error) && (await s.db.users.findOne({ email: address }))
     if (!other) throw error
     return { user: other, isNew: false }
   }
@@ -186,19 +184,19 @@ async function signInWith(s: Guest, account: { provider: ProviderName } & Accoun
   const join = await takeJoin(s)
   let user = identity && (await s.db.users.findOne({ _id: identity.user_id }))
   if (user) {
-    const joined = Boolean(join?.email && identity!.mailbox === join.mailbox && (await setEmail(s, user._id, join.email, true)))
+    const joined = Boolean(join?.email && identity!.label === join.email && (await setEmail(s, user._id, join.email, true)))
     await openSession(s, user)
     return joined ? 'joined' : 'done'
   }
-  user = trustedEmail ? await s.db.users.findOne({ mailbox: mailbox(trustedEmail) }) : null
+  user = trustedEmail ? await s.db.users.findOne({ email: trustedEmail }) : null
   if (user) {
     await linkIfFree(s, user._id, account)
     await openSession(s, user)
     return 'done'
   }
   // The provider does not vouch for this mailbox, so a code sent to it has to complete the proof.
-  if (label && (await s.db.users.findOne({ mailbox: mailbox(label) }))) {
-    await saveJoin(s, { mailbox: mailbox(label), email: null, account: { provider, subject: account.subject, label } })
+  if (label && (await s.db.users.findOne({ email: label }))) {
+    await saveJoin(s, { email: null, account: { provider, subject: account.subject, label } })
     return 'email_taken'
   }
   try {
@@ -218,7 +216,7 @@ async function setEmail(s: Services, id: string, address: string, onlyIfEmpty = 
     return await s.db.transaction(async (tx) => {
       const { matchedCount } = await s.db.users.updateOne(
         { _id: id, ...(onlyIfEmpty ? { email: null } : {}) },
-        { $set: { email: address, mailbox: mailbox(address) }, $inc: { version: 1 } },
+        { $set: { email: address }, $inc: { version: 1 } },
         { session: tx },
       )
       if (matchedCount) await record(s.db, tx, { chain: userChain(id), type: 'EmailChanged', actor: { kind: 'user', id }, subject: { kind: 'user', id }, at: s.now() })
@@ -289,8 +287,8 @@ export const routes: Route[] = [
     async run(s) {
       const body = z.object({ email, language }).parse(s.req.body)
       await limit(s, 'code-address', s.req.ip ?? '', 30, 60 * MINUTE)
-      await limit(s, 'code-minute', mailbox(body.email), 2, MINUTE)
-      await limit(s, 'code-hour', mailbox(body.email), 6, 60 * MINUTE)
+      await limit(s, 'code-minute', body.email, 2, MINUTE)
+      await limit(s, 'code-hour', body.email, 6, 60 * MINUTE)
       const value = newCode()
       await s.db.codes.updateOne(
         { email: body.email },
@@ -314,21 +312,20 @@ export const routes: Route[] = [
       const body = z.object({ email, code, language }).parse(s.req.body)
       await limit(s, 'verify-address', s.req.ip ?? '', 60, 60 * MINUTE)
       await useCode(s, body.email, body.code)
-      const box = mailbox(body.email)
       const join = await takeJoin(s)
-      let user = await s.db.users.findOne({ mailbox: box })
+      let user = await s.db.users.findOne({ email: body.email })
       if (user) {
-        const joined = join?.account && join.mailbox === box ? await linkIfFree(s, user._id, join.account) : false
+        const joined = join?.account && join.account.label === body.email ? await linkIfFree(s, user._id, join.account) : false
         await openSession(s, user)
         return { user: showUser(user), is_new: false, joined }
       }
       // Someone already signs in with an outside account on this mailbox. Most likely it is the same person,
       // but only that outside account can prove it, so we ask instead of making a second account.
-      const others = await s.db.identities.find({ mailbox: box, provider: { $in: s.providers.names } }).toArray()
+      const others = await s.db.identities.find({ label: body.email, provider: { $in: s.providers.names } }).toArray()
       const free = await s.db.users.find({ _id: { $in: others.map((i) => i.user_id) }, email: null }).toArray()
       const names = PROVIDERS.filter((p) => others.some((i) => i.provider === p && free.some((u) => u._id === i.user_id)))
       if (names.length) {
-        await saveJoin(s, { mailbox: box, email: body.email, account: null })
+        await saveJoin(s, { email: body.email, account: null })
         return { user: null, join_with: names }
       }
       const created = await createByEmail(s, body.email, body.language)
@@ -509,8 +506,10 @@ export const routes: Route[] = [
         await s.db.sessions.deleteMany({ user_id: id }, { session: tx })
         await s.db.identities.deleteMany({ user_id: id }, { session: tx })
         await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
-        if (s.auth.user.mailbox) await s.db.joins.deleteMany({ mailbox: s.auth.user.mailbox }, { session: tx })
-        if (s.auth.user.email) await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
+        if (s.auth.user.email) {
+          await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
+          await s.db.joins.deleteMany({ $or: [{ email: s.auth.user.email }, { 'account.label': s.auth.user.email }] }, { session: tx })
+        }
         await s.db.events.deleteMany({ chain: userChain(id) }, { session: tx })
         await s.db.chains.deleteOne({ _id: userChain(id) }, { session: tx })
       })

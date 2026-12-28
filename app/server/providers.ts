@@ -3,7 +3,7 @@ import type { Config, ProviderName } from './config.ts'
 
 export type Account = {
   subject: string
-  /** Shown to the owner so that they recognise the account. */
+  /** The address in that account, in lowercase. The owner recognises the account by it. */
   label: string | null
   /** Set only if the provider itself vouches that this mailbox belongs to the person. */
   trustedEmail: string | null
@@ -68,7 +68,7 @@ export function createProviders(config: Config): Providers {
         idTokenExpected: true,
       })
       const claims = tokens.claims()!
-      return { subject: claims.sub, label: text(claims.email), trustedEmail: trustedEmail(name, claims), name: text(claims.name) }
+      return { subject: claims.sub, label: text(claims.email)?.toLowerCase() ?? null, trustedEmail: trustedEmail(name, claims), name: text(claims.name) }
     },
   }
 }
