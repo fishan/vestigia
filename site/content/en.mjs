@@ -126,7 +126,7 @@ export default {
   faq: {
     heading: 'Common questions',
     items: [
-      ['Can I record a story already?', 'Not yet; the software has not been written. Please do not email us recordings: we cannot protect them properly yet.'],
+      ['Can I record a story already?', 'Not yet; we have only just begun to write the software. Please do not email us recordings: we cannot protect them properly yet.'],
       ['Will it cost money?', 'The project is non-profit and will live on donations. Everyone will have basic storage, and people with very large personal archives will need to pay for the extra space. Right now we are not collecting money in any form.'],
       ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Later you may be able to follow a storyteller’s new stories and write to them, if they want that.'],
       ['My life is ordinary. Who would care?', 'Your grandchildren and great-grandchildren, and one day anyone who wants to understand our time. Stories about home, nature, work, and people add up to a history that is not in the textbooks.'],

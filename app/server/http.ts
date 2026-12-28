@@ -1,0 +1,128 @@
+import express, { type NextFunction, type Request, type Response } from 'express'
+import { ZodError } from 'zod'
+import type { Config } from './config.ts'
+import { hmac, newId, sha256 } from './crypto.ts'
+import type { Db, Session, User } from './db.ts'
+import type { Mailer } from './mail.ts'
+
+const STATUS = {
+  invalid_request: 400,
+  sign_in_required: 401,
+  wrong_code: 401,
+  confirmation_required: 403,
+  wrong_origin: 403,
+  not_found: 404,
+  version_conflict: 409,
+  too_many_requests: 429,
+  letter_not_sent: 502,
+} as const
+
+export class ApiError extends Error {
+  code: keyof typeof STATUS
+  constructor(code: keyof typeof STATUS, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
+export type Services = { db: Db; mailer: Mailer; config: Config; now: () => Date }
+export type Guest = Services & { req: Request; res: Response; auth: { user: User; session: Session } | null }
+export type Member = Guest & { auth: { user: User; session: Session } }
+
+export const CONFIRMATION_MS = 10 * 60_000
+
+/** Every route must say who may call it. There is no default that lets a request through. */
+export type Route =
+  | { method: 'get' | 'post' | 'patch' | 'delete'; path: string; who: 'anyone'; run: (c: Guest) => Promise<unknown> }
+  | { method: 'get' | 'post' | 'patch' | 'delete'; path: string; who: 'member' | 'confirmed'; run: (c: Member) => Promise<unknown> }
+
+export const sessionCookie = (c: Config) => (c.production ? '__Host-session' : 'session')
+
+function readCookie(req: Request, name: string) {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const at = part.indexOf('=')
+    if (part.slice(0, at).trim() === name) return part.slice(at + 1).trim()
+  }
+  return null
+}
+
+async function whoIs(s: Services, req: Request): Promise<Guest['auth']> {
+  const token = readCookie(req, sessionCookie(s.config))
+  if (!token) return null
+  const session = await s.db.sessions.findOne({ token_hash: sha256(token), expires_at: { $gt: s.now() } })
+  const user = session && (await s.db.users.findOne({ _id: session.user_id }))
+  return user ? { user, session } : null
+}
+
+/** Counts attempts in a fixed window. Keys are hashed so that addresses are not stored. */
+export async function limit(s: Services, name: string, key: string, max: number, windowMs: number) {
+  const now = s.now().getTime()
+  const start = Math.floor(now / windowMs) * windowMs
+  const entry = await s.db.limits.findOneAndUpdate(
+    { _id: hmac(s.config.secret, `${name}:${key}:${start}`) },
+    { $inc: { count: 1 }, $setOnInsert: { expires_at: new Date(start + windowMs) } },
+    { upsert: true, returnDocument: 'after' },
+  )
+  if (entry!.count > max) throw new ApiError('too_many_requests', 'Too many attempts. Please try again later.')
+}
+
+export function createApi(services: Services, routes: Route[]) {
+  const { config } = services
+  const api = express.Router()
+
+  api.use((req, res, next) => {
+    res.locals.requestId = newId()
+    res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
+    const started = performance.now()
+    res.on('finish', () => {
+      // Only the route template is logged: no addresses, names, or identifiers.
+      if (config.production) {
+        const path = (req.route as { path?: string } | undefined)?.path ?? 'unknown'
+        console.log(JSON.stringify({ id: res.locals.requestId, method: req.method, path, status: res.statusCode, ms: Math.round(performance.now() - started) }))
+      }
+    })
+    if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== config.origin) {
+      throw new ApiError('wrong_origin', 'This request came from another site.')
+    }
+    next()
+  })
+  api.use(express.json({ limit: '64kb' }))
+
+  for (const route of routes) {
+    api[route.method](route.path, async (req, res) => {
+      const auth = await whoIs(services, req)
+      const context = { ...services, req, res, auth }
+      let result: unknown
+      if (route.who === 'anyone') {
+        result = await route.run(context)
+      } else {
+        if (!auth) throw new ApiError('sign_in_required', 'Please sign in.')
+        const age = services.now().getTime() - auth.session.confirmed_at.getTime()
+        if (route.who === 'confirmed' && age > CONFIRMATION_MS) {
+          throw new ApiError('confirmation_required', 'Please confirm that it is you.')
+        }
+        result = await route.run({ ...context, auth })
+      }
+      res.json(result ?? { ok: true })
+    })
+  }
+
+  api.use(() => {
+    throw new ApiError('not_found', 'Not found.')
+  })
+
+  api.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(error)
+    let known: ApiError
+    if (error instanceof ApiError) known = error
+    else if (error instanceof ZodError) known = new ApiError('invalid_request', `Please check: ${[...new Set(error.issues.map((i) => i.path.join('.')))].join(', ')}`)
+    else if (error instanceof Error && 'type' in error && String(error.type).startsWith('entity.')) known = new ApiError('invalid_request', 'The request could not be read.')
+    else {
+      console.error(res.locals.requestId, error instanceof Error ? (error.stack ?? error.message) : 'unknown error')
+      res.status(500).json({ error: { code: 'internal', message: 'Something went wrong on our side.', request_id: res.locals.requestId } })
+      return
+    }
+    res.status(STATUS[known.code]).json({ error: { code: known.code, message: known.message, request_id: res.locals.requestId } })
+  })
+  return api
+}

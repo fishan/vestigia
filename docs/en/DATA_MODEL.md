@@ -50,6 +50,7 @@ interface User {
   }
   quota_bytes: number
   used_bytes: number
+  version: number
   created_at: Time
   deleted_at: Time | null
 }
@@ -57,7 +58,8 @@ type Executor = { name: string; email: string; user_id: Id | null; accepted_at: 
 
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
-interface Session  { _id: string /* token hash */; user_id: Id; device: string; confirmed_at: Time; created_at: Time; expires_at: Time }
+interface Session  { _id: Id; token_hash: string; user_id: Id; device: string; confirmed_at: Time; created_at: Time; expires_at: Time }
+interface Limit    { _id: string /* keyed hash of who and when */; count: number; expires_at: Time }
 ```
 
 ## Family and chosen people
@@ -300,6 +302,8 @@ interface Event {
   prev_hash: string
   hash: string                  // SHA-256 of prev_hash and this event
 }
+
+interface Chain { _id: string; seq: number; hash: string }   // the last event of each chain
 ```
 
 The public chain holds governance events. Each person’s chain is visible only to them. `prev_hash` links the records, so a missing or altered event is noticeable.

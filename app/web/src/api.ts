@@ -1,0 +1,34 @@
+export type User = {
+  id: string
+  email: string
+  name: string | null
+  display_name: string
+  language: 'en' | 'ru'
+  governance_preferences: { mode: string; categories: string[]; email: 'off' | 'important' | 'weekly' }
+  version: number
+}
+export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; fields?: string[] }; at: string }
+export type Device = { id: string; device: string; created_at: string; current: boolean }
+
+export class ApiFailure extends Error {
+  code: string
+  constructor(code: string) {
+    super(code)
+    this.code = code
+  }
+}
+
+export async function api<T = { ok: true }>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
+  let reply: Response
+  try {
+    reply = await fetch(`/api/v1${path}`, {
+      method,
+      ...(method === 'GET' ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
+    })
+  } catch {
+    throw new ApiFailure('offline')
+  }
+  const data = await reply.json().catch(() => null)
+  if (!reply.ok) throw new ApiFailure(data?.error?.code ?? 'internal')
+  return data as T
+}

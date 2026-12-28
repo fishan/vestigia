@@ -26,6 +26,15 @@ Status: draft v0.1.
 - [x] [Database schemas](DATA_MODEL.md) and [API](API.md), draft
 - [ ] Legal review before public launch
 
+## Status of stage 1
+
+- [x] Sign-in with an emailed code, sessions, repeated confirmation
+- [x] Profile, language, notification settings
+- [x] Private event log linked by hashes
+- [x] Account deletion
+- [ ] Passkeys
+- [ ] Family and chosen people (needed for stage 4)
+
 ## After the MVP
 
 The order has not been set:

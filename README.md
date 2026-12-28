@@ -10,7 +10,7 @@ Vestigia is an open, non-profit project. People record their memories in their o
 
 It is not a social network, a cloud drive, or a data collection effort for AI.
 
-**Status:** stage 0, design. There is no code yet; everything described here is a plan, not a working feature.
+**Status:** early development. Accounts work on a developer’s computer (stage 1 of the [roadmap](docs/en/ROADMAP.md)). Recording memories is not available yet, and the service has not been launched.
 
 ## Documents
 
@@ -36,6 +36,20 @@ It is not a social network, a cloud drive, or a data collection effort for AI.
 | [Open questions](docs/en/OPEN_QUESTIONS.md) | what is undecided, and the current defaults |
 
 The documents are maintained in English and Russian. If they differ, the English version prevails.
+
+## Development
+
+You need Node.js 24 or later and MongoDB 8. If `mongod` is not found automatically, set the `MONGOD` variable to its path.
+
+```sh
+cd app
+npm install
+npm run dev      # opens http://localhost:5173; sign-in codes are printed in the terminal
+npm test         # server tests with a temporary database
+npm run check    # types
+```
+
+The development database is kept in `.vestigia` in your home folder. The website is in `site/`, the application in `app/`.
 
 ## Contact
 

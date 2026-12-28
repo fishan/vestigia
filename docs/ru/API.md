@@ -36,7 +36,7 @@
 | `POST /auth/passkey/verify` | — | Завершить |
 | `POST /auth/confirm` | U | Повторно подтвердить личность для опасных действий |
 | `GET /auth/sessions` | U | Список устройств |
-| `DELETE /auth/sessions/{id}` | U | Завершить сеанс на устройстве |
+| `DELETE /auth/sessions/{id}` | U | Завершить сеанс на устройстве; `current` означает это |
 
 ### Мой профиль
 

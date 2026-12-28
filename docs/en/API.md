@@ -36,7 +36,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /auth/passkey/verify` | — | Finish it |
 | `POST /auth/confirm` | U | Confirm identity again for dangerous actions |
 | `GET /auth/sessions` | U | List devices |
-| `DELETE /auth/sessions/{id}` | U | Sign a device out |
+| `DELETE /auth/sessions/{id}` | U | Sign a device out; `current` means this one |
 
 ### My profile
 
