@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { encode } from 'uqr'
-import { api, type CardSecrets, type CardState, type Methods, type User } from './api.ts'
+import { api, ApiFailure, type CardSecrets, type CardState, type Methods, type User } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
@@ -9,6 +9,7 @@ export type Shown = { token: string } | { number: string; name: string } | { las
 
 /** The secret stays after `#`, so opening the link never sends it to a server or writes it to logs. */
 const cardLink = (token: string) => `${location.origin}/#card=${token}`
+const isForFriends = (text: string) => /#friend=[\w-]{20,}$/.test(text)
 const tokenIn = (text: string) => text.match(/#card=([\w-]{22})$/)?.[1] ?? ''
 export function takeCardFromAddress() {
   const found = tokenIn(location.hash)
@@ -40,6 +41,7 @@ async function qrReader(): Promise<(video: HTMLVideoElement) => Promise<string>>
 function Camera({ t, onToken, onFail }: { t: Text; onToken: (token: string) => void; onFail: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [slow, setSlow] = useState(false)
+  const [other, setOther] = useState(false)
   // The latest handlers, so that the camera does not restart when the page is redrawn.
   const handlers = useRef({ onToken, onFail })
   handlers.current = { onToken, onFail }
@@ -56,7 +58,9 @@ function Camera({ t, onToken, onFail }: { t: Text; onToken: (token: string) => v
         v.srcObject = stream
         await v.play()
         while (open) {
-          const token = v.videoWidth ? tokenIn(await read(v)) : ''
+          const seen = v.videoWidth ? await read(v) : ''
+          const token = tokenIn(seen)
+          if (isForFriends(seen) && open) setOther(true)
           if (token && open) { handlers.current.onToken(token); return }
           await new Promise((r) => setTimeout(r, 150))
         }
@@ -71,7 +75,7 @@ function Camera({ t, onToken, onFail }: { t: Text; onToken: (token: string) => v
   return (
     <>
       <video ref={video} className="scan" muted playsInline />
-      <p role="status">{slow ? t.card.scanSlow : t.card.scanning}</p>
+      <p role="status">{other ? t.card.notKey : slow ? t.card.scanSlow : t.card.scanning}</p>
     </>
   )
 }
@@ -142,9 +146,57 @@ export function ShowCard({ t, short = false, busy, error, onCard }: { t: Text; s
   )
 }
 
+type Asked = { shown: Shown; hint: string; can_wait: boolean; entry_at: string | null }
+const longDay = (at: string) => new Intl.DateTimeFormat(document.documentElement.lang, { day: 'numeric', month: 'long' }).format(new Date(at))
+
+/** The card is recognised, and it has a secret name. */
+function SecretStep({ t, asked, busy, error, onEnter, onForgot }: { t: Text; asked: Asked; busy: boolean; error: string; onEnter: (secret: string) => void; onForgot: () => void }) {
+  const [secret, setSecret] = useState('')
+  const [forgot, setForgot] = useState(Boolean(asked.entry_at))
+  return (
+    <section className="card">
+      <h1>{t.card.secret}</h1>
+      <p>{t.card.secretAsk}</p>
+      <Form onSubmit={() => onEnter(secret)}>
+        <label>{t.card.secret}<input name="secret" autoComplete="off" autoCapitalize="words" spellCheck={false} autoFocus required maxLength={80} disabled={busy} value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
+        {asked.hint && <p>{t.card.yourHint} <b>{asked.hint}</b></p>}
+        <Problem>{error}</Problem>
+        <div className="big"><button className="main" disabled={busy}>{t.signIn.enter}</button></div>
+      </Form>
+      {!forgot && <p className="links"><button className="link" onClick={() => setForgot(true)}>{t.card.forgot}</button></p>}
+      {forgot && (
+        <div className="panel notice forgot">
+          <p>{!asked.can_wait ? t.card.otherWay : !asked.entry_at ? t.card.waitLead : `${t.card.waitUntil} ${longDay(asked.entry_at)}. ${t.card.waitKeep}`}</p>
+          {asked.can_wait && !asked.entry_at && <button className="quiet" disabled={busy} onClick={onForgot}>{t.card.waitStart}</button>}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function CardSignIn({ t, token, onDone, onBack }: { t: Text; token: string; onDone: (u: User) => void; onBack: () => void }) {
   const { busy, error, run } = useAction(t)
-  const enter = (shown: Shown) => run(async () => onDone((await api<{ user: User }>('POST', '/auth/card/sign-in', shown)).user))
+  const [asked, setAsked] = useState<Asked | null>(null)
+  const enter = (shown: Shown, secret?: string) => run(async () => {
+    try {
+      onDone((await api<{ user: User }>('POST', '/auth/card/sign-in', { ...shown, secret })).user)
+    } catch (e) {
+      if (!(e instanceof ApiFailure) || e.code !== 'secret_needed') throw e
+      setAsked({ shown, ...(await api<Omit<Asked, 'shown'>>('POST', '/auth/card/look', shown)) })
+    }
+  })
+  const forgot = (shown: Shown) => run(async () => {
+    const { entry_at } = await api<{ entry_at: string }>('POST', '/auth/card/forgot', shown)
+    setAsked((a) => a && { ...a, entry_at })
+  })
+  if (asked) {
+    return (
+      <>
+        <SecretStep t={t} asked={asked} busy={busy} error={error} onEnter={(secret) => enter(asked.shown, secret)} onForgot={() => forgot(asked.shown)} />
+        <p className="links under"><button className="link" onClick={onBack}>{t.card.back}</button></p>
+      </>
+    )
+  }
   return (
     <section className="card">
       <h1>{t.card.signInTitle}</h1>
@@ -172,9 +224,25 @@ export function Qr({ text }: { text: string }) {
   return <svg className="qr" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" aria-hidden="true"><path fill="#fff" d={`M0 0h${size}v${size}H0z`} /><path d={path} /></svg>
 }
 
+/** The words a person makes up for themselves. The reminder is asked for only when there is something to remember. */
+export function SecretFields({ t, value, onChange }: { t: Text; value: { secret: string; hint: string }; onChange: (v: { secret: string; hint: string }) => void }) {
+  return (
+    <>
+      <label>{t.card.secretNew}<input name="new_secret" autoComplete="off" spellCheck={false} maxLength={80} value={value.secret} onChange={(e) => onChange({ ...value, secret: e.target.value })} /></label>
+      {value.secret.trim() && <label>{t.card.hint}<input name="secret_hint" autoComplete="off" maxLength={120} placeholder={t.card.hintExample} value={value.hint} onChange={(e) => onChange({ ...value, hint: e.target.value })} /></label>}
+    </>
+  )
+}
+
 export function CardScreen({ t, user, card, leaving, onDone, onLeave }: { t: Text; user: User; card: CardSecrets; leaving: boolean; onDone: () => void; onLeave: (withoutCard: boolean) => void }) {
   const { busy, error, run } = useAction(t)
-  const saved = () => run(async () => { await api('POST', '/auth/card/saved'); if (leaving) onLeave(false); else onDone() })
+  const [hasSecret, setHasSecret] = useState(false)
+  const [words, setWords] = useState({ secret: '', hint: '' })
+  useEffect(() => { api<Methods>('GET', '/auth/methods').then((m) => setHasSecret(m.card.secret)).catch(() => {}) }, [])
+  const saved = () => run(async () => {
+    if (words.secret.trim()) await api('PUT', '/auth/card/secret', words)
+    await api('POST', '/auth/card/saved'); if (leaving) onLeave(false); else onDone()
+  })
   return (
     <section className="card wide">
       <h1>{t.card.title}</h1>
@@ -182,6 +250,7 @@ export function CardScreen({ t, user, card, leaving, onDone, onLeave }: { t: Tex
       <div className="paper">
         <div>
           <b className="mark">Vestigia</b>
+          <p className="kind">{t.card.key}</p>
           <p className="owner">{user.display_name}</p>
           <p className="digits">{inFours(card.number)}</p>
           <p>{location.host}</p>
@@ -190,6 +259,8 @@ export function CardScreen({ t, user, card, leaving, onDone, onLeave }: { t: Tex
       </div>
       <p>{t.card.byHand}</p>
       <p>{t.card.keep}</p>
+      <h2>{t.card.secret}</h2>
+      {hasSecret ? <p>{t.card.secretStays}</p> : <><p>{t.card.secretLead}</p><SecretFields t={t} value={words} onChange={setWords} /></>}
       <Problem>{error}</Problem>
       <p className="row">
         <button className="main" disabled={busy} onClick={saved}>{leaving ? t.card.savedLeave : t.card.saved}</button>
@@ -208,10 +279,28 @@ export function CardNotice({ t, language, version, onCard }: { t: Text; language
   const [card, setCard] = useState<CardState | null>(null)
   const { busy, error, run } = useAction(t)
   const load = useCallback(async () => setCard((await api<Methods>('GET', '/auth/methods')).card), [])
-  useEffect(() => { load().catch(() => {}) }, [load, version])
+  useEffect(() => {
+    const look = () => { if (document.visibilityState === 'visible') load().catch(() => {}) }
+    look()
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [load, version])
   const make = () => run(async () => onCard((await api<{ card: CardSecrets }>('POST', '/auth/card')).card))
   const found = () => run(async () => setCard(await api<CardState>('DELETE', '/auth/card/lost')))
+  const stop = () => run(async () => setCard(await api<CardState>('DELETE', '/auth/card/forgot')))
 
+  if (card?.entry_at) {
+    return (
+      <div className="panel notice">
+        <p>{t.card.someoneWaits} {longDay(card.entry_at)}. {t.card.someoneAdvice}</p>
+        <Problem>{error}</Problem>
+        <p className="row">
+          <button className="main" disabled={busy} onClick={make}>{t.card.notMe}</button>
+          <button className="provider" disabled={busy} onClick={stop}>{t.card.itWasMe}</button>
+        </p>
+      </div>
+    )
+  }
   if (!card?.only || !['unsaved', 'lost'].includes(card.state)) return null
   const ready = card.state === 'unsaved' || Date.parse(card.ready_at!) <= Date.now()
   const day = card.ready_at && new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long' }).format(new Date(card.ready_at))

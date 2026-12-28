@@ -136,7 +136,22 @@ export type Upload = {
   updated_at: Date
 }
 /** A paper card with a number: a way in for people without email. */
-export type Card = { _id: string; user_id: string; token_hash: string; number_hash: string; last_hash: string; saved_at: Date | null; lost_at: Date | null; created_at: Date }
+export type Card = {
+  _id: string
+  user_id: string
+  token_hash: string
+  number_hash: string
+  last_hash: string
+  saved_at: Date | null
+  lost_at: Date | null
+  created_at: Date
+  /** Asked for after the card itself; it is not written on the card. */
+  secret_hash?: string | null
+  /** A reminder the person wrote for themselves, sealed with its own key. */
+  hint?: { wrapped_key: string; sealed: string } | null
+  /** Somebody with the card has forgotten the secret name and waits for a week. */
+  asked_at?: Date | null
+}
 /** Half of a proof that two ways to sign in belong to one person. The other half must come from the same browser. */
 export type PendingJoin = {
   _id: string
@@ -173,6 +188,10 @@ export type Invite = {
   for?: string | null
   expires_at: Date
 }
+/** The card "Be friends with me" may be shown to anyone. It opens nothing: it only lets others ask. */
+export type FriendCard = { _id: string; token_hash: string; turn: number }
+/** A refused request stays until it expires, so that the same person does not ask again and again. */
+export type FriendRequest = { _id: string; from: string; to: string; refused: boolean; created_at: Date; expires_at: Date }
 /** A question from one person to another; the text is sealed with its own key. */
 export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; wrapped_key: string; sealed: string; created_at: Date }
 export type Event = {
@@ -208,6 +227,8 @@ export type Db = {
   bonds: Collection<Bond>
   invites: Collection<Invite>
   asks: Collection<Ask>
+  friendCards: Collection<FriendCard>
+  friendRequests: Collection<FriendRequest>
   /** Files whose keys are destroyed and which still have to be removed. */
   erasures: Collection<{ _id: string }>
   events: Collection<Event>
@@ -238,6 +259,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     bonds: base.collection('bonds'),
     invites: base.collection('invites'),
     asks: base.collection('asks'),
+    friendCards: base.collection('friend_cards'),
+    friendRequests: base.collection('friend_requests'),
     erasures: base.collection('erasures'),
     events: base.collection('events'),
     chains: base.collection('chains'),
@@ -268,6 +291,10 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.invites.createIndex({ from: 1 }),
     db.invites.createIndex({ for: 1 }),
     db.invites.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    db.friendCards.createIndex({ token_hash: 1 }, { unique: true }),
+    db.friendRequests.createIndex({ to: 1, created_at: 1 }),
+    db.friendRequests.createIndex({ from: 1 }),
+    db.friendRequests.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.asks.createIndex({ to: 1, _id: -1 }),
     db.asks.createIndex({ from: 1, _id: -1 }),
     db.asks.createIndex({ answer: 1 }),

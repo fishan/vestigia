@@ -66,7 +66,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.friendCards, db.friendRequests].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -89,7 +89,7 @@ const wrongFor = (code: string) => (code === '000000' ? '111111' : '000000')
 
 test('every protected route refuses a visitor without a session', async () => {
   const open = routes.filter((r) => r.who === 'anyone').map((r) => r.path)
-  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback', '/invites/look'])
+  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/card/look', '/auth/card/forgot', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback', '/invites/look', '/friends/look'])
   for (const r of routes.filter((r) => r.who !== 'anyone')) {
     for (const cookie of ['', 'session=made-up']) {
       const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google').replace(':n', '1').replace(':media', 'x').replace(':person', 'x'), r.method === 'get' ? undefined : {}, cookie)
@@ -495,7 +495,7 @@ const cardOf = async (cookie: string) => (await call('GET', '/auth/methods', und
 test('a person without email gets an account and comes back with a card', async () => {
   const { cookie, card, token, id } = await startWithCard()
   assert.match(card, /^\d{12}$/)
-  assert.deepEqual(await cardOf(cookie), { state: 'unsaved', ready_at: null, only: true })
+  assert.deepEqual(await cardOf(cookie), { state: 'unsaved', ready_at: null, only: true, secret: false, entry_at: null })
   await call('POST', '/auth/card/saved', {}, cookie)
   assert.equal((await cardOf(cookie)).state, 'saved')
   const written = card.replace(/(.{4})(?=.)/g, '$1 - ')
@@ -562,6 +562,139 @@ test('the digits open an account only together with the present name', async () 
   assert.equal((await enter({ number: card, name: 'Алёна' })).status, 401)
   for (const name of ['анна мария', 'Соколова']) assert.equal((await enter({ number: card, name })).body.user?.id, id, name)
   assert.equal((await enter({ token })).body.user.id, id)
+})
+
+const enterWith = (shown: object) => call('POST', '/auth/card/sign-in', shown)
+
+test('a secret name is asked for both with the QR code and with the digits', async () => {
+  clock = Math.floor(clock / DAY) * DAY + 3_600_000
+  const { cookie, card, token, id } = await startWithCard('Мария')
+  const set = (secret: string, hint = '') => call('PUT', '/auth/card/secret', { secret, hint }, cookie)
+  assert.equal((await set('мария')).body.error.code, 'secret_known')
+  assert.equal((await set('Мурка', 'звали Мур-ка')).body.error.code, 'hint_tells')
+  assert.equal((await set('!!!')).body.error.code, 'invalid_request')
+  assert.equal((await set('Мурка Ёлкина', 'как звала бабушка')).body.secret, true)
+  const stored = JSON.stringify([await db.cards.find().toArray(), await db.events.find().toArray()])
+  assert.doesNotMatch(stored, /Мурка|бабушка|муркаелкина/)
+
+  const digits = { number: card, name: 'Мария' }
+  for (const shown of [{ token }, digits]) {
+    assert.deepEqual([(await enterWith(shown)).status, (await enterWith(shown)).body.error.code], [403, 'secret_needed'])
+    assert.deepEqual((await call('POST', '/auth/card/look', shown)).body, { secret: true, hint: 'как звала бабушка', can_wait: true, entry_at: null })
+    assert.equal((await enterWith({ ...shown, secret: 'мурка-елкина' })).body.user.id, id)
+  }
+  // The digits without the name on the card tell nothing about the secret.
+  for (const path of ['sign-in', 'look', 'forgot']) assert.equal((await call('POST', `/auth/card/${path}`, { number: card, name: 'Ольга', secret: 'Мурка Ёлкина' })).body.error.code, 'wrong_card')
+
+  for (let i = 0; i < 5; i++) assert.equal((await enterWith({ token, secret: 'Мурка' })).body.error.code, 'wrong_secret')
+  assert.equal((await enterWith({ token, secret: 'Мурка Ёлкина' })).body.error.code, 'too_many_secrets')
+  clock += DAY
+  assert.equal((await enterWith({ token, secret: 'Мурка Ёлкина' })).status, 200)
+
+  // Later the secret name is changed only after a confirmation; a new card keeps it.
+  await call('POST', '/auth/card/saved', {}, cookie)
+  assert.equal((await set('Белка')).body.error.code, 'confirmation_required')
+  await call('POST', '/auth/confirm', { token }, cookie)
+  const next = (await call('POST', '/auth/card', {}, cookie)).body.card
+  assert.equal((await enterWith({ token: next.token })).body.error.code, 'secret_needed')
+  assert.equal((await enterWith({ token: next.token, secret: 'Мурка Ёлкина' })).status, 200)
+  assert.equal((await set('')).body.secret, false)
+  assert.equal((await enterWith({ token: next.token })).status, 200)
+})
+
+test('a forgotten secret name lets the card in after a week, unless the owner objects', async () => {
+  const { cookie, token, id } = await startWithCard()
+  await call('PUT', '/auth/card/secret', { secret: 'Белка', hint: '' }, cookie)
+  await call('POST', '/auth/card/saved', {}, cookie)
+  const forgot = () => call('POST', '/auth/card/forgot', { token })
+  const asked = (await forgot()).body.entry_at
+  assert.equal(Date.parse(asked), clock + 7 * DAY)
+  clock += 3 * DAY
+  assert.equal((await forgot()).body.entry_at, asked)
+  assert.equal((await cardOf(cookie)).entry_at, asked)
+  assert.equal((await enterWith({ token })).body.error.code, 'secret_needed')
+  assert.equal((await call('DELETE', '/auth/card/forgot', undefined, cookie)).body.entry_at, null)
+  clock += 5 * DAY
+  assert.equal((await enterWith({ token })).body.error.code, 'secret_needed')
+
+  // An old request does not leave the door open for ever.
+  await forgot()
+  clock += 22 * DAY
+  assert.equal((await enterWith({ token })).body.error.code, 'secret_needed')
+  await forgot()
+  clock += 8 * DAY
+  assert.equal((await enterWith({ token, secret: 'Стрелка' })).body.error.code, 'wrong_secret')
+  assert.equal((await enterWith({ token })).body.user.id, id)
+  assert.deepEqual([(await cardOf(cookie)).secret, (await cardOf(cookie)).entry_at], [false, null])
+})
+
+test('the owner stops a thief who waits with the card by making a new one at once', async () => {
+  const { cookie, token } = await startWithCard()
+  await call('PUT', '/auth/card/secret', { secret: 'Белка', hint: '' }, cookie)
+  await call('POST', '/auth/card/saved', {}, cookie)
+  clock += DAY
+  assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 403)
+  await call('POST', '/auth/card/forgot', { token })
+  const next = await call('POST', '/auth/card', {}, cookie)
+  assert.equal(next.status, 200)
+  assert.equal((await cardOf(cookie)).entry_at, null)
+  clock += 8 * DAY
+  assert.equal((await enterWith({ token })).body.error.code, 'wrong_card')
+  assert.equal((await enterWith({ token: next.body.card.token })).body.error.code, 'secret_needed')
+})
+
+test('whoever has another way to sign in needs no waiting, so a thief gets none either', async () => {
+  const { cookie } = await signIn()
+  await call('PATCH', '/me', { version: (await call('GET', '/me', undefined, cookie)).body.user.version, display_name: 'Анна' }, cookie)
+  const { token } = (await call('POST', '/auth/card', {}, cookie)).body.card
+  await call('PUT', '/auth/card/secret', { secret: 'Белка', hint: '' }, cookie)
+  assert.equal((await call('POST', '/auth/card/look', { token })).body.can_wait, false)
+  assert.equal((await call('POST', '/auth/card/forgot', { token })).status, 400)
+  // The same if the other way was added while somebody waited.
+  await db.cards.updateMany({}, { $set: { asked_at: new Date(clock - 8 * DAY) } })
+  assert.equal((await enterWith({ token })).body.error.code, 'secret_needed')
+})
+
+test('the card for friends lets people ask, and its owner decides', async () => {
+  const [mary, peter, olga] = [await startWithCard('Мария'), await startWithCard('Пётр'), await startWithCard('Ольга')]
+  const cardFor = async (who: { cookie: string }, method = 'GET') => (await call(method, '/friend-card', method === 'POST' ? {} : undefined, who.cookie)).body.link.split('/#friend=')[1] as string
+  const token = await cardFor(mary)
+  assert.equal(await cardFor(mary), token)
+  assert.doesNotMatch(JSON.stringify(await db.friendCards.find().toArray()), new RegExp(token))
+  assert.equal((await enterWith({ token })).body.error.code, 'wrong_card')
+  const look = async (cookie = '') => (await call('POST', '/friends/look', { token }, cookie)).body
+  assert.deepEqual(await look(), { name: 'Мария', state: 'new' })
+  assert.equal((await look(mary.cookie)).state, 'own')
+  assert.equal((await call('POST', '/friends/ask', { token }, mary.cookie)).status, 400)
+
+  const ask = async (who: { cookie: string }, value = token) => (await call('POST', '/friends/ask', { token: value }, who.cookie)).body.state
+  const waiting = async (who: { cookie: string }) => (await call('GET', '/friends/requests', undefined, who.cookie)).body.items.map((r: { name: string }) => r.name)
+  const people = async (who: { cookie: string }) => (await call('GET', '/people', undefined, who.cookie)).body.items.map((p: { name: string }) => p.name)
+  assert.deepEqual([await ask(peter), await ask(peter), await ask(olga)], ['asked', 'asked', 'asked'])
+  assert.deepEqual(await waiting(mary), ['Пётр', 'Ольга'])
+  assert.deepEqual([await people(mary), await people(peter)], [[], []])
+  assert.equal((await call('POST', '/asks', { to: mary.id, text: 'Как вы познакомились?' }, peter.cookie)).status, 404)
+
+  assert.equal((await call('POST', `/friends/requests/${mary.id}`, {}, peter.cookie)).status, 404)
+  await call('POST', `/friends/requests/${peter.id}`, {}, mary.cookie)
+  assert.deepEqual([await people(mary), await people(peter), (await look(peter.cookie)).state], [['Пётр'], ['Мария'], 'close'])
+
+  // A refusal is quiet and lasts, but the one who refused may change their mind.
+  await call('DELETE', `/friends/requests/${olga.id}`, undefined, mary.cookie)
+  assert.deepEqual([await ask(olga), await waiting(mary)], ['asked', []])
+  assert.equal((await call('POST', `/friends/requests/${olga.id}`, {}, mary.cookie)).status, 404)
+  assert.equal(await ask(mary, await cardFor(olga)), 'asked')
+  assert.equal(await ask(olga), 'close')
+  assert.deepEqual(await people(mary), ['Пётр', 'Ольга'])
+  assert.equal(await db.friendRequests.countDocuments(), 0)
+
+  const next = await cardFor(mary, 'POST')
+  assert.notEqual(next, token)
+  assert.equal((await call('POST', '/friends/look', { token })).body.error.code, 'friend_card_old')
+  assert.deepEqual(await people(mary), ['Пётр', 'Ольга'])
+  await call('POST', '/auth/confirm', { token: mary.token }, mary.cookie)
+  assert.equal((await call('DELETE', '/me', {}, mary.cookie)).status, 200)
+  assert.equal(await db.friendCards.countDocuments({ _id: mary.id }), 0)
 })
 
 test('an account does not help to find out whether a card exists', async () => {

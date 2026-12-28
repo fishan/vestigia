@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, go, type CardSecrets, type CardState, type Methods, type Provider, type User } from './api.ts'
-import { ShowCard, type Shown } from './card.tsx'
+import { SecretFields, ShowCard, type Shown } from './card.tsx'
 import { keptInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
@@ -110,22 +110,24 @@ export function Confirm({ t, user, onDone, onCancel, onLost }: { t: Text; user: 
 
 export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User; onChange: (u: User) => void; onLog: () => void; onCard: (card: CardSecrets) => void }) {
   const [methods, setMethods] = useState<Methods | null>(null)
-  const [step, setStep] = useState<'closed' | 'address' | 'code'>('closed')
+  const [step, setStep] = useState<'closed' | 'address' | 'code' | 'secret'>('closed')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
+  const [words, setWords] = useState({ secret: '', hint: '' })
   const { busy, error, run, pending, forget } = useGuarded(t)
   const load = useCallback(async () => setMethods(await api<Methods>('GET', '/auth/methods')), [])
   useEffect(() => { load().catch(() => {}) }, [load, user.email])
 
-  const close = () => { setStep('closed'); setEmail(''); setCode('') }
+  const close = () => { setStep('closed'); setEmail(''); setCode(''); setWords({ secret: '', hint: '' }) }
   // Asked in advance, so that nobody has to look for two codes at once.
-  const open = () => run(async () => {
+  const open = (next: 'address' | 'secret') => run(async () => {
     const me = await api<{ confirmed_until: string }>('GET', '/me')
     if (Date.parse(me.confirmed_until) < Date.now() + 3 * 60_000) throw new ApiFailure('confirmation_required')
-    setStep('address')
+    setStep(next)
   })
   const send = () => run(async () => { await api('POST', '/auth/code', { email, language: user.language }); setStep('code') })
   const save = () => run(async () => { onChange((await api<{ user: User }>('POST', '/auth/email', { email, code })).user); close() })
+  const saveSecret = () => run(async () => { await api('PUT', '/auth/card/secret', words); close(); await load(); onLog() })
   const makeCard = () => run(async () => onCard((await api<{ card: CardSecrets }>('POST', '/auth/card')).card))
   const toggle = (name: Provider, linked: boolean) => run(async () => {
     if (!linked) return go(`/auth/methods/${name}`)
@@ -141,7 +143,7 @@ export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User
       <ul className="list">
         <li>
           <span><b>{t.ways.email}</b><small>{user.email ?? t.ways.none}</small></span>
-          {step === 'closed' && <button className="quiet" disabled={busy} onClick={open}>{user.email ? t.ways.change : t.ways.add}</button>}
+          {step === 'closed' && <button className="quiet" disabled={busy} onClick={() => open('address')}>{user.email ? t.ways.change : t.ways.add}</button>}
         </li>
         {methods?.providers.map((p) => (
           <li key={p.name}>
@@ -155,8 +157,21 @@ export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User
             <button className="quiet" disabled={busy} onClick={makeCard}>{methods.card.state === 'none' ? t.ways.add : t.card.renew}</button>
           </li>
         )}
+        {methods && methods.card.state !== 'none' && (
+          <li>
+            <span><b>{t.card.secret}</b><small>{methods.card.secret ? t.card.secretOn : t.card.secretOff}</small></span>
+            {step === 'closed' && <button className="quiet" disabled={busy} onClick={() => open('secret')}>{methods.card.secret ? t.ways.change : t.card.think}</button>}
+          </li>
+        )}
       </ul>
-      {pending ? <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} onLost={() => { load().catch(() => {}); onLog() }} /> : step !== 'closed' && (
+      {pending ? <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} onLost={() => { load().catch(() => {}); onLog() }} /> : step === 'secret' ? (
+        <Form onSubmit={saveSecret}>
+          <p>{t.card.secretLead}</p>
+          <SecretFields t={t} value={words} onChange={setWords} />
+          {methods?.card.secret && !words.secret.trim() && <p className="hint">{t.card.secretEmpty}</p>}
+          <p className="row"><button className="main" disabled={busy || (!methods?.card.secret && !words.secret.trim())}>{t.profile.save}</button> <button type="button" className="quiet" onClick={close}>{t.confirm.cancel}</button></p>
+        </Form>
+      ) : step !== 'closed' && (
         <Form onSubmit={step === 'address' ? send : save}>
           {step === 'address'
             ? <label>{t.ways.newEmail}<input name="new_email" type="email" autoComplete="email" required autoFocus maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} /></label>

@@ -1,16 +1,17 @@
 import { networkInterfaces } from 'node:os'
-import { MongoServerError, type ClientSession } from 'mongodb'
+import { MongoServerError, type ClientSession, type Filter } from 'mongodb'
 import { z } from 'zod'
-import { isCardNumber, newCard, sameName, type CardSecrets } from './card.ts'
+import { isCardNumber, newCard, plain, sameName, type CardSecrets } from './card.ts'
 import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
 import { CATEGORIES, LANGUAGES, type Card, type Identity, type PendingJoin, type ProviderRequest, type Session, type User } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, CONFIRMATION_MS, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
+import { ApiError, CONFIRMATION_MS, countAttempt, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { removeErasedFiles } from './memories.ts'
 import { leaveEveryone } from './people.ts'
 import { codeLetter } from './mail.ts'
 import type { Account } from './providers.ts'
+import { newKey, open, openKey, seal } from './vault.ts'
 
 type Outside = { provider: ProviderName } & Pick<Account, 'subject' | 'label'>
 
@@ -19,6 +20,9 @@ const CODE_MS = 10 * MINUTE
 const PROVIDER_MS = 10 * MINUTE
 const JOIN_MS = 15 * MINUTE
 const LOST_CARD_MS = 7 * 24 * 60 * MINUTE
+/** Whoever has waited for a week may enter during the next two. */
+const ENTRY_MS = 14 * 24 * 60 * MINUTE
+const MAX_SECRETS = 5
 const MAX_ATTEMPTS = 5
 
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
@@ -30,8 +34,9 @@ const invite = z.string().min(20).max(100).nullable().default(null).transform((v
 const cardToken = z.object({ token: z.string().max(100) })
 const cardNumber = z.object({ number: z.string().max(40).transform((v) => v.replace(/\D/g, '')) })
 const wholeCard = z.union([cardToken, cardNumber])
-/** The name is asked for only with the digits: the secret in the QR code is long enough by itself. */
+/** The usual name is asked for only with the digits: the code in the QR is long enough by itself. */
 const cardToEnter = z.union([cardToken, cardNumber.extend({ name: z.string().max(200).default('') })])
+const secretName = z.object({ secret: z.string().max(200).default('') })
 
 const showUser = (u: User) => ({
   id: u._id,
@@ -294,7 +299,8 @@ async function makeCard(s: Services, tx: ClientSession, userId: string, at: Date
   const hashes = { token_hash: cardHash(s, 'token', card.token), number_hash: cardHash(s, 'number', card.number), last_hash: cardHash(s, 'last', `${userId}:${card.number.slice(-4)}`) }
   await s.db.cards.updateOne(
     { user_id: userId },
-    { $set: { ...hashes, saved_at: null, lost_at: null, created_at: at }, $setOnInsert: { _id: newId(at.getTime()) } },
+    // The secret name stays: it belongs to the person and not to the paper.
+    { $set: { ...hashes, saved_at: null, lost_at: null, asked_at: null, created_at: at }, $setOnInsert: { _id: newId(at.getTime()) } },
     { upsert: true, session: tx },
   )
   return card
@@ -310,10 +316,11 @@ const cardSeen = (s: Services, card: Card) => s.db.cards.updateOne({ _id: card._
 async function findCard(s: Guest, shown: z.infer<typeof cardToEnter> | z.infer<typeof wholeCard>, ownerId?: string) {
   await limit(s, 'card-address', s.req.ip ?? '', 30, 60 * MINUTE)
   let card: Card | null = null
+  let attempt: Awaited<ReturnType<typeof limit>> | undefined
   if ('token' in shown) card = await s.db.cards.findOne({ token_hash: cardHash(s, 'token', shown.token) })
   else {
     // The number is short, so guessing from many addresses at once is limited too. The QR code keeps working.
-    await limit(s, 'card-numbers', 'all', 300, 60 * MINUTE)
+    attempt = await limit(s, 'card-numbers', 'all', 300, 60 * MINUTE)
     if (isCardNumber(shown.number)) card = await s.db.cards.findOne({ number_hash: cardHash(s, 'number', shown.number) })
   }
   const user = await s.db.users.findOne({ _id: card?.user_id ?? '' })
@@ -325,11 +332,38 @@ async function findCard(s: Guest, shown: z.infer<typeof cardToEnter> | z.infer<t
     const typed = 'name' in shown ? shown.name : ''
     if (![user.display_name, user.name ?? ''].some((own) => sameName(typed, own))) throw noCard()
   }
-  await cardSeen(s, card)
-  return user
+  // Only mistakes are counted, so that many people signing in do not get in each other's way.
+  await attempt?.forget()
+  return { card, user }
 }
 
 const readyAt = (lost: Date) => new Date(lost.getTime() + LOST_CARD_MS)
+/** When the card will open without the secret name, if somebody has asked for it. An old request is no longer valid. */
+function entryAt(s: Services, card: Card) {
+  if (!card.asked_at || !card.secret_hash) return null
+  const at = readyAt(card.asked_at)
+  return at.getTime() + ENTRY_MS > s.now().getTime() ? at : null
+}
+const hasOnlyCard = async (s: Services, user: User) => !user.email && !(await s.db.identities.countDocuments({ user_id: user._id }))
+const secretHash = (s: Services, userId: string, secret: string) => cardHash(s, 'secret', `${userId}:${plain(secret)}`)
+
+/** The card is right; now the secret name, if there is one. */
+async function enterWithCard(s: Guest, card: Card, user: User, secret: string) {
+  if (card.secret_hash) {
+    const opens = entryAt(s, card)
+    if (plain(secret)) {
+      // People close to the person may try to guess, so there are few mistakes a day for each card.
+      const attempt = await countAttempt(s, 'card-secret', card._id, 24 * 60 * MINUTE)
+      if (attempt.count > MAX_SECRETS) throw new ApiError('too_many_secrets', 'There were too many mistakes today. Please try again tomorrow.')
+      if (!sameHash(card.secret_hash, secretHash(s, user._id, secret))) throw new ApiError('wrong_secret', 'The secret name is different.')
+      await attempt.forget()
+    } else if (!opens || opens > s.now() || !(await hasOnlyCard(s, user))) throw new ApiError('secret_needed', 'This card asks for a secret name.')
+    else await changeCard(s, user._id, { _id: card._id, asked_at: card.asked_at! }, { secret_hash: null, hint: null }, 'CardSecretChanged')
+  }
+  await s.db.cards.updateOne({ _id: card._id }, { $set: { asked_at: null } })
+  await cardSeen(s, card)
+  await openSession(s, user)
+}
 
 /** Nothing of the person stays: neither records nor the keys of the recordings. */
 async function removeAccount(s: Member) {
@@ -362,15 +396,13 @@ async function removeAccount(s: Member) {
 }
 
 /** People with nothing but a card cannot confirm themselves once it is lost, so they have rules of their own. */
-async function onlyCard(s: Member) {
-  return !s.auth.user.email && !(await s.db.identities.countDocuments({ user_id: s.auth.user._id }))
-}
+const onlyCard = (s: Member) => hasOnlyCard(s, s.auth.user)
 
-async function changeCard(s: Member, change: { lost_at: Date | null }, type: 'CardLost' | 'CardFound') {
-  const { _id: id } = s.auth.user
+/** Whoever only has the card in hand may be somebody else, so such events are not put down to the owner. */
+async function changeCard(s: Services, id: string, only: Filter<Card>, change: Partial<Card>, type: string, byOwner = true) {
   await s.db.transaction(async (tx) => {
-    const card = await s.db.cards.findOneAndUpdate({ user_id: id, lost_at: change.lost_at ? null : { $ne: null } }, { $set: change }, { session: tx })
-    if (card) await record(s.db, tx, { chain: userChain(id), type, actor: { kind: 'user', id }, subject: { kind: 'card', id: card._id }, at: s.now() })
+    const card = await s.db.cards.findOneAndUpdate({ ...only, user_id: id }, { $set: change }, { session: tx })
+    if (card) await record(s.db, tx, { chain: userChain(id), type, actor: byOwner ? { kind: 'user', id } : { kind: 'system', id: null }, subject: { kind: 'card', id: card._id }, at: s.now() })
   })
 }
 
@@ -385,6 +417,8 @@ async function methodsOf(s: Member) {
       state: !card ? 'none' : card.lost_at ? 'lost' : card.saved_at ? 'saved' : 'unsaved',
       ready_at: card?.lost_at ? readyAt(card.lost_at) : null,
       only: !s.auth.user.email && !identities.length,
+      secret: Boolean(card?.secret_hash),
+      entry_at: card && entryAt(s, card),
     },
     providers: PROVIDERS.filter((p) => s.providers.names.includes(p) || identities.some((i) => i.provider === p)).map((name) => {
       const found = identities.find((i) => i.provider === name)
@@ -475,9 +509,64 @@ export const routes: Route[] = [
   {
     method: 'post', path: '/auth/card/sign-in', who: 'anyone',
     async run(s) {
-      const user = await findCard(s, cardToEnter.parse(s.req.body))
-      await openSession(s, user)
+      const { card, user } = await findCard(s, cardToEnter.parse(s.req.body))
+      await enterWithCard(s, card, user, secretName.parse(s.req.body).secret)
       return { user: showUser(user) }
+    },
+  },
+  {
+    // What helps the owner to remember. Only for those who have the card itself.
+    method: 'post', path: '/auth/card/look', who: 'anyone',
+    async run(s) {
+      const { card, user } = await findCard(s, cardToEnter.parse(s.req.body))
+      return {
+        secret: Boolean(card.secret_hash),
+        hint: card.hint ? open(openKey(s.config.masterKey, card._id, card.hint.wrapped_key), 'hint', card.hint.sealed) : '',
+        can_wait: await hasOnlyCard(s, user),
+        entry_at: entryAt(s, card),
+      }
+    },
+  },
+  {
+    // The secret name is forgotten. After a week the card opens without it; meanwhile the owner's devices show a notice.
+    // People with another way to sign in do not need this, so there it is closed to thieves too.
+    method: 'post', path: '/auth/card/forgot', who: 'anyone',
+    async run(s) {
+      const { card, user } = await findCard(s, cardToEnter.parse(s.req.body))
+      if (!card.secret_hash || !(await hasOnlyCard(s, user))) throw new ApiError('invalid_request', 'There is another way to sign in.')
+      if (!entryAt(s, card)) await changeCard(s, user._id, { _id: card._id, asked_at: card.asked_at ?? null }, { asked_at: s.now() }, 'CardEntryAsked', false)
+      const now = await s.db.cards.findOne({ _id: card._id })
+      return { entry_at: now && entryAt(s, now) }
+    },
+  },
+  {
+    method: 'delete', path: '/auth/card/forgot', who: 'member',
+    async run(s) {
+      await changeCard(s, s.auth.user._id, { asked_at: { $type: 'date' } }, { asked_at: null }, 'CardEntryStopped')
+      return (await methodsOf(s)).card
+    },
+  },
+  {
+    // An empty name removes it. We keep only a hash and cannot tell the name to anyone.
+    method: 'put', path: '/auth/card/secret', who: 'member',
+    async run(s) {
+      const body = z.strictObject({ secret: z.string().trim().max(80), hint: z.string().trim().max(120).default('') }).parse(s.req.body)
+      const { _id: id, display_name, name } = s.auth.user
+      const card = await s.db.cards.findOne({ user_id: id })
+      if (!card) throw new ApiError('not_found', 'There is no card yet.')
+      // While the card is new, the person has just been checked.
+      if (card.saved_at && !isConfirmed(s)) throw new ApiError('confirmation_required', 'Please confirm that it is you.')
+      const secret = plain(body.secret)
+      if (body.secret && secret.length < 2) throw new ApiError('invalid_request', 'The name is too short.')
+      if (secret && [display_name, name ?? ''].some((own) => sameName(body.secret, own))) throw new ApiError('secret_known', 'Others know this name.')
+      if (secret && plain(body.hint).includes(secret)) throw new ApiError('hint_tells', 'The reminder contains the name itself.')
+      let hint: Card['hint'] = null
+      if (secret && body.hint) {
+        const wrapped_key = newKey(s.config.masterKey, card._id)
+        hint = { wrapped_key, sealed: seal(openKey(s.config.masterKey, card._id, wrapped_key), 'hint', body.hint) }
+      }
+      await changeCard(s, id, { _id: card._id }, { secret_hash: secret ? secretHash(s, id, secret) : null, hint, asked_at: null }, 'CardSecretChanged')
+      return (await methodsOf(s)).card
     },
   },
   {
@@ -487,7 +576,9 @@ export const routes: Route[] = [
       const { _id: id } = s.auth.user
       const card = await s.db.cards.findOne({ user_id: id })
       const waited = card?.lost_at && readyAt(card.lost_at) <= s.now()
-      if (!isConfirmed(s) && !((await onlyCard(s)) && (!card?.saved_at || waited))) throw new ApiError('confirmation_required', 'Please confirm that it is you.')
+      // Somebody else holds the card: the owner must be able to stop it at once.
+      const threatened = card && entryAt(s, card)
+      if (!isConfirmed(s) && !threatened && !((await onlyCard(s)) && (!card?.saved_at || waited))) throw new ApiError('confirmation_required', 'Please confirm that it is you.')
       const at = s.now()
       return {
         card: await s.db.transaction(async (tx) => {
@@ -509,14 +600,14 @@ export const routes: Route[] = [
     method: 'post', path: '/auth/card/lost', who: 'member',
     async run(s) {
       if (!(await onlyCard(s))) throw new ApiError('confirmation_required', 'Please confirm that it is you in another way.')
-      await changeCard(s, { lost_at: s.now() }, 'CardLost')
+      await changeCard(s, s.auth.user._id, { lost_at: null }, { lost_at: s.now() }, 'CardLost')
       return (await methodsOf(s)).card
     },
   },
   {
     method: 'delete', path: '/auth/card/lost', who: 'member',
     async run(s) {
-      await changeCard(s, { lost_at: null }, 'CardFound')
+      await changeCard(s, s.auth.user._id, { lost_at: { $ne: null } }, { lost_at: null }, 'CardFound')
       return (await methodsOf(s)).card
     },
   },
@@ -551,7 +642,7 @@ export const routes: Route[] = [
         if (!card) throw noCard()
         await cardSeen(s, card)
       } else if (!('code' in body)) {
-        await findCard(s, body, s.auth.user._id)
+        await cardSeen(s, (await findCard(s, body, s.auth.user._id)).card)
       } else {
         if (!s.auth.user.email) throw new ApiError('wrong_code', 'This account has no email address.')
         await useCode(s, s.auth.user.email, body.code)

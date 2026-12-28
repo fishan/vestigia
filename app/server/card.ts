@@ -34,3 +34,6 @@ export function sameName(typed: string, own: string) {
   if (!a.length || !b.length) return false
   return a.every((w) => b.includes(w)) || b.every((w, i) => a[i] === w)
 }
+
+/** A secret name has to be right as a whole, but spaces, hyphens, and capital letters do not matter. */
+export const plain = (v: string) => words(v).join('')

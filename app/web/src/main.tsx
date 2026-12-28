@@ -5,7 +5,7 @@ import './style.css'
 import { api, ApiFailure, type CardSecrets, type Device, type LogEntry, type Provider, type User } from './api.ts'
 import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
 import { Choice, Memories, MemoryPage } from './memories.tsx'
-import { AskedYou, AskPage, InviteBanner, InviteScreen, People, Reply, SharedWithMe, keptInvite, takeInviteFromAddress, useInvite } from './people.tsx'
+import { AskedYou, AskPage, InviteBanner, InviteScreen, People, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendRequests, FriendScreen, useInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
 import { Answer, Tell } from './tell.tsx'
@@ -17,6 +17,7 @@ const arrived = new URLSearchParams(location.search).get('sign_in')
 if (arrived) history.replaceState(null, '', location.pathname)
 const scanned = takeCardFromAddress()
 takeInviteFromAddress()
+takeFriendFromAddress()
 // These answers concern the ways to sign in, so the person returns to the page they came from.
 if (['linked', 'linked_elsewhere', 'confirmed', 'other_account'].includes(arrived ?? '')) history.replaceState(null, '', '#/settings')
 
@@ -265,6 +266,7 @@ function App() {
   const [notSent, setNotSent] = useState(false)
   useEffect(() => { watchStories(user?.id ?? null) }, [user?.id])
   const [invite, inviteDone] = useInvite(user === undefined ? undefined : user?.id ?? 'guest')
+  const [friend, friendDone] = useFriend(user === undefined ? undefined : user?.id ?? 'guest')
   const language = user?.display_name ? user.language : guestLanguage
   const t = texts[language]
   useEffect(() => { document.documentElement.lang = language }, [language])
@@ -320,6 +322,7 @@ function App() {
         {offline && <Problem>{t.errors.offline!}</Problem>}
         {notSent && stories.length > 0 && <Problem>{t.home.notSent}</Problem>}
         {user === null && invite && <InviteBanner t={t} invite={invite} />}
+        {user === null && friend && <FriendBanner t={t} friend={friend} />}
         {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} />}
         {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} onLeave={() => signOut()} />}
         {user?.display_name && card && <CardScreen t={t} user={user} card={card} leaving={leaving} onDone={() => { setCard(null); setLeaving(false); noteChange() }} onLeave={signOut} />}
@@ -327,7 +330,8 @@ function App() {
           <>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
             {invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
-              : page.name === 'people' ? <People t={t} />
+              : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
+              : page.name === 'people' ? <People t={t} user={user} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => goTo(page.extra)} />
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} language={language} id={page.detail} video={page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
@@ -337,6 +341,7 @@ function App() {
                   <>
                     <h1>{t.home.hello}, {user.display_name}!</h1>
                     <p className="lead">{t.home.lead}</p>
+                    <FriendRequests t={t} />
                     <AskedYou t={t} />
                     <Choice t={t} />
                     <SharedWithMe t={t} language={language} />

@@ -50,6 +50,9 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | People without email or relatives nearby come first: they can join with one button and return with a paper card |
 | 2026-12-28 | An older person should not have to type long numbers: the card is shown to the camera, and 12 digits are only a spare way |
 | 2026-12-28 | The 12 digits of a card open an account only together with the person’s present name, so digits alone cannot be found by trying; the QR code needs no name |
+| 2026-12-28 | A person may make up a secret name that is asked for together with the card, with the QR code too, so that a found card opens nothing. It has a reminder and five mistakes a day |
+| 2026-12-28 | If the secret name is forgotten and the card is the only way in, the card opens after a week; meanwhile the person’s devices show a notice. Losing one’s stories forever is worse for older people than this risk |
+| 2026-12-28 | The key and the card for friends are two different cards: “Be friends with me” can be given to anyone, opens nothing, and its owner decides on every request |
 | 2026-12-28 | One application for all systems, running in the browser. WebAssembly is used where heavy work is done on the device (tentative) |
 | 2026-12-28 | Sign-in with Apple is postponed until the project grows |
 | 2026-12-28 | Deleting a memory asks for no confirmation, because it can be restored for 14 days. Deleting the account does |
@@ -57,7 +60,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | The assistant works on our own side with open models; voices and texts are not sent to other companies |
 | 2026-12-28 | The assistant's questions are written by people; the program only chooses among them (tentative) |
 | 2026-12-28 | Relatives and friends can find each other, ask questions, and share memories already in the first version |
-| 2026-12-28 | People find each other only by a personal invitation, a link or a QR code. There is no search, because swindlers would use it to find older people (tentative) |
+| 2026-12-28 | People find each other by a personal invitation or by the card “Be friends with me”. There is no search by name, because swindlers would use it to find older people |
 | 2026-12-28 | An answer is opened to the person who asked only when the author says so |
 | 2026-12-28 | During development Google returns a phone in the home network through vestigia.men, which leads only to addresses signed by our own server. The real service will have its own Google keys without this path |
 

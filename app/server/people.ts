@@ -1,6 +1,6 @@
 import type { ClientSession } from 'mongodb'
 import { z } from 'zod'
-import { newId, newToken, sha256 } from './crypto.ts'
+import { hmac, newId, newToken, sha256 } from './crypto.ts'
 import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
@@ -9,13 +9,15 @@ import { newKey, open, openKey, seal } from './vault.ts'
 
 /**
  * People who know each other. Nobody can be searched for: a connection begins with an invitation handed over personally,
- * by link or by QR code. The connection itself opens nothing. It only lets both ask questions and choose each other
+ * by link or by QR code, or with a request from someone who was shown the card "Be friends with me". The connection itself opens nothing. It only lets both ask questions and choose each other
  * when they share a story.
  */
 const DAY = 24 * 3_600_000
 const INVITE_MS = 14 * DAY
 const MAX_PEOPLE = 200
 const MAX_WAITING = 10
+const REQUEST_MS = 90 * DAY
+const MAX_REQUESTS = 50
 const id = z.uuid()
 const missing = () => new ApiError('not_found', 'Not found.')
 
@@ -108,6 +110,45 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
 export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) {
   for (const b of await s.db.bonds.find({ users: userId }, { session: tx }).toArray()) await part(s, tx, b.users[0]!, b.users[1]!)
   await s.db.invites.deleteMany({ from: userId }, { session: tx })
+  await s.db.friendRequests.deleteMany({ $or: [{ from: userId }, { to: userId }] }, { session: tx })
+  await s.db.friendCards.deleteOne({ _id: userId }, { session: tx })
+}
+
+// ---- Meeting
+
+async function haveRoom(s: Core, ...users: string[]) {
+  for (const user of users) if ((await s.db.bonds.countDocuments({ users: user })) >= MAX_PEOPLE) throw new ApiError('too_many_requests', 'There are too many people in the list.')
+}
+
+async function befriend(s: Core, tx: ClientSession, me: string, other: string) {
+  const _id = pairOf(me, other)
+  const at = s.now()
+  await s.db.bonds.insertOne({ _id, users: _id.split(':'), created_at: at }, { session: tx })
+  await s.db.friendRequests.deleteMany({ _id: { $in: [`${me}:${other}`, `${other}:${me}`] } }, { session: tx })
+  for (const user of [me, other]) await record(s.db, tx, { chain: userChain(user), type: 'PersonAdded', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: user === me ? other : me }, at })
+}
+
+/** The same card is shown every time, so its code follows from the number of the card and is not stored. */
+async function friendCard(s: Member, renew: boolean) {
+  const _id = s.auth.user._id
+  const turn = ((await s.db.friendCards.findOne({ _id }))?.turn ?? 0) + (renew ? 1 : 0)
+  const value = hmac(s.config.secret, `friend-card:${_id}:${turn}`).slice(0, 32)
+  await s.db.friendCards.updateOne({ _id }, { $set: { token_hash: sha256(value), turn } }, { upsert: true })
+  return { link: `${s.config.phoneOrigin ?? s.config.origin}/#friend=${value}` }
+}
+
+async function whoseFriendCard(s: Guest) {
+  await limit(s, 'invite-look', s.req.ip ?? '', 60, 3_600_000)
+  const card = await s.db.friendCards.findOne({ token_hash: sha256(token.parse(s.req.body).token) })
+  const user = card && (await s.db.users.findOne({ _id: card._id }))
+  if (!user) throw new ApiError('friend_card_old', 'This card no longer works.')
+  return user
+}
+
+async function requestsTo(s: Member) {
+  const list = await s.db.friendRequests.find({ to: s.auth.user._id, refused: false, expires_at: { $gt: s.now() } }).sort({ created_at: 1 }).toArray()
+  const users = await s.db.users.find({ _id: { $in: list.map((r) => r.from) } }, { projection: { display_name: 1 } }).toArray()
+  return { items: list.flatMap((r) => { const user = users.find((u) => u._id === r.from); return user ? [{ id: r.from, name: user.display_name, at: r.created_at }] : [] }) }
 }
 
 async function invited(s: Guest, token: string) {
@@ -162,17 +203,71 @@ export const peopleRoutes: Route[] = [
       const me = s.auth.user._id
       const from = await invited(s, body.token)
       if (!from || from._id === me) throw new ApiError('invalid_request', 'This is your own invitation.')
-      const at = s.now()
-      for (const user of [me, from._id]) if ((await s.db.bonds.countDocuments({ users: user })) >= MAX_PEOPLE) throw new ApiError('too_many_requests', 'There are too many people in the list.')
+      await haveRoom(s, me, from._id)
       await s.db.transaction(async (tx) => {
         if (await areClose(s, me, from._id, tx)) return
         const { deletedCount } = await s.db.invites.deleteOne({ _id: sha256(body.token) }, { session: tx })
         if (!deletedCount) throw new ApiError('invite_used', 'This invitation has already been used or has expired.')
-        const _id = pairOf(me, from._id)
-        await s.db.bonds.insertOne({ _id, users: _id.split(':'), created_at: at }, { session: tx })
-        for (const user of [me, from._id]) await record(s.db, tx, { chain: userChain(user), type: 'PersonAdded', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: user === me ? from._id : me }, at })
+        await befriend(s, tx, me, from._id)
       })
       return { person: { id: from._id, name: from.display_name } }
+    },
+  },
+  { method: 'get', path: '/friend-card', who: 'member', run: (s) => friendCard(s, false) },
+  // A card that has got to the wrong people stops working when a new one is made.
+  { method: 'post', path: '/friend-card', who: 'member', run: (s) => friendCard(s, true) },
+  {
+    method: 'post', path: '/friends/look', who: 'anyone',
+    async run(s) {
+      const user = await whoseFriendCard(s)
+      const me = s.auth?.user._id
+      const state = !me ? 'new' : me === user._id ? 'own' : (await areClose(s, me, user._id)) ? 'close' : (await s.db.friendRequests.countDocuments({ _id: `${me}:${user._id}` })) ? 'asked' : 'new'
+      return { name: user.display_name, state }
+    },
+  },
+  {
+    // The owner of the card decides. A refusal is not shown to the one who asked.
+    method: 'post', path: '/friends/ask', who: 'member',
+    async run(s) {
+      const other = (await whoseFriendCard(s))._id
+      const me = s.auth.user._id
+      if (other === me) throw new ApiError('invalid_request', 'This is your own card.')
+      if (await areClose(s, me, other)) return { state: 'close' }
+      await limit(s, 'friend-ask', me, 20, DAY)
+      const back = await s.db.friendRequests.findOne({ _id: `${other}:${me}`, refused: false, expires_at: { $gt: s.now() } })
+      if (back) {
+        await haveRoom(s, me, other)
+        await s.db.transaction(async (tx) => { if (!(await areClose(s, me, other, tx))) await befriend(s, tx, me, other) })
+        return { state: 'close' }
+      }
+      if ((await s.db.friendRequests.countDocuments({ to: other, refused: false })) >= MAX_REQUESTS) throw new ApiError('too_many_requests', 'This person has many requests already.')
+      const at = s.now()
+      // After refusing somebody a person may change their mind and ask first.
+      await s.db.friendRequests.deleteOne({ _id: `${other}:${me}` })
+      await s.db.friendRequests.updateOne({ _id: `${me}:${other}` }, { $setOnInsert: { from: me, to: other, refused: false, created_at: at, expires_at: new Date(at.getTime() + REQUEST_MS) } }, { upsert: true })
+      return { state: 'asked' }
+    },
+  },
+  { method: 'get', path: '/friends/requests', who: 'member', run: requestsTo },
+  {
+    method: 'post', path: '/friends/requests/:person', who: 'member',
+    async run(s) {
+      const person = id.parse(s.req.params.person)
+      const me = s.auth.user._id
+      await haveRoom(s, me, person)
+      await s.db.transaction(async (tx) => {
+        const { deletedCount } = await s.db.friendRequests.deleteOne({ _id: `${person}:${me}`, refused: false }, { session: tx })
+        if (!deletedCount) throw missing()
+        if (!(await areClose(s, me, person, tx))) await befriend(s, tx, me, person)
+      })
+      return requestsTo(s)
+    },
+  },
+  {
+    method: 'delete', path: '/friends/requests/:person', who: 'member',
+    async run(s) {
+      await s.db.friendRequests.updateOne({ _id: `${id.parse(s.req.params.person)}:${s.auth.user._id}` }, { $set: { refused: true } })
+      return requestsTo(s)
     },
   },
   {

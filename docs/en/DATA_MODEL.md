@@ -69,6 +69,9 @@ interface Card {
   last_hash: string             // of the last 4 digits, to confirm a person who is signed in
   saved_at: Time | null         // the person has written the number down
   lost_at: Time | null          // reported lost; replaceable after a week
+  secret_hash: string | null    // of the secret name; the name itself is not stored
+  hint: { wrapped_key: string; sealed: string } | null   // the person's reminder, encrypted
+  asked_at: Time | null         // somebody with the card waits to enter without the secret name
   created_at: Time
 }
 interface PendingJoin {
@@ -93,11 +96,13 @@ interface Limit    { _id: string /* keyed hash of who and when */; count: number
 
 ## Close people
 
-A bond appears when one person accepts an invitation from another. It opens nothing by itself. “Family” in the MVP is simply the people someone chooses for a particular memory.
+A bond appears when one person accepts an invitation or a request from another. It opens nothing by itself. “Family” in the MVP is simply the people someone chooses for a particular memory.
 
 ```ts
 interface Bond   { _id: string /* both ids */; users: [Id, Id]; created_at: Time }
 interface Invite { _id: string /* hash of the secret in the link */; from: Id; expires_at: Time }
+interface FriendCard { _id: Id /* its owner */; token_hash: string; turn: number }
+interface FriendRequest { _id: string /* from:to */; from: Id; to: Id; refused: boolean; created_at: Time; expires_at: Time }
 interface Ask {
   _id: Id
   from: Id

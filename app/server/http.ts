@@ -10,10 +10,14 @@ import type { Storage } from './storage.ts'
 const STATUS = {
   invalid_request: 400,
   no_contacts: 400,
+  secret_known: 400,
+  hint_tells: 400,
   sign_in_required: 401,
   wrong_code: 401,
   wrong_card: 401,
+  wrong_secret: 401,
   confirmation_required: 403,
+  secret_needed: 403,
   invite_needed: 403,
   wrong_origin: 403,
   not_found: 404,
@@ -22,12 +26,14 @@ const STATUS = {
   last_method: 409,
   card_first: 409,
   invite_used: 409,
+  friend_card_old: 409,
   part_differs: 409,
   parts_missing: 409,
   quota_exceeded: 413,
   hash_mismatch: 422,
   enough_questions: 429,
   too_many_requests: 429,
+  too_many_secrets: 429,
   letter_not_sent: 502,
   provider_unavailable: 502,
 } as const
@@ -88,15 +94,23 @@ async function whoIs(s: Services, req: Request, res: Response): Promise<Guest['a
 }
 
 /** Counts attempts in a fixed window. Keys are hashed so that addresses are not stored. */
-export async function limit(s: Services, name: string, key: string, max: number, windowMs: number) {
+export async function countAttempt(s: Services, name: string, key: string, windowMs: number) {
   const now = s.now().getTime()
   const start = Math.floor(now / windowMs) * windowMs
+  const _id = hmac(s.config.secret, `${name}:${key}:${start}`)
   const entry = await s.db.limits.findOneAndUpdate(
-    { _id: hmac(s.config.secret, `${name}:${key}:${start}`) },
+    { _id },
     { $inc: { count: 1 }, $setOnInsert: { expires_at: new Date(start + windowMs) } },
     { upsert: true, returnDocument: 'after' },
   )
-  if (entry!.count > max) throw new ApiError('too_many_requests', 'Too many attempts. Please try again later.')
+  /** `forget` is for places where only mistakes count. The attempt is counted first, so that many at once do not slip through. */
+  return { count: entry!.count, forget: () => s.db.limits.updateOne({ _id }, { $inc: { count: -1 } }) }
+}
+
+export async function limit(s: Services, name: string, key: string, max: number, windowMs: number) {
+  const attempt = await countAttempt(s, name, key, windowMs)
+  if (attempt.count > max) throw new ApiError('too_many_requests', 'Too many attempts. Please try again later.')
+  return attempt
 }
 
 export function createApi(services: Services, routes: Route[]) {

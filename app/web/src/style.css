@@ -49,6 +49,10 @@ form + .panel, .panel form { margin-top: 0.8rem; }
 .wide { max-width: 40rem; }
 .paper { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border: 3px solid var(--ink); border-radius: 1.2rem; padding: 1.2rem 1.4rem; margin: 0 0 1.2rem; }
 .paper p { margin: 0.3rem 0 0; }
+.under { max-width: 32rem; margin: 1rem auto 0; }
+.forgot { margin-top: 1rem; }
+.paper .kind { font-size: 1.15rem; font-weight: 600; }
+.friend-card .paper { background: var(--sun); }
 .paper .owner { font-size: 1.35rem; font-weight: 700; }
 .paper .digits { font-size: clamp(1.25rem, 6vw, 1.8rem); font-weight: 700; font-variant-numeric: tabular-nums; }
 .qr { width: 9rem; flex: none; }

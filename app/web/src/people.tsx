@@ -16,6 +16,123 @@ export function takeInviteFromAddress() {
     history.replaceState(null, '', location.pathname + location.search)
   }
 }
+
+// ---- The card "Be friends with me" that has just been scanned
+
+const KEPT_CARD = 'vestigia-friend'
+export function takeFriendFromAddress() {
+  const found = location.hash.match(/#friend=([\w-]{20,100})$/)?.[1]
+  if (found) {
+    localStorage.setItem(KEPT_CARD, found)
+    history.replaceState(null, '', location.pathname + location.search)
+  }
+}
+type Friend = { token: string; name: string; state: 'new' | 'own' | 'close' | 'asked' | 'old' }
+export function useFriend(user: string | undefined) {
+  const [friend, setFriend] = useState<Friend | null>(null)
+  useEffect(() => {
+    const token = localStorage.getItem(KEPT_CARD)
+    if (!token) return
+    let current = true
+    api<Omit<Friend, 'token'>>('POST', '/friends/look', { token }).then(
+      (r) => { if (current) setFriend({ token, ...r }) },
+      (e) => { if (current && e instanceof ApiFailure && e.code === 'friend_card_old') setFriend({ token, name: '', state: 'old' }) },
+    )
+    return () => { current = false }
+  }, [user])
+  return [friend, () => { localStorage.removeItem(KEPT_CARD); setFriend(null) }] as const
+}
+
+export const FriendBanner = ({ t, friend }: { t: Text; friend: Friend }) =>
+  <p className={friend.state === 'old' ? 'problem' : 'good'} role="status">{friend.state === 'old' ? t.errors.friend_card_old : `${friend.name}: ${t.friends.signInFirst}`}</p>
+
+export function FriendScreen({ t, friend, onDone }: { t: Text; friend: Friend; onDone: () => void }) {
+  const { busy, error, run } = useAction(t)
+  const [state, setState] = useState(friend.state)
+  const ask = () => run(async () => setState((await api<{ state: 'asked' | 'close' }>('POST', '/friends/ask', { token: friend.token })).state))
+  return (
+    <section className="card">
+      {state === 'new' ? (
+        <>
+          <h1>{t.friends.askTitle} {friend.name}?</h1>
+          <p>{t.friends.askLead}</p>
+          <div className="big">
+            <button className="main" disabled={busy} onClick={ask}>{t.friends.ask}</button>
+            <button className="link" onClick={onDone}>{t.friends.refuse}</button>
+          </div>
+          <Problem>{error}</Problem>
+        </>
+      ) : (
+        <>
+          <h1>{state === 'old' ? t.people.title : state === 'own' ? t.friends.card : friend.name}</h1>
+          <p>{state === 'asked' ? t.friends.asked : state === 'own' ? t.friends.own : state === 'close' ? t.friends.close : t.errors.friend_card_old}</p>
+          <button className="main" onClick={onDone}>{t.tell.done}</button>
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Somebody was shown the card and asks to be friends. */
+export function FriendRequests({ t, onAccept }: { t: Text; onAccept?: () => void }) {
+  type Requests = { items: Person[] }
+  const [requests, setRequests] = useFresh<Requests>('/friends/requests')
+  const { busy, error, run } = useAction(t)
+  const answer = (person: string, yes: boolean) => run(async () => { setRequests(await api<Requests>(yes ? 'POST' : 'DELETE', `/friends/requests/${person}`)); if (yes) onAccept?.() })
+  return (
+    <>
+      {requests?.items.map((p) => (
+        <section key={p.id} className="panel ask notice">
+          <p><b>{p.name}</b> {t.friends.wants}</p>
+          <p>{t.people.careful}</p>
+          <div className="big">
+            <button className="main" disabled={busy} onClick={() => answer(p.id, true)}>{t.people.accept}</button>
+            <button className="link" disabled={busy} onClick={() => answer(p.id, false)}>{t.friends.refuse}</button>
+          </div>
+        </section>
+      ))}
+      <Problem>{error}</Problem>
+    </>
+  )
+}
+
+function FriendCard({ t, name }: { t: Text; name: string }) {
+  const [link, setLink] = useState('')
+  const { busy, error, run } = useAction(t)
+  const [renewing, setRenewing] = useState(false)
+  const show = (renew: boolean) => run(async () => { setLink((await api<{ link: string }>(renew ? 'POST' : 'GET', '/friend-card')).link); setRenewing(false) })
+  return (
+    <section className="friend-card">
+      <h2 className="later">{t.friends.card}</h2>
+      <p>{t.friends.cardLead}</p>
+      {link ? (
+        <>
+          <div className="paper">
+            <div>
+              <b className="mark">Vestigia</b>
+              <p className="kind">{t.friends.card}</p>
+              <p className="owner">{name}</p>
+              <p>{location.host}</p>
+            </div>
+            <Qr text={link} />
+          </div>
+          <p className="row links">
+            <button className="quiet" onClick={() => print()}>{t.card.print}</button>
+            {!renewing && <button className="link" onClick={() => setRenewing(true)}>{t.friends.renew}</button>}
+          </p>
+          {renewing && (
+            <div className="panel notice">
+              <p>{t.friends.renewLead}</p>
+              <p className="row"><button className="main" disabled={busy} onClick={() => show(true)}>{t.friends.renewFinal}</button><button className="link" onClick={() => setRenewing(false)}>{t.confirm.cancel}</button></p>
+            </div>
+          )}
+        </>
+      ) : <button className="quiet" disabled={busy} onClick={() => show(false)}>{t.friends.show}</button>}
+      <Problem>{error}</Problem>
+    </section>
+  )
+}
+
 const forgetInvite = () => localStorage.removeItem(KEPT)
 /** A new account may need it. */
 export const keptInvite = () => localStorage.getItem(KEPT)
@@ -165,7 +282,7 @@ function NewInvite({ t }: { t: Text }) {
   )
 }
 
-export function People({ t }: { t: Text }) {
+export function People({ t, user }: { t: Text; user: User }) {
   const [people, setPeople] = useFresh<{ items: Person[] }>('/people')
   const [asks, setAsks] = useFresh<AskState>('/asks')
   const [leaving, setLeaving] = useState('')
@@ -175,6 +292,7 @@ export function People({ t }: { t: Text }) {
     <section className="narrow">
       <h1>{t.people.title}</h1>
       <p className="lead">{t.people.lead}</p>
+      <FriendRequests t={t} onAccept={() => run(async () => setPeople(await api('GET', '/people')))} />
       <AskedYou t={t} all />
       {people?.items.length === 0 && <p>{t.people.nobody}</p>}
       <ul className="list">
@@ -192,6 +310,7 @@ export function People({ t }: { t: Text }) {
       </ul>
       <Problem>{error}</Problem>
       <NewInvite t={t} />
+      <FriendCard t={t} name={user.display_name} />
       {asks && asks.from_me.length > 0 && (
         <>
           <h2 className="later">{t.people.myQuestions}</h2>

@@ -34,8 +34,12 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /auth/code` | — | Send a one-time code to an email address |
 | `POST /auth/verify` | — | Exchange the code for a session; a new person registers here |
 | `POST /auth/start` | — | Create an account without email; the answer contains the card, shown only once |
-| `POST /auth/card/sign-in` | — | Sign in with the QR code of the card, or with its 12 digits and the person’s present name |
-| `POST /auth/card` | C | Make a new card; the old one stops working. Confirmation is not needed if the card is the only way in and was not saved yet, or was reported lost a week ago |
+| `POST /auth/card/sign-in` | — | Sign in with the QR code of the card, or with its 12 digits and the person’s present name; if the person has made up a secret name, it is needed in both cases as `secret` |
+| `POST /auth/card/look` | — | For whoever has the card: whether there is a secret name, the person’s own reminder, and when the card will open without the name |
+| `POST /auth/card/forgot` | — | The secret name is forgotten: start the one-week wait. Only if the card is the only way in |
+| `DELETE /auth/card/forgot` | U | Stop that wait |
+| `PUT /auth/card/secret` | C | Set or remove the secret name and the reminder; confirmation is not needed until the card is kept |
+| `POST /auth/card` | C | Make a new card; the old one stops working. Confirmation is not needed if the card is the only way in and was not saved yet, or was reported lost a week ago, or if somebody with the card waits to be let in without the secret name |
 | `POST /auth/card/saved` | U | The number is written down or printed |
 | `POST /auth/card/lost` | U | Report the card lost and start the one-week wait |
 | `DELETE /auth/card/lost` | U | The card has been found |
@@ -75,6 +79,13 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /invites` | U | An invitation for one person, valid for 14 days. While registration is by invitation, requests that create an account carry it as `invite` |
 | `POST /invites/look` | — | See who the invitation is from; limited by address |
 | `POST /invites/accept` | U | Accept; the invitation stops working |
+| `GET /friend-card` | U | The link in my card “Be friends with me”; the same every time |
+| `POST /friend-card` | U | Make a new one; the old one stops working |
+| `POST /friends/look` | — | See whose card it is; limited by address |
+| `POST /friends/ask` | U | Ask the owner of the card to be friends |
+| `GET /friends/requests` | U | Who asks me |
+| `POST /friends/requests/{id}` | U | Agree |
+| `DELETE /friends/requests/{id}` | U | Refuse; the one who asked is not told |
 | `GET /asks` | U | Questions to me and from me |
 | `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
 | `DELETE /asks/{id}` | U | Take a question away; either side may do it |
@@ -213,6 +224,11 @@ GET /api/v1/initiatives/{id}
 | 409 | `version_conflict` | The object has changed in the meantime |
 | 409 | `email_taken` | The address belongs to another account |
 | 401 | `wrong_card` | There is no card with this number, or the name is not the one of its owner; the answer is the same |
+| 403 | `secret_needed` | The card has a secret name |
+| 401 | `wrong_secret` | The secret name is different |
+| 429 | `too_many_secrets` | Five mistakes with this card today |
+| 400 | `secret_known`, `hint_tells` | The secret name is in the profile, or the reminder contains it |
+| 409 | `friend_card_old` | The card for friends no longer works |
 | 409 | `last_method` | This is the only way to sign in |
 | 409 | `card_first` | There is no way back yet: the card number has not been kept |
 | 409 | `parts_missing` | Not all parts have arrived yet |
