@@ -26,6 +26,8 @@ export const isLoopback = (host: string) => ['localhost', '127.0.0.1', '[::1]'].
 export const companyOf = (host: string) => OWNERS.find(([pattern]) => pattern.test(host))?.[1] ?? null
 
 const liveAgents = (s: Core, userId: string) => s.db.agents.find({ user_id: userId, expires_at: null }).sort({ created_at: 1 }).toArray()
+/** Later than anything that exists at this moment, so a story that was closed cannot count as a new one. */
+const fromNowOn = (s: Core) => newId(s.now().getTime() + 1)
 /** New stories are those begun after the permission was given; identifiers go in order of time. */
 export const seesMemory = (a: Agent, memoryId: string) => a.memories.includes(memoryId) || Boolean(a.fresh_from && memoryId > a.fresh_from)
 
@@ -70,7 +72,7 @@ async function changeOne(s: Member, allow: boolean) {
     else if (fresh_from && memory._id > fresh_from) {
       const later = await s.db.memories.find({ owner_id: agent.user_id, _id: { $gt: fresh_from, $ne: memory._id } }, { projection: { _id: 1 }, session: tx }).toArray()
       memories = [...new Set([...memories, ...later.map((m) => m._id)])]
-      fresh_from = newId(s.now().getTime())
+      fresh_from = fromNowOn(s)
     }
     await s.db.agents.updateOne({ _id: agent._id }, { $set: { memories, fresh_from } }, { session: tx })
     await event(s, tx, allow ? 'AgentSees' : 'AgentSeesNot', agent, { memory: memory._id })
@@ -111,7 +113,7 @@ export const agentRoutes: Route[] = [
       const code = newToken()
       const agent: Agent = {
         _id: newId(at.getTime()), user_id: s.auth.user._id, client_id: request.client_id, name: request.name, host: request.host,
-        memories: await checkChoice(s, body), fresh_from: body.fresh ? newId(at.getTime()) : null, created_at: at, last_at: null,
+        memories: await checkChoice(s, body), fresh_from: body.fresh ? fromNowOn(s) : null, created_at: at, last_at: null,
         // It becomes a real connection when the service comes for its keys.
         expires_at: new Date(at.getTime() + 10 * 60_000),
       }
@@ -131,7 +133,7 @@ export const agentRoutes: Route[] = [
       const body = chosen.parse(s.req.body)
       const memories = await checkChoice(s, body)
       await s.db.transaction(async (tx) => {
-        await s.db.agents.updateOne({ _id: agent._id }, { $set: { memories, fresh_from: body.fresh ? newId(s.now().getTime()) : null } }, { session: tx })
+        await s.db.agents.updateOne({ _id: agent._id }, { $set: { memories, fresh_from: body.fresh ? fromNowOn(s) : null } }, { session: tx })
         await event(s, tx, 'AgentChanged', agent, { stories: memories.length, fresh: body.fresh })
       })
       return { address: `${s.config.origin}/mcp`, items: await agentsOf(s, s.auth.user._id) }
