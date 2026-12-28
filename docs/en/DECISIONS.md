@@ -37,7 +37,9 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | The project email is vestigia.men@gmail.com |
 | 2026-12-28 | The git repository uses the SHA-256 object format |
 | 2026-12-28 | AI is a replaceable module |
-| 2026-12-28 | People may be able to connect their own AI agent (tentative) |
+| 2026-12-28 | People will be able to connect their own AI agent through MCP; the project does not charge for this |
+| 2026-12-28 | Voices are recorded by Vestigia, not by the agent |
+| 2026-12-28 | The project may later run its own AI model (tentative) |
 
 ## The name
 

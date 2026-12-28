@@ -1,0 +1,7 @@
+{
+  // Used only when the site is deployed as a Cloudflare Worker with static assets.
+  // Cloudflare Pages takes its settings from the dashboard.
+  "name": "vestigia",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
+}

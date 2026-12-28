@@ -74,7 +74,7 @@ One proposal is to give people something in return for consent, such as extra qu
 
 AI is connected as a replaceable module. The archive works without it: recording and keeping the original never depend on AI.
 
-An idea for later: a person can connect an AI agent they already use. The agent comes to the archive with that person's permission; the archive does not ask for their AI account password.
+After the MVP, a person will be able to connect an AI agent they already use through MCP, an open standard. With that person's permission, the agent reads what it needs from their archive and works for them. The archive does not ask for their AI account password, and the project does not charge for the connection.
 
 Rules for such an agent:
 
