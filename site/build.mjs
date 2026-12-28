@@ -14,13 +14,14 @@ import pt from './content/pt.mjs'
 import nl from './content/nl.mjs'
 import pl from './content/pl.mjs'
 import ro from './content/ro.mjs'
+import uk from './content/uk.mjs'
 import sv from './content/sv.mjs'
 import da from './content/da.mjs'
 import nb from './content/nb.mjs'
 import fi from './content/fi.mjs'
 import { ROLES, TIMES, TOPICS } from './questionnaire.mjs'
 
-const languages = [en, de, fr, es, it, pt, nl, pl, ro, sv, da, nb, fi, ru]
+const languages = [en, de, fr, es, it, pt, nl, pl, uk, ro, sv, da, nb, fi, ru]
 /** The manifesto and the constitution exist in the languages of `docs`. Other visitors get the English text. */
 const documents = [en, ru]
 const documentsOf = (t) => (documents.includes(t) ? t : en)
@@ -97,7 +98,7 @@ ${alternates}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffce3a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/fonts/rubik-${t.code === 'ru' ? 'cyrillic' : 'latin'}.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/rubik-${['ru', 'uk'].includes(t.code) ? 'cyrillic' : 'latin'}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/site.js" defer></script>
 </head>

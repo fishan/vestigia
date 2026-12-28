@@ -84,7 +84,8 @@ export function localEars(c: AiConfig): Ears {
         const stream = recognizer.createStream()
         stream.acceptWaveform({ sampleRate: RATE, samples: louder(samples) })
         recognizer.decode(stream)
-        const text = recognizer.getResult(stream).text.trim()
+        // A sound it has no letter for comes out as a mark, which nobody should see.
+        const text = recognizer.getResult(stream).text.replaceAll('<unk>', '').replace(/\s+/g, ' ').trim()
         upto = start + samples.length
         if (text) segments.push({ start_ms: ms(start), end_ms: ms(upto), text })
       }
