@@ -28,11 +28,17 @@ export function Choice({ t, video }: { t: Text; video: boolean }) {
   )
 }
 
+/** Stories that are still on this device, for example because there was no connection. */
+export function OnTheWay({ t }: { t: Text }) {
+  const { stories, problem } = useStories()
+  return stories.length > 0 && <div className="panel notice"><p><b>{t.memories.onTheWay}: {stories.length}.</b> {problem ? delayed(t, problem) : t.tell.sending}</p></div>
+}
+
 export function Memories({ t, language }: { t: Text; language: Language }) {
   const [items, setItems] = useState<Memory[] | null>(null)
   const [cursor, setCursor] = useState<string | null>(null)
   const [deleted, setDeleted] = useState<Memory[]>([])
-  const { stories, problem, arrived } = useStories()
+  const { stories, arrived } = useStories()
   const { busy, error, run } = useAction(t)
   type Page = { items: Memory[]; next_cursor: string | null }
   const load = useCallback(async () => {
@@ -50,11 +56,7 @@ export function Memories({ t, language }: { t: Text; language: Language }) {
   return (
     <section>
       <h2>{t.memories.title}</h2>
-      {stories.length > 0 && (
-        <div className="panel notice">
-          <p><b>{t.memories.onTheWay}: {stories.length}.</b> {problem ? delayed(t, problem) : t.tell.sending}</p>
-        </div>
-      )}
+      <OnTheWay t={t} />
       <Problem>{error}</Problem>
       {items?.length === 0 && !stories.length && <p>{t.memories.empty}</p>}
       <ul className="list memories">

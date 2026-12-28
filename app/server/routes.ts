@@ -382,7 +382,7 @@ async function removeAccount(s: Member) {
     const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
     const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`)]
     if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
-    for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs, s.db.topics] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
+    for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs, s.db.topics, s.db.hearings] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
     await s.db.consents.deleteMany({ user_id: id }, { session: tx })
     await leaveEveryone(s, tx, id)
     // Whoever only looked in may come back with the same invitation.

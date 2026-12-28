@@ -191,7 +191,8 @@ export function InviteScreen({ t, invite, onDone }: { t: Text; invite: Invited; 
 // ---- What others want to hear, and what they have opened
 
 /** Looks again from time to time and whenever the person comes back to the page. */
-export function useFresh<T>(path: string) {
+/** Looks again from time to time, and at once when `changed` changes. */
+export function useFresh<T>(path: string, changed?: unknown) {
   const [data, setData] = useState<T | null>(null)
   useEffect(() => {
     let current = true
@@ -200,7 +201,7 @@ export function useFresh<T>(path: string) {
     const timer = setInterval(look, 30_000)
     document.addEventListener('visibilitychange', look)
     return () => { current = false; clearInterval(timer); document.removeEventListener('visibilitychange', look) }
-  }, [path])
+  }, [path, changed])
   return [data, setData] as const
 }
 

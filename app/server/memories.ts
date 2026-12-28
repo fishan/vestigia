@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import type { Request } from 'express'
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
-import { afterRecording, answerQuestion } from './assistant.ts'
+import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, type Opening } from './assistant.ts'
 import { newId, sha256 } from './crypto.ts'
 import { LANGUAGES, SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
@@ -27,7 +27,7 @@ const id = z.uuid()
 const title = z.string().trim().max(200)
 const missing = () => new ApiError('not_found', 'Not found.')
 export const originalPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/original/${m._id}`
-const partPath = (u: Upload, n: number, hash: string) => `uploads/${u._id}/${n}-${hash}`
+export const partPath = (u: Pick<Upload, '_id'>, n: number, hash: string) => `uploads/${u._id}/${n}-${hash}`
 const uniqueViolation = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
 /** Everything about a memory except listening to it belongs to its owner alone. */
@@ -142,13 +142,16 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
       media.part = others + 1
       const question = upload.question_id && ((await answerQuestion(s, tx, memory, upload.question_id)) ?? (await answerAsk(s, tx, memory, upload.question_id)))
       if (question) media.question_sealed = seal(secret, media._id, question)
+      const talk = upload.talk ? (open(secret, `talk:${upload._id}`, upload.talk) as Opening) : null
+      if (!question && talk?.opening) media.question_sealed = seal(secret, media._id, talk.opening)
       await s.db.media.insertOne(media, { session: tx })
+      if (talk) await beginTalk(s, tx, memory)
       await afterRecording(s, tx, memory, media)
       // Parts that arrived after a gap are not used, so they do not take up the person's space.
       const unused = parts.reduce((sum, p) => sum + p.size, 0) - media.size
       if (unused) await s.db.users.updateOne({ _id: upload.owner_id }, { $inc: { used_bytes: -unused } }, { session: tx })
       await record(s.db, tx, { chain: userChain(upload.owner_id), type: others ? 'MemoryExtended' : 'MemoryCreated', actor: { kind: expected ? 'user' : 'system', id: expected ? upload.owner_id : null }, subject: { kind: 'memory', id: memory._id }, data: { kind: media.kind, sha256: media.sha256 }, at: s.now() })
-      return s.db.memories.findOneAndUpdate({ _id: memory._id, status: { $ne: 'deleted' } }, { $set: { status: 'saved', updated_at: s.now() } }, { returnDocument: 'after', session: tx })
+      return s.db.memories.findOneAndUpdate({ _id: memory._id, status: { $ne: 'deleted' } }, { $set: { status: 'saved', updated_at: s.now(), ...(talk?.title && !memory.title ? { title: talk.title } : {}) } }, { returnDocument: 'after', session: tx })
     })
     await s.storage.remove(`uploads/${uploadId}`).catch((e) => console.error('Leftover parts were not removed:', e instanceof Error ? e.message : ''))
     return saved
@@ -171,6 +174,7 @@ export async function eraseMemory(s: Services, memory: Memory) {
     await s.db.media.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.uploads.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.transcripts.deleteMany({ memory_id: memory._id }, { session: tx })
+    await s.db.hearings.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.consents.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.jobs.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.insights.deleteOne({ _id: memory._id }, { session: tx })
@@ -189,6 +193,7 @@ async function dropUpload(s: Services, upload: Upload) {
     const { deletedCount } = await s.db.uploads.deleteOne({ _id: upload._id }, { session: tx })
     if (!deletedCount) return
     await s.db.users.updateOne({ _id: upload.owner_id }, { $inc: { used_bytes: -upload.parts.reduce((sum, p) => sum + p.size, 0) } }, { session: tx })
+    await s.db.hearings.deleteOne({ _id: upload._id }, { session: tx })
     await s.db.erasures.insertOne({ _id: `uploads/${upload._id}` }, { session: tx })
   })
 }
@@ -322,14 +327,22 @@ export const memoryRoutes: Route[] = [
       ]).parse(s.req.body)
       if (media.kind === 'video' && !s.config.video) throw new ApiError('video_off', 'Video is turned off here for now.')
       // A saved memory accepts more recordings: answers and additions.
-      const { client_id, question_id } = z.object({ client_id: id, question_id: id.nullable().default(null) }).parse(s.req.body)
+      const { client_id, question_id, talk } = z.object({
+        client_id: id, question_id: id.nullable().default(null),
+        // The first words of a conversation. The page says beforehand that the assistant will listen.
+        talk: z.strictObject({ opening: z.string().trim().min(3).max(300).nullable(), title }).nullable().default(null),
+      }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id, ['draft', 'saved'])
       const known = await s.db.media.findOne({ memory_id: memory._id, client_id })
       if (known) return { id: known._id, received: [], done: true, max_part: MAX_PART }
       const at = s.now()
       const upload: Upload = { _id: newId(at.getTime()), client_id, question_id, memory_id: memory._id, owner_id: memory.owner_id, ...media, parts: [], closing_at: null, created_at: at, updated_at: at }
+      if (talk && memory.status === 'draft' && s.config.assistant) upload.talk = seal(keyOf(s, memory), `talk:${upload._id}`, talk satisfies Opening)
       try {
-        await s.db.uploads.insertOne(upload)
+        await s.db.transaction(async (tx) => {
+          await s.db.uploads.insertOne(upload, { session: tx })
+          if (upload.talk) await allowListening(s, tx, memory)
+        })
         return { id: upload._id, received: [], done: false, max_part: MAX_PART }
       } catch (error) {
         const same = uniqueViolation(error) && (await s.db.uploads.findOne({ memory_id: memory._id, client_id }))
@@ -383,6 +396,8 @@ export const memoryRoutes: Route[] = [
         await s.storage.remove(path)
         throw missing()
       }
+      // Listening while the person speaks only saves time later, so a failure here must not disturb the recording.
+      if (n % 3 === 0) await followRecording(s, memory, upload).catch((e) => console.error('Could not follow a recording:', e instanceof Error ? e.message : ''))
     },
   },
   {

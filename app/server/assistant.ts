@@ -4,12 +4,12 @@ import { z } from 'zod'
 import type { Ears } from './ai/ears.ts'
 import type { Mind } from './ai/mind.ts'
 import { fitting } from './ai/questions.ts'
-import { beginWith, nameFor, nextQuestion, suggest, warmUp } from './ai/talk.ts'
+import { beginWith, nameFor, nextQuestion, readAhead, suggest, warmUp } from './ai/talk.ts'
 import { newId } from './crypto.ts'
-import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript } from './db.ts'
+import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript, Upload } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
-import { keyOf, openMemory, originalPath, questionOf } from './memories.ts'
+import { keyOf, openMemory, originalPath, partPath, questionOf } from './memories.ts'
 import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
 const MINUTE = 60_000
@@ -50,11 +50,27 @@ async function plan(s: Core, tx: ClientSession | undefined, memory: Pick<Memory,
 /** Called when a recording has been saved, in the same transaction. */
 export async function afterRecording(s: Core, tx: ClientSession, memory: Memory, media: MediaFile) {
   if (!s.config.assistant) return
+  // What was going to be heard during the recording is now heard together with its end.
+  await s.db.jobs.deleteOne({ memory_id: memory._id, kind: 'follow', media_id: media._id }, { session: tx })
   const owner = await s.db.users.findOne({ _id: memory.owner_id }, { session: tx })
   const answered = await s.db.consents.countDocuments({ memory_id: memory._id }, { session: tx })
   // "Always" is a standing answer, written down for every memory separately.
   if (!answered && owner?.archive_preferences.assistant === 'always') await setConsent(s, tx, memory, true)
   if (await agreed(s, memory._id, 'ai_transcription', tx)) await plan(s, tx, memory, 'listen', media._id, await inTalk(s, memory, tx))
+}
+
+/** What a conversation begins with, before there is a story. */
+export type Opening = { opening: string | null; title: string }
+export async function allowListening(s: Core, tx: ClientSession, memory: Memory) {
+  if (!(await agreed(s, memory._id, 'ai_transcription', tx))) await setConsent(s, tx, memory, true)
+}
+export async function beginTalk(s: Core, tx: ClientSession, memory: Memory) {
+  const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
+  await keepThoughts(s, tx, memory, { ...thoughts, talk: true, enough: false })
+}
+/** Called while a recording is still going on. */
+export async function followRecording(s: Core, memory: Memory, upload: Upload) {
+  if (s.config.assistant && (await agreed(s, memory._id, 'ai_transcription'))) await plan(s, undefined, memory, 'follow', upload._id, Boolean(upload.talk) || (await inTalk(s, memory)))
 }
 
 async function takeJob(s: Core) {
@@ -72,9 +88,11 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }): 
   if (!job) return false
   const mine = { _id: job._id, ticket: job.ticket }
   try {
-    if (job.kind === 'wake' && ai.mind) await warmUp(ai.mind, job.media_id as Language)
+    // One that is awake may already have read half of an answer, and must not be distracted from it.
+    if (job.kind === 'wake' && ai.mind && !ai.mind.stayAwake()) await warmUp(ai.mind, job.media_id as Language)
     if (job.kind === 'topic') await openTopic(s, ai.mind, job.memory_id)
-    const memory = await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' })
+    if (job.kind === 'follow') await follow(s, ai, job)
+    const memory = job.kind !== 'follow' && (await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' }))
     if (memory && (await agreed(s, memory._id, job.kind === 'listen' ? 'ai_transcription' : 'ai_structuring'))) {
       if (job.kind === 'listen') await listen(s, ai.ears, memory, job.media_id!)
       else await think(s, ai.mind, memory)
@@ -90,12 +108,55 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }): 
   return true
 }
 
+/** Most of a long answer is already written down when the person says the last word, so the next question comes sooner. */
+type SoFar = { upto_ms: number; segments: Segment[] }
+const engineOf = (ears: Ears) => `${ears.name} ${ears.version}`
+async function heardSoFar(s: Core, ears: Ears, memory: Memory, uploadId: string) {
+  const hearing = await s.db.hearings.findOne({ _id: uploadId, engine: engineOf(ears) })
+  return { parts: hearing?.parts ?? 0, ...(hearing ? (open(keyOf(s, memory), `hearing:${uploadId}`, hearing.sealed) as SoFar) : { upto_ms: 0, segments: [] }) }
+}
+
+async function follow(s: Core, ai: { ears: Ears; mind: Mind | null }, job: Job) {
+  const memory = await s.db.memories.findOne({ _id: job.memory_id, status: { $ne: 'deleted' } })
+  const upload = await s.db.uploads.findOne({ _id: job.media_id!, memory_id: job.memory_id, closing_at: null })
+  if (!memory || !upload || !(await agreed(s, memory._id, 'ai_transcription'))) return
+  const parts = [...upload.parts].sort((a, b) => a.n - b.n).filter((p, i) => p.n === i + 1)
+  const before = await heardSoFar(s, ai.ears, memory, upload._id)
+  // A long recording is read from its beginning every time, so the longer it is, the more rarely this is done.
+  if (parts.length - before.parts < Math.max(1, before.parts / 20)) return
+  const key = keyOf(s, memory)
+  async function* sound() { for (const p of parts) yield* getFile(s.storage, key, partPath(upload!, p.n, p.sha256), p.size) }
+  const news = await ai.ears.listen(sound(), { from_ms: before.upto_ms, more: true })
+  const now: SoFar = { upto_ms: news.upto_ms, segments: [...before.segments, ...news.segments] }
+  const kept = await s.db.transaction(async (tx) => {
+    // Touching the recording makes sure that it has not ended or been deleted at this very moment.
+    const { matchedCount } = await s.db.uploads.updateOne({ _id: upload._id, closing_at: null }, { $set: { updated_at: s.now() } }, { session: tx })
+    if (!matchedCount || !(await agreed(s, memory._id, 'ai_transcription', tx))) return false
+    await s.db.hearings.updateOne({ _id: upload._id }, { $set: { memory_id: memory._id, owner_id: memory.owner_id, parts: parts.length, engine: engineOf(ai.ears), sealed: seal(key, `hearing:${upload._id}`, now), updated_at: s.now() } }, { upsert: true, session: tx })
+    return true
+  })
+  // While the person goes on speaking, the text model reads what they have said. It gives way to anyone who is waiting.
+  if (!kept || !ai.mind || !news.segments.length || !(await agreed(s, memory._id, 'ai_structuring'))) return
+  const talk = upload.talk ? (open(key, `talk:${upload._id}`, upload.talk) as Opening) : null
+  const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }))
+  if (!(talk || thoughts.talk) || (await s.db.jobs.countDocuments({ urgent: true, _id: { $ne: job._id }, attempts: { $lt: MAX_ATTEMPTS } }))) return
+  const question = thoughts.question?.id === upload.question_id ? thoughts.question?.text : talk?.opening
+  await readAhead(ai.mind, memory.language, [...(await toldIn(s, memory)), { question: question ?? null, text: now.segments.map((x) => x.text).join(' ') }], memory.title || talk?.title).catch(() => {})
+}
+
+/** The conversation so far, as the text model reads it. */
+async function toldIn(s: Core, memory: Memory, story?: Heard[]) {
+  const [parts, media] = [story ?? (await heard(s, memory)), await s.db.media.find({ memory_id: memory._id }).toArray()]
+  return parts.map((p) => ({ question: questionOf(s, memory, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
+}
+
 async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
   const media = await s.db.media.findOne({ _id: mediaId, memory_id: memory._id })
   if (!media) return
   const key = keyOf(s, memory)
   const done = await s.db.transcripts.countDocuments({ media_id: media._id })
-  const segments = done ? null : await ears.listen(getFile(s.storage, key, originalPath(media), media.size))
+  const before = await heardSoFar(s, ears, memory, media._id)
+  const segments = done ? null : [...before.segments, ...(await ears.listen(getFile(s.storage, key, originalPath(media), media.size), { from_ms: before.upto_ms, more: false })).segments]
   await s.db.transaction(async (tx) => {
     // The person may have deleted the story or changed their mind while we were listening.
     const current = await s.db.memories.findOne({ _id: memory._id, status: 'saved' }, { session: tx })
@@ -106,6 +167,7 @@ async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
         _id, memory_id: memory._id, owner_id: memory.owner_id, media_id: media._id, kind: 'machine', language: memory.language,
         engine: { name: ears.name, version: ears.version }, sealed: seal(key, _id, segments), version: 1, created_at: s.now(),
       }, { session: tx })
+      await s.db.hearings.deleteOne({ _id: media._id }, { session: tx })
     }
     const waiting = await s.db.jobs.countDocuments({ memory_id: memory._id, kind: 'listen', media_id: { $ne: media._id } }, { session: tx })
     if (!waiting && (await agreed(s, memory._id, 'ai_structuring', tx))) await plan(s, tx, memory, 'think', null, await inTalk(s, memory, tx))
@@ -217,8 +279,7 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
   if (before.talk) {
     // Names and places wait until the conversation is over: now the person is waiting for the next question.
     if (before.question) return
-    const media = await s.db.media.find({ memory_id: memory._id }).sort({ part: 1, _id: 1 }).toArray()
-    const told = story.map((p) => ({ question: questionOf(s, memory, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
+    const told = await toldIn(s, memory, story)
     const skipped = before.asked.slice(before.asked.findLastIndex((q) => told.some((x) => x.question === q)) + 1)
     const asked = [...before.asked, ...told.flatMap((x) => x.question ?? [])]
     const text = await nextQuestion(mind, memory.language, told, asked, skipped, memory.title)
@@ -367,29 +428,22 @@ export const assistantRoutes: Route[] = [
     // Begins a conversation about a story, or ends it. The page says beforehand that the assistant will listen.
     method: 'put', path: '/memories/:id/talk', who: 'member',
     async run(s) {
-      const body = z.strictObject({ on: z.boolean(), opening: z.string().trim().min(3).max(300).nullable().default(null), title: z.string().trim().max(200).default('') }).parse(s.req.body)
+      const body = z.strictObject({ on: z.boolean() }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
       if (body.on && !s.config.assistant) throw new ApiError('not_found', 'The assistant is not available here.')
       await s.db.transaction(async (tx) => {
         if (body.on && !(await agreed(s, memory._id, 'ai_structuring', tx))) await setConsent(s, tx, memory, true)
         const media = await s.db.media.find({ memory_id: memory._id }, { session: tx }).sort({ part: 1, _id: 1 }).toArray()
-        // The first answer was recorded before the story existed, so its question is written down now.
-        if (body.opening && media.length === 1 && !media[0]!.question_sealed) await s.db.media.updateOne({ _id: media[0]!._id }, { $set: { question_sealed: seal(keyOf(s, memory), media[0]!._id, body.opening) } }, { session: tx })
         const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
-        const name = async (title: string) => {
-          if (!title || memory.title) return
-          const { modifiedCount } = await s.db.memories.updateOne({ _id: memory._id, title: '' }, { $set: { title, updated_at: s.now() }, $inc: { version: 1 } }, { session: tx })
-          if (modifiedCount) await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { fields: ['title'] }, at: s.now() })
-        }
         if (!body.on) {
           if (!thoughts.talk) return
           // The name was before the person's eyes all the time, and they could change it.
-          await name(thoughts.title)
+          const { modifiedCount } = thoughts.title ? await s.db.memories.updateOne({ _id: memory._id, title: '' }, { $set: { title: thoughts.title, updated_at: s.now() }, $inc: { version: 1 } }, { session: tx }) : { modifiedCount: 0 }
+          if (modifiedCount) await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { fields: ['title'] }, at: s.now() })
           await keepThoughts(s, tx, memory, { ...thoughts, talk: false, enough: true, question: null, asked: thoughts.question ? [...thoughts.asked, thoughts.question.text] : thoughts.asked })
           if (await agreed(s, memory._id, 'ai_structuring', tx)) await plan(s, tx, memory, 'think', null)
           return
         }
-        await name(body.title)
         // A question left from before the conversation knows nothing about it.
         const question = thoughts.talk ? thoughts.question : null
         await keepThoughts(s, tx, memory, { ...thoughts, question, talk: true, enough: false })
@@ -419,6 +473,7 @@ export const assistantRoutes: Route[] = [
         if (body.remember) await s.db.users.updateOne({ _id: memory.owner_id }, { $set: { 'archive_preferences.assistant': body.assistant ? 'always' : 'never' }, $inc: { version: 1 } }, { session: tx })
         if (!body.assistant) {
           await s.db.jobs.deleteMany({ memory_id: memory._id }, { session: tx })
+          await s.db.hearings.deleteMany({ memory_id: memory._id }, { session: tx })
           return
         }
         const heardAlready = await s.db.transcripts.distinct('media_id', { memory_id: memory._id }, { session: tx })

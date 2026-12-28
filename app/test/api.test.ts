@@ -10,6 +10,7 @@ import { createApp } from '../server/app.ts'
 // @ts-expect-error The website is plain JavaScript.
 import { relay } from '../../site/worker.js'
 import { peopleRoutes } from '../server/people.ts'
+import type { Since } from '../server/ai/ears.ts'
 import { fitting, QUESTIONS } from '../server/ai/questions.ts'
 import { goodReply, TALK, turnsOf } from '../server/ai/talk.ts'
 import { assistantRoutes, checkFacts, workOnce } from '../server/assistant.ts'
@@ -977,19 +978,22 @@ const SAID = ['Меня зовут Мария, я родилась в 1948 го�
 const spoken = (texts = SAID): Segment[] => texts.map((text, i) => ({ start_ms: i * 5000, end_ms: i * 5000 + 4000, text }))
 const GARDEN = 'Что ещё росло в саду? Кто за ним ухаживал?'
 /** Stand-ins for the models: they say what the test tells them and remember what they were given. */
-function helpers(options: { said?: string[]; question?: string; facts?: object; next?: string[]; during?: () => Promise<unknown>; fail?: boolean } = {}) {
-  const got = { sound: [] as Buffer[], texts: [] as string[], tasks: [] as string[], turns: [] as string[][] }
+function helpers(options: { said?: string[]; question?: string; facts?: object; next?: string[]; during?: () => Promise<unknown>; fail?: boolean; awake?: boolean } = {}) {
+  const got = { sound: [] as Buffer[], since: [] as (Since | undefined)[], texts: [] as string[], tasks: [] as string[], turns: [] as string[][] }
   return {
     got,
-    ears: { name: 'test', version: '1', async listen(audio: AsyncIterable<Buffer>) {
+    ears: { name: 'test', version: '1', async listen(audio: AsyncIterable<Buffer>, since?: Since) {
+      got.since.push(since)
       const pieces: Buffer[] = []
       for await (const p of audio) pieces.push(p)
       got.sound.push(Buffer.concat(pieces))
       await options.during?.()
       if (options.fail) throw new Error('no luck')
-      return spoken(options.said)
+      // While someone is speaking, one more phrase is finished every time.
+      if (since?.more) return { segments: [{ start_ms: since.from_ms, end_ms: since.from_ms + 12_000, text: `Фраза ${since.from_ms / 1000}.` }], upto_ms: since.from_ms + 12_000 }
+      return { segments: spoken(options.said), upto_ms: 15_000 }
     } },
-    mind: { name: 'test', version: '1', rest() {}, async next(task: string, turns: { role: string; content: string }[], max: number) {
+    mind: { name: 'test', version: '1', rest() {}, stayAwake: () => Boolean(options.awake), async next(task: string, turns: { role: string; content: string }[], max: number) {
       got.turns.push(turns.map((x) => x.content))
       return max === 1 ? '' : options.next?.shift() ?? ''
     }, async answer(task: string, text: string, form: any) {
@@ -1832,13 +1836,67 @@ test('a question from a conversation waits for the person and is answered with a
 
 // ---- A conversation
 
+/** The first words of a conversation, in as many parts as were sent while the person was speaking. */
+async function converse(who: Someone, talk: { opening: string | null; title: string }, parts = 1, meanwhile?: (memory: string, upload: string) => Promise<unknown>) {
+  const { memory } = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, who.cookie)).body
+  const { id } = (await call('POST', `/memories/${memory.id}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID(), talk }, who.cookie)).body
+  for (let n = 1; n <= parts; n++) {
+    assert.equal((await sendPart(who.cookie, id, n, Buffer.from(`part ${n} `))).status, 200)
+    await meanwhile?.(memory.id, id)
+  }
+  assert.equal((await call('POST', `/uploads/${id}/complete`, { parts, duration_ms: 900 }, who.cookie)).status, 200)
+  return { memory: memory.id as string, upload: id as string }
+}
+
+test('a long answer is heard while the person is still speaking', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const h = helpers({ next: ['Кто ухаживал за садом?', 'Сад бабушки'], said: ['Конец рассказа.'] })
+  const { memory, upload } = await converse(mary, { opening: 'Что вы помните?', title: 'Сад' }, 7, () => work(h))
+  // Every three parts the finished phrases are written down, and the text model reads them beforehand.
+  assert.deepEqual(h.got.since, [{ from_ms: 0, more: true }, { from_ms: 12_000, more: true }])
+  assert.equal(h.got.sound[1]!.toString(), 'part 1 part 2 part 3 part 4 part 5 part 6 ')
+  assert.deepEqual(h.got.turns.map((x) => x.slice(1)), [['Что вы помните?', 'Фраза 0.'], ['Что вы помните?', 'Фраза 0. Фраза 12.']])
+  assert.doesNotMatch(JSON.stringify([await db.hearings.find().toArray()]), /Фраза/)
+  await work(h)
+  assert.deepEqual(h.got.since.at(-1), { from_ms: 24_000, more: false })
+  const state = await assistant(mary.cookie, memory)
+  assert.deepEqual(state.transcript[0].segments.map((x: Segment) => x.text), ['Фраза 0.', 'Фраза 12.', 'Конец рассказа.'])
+  assert.equal(h.got.turns[2]!.at(-1), 'Фраза 0. Фраза 12. Конец рассказа.')
+  assert.equal(state.question.text, 'Кто ухаживал за садом?')
+  assert.equal(await db.hearings.countDocuments(), 0)
+  assert.equal(await db.transcripts.countDocuments({ media_id: upload }), 1)
+})
+
+test('nobody listens to a recording without permission, and a withdrawn permission stops it', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const h = helpers()
+  await tell(mary.cookie, Array.from({ length: 4 }, () => randomBytes(10)))
+  await work(h)
+  assert.deepEqual([h.got.sound.length, await db.hearings.countDocuments(), await db.jobs.countDocuments()], [0, 0, 0])
+  // Permission may be taken back in another window while the person is speaking.
+  let n = 0
+  await converse(mary, { opening: null, title: '' }, 6, async (memory) => {
+    if (++n === 4) {
+      await db.consents.updateMany({ memory_id: memory }, { $set: { granted: false } })
+      await db.hearings.deleteMany({})
+    }
+    await work(h)
+  })
+  await work(h)
+  assert.deepEqual([h.got.sound.length, await db.hearings.countDocuments(), await db.transcripts.countDocuments()], [1, 0, 0])
+  // An erased account takes along what was heard so far.
+  await converse(mary, { opening: null, title: '' }, 3, () => work(h)).catch(() => {})
+  await call('DELETE', '/me', {}, mary.cookie)
+  assert.equal(await db.hearings.countDocuments(), 0)
+})
+
 test('in a conversation every answer brings the next question about it, for as long as the person likes', async () => {
   const mary = await named('mary@example.com', 'Мария')
-  const { memory } = await tell(mary.cookie)
   const talk = (body: object) => call('PUT', `/memories/${memory}/talk`, body, mary.cookie)
   const opening = 'Что вы помните самым первым?'
   const h = helpers({ next: ['Кто ухаживал за садом?', '«Сад бабушки».', 'Кем работал Иван Петрович?', 'Какой был номер вашего паспорта?', 'Как пахло в саду?', 'Чему вас научил отец?', 'Что ещё росло у бабушки?'] })
-  const begun = (await talk({ on: true, opening })).body
+  const { memory } = await converse(mary, { opening, title: '' })
+  const begun = await assistant(mary.cookie, memory)
   assert.deepEqual([begun.talk, begun.allowed, begun.state, begun.question], [true, true, 'listening', null])
   await work(h)
   const question = async () => (await assistant(mary.cookie, memory)).question
@@ -1896,10 +1954,9 @@ test('a person names the subject, and the first question is about it', async () 
   assert.equal((await call('POST', '/talk/topics', { topic: ' ' }, mary.cookie)).status, 400)
 
   // The subject becomes the name of the story, and is not replaced by the model or by a later beginning.
-  const { memory } = await tell(mary.cookie)
-  await call('PUT', `/memories/${memory}/talk`, { on: true, opening: first.question, title: 'Рыбалка с отцом' }, mary.cookie)
+  const { memory } = await converse(mary, { opening: first.question, title: 'Рыбалка с отцом' })
+  assert.doesNotMatch(JSON.stringify(await db.media.find().toArray()), /ловили/)
   await work(h)
-  await call('PUT', `/memories/${memory}/talk`, { on: true, title: 'Другое' }, mary.cookie)
   const { memory: story } = await get(mary, `/memories/${memory}`)
   assert.deepEqual([story.title, story.media[0].question], ['Рыбалка с отцом', first.question])
   assert.ok(!h.got.turns.some((x) => x.at(-1) === TALK.ru.name))
@@ -1939,6 +1996,8 @@ test('a conversation goes on without the text model, and the models get ready be
   assert.equal(await db.jobs.countDocuments(), 1)
   const h = await work()
   assert.deepEqual([h.got.turns.length, await db.jobs.countDocuments()], [1, 0])
+  await call('POST', '/talk', {}, mary.cookie)
+  assert.equal((await work(helpers({ awake: true }))).got.turns.length, 0, 'a model that is awake is not distracted')
   const { memory } = await tell(mary.cookie)
   await call('PUT', `/memories/${memory}/talk`, { on: true }, mary.cookie)
   while (await workOnce(services, { ears: h.ears, mind: null })) { /* until everything is done */ }
@@ -1981,6 +2040,17 @@ test('a long conversation is shortened rarely and in large pieces', () => {
     before = turns
   }
   assert.ok(kept > 52, String(kept))
+
+  // A long answer is read while it grows: what has been read stays the same most of the time.
+  const words = Array.from({ length: 1200 }, (_, i) => `слово${i}`)
+  let [same, last] = [0, '']
+  for (let n = 40; n <= words.length; n += 40) {
+    const read = turnsOf('ru', [{ question: null, text: words.slice(0, n).join(' ') }]).at(-1)!.content
+    assert.ok(read.length < 2800 && read.startsWith('слово0 ') && read.endsWith(` слово${n - 1}`))
+    if (read.startsWith(last)) same++
+    last = read
+  }
+  assert.ok(same > 18, String(same))
 })
 
 test('video is off until the server turns it on, and what was recorded before stays', async () => {

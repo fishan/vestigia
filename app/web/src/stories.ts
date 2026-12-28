@@ -21,6 +21,8 @@ export type Story = {
   /** For an answer or an addition: the memory it belongs to, and the question. */
   memory?: string
   question?: string | null
+  /** The beginning of a conversation: the question it began with and its subject. */
+  talk?: { opening: string | null; title: string }
 }
 type Part = { story: string; n: number; data: ArrayBuffer }
 
@@ -126,7 +128,7 @@ async function send(story: Story) {
       there = memory.media[0]?.size ?? 0
     } else {
       const to = memory?.id ?? story.memory!
-      const begun = await api<{ id: string; received: number[]; done: boolean }>('POST', `/memories/${to}/uploads`, { kind: story.kind, mime: story.mime, client_id: story.client_id, question_id: story.question ?? null }).catch((e) => {
+      const begun = await api<{ id: string; received: number[]; done: boolean }>('POST', `/memories/${to}/uploads`, { kind: story.kind, mime: story.mime, client_id: story.client_id, question_id: story.question ?? null, talk: story.talk ?? null }).catch((e) => {
         if (!story.memory || !(e instanceof ApiFailure) || e.code !== 'not_found') throw e
         return null
       })

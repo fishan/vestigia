@@ -20,7 +20,7 @@ export type Recording = {
 }
 
 /** `onEnd` is called if the recording stops by itself, for example when a phone call takes the microphone. */
-export async function record(kind: Kind, user: string, language: Language, answer: Pick<Story, 'memory' | 'question'>, onEnd: (story: Story, deviceFull: boolean) => void): Promise<Recording> {
+export async function record(kind: Kind, user: string, language: Language, answer: Pick<Story, 'memory' | 'question' | 'talk'>, onEnd: (story: Story, deviceFull: boolean) => void): Promise<Recording> {
   // The voice is kept as it is: no noise removal that could swallow a sigh or a laugh. Only the volume is evened out.
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },

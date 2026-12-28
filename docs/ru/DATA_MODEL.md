@@ -113,6 +113,7 @@ interface AgentRequest { _id: string; client_id: string; name: string; host: str
 interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'access' | 'refresh'; used_at: Time | null; redirect_uri: string | null; challenge: string | null; expires_at: Time }
 interface Reading      { _id: Id; token_hash: string; user_id: Id; memories: Id[]; created_at: Time; expires_at: Time; opened: number; last_at: Time | null }   // for a chat: a secret link to the text of chosen stories
 interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // тема беседы, пока рассказа ещё нет, и первый вопрос о ней; хранится один день
+interface Hearing      { _id: Id; memory_id: Id; owner_id: Id; parts: number; engine: string; sealed: string; updated_at: Time }   // что уже услышано в записи, которая ещё идёт; её место занимает расшифровка
 interface Ask {
   _id: Id
   from: Id
@@ -203,6 +204,7 @@ interface Upload {
   kind: 'audio' | 'video'
   mime: string
   parts: { n: number; size: number; sha256: string }[]
+  talk?: string                 // для начала беседы: её первый вопрос и тема, зашифрованы
   closing_at: Time | null       // the parts are being put together
   created_at: Time
   updated_at: Time

@@ -158,7 +158,7 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
         setSent(null)
       } else {
         // The first answer has become a story: from now on the conversation has an address, and can be continued later.
-        await api('PUT', `/memories/${came.id}/talk`, { on: true, opening: start.ask ? null : start.question, title: start.topic })
+        if (!(await api<Assistant>('GET', `/memories/${came.id}/assistant`)).talk) await api('PUT', `/memories/${came.id}/talk`, { on: true })
         location.replace(`#/talk/${came.id}`)
       }
     })
@@ -166,6 +166,7 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
 
   const talking = !id || state?.talk
   const question = id ? state?.question : start.question ? { id: start.ask, text: start.question } : null
+  const speak = () => voice.start({ memory: id, question: question?.id ?? null, talk: id ? undefined : { opening: start.question, title: start.topic } })
   const aloud = useAloud(language, talking && !sent ? question?.text : undefined, Boolean(voice.recording))
   const count = memory?.media.length ?? 0
   useEffect(() => { present.current = Date.now() }, [Boolean(voice.recording), question?.text])
@@ -224,14 +225,14 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
         </div>
       ) : question && !sent ? (
         <>
-          <div className="big"><button className="record" disabled={voice.busy || busy} onClick={() => voice.start({ memory: id, question: question.id })}>{t.assistant.answer}</button></div>
+          <div className="big"><button className="record" disabled={voice.busy || busy} onClick={speak}>{t.assistant.answer}</button></div>
           <p className="row links">
             <button className="link" disabled={busy} onClick={() => (id ? change('POST', 'assistant/skip', { question_id: question.id }) : setStart({ topic: '', question: null, ask: null }))}>{id ? t.assistant.other : t.talk.otherway}</button>
             {aloud.possible && <button className="link" aria-pressed={aloud.on} onClick={aloud.turn}>{aloud.on ? t.talk.silent : t.talk.aloud}</button>}
           </p>
         </>
       ) : !id && !sent ? (
-        <Beginning t={t} busy={voice.busy} start={start} onStart={setStart} onSpeak={() => voice.start({ question: null })} />
+        <Beginning t={t} busy={voice.busy} start={start} onStart={setStart} onSpeak={speak} />
       ) : working && (
         <div className="says waiting" role="status">
           <p>{working === 'sending' ? (sending && waiting ? delayed(t, sending) : t.talk.sending) : t.talk[working]}<Dots /></p>

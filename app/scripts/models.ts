@@ -1,4 +1,4 @@
-// Downloads the models of the assistant once: about 5.3 GB, or 1.6 GB for a computer with little memory (or with SMALL=1).
+// Downloads the models of the assistant once: about 5.8 GB, or 2.1 GB for a computer with little memory (or with SMALL=1).
 // After that they work on this computer without the internet.
 // Every file is pinned by its checksum: a changed file is not used, wherever it comes from.
 import { spawnSync } from 'node:child_process'
@@ -11,7 +11,7 @@ import { download } from './download.ts'
 
 type Item = { name: string; ready: string; to: string; url: string; size: number; sha256: string; unpack?: boolean }
 
-const { folder } = readConfig(process.env).ai
+const { folder, ears } = readConfig(process.env).ai
 const LLAMA = 'b13743'
 const PROGRAMS: Record<string, [file: string, size: number, sha256: string]> = {
   'win32-x64': ['win-cpu-x64.zip', 27795455, 'd354478ffd7e390a97d56469e6d039cb6a3f83fee4152f612cd6c8afb0f153cb'],
@@ -32,7 +32,15 @@ const items: Item[] = [
       : { name: 'The text model (Gemma 4 E4B, Apache-2.0)', ready: 'gemma-4-e4b.gguf', to: 'gemma-4-e4b.gguf', url: 'https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf', size: 4977171584, sha256: '85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87' },
   ] : []),
   // The encoder is what the server looks for, so it comes last.
-  ...([
+  ...(ears === 'parakeet' ? ([
+    ['tokens.txt', 93939, 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d'],
+    ['joiner.int8.onnx', 6355277, 'cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98'],
+    ['decoder.int8.onnx', 11845274, '0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5'],
+    ['encoder.int8.onnx', 653312901, '75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f'],
+  ] as const).map(([file, size, sha256]) => ({
+    name: `Speech into text (NVIDIA Parakeet TDT 0.6B v3, CC-BY-4.0), ${file}`, ready: `parakeet/${file}`, to: `parakeet/${file}`, size, sha256,
+    url: `https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/${file}`,
+  })) : ([
     ['tokens.txt', 9982, '4af4f59269ff664ea6a55838b12fa0cb5e07bd5e019202b4d38b3fbc9275e923'],
     ['joiner.onnx', 2712927, '5dd00da87105cefba92ee239a04d6e1fdb8b22c3e8240223aa435da732828aee'],
     ['decoder.onnx', 4600143, 'af4b2b18119edd8886f7f1707e425fdf6d33b04fecee10694946c097b75073d2'],
@@ -40,7 +48,7 @@ const items: Item[] = [
   ] as const).map(([file, size, sha256]) => ({
     name: `Speech into text (GigaAM v4, MIT), ${file}`, ready: `speech/${file}`, to: `speech/${file}`, size, sha256,
     url: `https://huggingface.co/csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28/resolve/963201ca6ea635f0c37efa8b1d1ab62f9b47cdb1/${file}`,
-  })),
+  }))),
 ]
 
 /** Unpacks aside and moves into place, so a half-unpacked folder is never taken for a ready one. */

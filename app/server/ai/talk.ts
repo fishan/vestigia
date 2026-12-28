@@ -39,8 +39,12 @@ Person: "My dog was called Buddy, he was old, he died that winter." You: "Poor B
 
 const plain = (v: string) => v.toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
-/** The end of a long answer matters most: the next question is about it. */
-const brief = (v: string, max = 1800) => (v.length <= max ? v : `${v.slice(0, max / 3)} … ${v.slice(-(max * 2) / 3)}`)
+/** The end of a long answer matters most: the next question is about it. The middle is dropped in large pieces,
+ *  because the answer is read while it grows, and after every change the model has to read it anew. */
+const LONG = 2700
+const START = 600
+const PIECE = 900
+const brief = (v: string) => (v.length <= LONG ? v : `${v.slice(0, START)} … ${v.slice(START + PIECE * Math.ceil((v.length - LONG) / PIECE))}`)
 const MAX = 6000
 const KEPT = 1500
 /** `skipped`: questions put aside since the last answer. When the conversation grows long, its beginning is dropped
@@ -96,6 +100,9 @@ export async function nextQuestion(mind: Mind | null, language: Language, told: 
   const same = plain(words) && skipped.length < 2 ? [...fitting(language, words, asked), ...fitting(language, '', asked)] : []
   return [...same, ...TALK[language].openings].find((q) => !asked.includes(q)) ?? TALK[language].openings[asked.length % TALK[language].openings.length]!
 }
+
+/** The model reads the unfinished answer, so that later it has only the last words left to read. */
+export const readAhead = (mind: Mind, language: Language, told: { question: string | null; text: string }[], title = '') => mind.next(TALK[language].task, turnsOf(language, told, [], title), 1)
 
 /** The model reads its instructions beforehand, so the first question comes as quickly as the others. */
 export const warmUp = (mind: Mind, language: Language) => mind.next(TALK[language].task, [{ role: 'user', content: TALK[language].hello }], 1)

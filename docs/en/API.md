@@ -118,7 +118,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /memories/{id}/uploads` | O | Start an upload (video only where the server has `VIDEO=on`; see `features` in `GET /me`), also an answer to a question or an addition (`client_id`, `question_id`); returns the parts already received |
+| `POST /memories/{id}/uploads` | O | Start an upload (video only where the server has `VIDEO=on`; see `features` in `GET /me`), also an answer to a question or an addition (`client_id`, `question_id`); returns the parts already received. `talk` (`opening`, `title`) begins a conversation with this recording and is the consent to the assistant |
 | `PUT /uploads/{id}/parts/{n}` | O | Send a part of up to 8 MB with its SHA-256 in `X-Part-SHA256`; repeating is safe |
 | `POST /uploads/{id}/complete` | O | Put the parts together, check the original, and save the memory; repeating is safe |
 | `GET /memories/{id}/media/{media_id}` | A | Listen or watch; supports partial requests |
@@ -135,7 +135,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `POST /talk` | U | Someone has come to talk: the models get ready |
 | `POST /talk/topics` | U | Name a `topic`, or ask to suggest one (`before`: suggestions already seen). Returns `id` |
 | `GET /talk/topics/{id}` | U | The first `question` about it, or `null` while the assistant is thinking. Kept encrypted for a day |
-| `PUT /memories/{id}/talk` | O | Begin a conversation (`on`), in which every answer brings the next question, or end it. `title` names a story that has no name yet. Beginning is the consent to the assistant |
+| `PUT /memories/{id}/talk` | O | Begin a conversation (`on`), in which every answer brings the next question, or end it. Beginning is the consent to the assistant |
 | `POST /memories/{id}/confirm` | O | “Everything is right”: people, places, and dates become the author’s own words |
 | `PUT /memories/{id}/transcript` | O | Save a corrected text of the recording `media_id`; the machine one is kept |
 

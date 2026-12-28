@@ -73,7 +73,7 @@ export function useVoice(t: Text, user: User, language: Language, kind: Kind, on
   const finished = (id: string) => { live.current = null; setRecording(null); onStory(id) }
   return {
     recording, paused, problem, busy, error,
-    start: (answer: { memory?: string; question: string | null }) => run(async () => {
+    start: (answer: { memory?: string; question: string | null; talk?: { opening: string | null; title: string } }) => run(async () => {
       setProblem('')
       try {
         const r = await record(kind, user.id, language, answer, (story, deviceFull) => { finished(story.id); setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted) })

@@ -115,7 +115,7 @@ export type Job = {
   memory_id: string
   owner_id: string
   /** `wake` belongs to no story: someone has come to talk, so the models get ready. Its `media_id` is the language. */
-  kind: 'listen' | 'think' | 'wake' | 'topic'
+  kind: 'follow' | 'listen' | 'think' | 'wake' | 'topic'
   media_id: string | null
   /** Someone is waiting for it in front of the screen. */
   urgent?: boolean
@@ -133,11 +133,15 @@ export type Upload = {
   kind: 'audio' | 'video'
   mime: string
   parts: { n: number; size: number; sha256: string }[]
+  /** For the beginning of a conversation: the question it began with and its subject, encrypted. */
+  talk?: string
   /** Set while the parts are being put together. */
   closing_at: Date | null
   created_at: Date
   updated_at: Date
 }
+/** What has been heard of a recording that is still going on. It is replaced by the transcript when the recording ends. */
+export type Hearing = { _id: string; memory_id: string; owner_id: string; parts: number; engine: string; sealed: string; updated_at: Date }
 /** A paper card with a number: a way in for people without email. */
 export type Card = {
   _id: string
@@ -269,6 +273,7 @@ export type Db = {
   agentKeys: Collection<AgentKey>
   readings: Collection<Reading>
   topics: Collection<Topic>
+  hearings: Collection<Hearing>
   news: Collection<News>
   devices: Collection<Device>
   friendCards: Collection<FriendCard>
@@ -309,6 +314,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     agentKeys: base.collection('agent_keys'),
     readings: base.collection('readings'),
     topics: base.collection('topics'),
+    hearings: base.collection('hearings'),
     news: base.collection('news'),
     devices: base.collection('devices'),
     friendCards: base.collection('friend_cards'),
@@ -348,6 +354,9 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     ...[db.agents, db.agentClients, db.agentRequests, db.agentKeys].map((c) => (c as unknown as Collection).createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 })),
     db.topics.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.topics.createIndex({ owner_id: 1 }),
+    db.hearings.createIndex({ memory_id: 1 }),
+    db.hearings.createIndex({ owner_id: 1 }),
+    db.hearings.createIndex({ updated_at: 1 }, { expireAfterSeconds: 3 * 24 * 3600 }),
     db.readings.createIndex({ token_hash: 1 }, { unique: true }),
     db.readings.createIndex({ user_id: 1 }),
     db.readings.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),

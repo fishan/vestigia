@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, type Close, type Methods, type User } from './api.ts'
-import { Choice } from './memories.tsx'
+import { Choice, OnTheWay } from './memories.tsx'
 import { KnockOffer, NewsList, type Knocking, type NewsItem } from './news.tsx'
 import { AskedYou, FriendRequests, useFresh } from './people.tsx'
+import { useStories } from './stories.ts'
 import type { Language, Text } from './text.ts'
 
 type Overview = {
@@ -19,7 +20,7 @@ const Tile = ({ what, how, to }: { what: string; how: string | number; to?: stri
 
 /** The first page: what waits for the person today, their archive, the people close to them, and the project itself. */
 export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; user: User; language: Language; news: NewsItem[]; onSeen: (ids: string[]) => void; knocking: Knocking }) {
-  const [all] = useFresh<Overview>('/overview')
+  const [all] = useFresh<Overview>('/overview', useStories().arrived)
   const [people] = useFresh<{ items: Close[] }>('/people')
   const [ways, setWays] = useState<number | null>(null)
   useEffect(() => { api<Methods>('GET', '/auth/methods').then((m) => setWays((m.email ? 1 : 0) + (m.card.state === 'saved' ? 1 : 0) + m.providers.filter((p) => p.linked).length), () => {}) }, [user.version])
@@ -32,6 +33,7 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
     <>
       <h1>{t.home.hello}, {user.display_name}!</h1>
       <p className="lead">{t.home.lead}</p>
+      <OnTheWay t={t} />
       <NewsList t={t} items={news} onSeen={onSeen} />
       <FriendRequests t={t} />
       <AskedYou t={t} video={user.features.video} />

@@ -11,6 +11,8 @@ export type Mind = {
   version: string
   answer(task: string, text: string, form: object, maxTokens: number): Promise<unknown>
   next(task: string, turns: Turn[], maxTokens: number): Promise<string>
+  /** Puts off falling asleep. False if it is asleep already. */
+  stayAwake(): boolean
   rest(): void
 }
 
@@ -36,6 +38,7 @@ const freePort = () => new Promise<number>((done, fail) => {
 export function localMind(c: AiConfig): Mind {
   let server: ChildProcess | undefined
   let idle: NodeJS.Timeout | undefined
+  let awake = false
   let base = c.textUrl ?? ''
   const [file, name] = found(c) ?? MODELS[1]
   const version = c.textUrl ? c.textModel : name
@@ -44,6 +47,13 @@ export function localMind(c: AiConfig): Mind {
     clearTimeout(idle)
     server?.kill()
     server = undefined
+    awake = false
+  }
+  // A sleeping model frees the memory of a small computer.
+  function sleepLater() {
+    clearTimeout(idle)
+    idle = setTimeout(rest, IDLE_MS)
+    idle.unref()
   }
   async function wake() {
     clearTimeout(idle)
@@ -54,7 +64,7 @@ export function localMind(c: AiConfig): Mind {
     server = started
     let gone = false
     started.once('error', () => { gone = true })
-    started.once('exit', () => { gone = true; if (server === started) server = undefined })
+    started.once('exit', () => { gone = true; if (server === started) { server = undefined; awake = false } })
     for (const until = Date.now() + 120_000; Date.now() < until;) {
       if (gone) throw new Error('The text model did not start')
       if ((await fetch(`${base}/health`).catch(() => null))?.ok) return
@@ -74,12 +84,11 @@ export function localMind(c: AiConfig): Mind {
         body: JSON.stringify({ model: version, chat_template_kwargs: { enable_thinking: false }, messages, ...settings }),
       })
       if (!reply.ok) throw new Error(`The text model answered ${reply.status}`)
+      awake = true
       const { choices } = (await reply.json()) as { choices: { message: { content: string | null } }[] }
       return choices[0]!.message.content ?? ''
     } finally {
-      // A sleeping model frees the memory of a small computer.
-      idle = setTimeout(rest, IDLE_MS)
-      idle.unref()
+      sleepLater()
     }
   }
 
@@ -87,6 +96,10 @@ export function localMind(c: AiConfig): Mind {
     name: c.textUrl ? 'server' : 'llama.cpp',
     version,
     rest,
+    stayAwake() {
+      if (awake) sleepLater()
+      return awake
+    },
     answer: async (task, text, form, maxTokens) => JSON.parse(await say([{ role: 'system', content: task }, { role: 'user', content: text }], {
       temperature: 0.2, max_tokens: maxTokens, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: form } },
     })),
