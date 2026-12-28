@@ -6,7 +6,7 @@ import { startMongo } from './mongo.ts'
 
 const root = join(import.meta.dirname, '..')
 const mongo = await startMongo(join(root, '.data/mongo'), 27018)
-const api = spawn(process.execPath, ['--env-file-if-exists=.env', '--watch-path=server', 'server/index.ts'], {
+const api = spawn(process.execPath, ['--env-file-if-exists=.env', '--watch', 'server/index.ts'], {
   cwd: root, stdio: 'inherit', env: { ...process.env, MONGO_URL: mongo.url },
 })
 while (!(await fetch('http://127.0.0.1:3000/api/v1/me').catch(() => null))) await new Promise((r) => setTimeout(r, 200))
