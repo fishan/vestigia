@@ -1,0 +1,13 @@
+{
+  "name": "vestigia-site",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/literata": "6.0.1",
+    "marked": "18.4.4"
+  }
+}

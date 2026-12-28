@@ -13,3 +13,6 @@ node_modules/
 # Локальные рабочие материалы
 /dialog.md
 /SOURCES.local.md
+
+# Сборка сайта
+site/dist/
