@@ -303,7 +303,7 @@ function App() {
             {Object.entries(texts).map(([k, v]) => <button key={k} className="link" lang={k} aria-pressed={k === language} onClick={() => setGuestLanguage(k as Language)}>{v.languageName}</button>)}
           </nav>
         )}
-        {user && (!user.display_name || card) && <nav><button className="link out" onClick={() => signOut()}>{t.home.signOut}</button></nav>}
+        {user?.display_name && card && <nav><button className="link out" onClick={() => signOut()}>{t.home.signOut}</button></nav>}
         {user?.display_name && !card && (
           <nav>
             <a className="link" href="#/" aria-current={page.name === '' ? 'page' : undefined}>{t.home.archive}</a>
