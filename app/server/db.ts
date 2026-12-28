@@ -8,6 +8,8 @@ export const CATEGORIES = ['important', 'technical', 'policy', 'finance', 'archi
 export type User = {
   _id: string
   email: string | null
+  /** The same for every spelling of one mailbox; see mailbox.ts. */
+  mailbox: string | null
   name: string | null
   display_name: string
   language: Language
@@ -35,7 +37,17 @@ export type Session = {
   expires_at: Date
 }
 export type SignInCode = { _id: string; email: string; code_hash: string; attempts: number; expires_at: Date }
-export type Identity = { _id: string; provider: ProviderName; subject: string; user_id: string; label: string | null; created_at: Date }
+export type Identity = { _id: string; provider: ProviderName; subject: string; user_id: string; label: string | null; mailbox: string | null; created_at: Date }
+/** Half of a proof that two ways to sign in belong to one person. The other half must come from the same browser. */
+export type PendingJoin = {
+  _id: string
+  mailbox: string
+  /** Proven with a code; waits for a sign-in with a provider. */
+  email: string | null
+  /** Proven with a provider; waits for a code. */
+  account: { provider: ProviderName; subject: string; label: string | null } | null
+  expires_at: Date
+}
 export type ProviderRequest = {
   _id: string
   provider: ProviderName
@@ -67,6 +79,7 @@ export type Db = {
   codes: Collection<SignInCode>
   identities: Collection<Identity>
   providerRequests: Collection<ProviderRequest>
+  joins: Collection<PendingJoin>
   events: Collection<Event>
   chains: Collection<Chain>
   limits: Collection<Limit>
@@ -83,6 +96,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     codes: base.collection('sign_in_codes'),
     identities: base.collection('identities'),
     providerRequests: base.collection('provider_requests'),
+    joins: base.collection('pending_joins'),
     events: base.collection('events'),
     chains: base.collection('chains'),
     limits: base.collection('limits'),
@@ -91,9 +105,11 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
   }
   await Promise.all([
     // Several people may have no email at all.
-    db.users.createIndex({ email: 1 }, { name: 'email_if_set', unique: true, partialFilterExpression: { email: { $type: 'string' } } }),
+    db.users.createIndex({ mailbox: 1 }, { unique: true, partialFilterExpression: { mailbox: { $type: 'string' } } }),
     db.identities.createIndex({ provider: 1, subject: 1 }, { unique: true }),
     db.identities.createIndex({ user_id: 1, provider: 1 }, { unique: true }),
+    db.identities.createIndex({ mailbox: 1 }),
+    db.joins.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.providerRequests.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.sessions.createIndex({ token_hash: 1 }, { unique: true }),
     db.sessions.createIndex({ user_id: 1 }),

@@ -33,6 +33,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 |---|---|---|
 | `POST /auth/code` | — | Send a one-time code to an email address |
 | `POST /auth/verify` | — | Exchange the code for a session; a new person registers here |
+| `GET /auth/join` | — | What this browser has already proven, to fill in the email address |
+| `POST /auth/join/separate` | — | Create a separate account if the one found belongs to someone else |
 | `POST /auth/passkey/options` | — | Start sign-in or registration with a passkey |
 | `POST /auth/passkey/verify` | — | Finish it |
 | `GET /auth/providers` | — | Which outside services are switched on |

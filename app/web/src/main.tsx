@@ -2,29 +2,48 @@ import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/rubik/index.css'
 import './style.css'
-import { api, ApiFailure, type Device, type LogEntry, type User } from './api.ts'
+import { api, ApiFailure, type Device, type LogEntry, type Provider, type User } from './api.ts'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { texts, type Language, type Text } from './text.ts'
 import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 
 // What came back from Google or Microsoft. The address is cleaned so that a reload does not repeat the message.
-const outcome = new URLSearchParams(location.search).get('sign_in')
-if (outcome) history.replaceState(null, '', location.pathname)
+const arrived = new URLSearchParams(location.search).get('sign_in')
+if (arrived) history.replaceState(null, '', location.pathname)
 
-function SignIn({ t, language, onDone }: { t: Text; language: Language; onDone: (u: User) => void }) {
+function SignIn({ t, language, joining, onDone }: { t: Text; language: Language; joining: boolean; onDone: (u: User, outcome?: string) => void }) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [note, setNote] = useState('')
+  const [others, setOthers] = useState<Provider[]>([])
   const { busy, error, run } = useAction(t)
+  // The mailbox is known already, so the person does not have to type it.
+  useEffect(() => { if (joining) api<{ email: string | null }>('GET', '/auth/join').then((r) => setEmail((v) => v || (r.email ?? ''))).catch(() => {}) }, [joining])
   const send = () => run(async () => {
     await api('POST', '/auth/code', { email, language })
     setNote(sent ? t.signIn.sentAgain : '')
     setCode('')
     setSent(true)
   })
-  const enter = () => run(async () => onDone((await api<{ user: User }>('POST', '/auth/verify', { email, code, language })).user))
+  const enter = () => run(async () => {
+    const reply = await api<{ user: User; joined: boolean } | { user: null; join_with: Provider[] }>('POST', '/auth/verify', { email, code, language })
+    if (reply.user) onDone(reply.user, reply.joined ? 'linked' : undefined)
+    else setOthers(reply.join_with)
+  })
+  const separate = () => run(async () => onDone((await api<{ user: User }>('POST', '/auth/join/separate', { language })).user))
 
+  if (others.length) {
+    return (
+      <section className="card">
+        <h1>{t.join.title}</h1>
+        <p>{t.join.lead}</p>
+        <ProviderButtons t={t} language={language} only={others} />
+        <Problem>{error}</Problem>
+        <p className="links"><button className="link" disabled={busy} onClick={separate}>{t.join.separate}</button></p>
+      </section>
+    )
+  }
   return sent ? (
     <section className="card">
       <h1>{t.signIn.codeTitle}</h1>
@@ -43,7 +62,7 @@ function SignIn({ t, language, onDone }: { t: Text; language: Language; onDone: 
   ) : (
     <section className="card">
       <h1>{t.signIn.title}</h1>
-      <ProviderButtons t={t} language={language} />
+      {!joining && <ProviderButtons t={t} language={language} />}
       <p>{t.signIn.lead}</p>
       <Form onSubmit={send}>
         <label>{t.signIn.email}<input name="email" type="email" autoComplete="email" required maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
@@ -190,6 +209,7 @@ function App() {
   const [guestLanguage, setGuestLanguage] = useState<Language>(navigator.language.startsWith('ru') ? 'ru' : 'en')
   const [offline, setOffline] = useState(false)
   const [changes, setChanges] = useState(0)
+  const [outcome, setOutcome] = useState(arrived)
   const language = user?.display_name ? user.language : guestLanguage
   const t = texts[language]
   useEffect(() => { document.documentElement.lang = language }, [language])
@@ -199,7 +219,7 @@ function App() {
       setOffline(!(e instanceof ApiFailure) || e.code !== 'sign_in_required')
     })
   }, [])
-  const leave = () => { setGuestLanguage(language); setUser(null) }
+  const leave = () => { setGuestLanguage(language); setOutcome(null); setUser(null) }
 
   const message = outcome && t.outcomes[outcome]
 
@@ -214,9 +234,9 @@ function App() {
         )}
       </header>
       <main>
-        {message && user !== undefined && <p className={['linked', 'confirmed'].includes(outcome) ? 'good' : 'problem'} role="status">{message}</p>}
+        {message && user !== undefined && <p className={['linked', 'joined', 'confirmed', 'email_taken'].includes(outcome) ? 'good' : 'problem'} role="status">{message}</p>}
         {offline && user === null && <Problem>{t.errors.offline!}</Problem>}
-        {user === null && <SignIn t={t} language={language} onDone={(u) => { setOffline(false); setUser(u) }} />}
+        {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} />}
         {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} />}
         {user?.display_name && (
           <>

@@ -6,6 +6,9 @@ const en = {
     codeLead: 'We sent a six-digit code to', code: 'Code from the letter', enter: 'Sign in',
     again: 'Send another code', other: 'Use a different address', sentAgain: 'A new code is on its way.',
   },
+  join: {
+    title: 'You have been here before', lead: 'There is already an account with this email address. Sign in the way you did before, and we will add the email to it.', separate: 'That is not mine, create a new account',
+  },
   welcome: { title: 'How should we address you?', lead: 'You can use your real name or any other. You can change it later.', next: 'Continue' },
   home: { hello: 'Hello', soon: 'Soon you will be able to record memories here. This is the first working part of Vestigia: your account.' },
   profile: {
@@ -26,7 +29,7 @@ const en = {
   },
   outcomes: {
     cancelled: 'You did not finish signing in. You can try again or choose another way.', failed: 'It did not work this time. Please try again.',
-    email_taken: 'There is already an account with this email address. Sign in with a code from a letter, then add this service under “Ways to sign in”.',
+    email_taken: 'You already have an account with this email address. Enter a code from a letter once, and next time you can sign in either way.', joined: 'Done. Email is added to your account, and you can sign in either way.',
     linked: 'Done. You can now sign in this way too.', linked_elsewhere: 'It could not be added: it already belongs to another account, or you have already added a different one.',
     confirmed: 'Thank you, we are sure it is you. You can now repeat the action.', other_account: 'That is a different account. Please choose the one you use to sign in here.',
   } as Record<string, string>,
@@ -53,6 +56,9 @@ const ru: Text = {
     codeLead: 'Мы отправили код из шести цифр на адрес', code: 'Код из письма', enter: 'Войти',
     again: 'Прислать новый код', other: 'Указать другой адрес', sentAgain: 'Новый код уже в пути.',
   },
+  join: {
+    title: 'Вы уже бывали здесь', lead: 'Аккаунт с этой почтой уже есть. Войдите так же, как раньше, и мы добавим к нему почту.', separate: 'Это не мой аккаунт, создать новый',
+  },
   welcome: { title: 'Как к вам обращаться?', lead: 'Можно указать настоящее имя или любое другое. Потом его можно изменить.', next: 'Продолжить' },
   home: { hello: 'Здравствуйте', soon: 'Скоро здесь можно будет записывать воспоминания. Пока готова первая часть Vestigia: ваш аккаунт.' },
   profile: {
@@ -73,7 +79,7 @@ const ru: Text = {
   },
   outcomes: {
     cancelled: 'Вы не завершили вход. Можно попробовать ещё раз или выбрать другой способ.', failed: 'В этот раз не получилось. Попробуйте ещё раз.',
-    email_taken: 'Аккаунт с этой почтой уже есть. Войдите по коду из письма, а затем добавьте этот сервис в разделе «Способы входа».',
+    email_taken: 'У вас уже есть аккаунт с этой почтой. Один раз введите код из письма, и дальше можно будет входить любым способом.', joined: 'Готово. Почта добавлена к вашему аккаунту, входить можно любым способом.',
     linked: 'Готово. Теперь можно входить и так.', linked_elsewhere: 'Добавить не получилось: этот вход уже принадлежит другому аккаунту или у вас уже добавлен другой.',
     confirmed: 'Спасибо, мы убедились, что это вы. Теперь повторите действие.', other_account: 'Это другой аккаунт. Выберите тот, с которым вы входите сюда.',
   },

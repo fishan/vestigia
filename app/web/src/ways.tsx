@@ -20,11 +20,11 @@ function Logo({ name }: { name: Provider }) {
   )
 }
 
-/** Only the services that this server is set up for are offered. */
-export function ProviderButtons({ t, language }: { t: Text; language: Language }) {
-  const [names, setNames] = useState<Provider[]>([])
+/** Offers the services that this server is set up for, or only the given ones. */
+export function ProviderButtons({ t, language, only }: { t: Text; language: Language; only?: Provider[] }) {
+  const [names, setNames] = useState<Provider[]>(only ?? [])
   const { busy, error, run } = useAction(t)
-  useEffect(() => { api<{ items: Provider[] }>('GET', '/auth/providers').then((r) => setNames(r.items)).catch(() => {}) }, [])
+  useEffect(() => { if (!only) api<{ items: Provider[] }>('GET', '/auth/providers').then((r) => setNames(r.items)).catch(() => {}) }, [only])
   if (!names.length) return null
   return (
     <div className="providers">
@@ -34,7 +34,7 @@ export function ProviderButtons({ t, language }: { t: Text; language: Language }
         </button>
       ))}
       <Problem>{error}</Problem>
-      <p className="or">{t.signIn.or}</p>
+      {!only && <p className="or">{t.signIn.or}</p>}
     </div>
   )
 }

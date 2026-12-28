@@ -24,7 +24,7 @@ const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : nul
 export function trustedEmail(name: ProviderName, claims: Record<string, unknown>): string | null {
   const email = text(claims.email)?.toLowerCase() ?? null
   if (name !== 'google' || !email || claims.email_verified !== true) return null
-  return email.endsWith('@gmail.com') || text(claims.hd) ? email : null
+  return /@(gmail|googlemail)\.com$/.test(email) || text(claims.hd) ? email : null
 }
 
 export function createProviders(config: Config): Providers {

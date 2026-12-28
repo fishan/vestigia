@@ -2,15 +2,19 @@ import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
 import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
-import { CATEGORIES, LANGUAGES, type Identity, type ProviderRequest, type Session, type User } from './db.ts'
+import { CATEGORIES, LANGUAGES, type Identity, type PendingJoin, type ProviderRequest, type Session, type User } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, CONFIRMATION_MS, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { codeLetter } from './mail.ts'
+import { mailbox } from './mailbox.ts'
 import type { Account } from './providers.ts'
+
+type Outside = { provider: ProviderName } & Pick<Account, 'subject' | 'label'>
 
 const MINUTE = 60_000
 const CODE_MS = 10 * MINUTE
 const PROVIDER_MS = 10 * MINUTE
+const JOIN_MS = 15 * MINUTE
 const MAX_ATTEMPTS = 5
 const BASE_QUOTA = 10 * 1024 ** 3
 
@@ -54,11 +58,12 @@ async function useCode(s: Services, address: string, value: string) {
 
 const isDuplicate = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
-async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'language'>, account?: { provider: ProviderName } & Account) {
+async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'language'>, account?: Outside) {
   const at = s.now()
   const user: User = {
     _id: newId(at.getTime()),
     ...start,
+    mailbox: start.email && mailbox(start.email),
     display_name: '',
     role: 'participant',
     identity_status: 'unverified',
@@ -78,18 +83,16 @@ async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'lan
   return user
 }
 
-const newIdentity = (user_id: string, a: { provider: ProviderName } & Account, at: Date): Identity => ({
-  _id: newId(at.getTime()), provider: a.provider, subject: a.subject, user_id, label: a.label, created_at: at,
+const newIdentity = (user_id: string, a: Outside, at: Date): Identity => ({
+  _id: newId(at.getTime()), provider: a.provider, subject: a.subject, user_id, label: a.label, mailbox: a.label && mailbox(a.label), created_at: at,
 })
 
-async function findOrCreateUser(s: Services, address: string, lang: User['language']) {
-  const existing = await s.db.users.findOne({ email: address })
-  if (existing) return { user: existing, isNew: false }
+async function createByEmail(s: Services, address: string, lang: User['language']) {
   try {
     return { user: await createUser(s, { email: address, name: null, language: lang }), isNew: true }
   } catch (error) {
     // The same person signed in on two devices at the same moment.
-    const other = isDuplicate(error) && (await s.db.users.findOne({ email: address }))
+    const other = isDuplicate(error) && (await s.db.users.findOne({ mailbox: mailbox(address) }))
     if (!other) throw error
     return { user: other, isNew: false }
   }
@@ -114,7 +117,7 @@ async function openSession(s: Guest, user: User) {
   setCookie(s, s.res, sessionCookie(s.config), token, SESSION_MS)
 }
 
-async function linkAccount(s: Services, userId: string, account: { provider: ProviderName } & Account) {
+async function linkAccount(s: Services, userId: string, account: Outside) {
   const at = s.now()
   await s.db.transaction(async (tx) => {
     const identity = newIdentity(userId, account, at)
@@ -145,7 +148,7 @@ async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userI
   return { url: trip.url }
 }
 
-type Outcome = 'done' | 'cancelled' | 'failed' | 'email_taken' | 'linked' | 'linked_elsewhere' | 'confirmed' | 'other_account'
+type Outcome = 'done' | 'joined' | 'cancelled' | 'failed' | 'email_taken' | 'linked' | 'linked_elsewhere' | 'confirmed' | 'other_account'
 
 async function returnFromProvider(s: Guest): Promise<Outcome> {
   const provider = providerName.safeParse(s.req.params.provider).data
@@ -175,38 +178,84 @@ async function returnFromProvider(s: Guest): Promise<Outcome> {
     return 'confirmed'
   }
   if (identity) return identity.user_id === s.auth.user._id ? 'linked' : 'linked_elsewhere'
+  return (await linkIfFree(s, s.auth.user._id, account)) ? 'linked' : 'linked_elsewhere'
+}
+
+async function signInWith(s: Guest, account: { provider: ProviderName } & Account, identity: Identity | null, lang: User['language'], again = false): Promise<Outcome> {
+  const { provider, trustedEmail, label } = account
+  const join = await takeJoin(s)
+  let user = identity && (await s.db.users.findOne({ _id: identity.user_id }))
+  if (user) {
+    const joined = Boolean(join?.email && identity!.mailbox === join.mailbox && (await setEmail(s, user._id, join.email, true)))
+    await openSession(s, user)
+    return joined ? 'joined' : 'done'
+  }
+  user = trustedEmail ? await s.db.users.findOne({ mailbox: mailbox(trustedEmail) }) : null
+  if (user) {
+    await linkIfFree(s, user._id, account)
+    await openSession(s, user)
+    return 'done'
+  }
+  // The provider does not vouch for this mailbox, so a code sent to it has to complete the proof.
+  if (label && (await s.db.users.findOne({ mailbox: mailbox(label) }))) {
+    await saveJoin(s, { mailbox: mailbox(label), email: null, account: { provider, subject: account.subject, label } })
+    return 'email_taken'
+  }
   try {
-    await linkAccount(s, s.auth.user._id, account)
-    return 'linked'
+    user = await createUser(s, { email: trustedEmail, name: account.name?.slice(0, 120) ?? null, language: lang }, account)
   } catch (error) {
-    if (isDuplicate(error)) return 'linked_elsewhere'
+    // The same person arrived twice at the same moment; now their account can be found.
+    if (again || !isDuplicate(error)) throw error
+    return signInWith(s, account, await s.db.identities.findOne({ provider, subject: account.subject }), lang, true)
+  }
+  await openSession(s, user)
+  return 'done'
+}
+
+/** Returns false if the address already belongs to someone else, or if `onlyIfEmpty` and there is an address already. */
+async function setEmail(s: Services, id: string, address: string, onlyIfEmpty = false) {
+  try {
+    return await s.db.transaction(async (tx) => {
+      const { matchedCount } = await s.db.users.updateOne(
+        { _id: id, ...(onlyIfEmpty ? { email: null } : {}) },
+        { $set: { email: address, mailbox: mailbox(address) }, $inc: { version: 1 } },
+        { session: tx },
+      )
+      if (matchedCount) await record(s.db, tx, { chain: userChain(id), type: 'EmailChanged', actor: { kind: 'user', id }, subject: { kind: 'user', id }, at: s.now() })
+      return matchedCount === 1
+    })
+  } catch (error) {
+    if (isDuplicate(error)) return false
     throw error
   }
 }
 
-async function signInWith(s: Guest, account: { provider: ProviderName } & Account, identity: Identity | null, lang: User['language']): Promise<Outcome> {
-  const { provider, subject, trustedEmail, label } = account
-  let user = identity && (await s.db.users.findOne({ _id: identity.user_id }))
-  if (!user && trustedEmail) {
-    user = await s.db.users.findOne({ email: trustedEmail })
-    if (user && !(await s.db.identities.findOne({ user_id: user._id, provider }))) {
-      await linkAccount(s, user._id, account).catch((error) => { if (!isDuplicate(error)) throw error })
-    }
+/** Adds the account unless it, or another one of the same kind, is already in use. */
+async function linkIfFree(s: Services, userId: string, account: Outside) {
+  try {
+    await linkAccount(s, userId, account)
+    return true
+  } catch (error) {
+    if (isDuplicate(error)) return false
+    throw error
   }
-  // We cannot be sure that this mailbox is theirs, so the person first signs in by email and then adds this service.
-  if (!user && label && (await s.db.users.findOne({ email: label.toLowerCase() }))) return 'email_taken'
-  if (!user) {
-    try {
-      user = await createUser(s, { email: trustedEmail, name: account.name?.slice(0, 120) ?? null, language: lang }, account)
-    } catch (error) {
-      // The answer arrived twice at the same moment.
-      const other = isDuplicate(error) && (await s.db.identities.findOne({ provider, subject }))
-      user = other ? await s.db.users.findOne({ _id: other.user_id }) : null
-      if (!user) throw error
-    }
-  }
-  await openSession(s, user)
-  return 'done'
+}
+
+const joinCookie = (s: Services) => (s.config.production ? '__Host-join' : 'join')
+
+async function saveJoin(s: Guest, join: Omit<PendingJoin, '_id' | 'expires_at'>) {
+  const token = newToken()
+  await s.db.joins.insertOne({ _id: sha256(token), ...join, expires_at: new Date(s.now().getTime() + JOIN_MS) })
+  setCookie(s, s.res, joinCookie(s), token, JOIN_MS)
+}
+
+const joinFilter = (s: Guest) => ({ _id: sha256(readCookie(s.req, joinCookie(s)) ?? ''), expires_at: { $gt: s.now() } })
+
+/** A half of a proof is used once, whatever comes of it. */
+async function takeJoin(s: Guest) {
+  if (!readCookie(s.req, joinCookie(s))) return null
+  setCookie(s, s.res, joinCookie(s), '', 0)
+  return s.db.joins.findOneAndDelete(joinFilter(s))
 }
 
 async function methodsOf(s: Member) {
@@ -240,8 +289,8 @@ export const routes: Route[] = [
     async run(s) {
       const body = z.object({ email, language }).parse(s.req.body)
       await limit(s, 'code-address', s.req.ip ?? '', 30, 60 * MINUTE)
-      await limit(s, 'code-minute', body.email, 2, MINUTE)
-      await limit(s, 'code-hour', body.email, 6, 60 * MINUTE)
+      await limit(s, 'code-minute', mailbox(body.email), 2, MINUTE)
+      await limit(s, 'code-hour', mailbox(body.email), 6, 60 * MINUTE)
       const value = newCode()
       await s.db.codes.updateOne(
         { email: body.email },
@@ -265,7 +314,45 @@ export const routes: Route[] = [
       const body = z.object({ email, code, language }).parse(s.req.body)
       await limit(s, 'verify-address', s.req.ip ?? '', 60, 60 * MINUTE)
       await useCode(s, body.email, body.code)
-      const { user, isNew } = await findOrCreateUser(s, body.email, body.language)
+      const box = mailbox(body.email)
+      const join = await takeJoin(s)
+      let user = await s.db.users.findOne({ mailbox: box })
+      if (user) {
+        const joined = join?.account && join.mailbox === box ? await linkIfFree(s, user._id, join.account) : false
+        await openSession(s, user)
+        return { user: showUser(user), is_new: false, joined }
+      }
+      // Someone already signs in with an outside account on this mailbox. Most likely it is the same person,
+      // but only that outside account can prove it, so we ask instead of making a second account.
+      const others = await s.db.identities.find({ mailbox: box, provider: { $in: s.providers.names } }).toArray()
+      const free = await s.db.users.find({ _id: { $in: others.map((i) => i.user_id) }, email: null }).toArray()
+      const names = PROVIDERS.filter((p) => others.some((i) => i.provider === p && free.some((u) => u._id === i.user_id)))
+      if (names.length) {
+        await saveJoin(s, { mailbox: box, email: body.email, account: null })
+        return { user: null, join_with: names }
+      }
+      const created = await createByEmail(s, body.email, body.language)
+      user = created.user
+      await openSession(s, user)
+      return { user: showUser(user), is_new: created.isNew, joined: false }
+    },
+  },
+  {
+    // What this browser has proven so far.
+    method: 'get', path: '/auth/join', who: 'anyone',
+    async run(s) {
+      const join = await s.db.joins.findOne(joinFilter(s))
+      return { email: join?.account ? join.account.label : null, provider: join?.account?.provider ?? null }
+    },
+  },
+  {
+    // The outside account on this mailbox belongs to someone else, so the person asks for an account of their own.
+    method: 'post', path: '/auth/join/separate', who: 'anyone',
+    async run(s) {
+      const body = z.object({ language }).parse(s.req.body)
+      const join = await takeJoin(s)
+      if (!join?.email) throw new ApiError('wrong_code', 'Too much time has passed. Please ask for a new code.')
+      const { user, isNew } = await createByEmail(s, join.email, body.language)
       await openSession(s, user)
       return { user: showUser(user), is_new: isNew }
     },
@@ -349,15 +436,7 @@ export const routes: Route[] = [
       await limit(s, 'verify-address', s.req.ip ?? '', 60, 60 * MINUTE)
       await useCode(s, body.email, body.code)
       const { _id: id } = s.auth.user
-      try {
-        await s.db.transaction(async (tx) => {
-          await s.db.users.updateOne({ _id: id }, { $set: { email: body.email }, $inc: { version: 1 } }, { session: tx })
-          await record(s.db, tx, { chain: userChain(id), type: 'EmailChanged', actor: { kind: 'user', id }, subject: { kind: 'user', id }, at: s.now() })
-        })
-      } catch (error) {
-        if (isDuplicate(error)) throw new ApiError('email_taken', 'This address already belongs to another account.')
-        throw error
-      }
+      if (!(await setEmail(s, id, body.email))) throw new ApiError('email_taken', 'This address already belongs to another account.')
       return { user: showUser((await s.db.users.findOne({ _id: id }))!) }
     },
   },
@@ -430,6 +509,7 @@ export const routes: Route[] = [
         await s.db.sessions.deleteMany({ user_id: id }, { session: tx })
         await s.db.identities.deleteMany({ user_id: id }, { session: tx })
         await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
+        if (s.auth.user.mailbox) await s.db.joins.deleteMany({ mailbox: s.auth.user.mailbox }, { session: tx })
         if (s.auth.user.email) await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
         await s.db.events.deleteMany({ chain: userChain(id) }, { session: tx })
         await s.db.chains.deleteOne({ _id: userChain(id) }, { session: tx })

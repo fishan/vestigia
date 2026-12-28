@@ -48,7 +48,7 @@ beforeEach(async () => {
   mailWorks = true
   provider.setWorks(true)
   clock = Date.now()
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests].map((c) => (c as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins].map((c) => (c as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -71,7 +71,7 @@ const wrongFor = (code: string) => (code === '000000' ? '111111' : '000000')
 
 test('every protected route refuses a visitor without a session', async () => {
   const open = routes.filter((r) => r.who === 'anyone').map((r) => r.path)
-  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback'])
+  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback'])
   for (const r of routes.filter((r) => r.who !== 'anyone')) {
     for (const cookie of ['', 'session=made-up']) {
       const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google'), r.method === 'get' ? undefined : {}, cookie)
@@ -252,14 +252,15 @@ test('production refuses to start without its secrets', () => {
 
 const GMAIL: Person = { sub: 'g-1', email: 'Anna@gmail.com', email_verified: true, name: 'Anna Petrova' }
 const OUTLOOK: Person = { sub: 'm-1', email: 'anna@outlook.com', name: 'Anna' }
-type Trip = { outcome: string | null; cookie: string; query: string; asked: string }
-async function comeBack(name: string, query: string, cookies: string): Promise<Pick<Trip, 'outcome' | 'cookie'>> {
-  const r = await fetch(`${base}/auth/${name}/callback${query}`, { redirect: 'manual', headers: { Cookie: cookies } })
+type Trip = { outcome: string | null; cookie: string; join: string; query: string; asked: string }
+async function comeBack(name: string, query: string, sent: string): Promise<Pick<Trip, 'outcome' | 'cookie' | 'join'>> {
+  const r = await fetch(`${base}/auth/${name}/callback${query}`, { redirect: 'manual', headers: { Cookie: sent } })
   assert.equal(r.status, 303)
   const target = new URL(r.headers.get('location')!)
   assert.equal(target.origin, ORIGIN)
-  const session = r.headers.getSetCookie().map((c) => c.split(';')[0]!).find((c) => /^session=./.test(c))
-  return { outcome: target.searchParams.get('sign_in'), cookie: session ?? '' }
+  const cookies = r.headers.getSetCookie().map((c) => c.split(';')[0]!)
+  const session = cookies.find((c) => /^session=./.test(c))
+  return { outcome: target.searchParams.get('sign_in'), cookie: session ?? '', join: cookies.find((c) => /^join=./.test(c)) ?? '' }
 }
 async function through(name: 'google' | 'microsoft', person: Person, cookie = '', path = '/auth/providers/'): Promise<Trip> {
   const start = await call('POST', path + name, { language: 'ru' }, cookie)
@@ -391,4 +392,66 @@ test('email can be added or changed with a code sent to the new address', async 
   const log = (await call('GET', '/me/events', undefined, cookie)).body.items.map((e: any) => e.type)
   assert.deepEqual(log, ['SignInMethodRemoved', 'EmailChanged', 'SignedIn', 'UserJoined'])
   assert.doesNotMatch(JSON.stringify(await db.events.find().toArray()), /example\.com|outlook/)
+})
+
+const YANDEX: Person = { sub: 'g-7', email: 'Anna@yandex.ru', email_verified: true, name: 'Anna' }
+const verify = async (email: string, cookie = '') => {
+  clock += 60_000
+  await call('POST', '/auth/code', { email, language: 'en' })
+  return call('POST', '/auth/verify', { email, code: lastCode(), language: 'en' }, cookie)
+}
+
+test('one mailbox means one account, whatever comes first and however it is written', async () => {
+  const google = await through('google', { ...GMAIL, email: 'anna.petrova@gmail.com' })
+  const id = (await call('GET', '/me', undefined, google.cookie)).body.user.id
+  for (const email of ['anna.petrova@gmail.com', 'AnnaPetrova@gmail.com', 'annapetrova+vestigia@googlemail.com']) {
+    const reply = await verify(email)
+    assert.deepEqual([reply.body.is_new, reply.body.user.id], [false, id], email)
+  }
+  assert.notEqual((await verify('anna.petrova@example.com')).body.user.id, (await verify('annapetrova@example.com')).body.user.id)
+})
+
+test('email first, then an outside account on the same mailbox: a code joins them', async () => {
+  const mail = await signIn('anna@yandex.ru')
+  const trip = await through('google', YANDEX)
+  assert.equal(trip.outcome, 'email_taken')
+  assert.deepEqual((await call('GET', '/auth/join', undefined, trip.join)).body, { email: 'Anna@yandex.ru', provider: 'google' })
+  assert.deepEqual((await call('GET', '/auth/join')).body, { email: null, provider: null })
+  const reply = await verify('anna@yandex.ru', trip.join)
+  assert.deepEqual([reply.body.joined, reply.body.user.id], [true, mail.body.user.id])
+  const next = await through('google', YANDEX)
+  assert.deepEqual([next.outcome, await db.users.countDocuments()], ['done', 1])
+})
+
+test('an outside account first, then email: signing in there joins them', async () => {
+  const first = await through('microsoft', { sub: 'm-1', email: 'anna@yandex.ru' })
+  const id = (await call('GET', '/me', undefined, first.cookie)).body.user.id
+  const reply = await verify('anna@yandex.ru')
+  assert.deepEqual([reply.body.user, reply.body.join_with], [null, ['microsoft']])
+  const join = reply.headers.getSetCookie().find((c) => c.startsWith('join='))!.split(';')[0]!
+  const trip = await through('microsoft', { sub: 'm-1', email: 'anna@yandex.ru' }, join)
+  const { user } = (await call('GET', '/me', undefined, trip.cookie)).body
+  assert.deepEqual([trip.outcome, user.id, user.email], ['joined', id, 'anna@yandex.ru'])
+  assert.deepEqual([(await verify('anna@yandex.ru')).body.user.id, await db.users.countDocuments()], [id, 1])
+})
+
+test('half of a proof gives nothing to a stranger', async () => {
+  // A stranger claims Anna's address in an outside account; Anna can still have an account of her own.
+  await through('microsoft', { sub: 'stranger', email: 'anna@yandex.ru' })
+  const reply = await verify('anna@yandex.ru')
+  const join = reply.headers.getSetCookie().find((c) => c.startsWith('join='))!.split(';')[0]!
+  assert.equal(reply.headers.getSetCookie().some((c) => c.startsWith('session=')), false)
+  assert.equal((await call('GET', '/me', undefined, join)).status, 401)
+  const own = await call('POST', '/auth/join/separate', { language: 'en' }, join)
+  assert.deepEqual([own.body.is_new, own.body.user.email], [true, 'anna@yandex.ru'])
+  assert.equal((await call('POST', '/auth/join/separate', { language: 'en' }, join)).body.error.code, 'wrong_code')
+
+  // The stranger's half cannot be attached with a code for another mailbox, or after a quarter of an hour.
+  const claim = await through('google', { sub: 'stranger-2', email: 'anna@yandex.ru', email_verified: true })
+  assert.equal(claim.outcome, 'email_taken')
+  assert.equal((await verify('ivan@example.com', claim.join)).body.joined, false)
+  const late = await through('google', { sub: 'stranger-2', email: 'anna@yandex.ru', email_verified: true })
+  clock += 15 * 60_000
+  assert.equal((await verify('anna@yandex.ru', late.join)).body.joined, false)
+  assert.equal(await db.identities.countDocuments(), 1)
 })
