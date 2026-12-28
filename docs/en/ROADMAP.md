@@ -53,6 +53,7 @@ Status: draft v0.1.
 - [x] People, places, and dates found in the story and confirmed by the author
 - [x] The text of the story can be corrected
 - [ ] Topics, and the timeline of a life
+- [ ] Invite your own AI for conversations (MCP); the application needs an address on the internet
 - [ ] Processing in an isolated environment without network access on the real server
 
 ## After the MVP
@@ -63,7 +64,6 @@ The order has not been set:
 - distributed storage and publication of a Merkle root;
 - family archive and ancestors' materials;
 - inheritance and carrying out posthumous wishes;
-- connecting the user's own AI agent;
 - [following and conversation](COMMUNITY.md);
 - testimony module;
 - councils, auditors, vote delegation;
