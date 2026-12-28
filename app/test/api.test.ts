@@ -22,6 +22,7 @@ import type { Mail } from '../server/mail.ts'
 import { memoryRoutes, tidyUp } from '../server/memories.ts'
 import { agentRoutes } from '../server/agents.ts'
 import { inParts, readingRoutes } from '../server/reading.ts'
+import { overviewRoutes } from '../server/overview.ts'
 import { newsRoutes } from '../server/news.ts'
 import { createProviders } from '../server/providers.ts'
 import { createPush, isPushAddress } from '../server/push.ts'
@@ -31,7 +32,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -1925,4 +1926,27 @@ test('video is off until the server turns it on, and what was recorded before st
     assert.equal(memory.media[0].kind, 'video')
     assert.equal((await listen(mary.cookie, { memory: memory.id, upload })).status, 200)
   } finally { services.config.video = false }
+})
+
+test('the first page counts only what is mine and confirmed, and tells nothing about others', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const peter = await named('peter@example.com', 'Пётр')
+  const [first] = [await tell(mary.cookie), await tell(mary.cookie), await tell(peter.cookie)]
+  await call('PUT', `/memories/${first.memory}/talk`, { on: true }, mary.cookie)
+  await work()
+  let page = await get(mary, '/overview')
+  assert.deepEqual([page.mine.stories, page.mine.latest.length, page.mine.people, page.mine.years, page.project.totals], [2, 2, 0, null, null])
+  assert.equal(page.talk.memory, first.memory)
+  await call('PUT', `/memories/${first.memory}/talk`, { on: false }, mary.cookie)
+  await work()
+  page = await get(mary, '/overview')
+  assert.deepEqual([page.talk, page.mine.people], [null, 0], 'guesses are not counted')
+  await call('POST', `/memories/${first.memory}/confirm`, { facts: [{ kind: 'person', value: 'Иван Петрович' }, { kind: 'person', value: 'иван петрович' }, { kind: 'date', value: 'лето 1948 года' }, { kind: 'date', value: '1966' }, { kind: 'place', value: 'Сосновка' }] }, mary.cookie)
+  page = await get(mary, '/overview')
+  assert.deepEqual([page.mine.people, page.mine.places, page.mine.years], [1, 1, [1948, 1966]])
+  assert.equal((await get(peter, '/overview')).mine.stories, 1)
+  // From ten people on, the totals say nothing about anyone in particular.
+  const { _id: _, ...someone } = (await db.users.findOne({ _id: peter.id }))!
+  await db.users.insertMany(Array.from({ length: 8 }, (_x, i) => ({ ...someone, _id: randomUUID(), email: `n${i}@example.com`, email_key: `n${i}` }) as never))
+  assert.deepEqual([(await get(mary, '/overview')).project.totals.people, (await get(mary, '/overview')).project.totals.stories], [10, 3])
 })

@@ -4,7 +4,7 @@ html { font-size: 118.75%; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'Rubik Variable', system-ui, sans-serif; line-height: 1.5; overflow-wrap: anywhere; }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1.5rem; padding: 0.9rem var(--gutter); background: var(--sun); }
 header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.2rem; }
-.mark { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.mark { color: var(--ink); text-decoration: none; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
 main { padding: clamp(1.6rem, 5vw, 3.5rem) var(--gutter) 4rem; max-width: calc(46rem + 2 * var(--gutter)); margin: 0 auto; }
 main.broad { max-width: 76rem; }
 h1 { font-size: clamp(1.9rem, 5vw, 3rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 0.8rem; text-wrap: balance; }
@@ -113,6 +113,20 @@ audio.player { display: block; width: 100%; margin: 0.5rem 0 1.6rem; }
 textarea { display: block; width: 100%; margin-bottom: 0.7rem; padding: 0.7rem 0.9rem; border: 2px solid var(--line); border-radius: 0.8rem; background: var(--paper); color: var(--ink); font: inherit; field-sizing: content; }
 .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 1.5rem; margin-bottom: 1rem; }
 .ways button { width: 100%; margin-bottom: 0.6rem; font-size: 1.15rem; padding: 1rem 1.2rem; }
+.block { margin-top: 3rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.2rem, 1fr)); gap: 0.8rem; margin-bottom: 1.2rem; }
+a.main { padding: 0.75rem 1.5rem; }
+h1 + .choice { margin-top: 1.6rem; }
+.tile { background: var(--sky); border-radius: 1.2rem; padding: 1rem; color: var(--ink); text-decoration: none; }
+.tile b { display: block; white-space: nowrap; font-size: 1.22rem; line-height: 1.2; font-weight: 800; }
+.tile span { font-size: 0.95rem; }
+a.tile:hover span { text-decoration: underline; }
+.chips .new { margin-left: 0.6rem; }
+.about { background: #fff6d6; border-radius: 1.4rem; padding: 1.5rem 1.5rem 0.6rem; }
+.about .tile { background: var(--paper); }
+.about h3 { margin-bottom: 0.4rem; }
+.about ul { margin: 0 0 0.6rem; padding-left: 1.2rem; }
+.about li { margin-bottom: 0.3rem; }
 .turn { display: grid; }
 .says, .told { max-width: 85%; border-radius: 1.4rem; padding: 0.9rem 1.2rem; margin: 0 0 0.8rem; }
 .says { justify-self: start; width: fit-content; background: var(--sky); border-bottom-left-radius: 0.3rem; font-weight: 600; }

@@ -7,10 +7,11 @@ import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.
 import { Choice, Memories, MemoryPage } from './memories.tsx'
 import { Agents, ConnectScreen, keptConnect, takeConnectFromAddress } from './ai.tsx'
 import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from './chat.tsx'
-import { KnockOffer, KnockSetting, NewsBar, NewsList, useKnocking, useNews } from './news.tsx'
-import { AskedYou, AskPage, InviteBanner, InviteScreen, People, PersonPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendRequests, FriendScreen, useInvite } from './people.tsx'
+import { KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
+import { AskPage, InviteBanner, InviteScreen, People, PersonPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
+import { Home } from './home.tsx'
 import { TalkPage } from './talk.tsx'
 import { Answer, Tell } from './tell.tsx'
 import { texts, type Language, type Text } from './text.ts'
@@ -316,7 +317,7 @@ function App() {
   return (
     <>
       <header>
-        <b className="mark">Vestigia</b>
+        <a className="mark" href="#/" aria-label={`Vestigia. ${t.home.first}`}>Vestigia{user?.display_name && !card && news.items.length > 0 && <span className="count" aria-label={t.news.title}>{news.items.length}</span>}</a>
         {!user?.display_name && (
           <nav aria-label="Language">
             {Object.entries(texts).map(([k, v]) => <button key={k} className="link" lang={k} aria-pressed={k === language} onClick={() => setGuestLanguage(k as Language)}>{v.languageName}</button>)}
@@ -325,7 +326,7 @@ function App() {
         {user?.display_name && card && <nav><button className="link out" onClick={() => signOut()}>{t.home.signOut}</button></nav>}
         {user?.display_name && !card && (
           <nav>
-            <a className="link" href="#/" aria-current={page.name === '' ? 'page' : undefined}>{t.home.archive}{news.items.length > 0 && <span className="count" aria-label={t.news.title}>{news.items.length}</span>}</a>
+            <a className="link" href="#/memories" aria-current={page.name === 'memories' ? 'page' : undefined}>{t.home.archive}</a>
             <a className="link" href="#/people" aria-current={['people', 'person'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
             <button className="link out" onClick={() => signOut()}>{t.home.signOut}</button>
@@ -347,7 +348,7 @@ function App() {
         {user?.display_name && !card && (
           <>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
-            {['people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items} />}
+            {['memories', 'people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items} />}
             {connect ? <ConnectScreen t={t} language={language} request={connect} onDone={() => setConnect('')} />
               : invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
@@ -360,20 +361,15 @@ function App() {
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} language={language} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} language={language} memory={page.detail} onDone={goTo} />
-              : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} onLeave={goHome} />
-                : page.name !== 'settings' ? (
+              : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} onLeave={() => { location.hash = '#/memories' }} />
+                : page.name === 'memories' ? (
                   <>
-                    <h1>{t.home.hello}, {user.display_name}!</h1>
-                    <p className="lead">{t.home.lead}</p>
-                    <NewsList t={t} items={news.items} onSeen={news.seen} />
-                    <FriendRequests t={t} />
-                    <AskedYou t={t} video={user.features.video} />
+                    <h1>{t.home.archive}</h1>
                     <Choice t={t} video={user.features.video} />
-                    <KnockOffer t={t} knocking={knocking} />
                     <SharedWithMe t={t} language={language} />
                     <Memories t={t} language={language} />
                   </>
-                ) : (
+                ) : page.name !== 'settings' ? <Home t={t} user={user} language={language} news={news.items} onSeen={news.seen} knocking={knocking} /> : (
                   <>
                     <h1>{t.home.settings}</h1>
             <div className="columns">

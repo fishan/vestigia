@@ -128,7 +128,7 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
       <Warmth t={t} memory={memory} name={owner.name} />
       <p className="big later"><a className="main button" href={`#/ask/${owner.id}/${memory.id}`}>{t.people.askAbout}</a></p>
       <AskedAbout t={t} memory={memory.id} />
-      <p className="links"><a className="link" href="#/">{t.memories.back}</a></p>
+      <p className="links"><a className="link" href="#/memories">{t.memories.back}</a></p>
     </section>
   )
 }
@@ -145,7 +145,7 @@ export function MemoryPage({ t, language, id, onLeave }: { t: Text; language: La
   // An answer has arrived: a name the person is typing at the moment stays as it is.
   const latest = Object.values(arrived).findLast((m) => m.id === id)
   useEffect(() => { if (latest) setMemory(latest) }, [latest])
-  const back = <p className="links"><a className="link" href="#/">{t.memories.back}</a></p>
+  const back = <p className="links"><a className="link" href="#/memories">{t.memories.back}</a></p>
   const file = memory?.media[0]
   if (!memory || !file) return <section className="card"><Problem>{error}</Problem>{back}</section>
 

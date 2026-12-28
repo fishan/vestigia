@@ -191,7 +191,7 @@ export function InviteScreen({ t, invite, onDone }: { t: Text; invite: Invited; 
 // ---- What others want to hear, and what they have opened
 
 /** Looks again from time to time and whenever the person comes back to the page. */
-function useFresh<T>(path: string) {
+export function useFresh<T>(path: string) {
   const [data, setData] = useState<T | null>(null)
   useEffect(() => {
     let current = true
@@ -236,7 +236,7 @@ export function SharedWithMe({ t, language }: { t: Text; language: Language }) {
       <h2>{t.people.shared}</h2>
       <ul className="list memories">
         {data.items.map((m) => (
-          <li key={m.id}><a href={`#/memory/${m.id}`}>
+          <li key={m.id}><a className="go" href={`#/memory/${m.id}`}>
             <span><b>{m.title || t.memories.untitled}</b><small>{m.owner!.name} · {new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(m.recorded_at))}</small></span>
             {!m.heard && <span className="new">{t.people.fresh}</span>}
           </a></li>
@@ -477,7 +477,7 @@ export function Reply({ t, user, language, id, video, onDone }: { t: Text; user:
   const [ask, setAsk] = useState<AskState['to_me'][number] | null | undefined>(undefined)
   useEffect(() => { api<AskState>('GET', '/asks').then((s) => setAsk(s.to_me.find((a) => a.id === id) ?? null), () => setAsk(null)) }, [id])
   if (ask === undefined) return null
-  if (!ask) return <section className="card"><Problem>{t.people.noQuestion}</Problem><a className="link" href="#/">{t.memories.back}</a></section>
+  if (!ask) return <section className="card"><Problem>{t.people.noQuestion}</Problem><a className="link" href="#/memories">{t.memories.back}</a></section>
   return <Tell t={t} user={user} language={language} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: ask.own ? undefined : { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
 }
 

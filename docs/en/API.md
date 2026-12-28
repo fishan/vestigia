@@ -68,6 +68,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `PUT /me/posthumous-policy` | C | Name executors and record wishes |
 | `POST /me/alive` | U | Answer “I am alive” to a report of death |
 | `GET /me/events` | U | My event log |
+| `GET /overview` | U | The first page: what my archive holds, a conversation that waits for me, and the totals of the project once there are at least 10 people |
 | `DELETE /me` | C | Delete the account |
 
 ### Close people
