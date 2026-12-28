@@ -4,7 +4,7 @@ export default {
   path: '/',
   title: 'Vestigia: a living archive of human stories',
   description:
-    'Tell your life in your own voice: the funny, the important, the ordinary. Vestigia will be an open, non-profit archive run by the people who take part in it.',
+    'Memories, thoughts, dreams, and words of guidance, told in your own voice. Vestigia will be an open, non-profit archive run by the people who take part in it.',
   skip: 'Skip to content',
   nav: { plan: 'What we’re building', manifesto: 'Manifesto', constitution: 'Constitution', contact: 'Take part' },
   languageLabel: 'Language',
@@ -12,49 +12,49 @@ export default {
 
   hero: {
     heading: 'Every life leaves a trace',
-    lead: 'Your first fight, your first love, your grandmother’s pies, that silly argument with your boss. Tell it in your own voice, and we will build a place where it stays: for your grandchildren, for your friends, or for the whole world. You choose.',
+    lead: 'First memories, stories about your parents, the places you come from, nature as it used to be, memorable encounters. We are building a place where you can talk about all this in your own voice, share your thoughts and dreams, and leave words of guidance. For your grandchildren, for your friends, or for the whole world.',
     primary: 'I want to take part',
     secondary: 'What we’re building',
     voices: [
-      ['Grandpa, 82', 'Then the dog runs into the classroom, and I run in after it, wearing one shoe!'],
-      ['Lena, 34', 'We danced until morning and then walked home across the whole city.'],
-      ['Mark, 57', 'At twenty I thought life was over at forty. Ha!'],
+      ['Ivan, 82', 'The forest began right behind our house. In spring we opened the windows to listen to the nightingales.'],
+      ['Anna, 67', 'My mother taught me to recognize wild herbs. I still remember each one by its scent.'],
+      ['Mark, 58', 'What I want to tell my children: dream boldly and take care of one another.'],
     ],
     note: 'The stories on this page are made up as examples.',
   },
 
   ask: {
-    heading: 'Try answering out loud',
-    text: 'A recording can start with a question like this. It is not a survey; one answer is enough.',
+    heading: 'Where to begin',
+    text: 'Sometimes one good question is enough, and memory leads the way from there.',
     button: 'Another question',
     questions: [
-      'Which smell takes you straight back to childhood?',
-      'What got you into the most trouble at school?',
-      'How did your parents meet?',
-      'What did you buy with your first pay?',
-      'What song did you sing when everyone got together?',
+      'What is your very first memory?',
+      'How do you remember your parents?',
+      'What was nature like where you grew up?',
+      'Which encounter changed your life?',
+      'Which place would you like to show your grandchildren?',
       'What did you dream about at twenty?',
-      'Which family dish could only one person cook properly?',
-      'What have you changed your mind about in the last ten years?',
-      'Who taught you to ride a bicycle?',
-      'When did you last laugh until you cried?',
+      'What is the most amazing thing you have ever seen?',
+      'What has life taught you?',
+      'What do you dream about now?',
+      'What words of guidance would you leave for those who come after us?',
     ],
   },
 
   demo: {
-    heading: 'You talk. The assistant does the paperwork',
+    heading: 'You tell the story, the assistant writes it down',
     text: 'No forms. The assistant listens, does not interrupt, and asks a question only when you pause. Then it shows you what it understood, and you correct it.',
     chat: [
-      ['you', 'I was about ten, and every summer we went to my grandmother’s, in a village by the river…'],
+      ['you', 'Every summer we went to my grandmother’s, in a village by the river. The water was so clear that we could see fish near the bottom.'],
       ['ai', 'Do you remember roughly what year that was?'],
-      ['you', 'Well, eighty-five or eighty-six. My brother and I built a raft that summer. It sank. The raft, not my brother!'],
-      ['ai', 'Got it. Would you like to tell the raft story separately?'],
+      ['you', 'Eighty-five or eighty-six. Grandmother got up before dawn to bake bread, and my brother and I woke up to that smell.'],
+      ['ai', 'I’ve written that down. Would you like to tell me more about your grandmother?'],
     ],
     you: 'You',
     ai: 'Assistant',
     card: 'What you get',
     fields: [
-      ['Title', 'Summer at Grandma’s', 'suggested by the assistant'],
+      ['Title', 'Summer at Grandmother’s', 'suggested by the assistant'],
       ['When', '1985 or 1986', 'from your words, approximate'],
       ['Where', 'A village by the river', 'from your words'],
       ['Who', 'Grandmother, brother', 'from your words'],
@@ -63,16 +63,16 @@ export default {
   },
 
   life: {
-    heading: 'Not just for the end of life',
-    text: 'You can start at any time and talk about any age. Later it is fun to compare how you have changed.',
+    heading: 'Every age has its own story',
+    text: 'You can start at any moment and talk about any time in your life.',
     ages: [
       [7, 'My first day at school'],
-      [17, 'How I pictured my future'],
+      [17, 'What I dream about'],
       [25, 'How we met'],
-      [35, 'Our daughter was born!'],
-      [47, 'I quit everything and started baking bread'],
-      [63, 'What I’d tell my younger self'],
-      [82, 'My great-granddaughter teaches me video games'],
+      [35, 'Our daughter was born'],
+      [47, 'A journey I remember in every detail'],
+      [63, 'What our town used to be like'],
+      [82, 'What I want to tell my great-grandchildren'],
     ],
   },
 
@@ -91,7 +91,7 @@ export default {
         'Open one story to everyone and keep the rest private',
         'Reply to a story with your own memory instead of a like',
         'Different versions of one event stand side by side, and no one picks the only correct one',
-        'One day, people will be able to hear how ordinary people lived in our time',
+        'Future generations will be able to hear how we lived, what we saw, and what we dreamed about',
       ]],
       ['Deciding together', [
         'Any participant can propose an idea or point out a risk',
@@ -104,11 +104,11 @@ export default {
         'Later you will be able to connect your own AI agent, at no charge from us',
         'Recordings are used to train AI only with your separate permission',
       ]],
-      ['Built to reach your great-grandchildren', [
+      ['For future generations', [
         'Several copies in different places, with checks that files have not changed',
         'Moving to new media when the old ones become outdated',
         'Open spending: you can see where the money went',
-        'You decide what happens to your archive after you',
+        'You decide who receives your archive',
       ]],
     ],
   },
@@ -116,43 +116,43 @@ export default {
   steps: {
     heading: 'How we get there',
     stages: [
-      ['Now', 'Drawing the plans', ['The manifesto, a draft constitution, and the plan are ready', 'Next: data protection and system design', 'We are looking for people and listening to criticism']],
-      ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'Publishing stories', 'Proposals and voting', 'Posthumous wishes', 'A “Where the money goes” page']],
+      ['Now', 'Designing', ['The manifesto, a draft constitution, and the plan are ready', 'Next: data protection and system design', 'We are looking for people who share the idea']],
+      ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'Publishing stories', 'Proposals and voting', 'Passing the archive on to loved ones', 'A “Where the money goes” page']],
       ['After that', 'Growing', ['Your own AI agent', 'Family archive: ancestors’ photos and letters', 'Access for researchers', 'Archive fund and long-term storage']],
     ],
     link: 'Detailed roadmap on GitHub',
   },
 
   faq: {
-    heading: 'Ask us straight',
+    heading: 'Common questions',
     items: [
       ['Can I record a story already?', 'Not yet; the software has not been written. Please do not email us recordings: we cannot protect them properly yet.'],
       ['Will it cost money?', 'The project is non-profit and will live on donations. Everyone will have basic storage, and people with very large personal archives will need to pay for the extra space. Right now we are not collecting money in any form.'],
       ['Is this a social network?', 'No. There will be no ads, followers, ratings, or feed that decides what you should watch.'],
-      ['My life is ordinary. Who would care?', 'Your grandchildren might. And in a hundred years, even a story about what you had for breakfast and what it cost may say more about our time than a textbook.'],
+      ['My life is ordinary. Who would care?', 'Your grandchildren and great-grandchildren, and one day anyone who wants to understand our time. Stories about home, nature, work, and people add up to a history that is not in the textbooks.'],
       ['What if the project closes?', 'You will be able to download your own archive at any time. Under the constitution, everything else passes to another non-profit, not to a private owner. We do not promise eternal storage; no one can.'],
       ['Who is in charge?', 'For now, the founder is getting the project started. The goal is for participants to make the rules, and for no one to have sole control, including the founder.'],
     ],
   },
 
   join: {
-    heading: 'Who we’re missing',
+    heading: 'Who we’d like to join us',
     items: [
-      ['Storytellers', 'What would help you begin? What puts you off? Bring your grandmother: her opinion matters more than ours.'],
-      ['Developers', 'The code is open, and the architecture is still up for discussion.'],
+      ['Storytellers', 'What would help you begin? Which question would you like to hear first?'],
+      ['Developers', 'The code is open, and we are shaping the architecture together.'],
       ['Lawyers', 'Data protection, digital inheritance, the organization’s charter.'],
       ['Archivists and historians', 'You know what helps a story survive a century.'],
-      ['Translators', 'Two languages are not enough for a project like this.'],
-      ['Arguers', 'Find the hole in the constitution before someone else does.'],
+      ['Translators', 'Help the project speak new languages.'],
+      ['Careful readers', 'Read the manifesto and the constitution, and tell us what could be better.'],
     ],
   },
 
   contact: {
     heading: 'Write to us',
-    text: 'An idea, a doubt, “I want to help,” or just “hello.” In any language.',
+    text: 'Share a thought, ask a question, or offer to help. Any language is fine.',
     subject: 'Vestigia',
     githubText: 'Discuss on GitHub',
-    note: 'Please do not send personal documents or other people’s secrets.',
+    note: 'Please do not send personal documents or information about other people.',
   },
 
   doc: {
