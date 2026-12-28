@@ -1,5 +1,7 @@
 // Serves the static site, the contact form, delivered through Resend, and the way back from Google for trying the app at home.
 // Secret: RESEND_API_KEY (Cloudflare dashboard). The key is never stored in the repository.
+import { COLUMNS, ROLES, TIMES, TOPICS } from './questionnaire.mjs'
+
 const TO = 'vestigia.men@gmail.com'
 const FROM = 'Vestigia <site@vestigia.men>'
 const MAX_BYTES = 32_000
@@ -8,6 +10,23 @@ const json = (status, body) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
 
 const line = (value, max) => String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, max)
+
+const escape = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+/** A table program would run a value that begins like a formula. */
+const cell = (v) => (/^[=+\-@]/.test(v) ? `'${v}` : v)
+const base64 = (v) => btoa(Array.from(new TextEncoder().encode(v), (b) => String.fromCharCode(b)).join(''))
+
+/** An application as a row of a table: to be copied from the letter into a spreadsheet, or opened as a file. */
+function asTable(row) {
+  const cells = COLUMNS.map((c) => cell(String(row[c])))
+  const html = (tag, values) => `<tr>${values.map((v) => `<${tag} style="border:1px solid #999;padding:4px 8px;text-align:left;vertical-align:top">${escape(v).replace(/\n/g, '<br>')}</${tag}>`).join('')}</tr>`
+  const csv = (values) => values.map((v) => `"${v.replace(/"/g, '""')}"`).join(',')
+  return {
+    html: `<table style="border-collapse:collapse">${html('th', COLUMNS)}${html('td', cells)}</table>`,
+    // The mark at the beginning tells Excel that the letters are not only Latin.
+    csv: `\uFEFF${csv(COLUMNS)}\r\n${csv(cells)}\r\n`,
+  }
+}
 
 export async function contact(request, env) {
   if (request.method === 'GET') return json(200, { ready: Boolean(env.RESEND_API_KEY) })
@@ -37,8 +56,28 @@ export async function contact(request, env) {
   const email = line(data.email, 200)
   const message = String(data.message ?? '').trim()
   const language = line(data.language, 10)
-  if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email) || message.length < 5 || message.length > 5000) {
+  // A page opened before the topics appeared does not send one.
+  const topic = data.topic === undefined ? 'support' : TOPICS.find((t) => t === data.topic)
+  if (!topic || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email) || message.length < 5 || message.length > 5000) {
     return json(422, { error: 'invalid_fields' })
+  }
+
+  const mail = {
+    subject: `Vestigia ${topic}: ${name || email}`,
+    text: `Topic: ${topic}\nName: ${name || '-'}\nEmail: ${email}\nSite language: ${language || '-'}\n\n${message}`,
+  }
+  if (topic === 'application') {
+    const roles = ROLES.filter((r) => Array.isArray(data.roles) && data.roles.includes(r))
+    const time = TIMES.find((t) => t === data.time)
+    const link = line(data.link, 300)
+    if (!name || !roles.length || !time) return json(422, { error: 'invalid_fields' })
+    const date = new Date().toISOString().slice(0, 10)
+    const row = { date, name, email, country: line(data.country, 100), languages: line(data.languages, 200), roles: roles.join(', '), time, link, message, site_language: language }
+    const { html, csv } = asTable(row)
+    mail.subject += ` (${row.roles})`
+    mail.text = COLUMNS.map((c) => `${c}: ${row[c] || '-'}`).join('\n')
+    mail.html = html
+    mail.attachments = [{ filename: `application-${date}.csv`, content: base64(csv) }]
   }
 
   let reply
@@ -50,8 +89,7 @@ export async function contact(request, env) {
         from: FROM,
         to: [TO],
         reply_to: email,
-        subject: `Vestigia: message from ${name || email}`,
-        text: `Name: ${name || '-'}\nEmail: ${email}\nSite language: ${language || '-'}\n\n${message}`,
+        ...mail,
       }),
       signal: AbortSignal.timeout(10_000),
     })

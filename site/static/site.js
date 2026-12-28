@@ -46,12 +46,35 @@ const form = document.querySelector('.letter')
 if (form) {
   const status = form.querySelector('.form-status')
   const button = form.querySelector('button')
+  const label = form.querySelector('.message-label')
+  // Only an application has the questionnaire.
+  const choose = () => {
+    const { topic } = Object.fromEntries(new FormData(form))
+    for (const part of form.querySelectorAll('.application')) part.hidden = part.disabled = topic !== 'application'
+    form.elements.name.required = topic === 'application'
+    label.textContent = label.dataset[topic]
+    status.textContent = ''
+  }
+  form.addEventListener('change', (e) => { if (e.target.name === 'topic') choose() })
+  for (const link of document.querySelectorAll('[data-topic]')) {
+    link.addEventListener('click', () => {
+      form.querySelector(`[name=topic][value=${link.dataset.topic}]`).checked = true
+      choose()
+    })
+  }
+  // The browser may bring back what was chosen before.
+  choose()
   fetch('/api/contact')
     .then((r) => r.json())
     .then((r) => { form.hidden = !r.ready })
     .catch(() => {})
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
+    const data = new FormData(form)
+    if (data.get('topic') === 'application' && !data.has('roles')) {
+      status.textContent = form.dataset.noroles
+      return
+    }
     button.disabled = true
     status.textContent = form.dataset.sending
     let result = 'failed'
@@ -59,11 +82,14 @@ if (form) {
       const r = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), language: root.lang }),
+        body: JSON.stringify({ ...Object.fromEntries(data), roles: data.getAll('roles'), language: root.lang }),
       })
       result = r.ok ? 'sent' : r.status === 422 ? 'invalid' : 'failed'
     } catch {}
-    if (result === 'sent') form.reset()
+    if (result === 'sent') {
+      form.reset()
+      choose()
+    }
     status.textContent = form.dataset[result]
     button.disabled = false
   })

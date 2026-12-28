@@ -1,13 +1,25 @@
 // Builds the static site into dist/. Manifesto and constitution come from ../docs/<lang>/.
-// To add a language: add content/<lang>.mjs, docs/<lang>/, and list it in `languages`.
+// To add a language: add content/<lang>.mjs and list it in `languages`. With docs/<lang>/, list it in `documents` too.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { marked } from 'marked'
 import en from './content/en.mjs'
 import ru from './content/ru.mjs'
+import de from './content/de.mjs'
+import fr from './content/fr.mjs'
+import es from './content/es.mjs'
+import it from './content/it.mjs'
+import sv from './content/sv.mjs'
+import da from './content/da.mjs'
+import nb from './content/nb.mjs'
+import fi from './content/fi.mjs'
+import { ROLES, TIMES, TOPICS } from './questionnaire.mjs'
 
-const languages = [en, ru]
+const languages = [en, de, fr, es, it, sv, da, nb, fi, ru]
+/** The manifesto and the constitution exist in the languages of `docs`. Other visitors get the English text. */
+const documents = [en, ru]
+const documentsOf = (t) => (documents.includes(t) ? t : en)
 const SITE = 'https://vestigia.men'
 const REPO = 'https://github.com/fishan/vestigia'
 const EMAIL = 'vestigia.men@gmail.com'
@@ -47,8 +59,8 @@ function miniWave(k) {
 }
 
 function layout(t, { page, title, description, body, main = '' }) {
-  const url = (l) => l.path + (page ? page + '/' : '')
-  const alternates = languages
+  const url = (l) => l.path + (page && documents.includes(l) ? page + '/' : '')
+  const alternates = (page ? documents : languages)
     .map((l) => `<link rel="alternate" hreflang="${l.code}" href="${SITE}${url(l)}">`)
     .join('\n')
   const switcher = languages
@@ -57,8 +69,9 @@ function layout(t, { page, title, description, body, main = '' }) {
         ? `<li><span aria-current="true" lang="${l.code}">${l.name}</span></li>`
         : `<li><a href="${url(l)}" lang="${l.code}" hreflang="${l.code}">${l.name}</a></li>`)
     .join('')
+  const texts = documentsOf(t)
   const nav = `<li><a href="${t.path}#plan">${t.nav.plan}</a></li>` + Object.keys(DOCS)
-    .map((k) => `<li><a href="${t.path}${k}/"${page === k ? ' aria-current="page"' : ''}>${t.nav[k]}</a></li>`)
+    .map((k) => `<li><a href="${texts.path}${k}/"${texts === t ? '' : ` hreflang="${texts.code}"`}${page === k ? ' aria-current="page"' : ''}>${t.nav[k]}</a></li>`)
     .join('')
   return `<!DOCTYPE html>
 <html lang="${t.code}">
@@ -75,7 +88,7 @@ ${alternates}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE}${url(t)}">
-<meta property="og:image" content="${SITE}/og-${t.code}.png">
+<meta property="og:image" content="${SITE}/og-${documentsOf(t).code}.png">
 <meta property="og:locale" content="${t.code}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffce3a">
@@ -88,8 +101,8 @@ ${alternates}
 <a class="skip" href="#main">${t.skip}</a>
 <header class="top">
 <a class="mark" href="${t.path}" lang="la">Vestigia</a>
-<nav><ul>${nav}<li><a href="${t.path}#contact">${t.nav.contact}</a></li></ul></nav>
-<ul class="langs" aria-label="${t.languageLabel}">${switcher}</ul>
+<nav><ul>${nav}<li><a href="${t.path}#contact" data-topic="application">${t.nav.contact}</a></li></ul></nav>
+<details class="langs"><summary><span class="hidden">${t.languageLabel}: </span>${t.name}</summary><ul>${switcher}</ul></details>
 </header>
 <main id="main"${main}>
 ${body}
@@ -108,12 +121,13 @@ const mail = (t, label) =>
   `<!--email_off--><a href="mailto:${EMAIL}?subject=${encodeURIComponent(t.contact.subject)}">${label}</a><!--/email_off-->`
 
 function home(t) {
+  const { form } = t.contact
   const list = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
   return `<section class="hero">
 <h1>${t.hero.heading}</h1>
 <div class="hero-text">
 <p class="lead">${t.hero.lead}</p>
-<p class="actions"><a class="button" href="#contact">${t.hero.primary}</a> <a class="plain" href="#plan">${t.hero.secondary}</a></p>
+<p class="actions"><a class="button" href="#contact" data-topic="application">${t.hero.primary}</a> <a class="plain" href="#plan">${t.hero.secondary}</a></p>
 </div>
 <div class="voices">
 ${t.hero.voices.map(([who, says], i) => `<figure class="voice b${i}"><blockquote>${says}</blockquote><figcaption>${miniWave(i)}${who}</figcaption></figure>`).join('\n')}
@@ -151,7 +165,7 @@ ${waveform()}
 <section class="path">
 <h2>${t.steps.heading}</h2>
 <ol>${t.steps.stages.map(([when, what, items]) => `<li><p class="when">${when}</p><h3>${what}</h3>${list(items)}</li>`).join('\n')}</ol>
-<p><a href="${REPO}/blob/main/docs/${t.code}/ROADMAP.md">${t.steps.link}</a></p>
+<p><a href="${REPO}/blob/main/docs/${documentsOf(t).code}/ROADMAP.md">${t.steps.link}</a></p>
 </section>
 
 <section class="faq">
@@ -168,13 +182,21 @@ ${waveform()}
 <h2>${t.contact.heading}</h2>
 <p>${t.contact.text}</p>
 <p class="address">${mail(t, EMAIL)}</p>
-<form class="letter" hidden ${['sending', 'sent', 'failed', 'invalid'].map((k) => `data-${k}="${esc(t.contact.form[k])}"`).join(' ')}>
-<label>${t.contact.form.name}<input name="name" autocomplete="name" maxlength="100"></label>
-<label>${t.contact.form.email}<input name="email" type="email" autocomplete="email" maxlength="200" required></label>
-<label class="wide">${t.contact.form.message}<textarea name="message" rows="6" minlength="5" maxlength="5000" required></textarea></label>
+<form class="letter" hidden ${['sending', 'sent', 'failed', 'invalid', 'noroles'].map((k) => `data-${k}="${esc(t.contact.form[k])}"`).join(' ')}>
+<fieldset class="wide pills"><legend>${form.topic}</legend>${TOPICS.map((k, i) => `<label><input type="radio" name="topic" value="${k}"${i ? '' : ' checked'}><span>${form.topics[k]}</span></label>`).join('')}</fieldset>
+<label>${form.name}<input name="name" autocomplete="name" maxlength="100"></label>
+<label>${form.email}<input name="email" type="email" autocomplete="email" maxlength="200" required></label>
+<fieldset class="wide application" hidden disabled>
+<label>${form.country}<input name="country" autocomplete="country-name" maxlength="100"></label>
+<label>${form.languages}<input name="languages" maxlength="200"></label>
+<fieldset class="wide pills"><legend>${form.role}</legend>${ROLES.map((k) => `<label><input type="checkbox" name="roles" value="${k}"><span>${form.roles[k]}</span></label>`).join('')}</fieldset>
+<label>${form.time}<select name="time" required><option value="">${form.choose}</option>${TIMES.map((k) => `<option value="${k}">${form.times[k]}</option>`).join('')}</select></label>
+<label>${form.link}<input name="link" type="url" maxlength="300" placeholder="https://"></label>
+</fieldset>
+<label class="wide"><span class="message-label" ${TOPICS.map((k) => `data-${k}="${esc(form.messages[k])}"`).join(' ')}>${form.messages[TOPICS[0]]}</span><textarea name="message" rows="6" minlength="5" maxlength="5000" required></textarea></label>
 <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
 <p class="wide form-end"><button class="button">${t.contact.form.send}</button> <span class="form-status" role="status"></span></p>
-<p class="wide note">${t.contact.form.privacy}</p>
+<p class="wide note">${t.contact.form.privacy} <span class="application" hidden>${form.keep}</span></p>
 </form>
 <p><a href="${REPO}/issues/new">${t.contact.githubText}</a></p>
 <p class="note">${t.contact.note}</p>
@@ -211,12 +233,17 @@ for (const font of ['rubik', 'shantell-sans']) {
   cpSync(join(from, 'LICENSE'), join(dist, 'fonts', `LICENSE-${font}.txt`))
 }
 
+/** The names of all texts, so that a translation cannot lack one. */
+const shape = (v, at = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => shape(x, `${at}.${k}`)) : [at])
+
 const urls = []
 for (const t of languages) {
+  const missing = shape(en).filter((k) => !shape(t).includes(k))
+  if (missing.length) throw new Error(`content/${t.code}.mjs has no ${missing.join(', ')}`)
   const base = t.path.slice(1)
   write(`${base}index.html`, layout(t, { page: '', title: t.title, description: t.description, body: home(t) }))
   urls.push(t.path)
-  for (const key of Object.keys(DOCS)) {
+  if (documents.includes(t)) for (const key of Object.keys(DOCS)) {
     const d = doc(t, key)
     const title = d.title.includes('Vestigia') ? d.title : `${d.title} · Vestigia`
     write(`${base}${key}/index.html`, layout(t, { page: key, title, description: t.description, body: d.body }))

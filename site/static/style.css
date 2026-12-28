@@ -45,6 +45,11 @@ section { padding: var(--gap) var(--gutter); }
 .mark { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; margin-right: auto; }
 .top ul { display: flex; flex-wrap: wrap; gap: 0 1.3rem; font-size: 0.95rem; }
 .top li > * { display: inline-block; padding: 0.4rem 0; color: var(--ink); }
+.langs { position: relative; order: 2; }
+.top nav { order: 1; }
+.langs summary { padding: 0.4rem 0; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
+.langs ul { position: absolute; right: 0; z-index: 3; display: grid; gap: 0; min-width: 11rem; padding: 0.6rem 1.2rem; background: var(--paper); border-radius: 1rem; box-shadow: 0 6px 24px rgb(0 0 0 / 0.2); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .top li a { text-decoration-color: transparent; font-weight: 500; }
 .top li a:hover, .top .langs a { text-decoration-color: currentColor; }
 .top [aria-current] { font-weight: 700; }
@@ -147,9 +152,9 @@ section { padding: var(--gap) var(--gutter); }
 
 /* FAQ */
 .faq { background: var(--mint-soft); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2rem clamp(2rem, 5vw, 5rem); }
-details { background: var(--paper); border-radius: 1.1rem; margin-bottom: 0.7rem; }
-summary { padding: 1rem 1.3rem; font-weight: 600; font-size: 1.1rem; cursor: pointer; }
-details p { padding: 0 1.3rem 1.2rem; margin: 0; }
+.faq details { background: var(--paper); border-radius: 1.1rem; margin-bottom: 0.7rem; }
+.faq summary { padding: 1rem 1.3rem; font-weight: 600; font-size: 1.1rem; cursor: pointer; }
+.faq details p { padding: 0 1.3rem 1.2rem; margin: 0; }
 
 /* Join */
 .join dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem clamp(1.5rem, 4vw, 3.5rem); margin: clamp(2rem, 5vw, 3rem) 0 0; }
@@ -165,8 +170,16 @@ details p { padding: 0 1.3rem 1.2rem; margin: 0; }
 .letter[hidden] { display: none; }
 .letter label { font-weight: 600; }
 .letter .wide { grid-column: 1 / -1; margin: 0; }
-.letter input, .letter textarea { display: block; width: 100%; margin-top: 0.35rem; padding: 0.75rem 0.9rem; border: 2px solid #8d8ab0; border-radius: 0.8rem; background: var(--paper); color: var(--ink); font: inherit; font-weight: 400; }
+.letter input, .letter textarea, .letter select { display: block; width: 100%; margin-top: 0.35rem; padding: 0.75rem 0.9rem; border: 2px solid #8d8ab0; border-radius: 0.8rem; background: var(--paper); color: var(--ink); font: inherit; font-weight: 400; }
 .letter textarea { resize: vertical; }
+.letter fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.letter fieldset.application:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
+.letter legend { font-weight: 600; padding: 0; margin-bottom: 0.45rem; }
+.pills label { display: inline-block; margin: 0 0.4rem 0.5rem 0; cursor: pointer; }
+.pills input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; }
+.pills span { display: block; padding: 0.5rem 1rem; border: 2px solid #8d8ab0; border-radius: 999px; font-weight: 500; }
+.pills input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.pills input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
 .letter button:disabled { opacity: 0.6; cursor: default; }
 .form-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; }
 .trap { position: absolute; left: -100vw; }
@@ -207,15 +220,17 @@ footer a:hover { color: var(--paper); }
   .ages li:nth-child(7) { transform: translateY(1.4rem); }
   .js .ages.reveal:not(.seen) li { opacity: 0; transform: translateY(4rem) scale(0.8); }
 }
+@media (max-width: 68rem) {
+  .top nav { order: 3; width: 100%; }
+}
 @media (max-width: 48rem) {
   html { font-size: 106.25%; }
-  .top nav { order: 3; width: 100%; }
   .top nav ul { gap: 0 0.95rem; font-size: 0.88rem; }
   .hero, .ask, .demo-row, .faq, .join dl, .path > ol { grid-template-columns: minmax(0, 1fr); }
   .groups { grid-template-columns: minmax(0, 1fr); }
   .group, .group:nth-child(1), .group:nth-child(2), .group:nth-child(5) { grid-column: auto; }
   .chat li { max-width: 94%; }
-  .letter { grid-template-columns: minmax(0, 1fr); }
+  .letter, .letter fieldset.application:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
 .still *, .still *::before { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
