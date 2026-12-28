@@ -9,7 +9,7 @@ import { localStorage } from './storage.ts'
 const config = readConfig(process.env)
 const db = await openDb(config)
 const services = { db, config, mailer: chooseMailer(config), providers: createProviders(config), storage: localStorage(config.filesDir), now: () => new Date() }
-const server = createApp(services).listen(config.port, () => {
+const server = createApp(services).listen({ port: config.port, host: config.host }, () => {
   console.log(`Vestigia server is listening on port ${config.port}`)
 })
 

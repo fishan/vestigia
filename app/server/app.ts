@@ -13,6 +13,14 @@ export function createApp(services: Services) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', services.config.trustProxy)
+  if (services.config.production) {
+    app.use((_req, res, next) => {
+      res.set('Strict-Transport-Security', 'max-age=31536000')
+      // While only invited people come here, search engines have nothing to look for.
+      if (services.config.registration === 'invited') res.set('X-Robots-Tag', 'noindex')
+      next()
+    })
+  }
   const { phoneOrigin } = services.config
   if (phoneOrigin) {
     // In development a phone often opens this port first. Without https it would get no microphone, camera, or sign-in.

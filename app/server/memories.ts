@@ -354,6 +354,8 @@ export const memoryRoutes: Route[] = [
       async function* once() { yield body }
       const space = { _id: upload.owner_id, $expr: { $lte: [{ $add: ['$used_bytes', body.length] }, '$quota_bytes'] } }
       if (!(await s.db.users.countDocuments(space))) throw new ApiError('quota_exceeded', 'There is no space left.')
+      // The story stays on the device and is sent when there is space again.
+      if ((await s.storage.free()) - body.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
       await putFile(s.storage, keyOf(s, memory), path, once())
       const accepted = await s.db.transaction(async (tx) => {
         const { matchedCount } = await s.db.uploads.updateOne(

@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs'
-import { mkdir, open, rename, rm } from 'node:fs/promises'
+import { mkdir, open, rename, rm, statfs } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 /** Keeps encrypted files. It never sees keys or content, so another provider can take its place. */
@@ -10,6 +10,8 @@ export type Storage = {
   read(path: string, start: number, end: number): AsyncIterable<Buffer>
   /** Removes a file or a folder; a missing one is not an error. */
   remove(path: string): Promise<void>
+  /** Bytes that can still be written. */
+  free(): Promise<number>
 }
 
 /** Windows refuses for a moment if the same file is being replaced or read by someone else. */
@@ -49,6 +51,11 @@ export function localStorage(folder: string): Storage {
       }
     },
     read: (path, start, end) => createReadStream(place(path), { start, end }),
+    async free() {
+      await mkdir(folder, { recursive: true })
+      const disk = await statfs(folder)
+      return disk.bavail * disk.bsize
+    },
     remove: (path) => rm(place(path), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
   }
 }

@@ -5,7 +5,7 @@ import './style.css'
 import { api, ApiFailure, type CardSecrets, type Device, type LogEntry, type Provider, type User } from './api.ts'
 import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
 import { Choice, Memories, MemoryPage } from './memories.tsx'
-import { AskedYou, AskPage, InviteBanner, InviteScreen, People, Reply, SharedWithMe, takeInviteFromAddress, useInvite } from './people.tsx'
+import { AskedYou, AskPage, InviteBanner, InviteScreen, People, Reply, SharedWithMe, keptInvite, takeInviteFromAddress, useInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
 import { Answer, Tell } from './tell.tsx'
@@ -51,16 +51,16 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
     setSent(true)
   })
   const enter = () => run(async () => {
-    const reply = await api<{ user: User; joined: boolean } | { user: null; join_with: Provider[] }>('POST', '/auth/verify', { email, code, language })
+    const reply = await api<{ user: User; joined: boolean } | { user: null; join_with: Provider[] }>('POST', '/auth/verify', { email, code, language, invite: keptInvite() })
     if (reply.user) onDone(reply.user, reply.joined ? 'linked' : undefined)
     else setOthers(reply.join_with)
   })
-  const separate = () => run(async () => onDone((await api<{ user: User }>('POST', '/auth/join/separate', { language })).user))
+  const separate = () => run(async () => onDone((await api<{ user: User }>('POST', '/auth/join/separate', { language, invite: keptInvite() })).user))
 
   // The answer has to appear next to the button that was pressed.
   const fresh = useAction(t)
   const start = () => fresh.run(async () => {
-    const reply = await api<{ user: User; card: CardSecrets }>('POST', '/auth/start', { language })
+    const reply = await api<{ user: User; card: CardSecrets }>('POST', '/auth/start', { language, invite: keptInvite() })
     onCard(reply.card)
     onDone(reply.user)
   })
@@ -325,7 +325,7 @@ function App() {
         {user?.display_name && !card && (
           <>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
-            {invite ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
+            {invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
               : page.name === 'people' ? <People t={t} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => goTo(page.extra)} />
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} language={language} id={page.detail} video={page.extra === 'video'} onDone={goTo} />

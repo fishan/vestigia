@@ -14,6 +14,7 @@ const STATUS = {
   wrong_code: 401,
   wrong_card: 401,
   confirmation_required: 403,
+  invite_needed: 403,
   wrong_origin: 403,
   not_found: 404,
   version_conflict: 409,

@@ -1,13 +1,11 @@
 // Downloads the models of the assistant once, about 1.5 GB. After that they work on this computer without the internet.
 // Every file is pinned by its checksum: a changed file is not used, wherever it comes from.
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream, existsSync } from 'node:fs'
-import { cp, mkdir, readdir, rename, rm, stat, statfs } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { cp, mkdir, readdir, rename, rm, statfs } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import { readConfig } from '../server/config.ts'
+import { download } from './download.ts'
 
 type Item = { name: string; ready: string; to: string; url: string; size: number; sha256: string; unpack?: boolean }
 
@@ -40,39 +38,6 @@ const items: Item[] = [
   })),
 ]
 
-async function hashOf(file: string) {
-  const hash = createHash('sha256')
-  await pipeline(createReadStream(file), hash)
-  return hash.digest('hex')
-}
-
-/** Continues from the place where the connection was lost. */
-async function download(item: Item, file: string) {
-  for (let attempt = 1; ; attempt++) {
-    const have = existsSync(file) ? (await stat(file)).size : 0
-    if (have === item.size) return
-    try {
-      const reply = await fetch(item.url, { headers: have ? { Range: `bytes=${have}-` } : {} })
-      if (!reply.ok || !reply.body) throw new Error(`The server answered ${reply.status}`)
-      let got = reply.status === 206 ? have : 0
-      let shown = 0
-      await pipeline(Readable.fromWeb(reply.body as import('node:stream/web').ReadableStream), async function* (source) {
-        for await (const piece of source as AsyncIterable<Buffer>) {
-          got += piece.length
-          if (got > item.size) throw new Error('The file is larger than expected')
-          const part = Math.floor((got / item.size) * 10)
-          if (part > shown) { shown = part; console.log(`  ${part * 10}%`) }
-          yield piece
-        }
-      }, createWriteStream(file, { flags: got ? 'a' : 'w' }))
-    } catch (error) {
-      if (attempt >= 5) throw error
-      console.log(`  The connection was lost, trying again (${error instanceof Error ? error.message : ''})`)
-      await new Promise((r) => setTimeout(r, attempt * 2000))
-    }
-  }
-}
-
 /** Unpacks aside and moves into place, so a half-unpacked folder is never taken for a ready one. */
 async function unpack(archive: string, target: string) {
   const aside = `${target}.new`
@@ -102,10 +67,6 @@ for (const item of missing) {
   console.log(`${item.name}: ${Math.max(1, Math.round(item.size / 1e6))} MB`)
   const file = join(folder, `${item.to.replaceAll('/', '-')}.part`)
   await download(item, file)
-  if ((await hashOf(file)) !== item.sha256) {
-    await rm(file, { force: true })
-    throw new Error(`The checksum of "${item.name}" is different, so the file was not used`)
-  }
   if (item.unpack) {
     await unpack(file, join(folder, item.to))
     await rm(file, { force: true })

@@ -12,6 +12,7 @@
     "build": "vite build web",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "start:worker": "node --env-file-if-exists=.env server/worker.ts",
+    "live": "node --env-file-if-exists=.env scripts/live.ts",
     "models": "node --env-file-if-exists=.env scripts/models.ts",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts"

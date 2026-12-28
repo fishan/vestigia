@@ -72,7 +72,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 |---|---|---|
 | `GET /people` | U | People close to me |
 | `DELETE /people/{id}` | U | Part: shared stories and questions close at once, in both directions |
-| `POST /invites` | U | An invitation for one person, valid for 14 days |
+| `POST /invites` | U | An invitation for one person, valid for 14 days. While registration is by invitation, requests that create an account carry it as `invite` |
 | `POST /invites/look` | — | See who the invitation is from; limited by address |
 | `POST /invites/accept` | U | Accept; the invitation stops working |
 | `GET /asks` | U | Questions to me and from me |

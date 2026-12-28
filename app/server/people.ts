@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { newId, newToken, sha256 } from './crypto.ts'
 import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
+import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
 import { openMemory } from './memories.ts'
 import { newKey, open, openKey, seal } from './vault.ts'
 
@@ -110,9 +110,12 @@ export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) 
   await s.db.invites.deleteMany({ from: userId }, { session: tx })
 }
 
-async function invited(s: Services, token: string) {
+async function invited(s: Guest, token: string) {
   const invite = await s.db.invites.findOne({ _id: sha256(token), expires_at: { $gt: s.now() } })
-  const from = invite && (await s.db.users.findOne({ _id: invite.from }))
+  const mine = invite && (!invite.for || invite.for === s.auth?.user._id)
+  // The first person of all is invited by nobody.
+  if (mine && invite.from === null) return null
+  const from = mine && (await s.db.users.findOne({ _id: invite.from! }))
   if (!from) throw new ApiError('invite_used', 'This invitation has already been used or has expired.')
   return from
 }
@@ -148,6 +151,7 @@ export const peopleRoutes: Route[] = [
       await limit(s, 'invite-look', s.req.ip ?? '', 60, 3_600_000)
       const from = await invited(s, token.parse(s.req.body).token)
       const me = s.auth?.user._id
+      if (!from) return { name: '', state: me ? 'entered' : 'open' }
       return { name: from.display_name, state: from._id === me ? 'own' : me && (await areClose(s, me, from._id)) ? 'close' : 'new' }
     },
   },
@@ -157,7 +161,7 @@ export const peopleRoutes: Route[] = [
       const body = token.parse(s.req.body)
       const me = s.auth.user._id
       const from = await invited(s, body.token)
-      if (from._id === me) throw new ApiError('invalid_request', 'This is your own invitation.')
+      if (!from || from._id === me) throw new ApiError('invalid_request', 'This is your own invitation.')
       const at = s.now()
       for (const user of [me, from._id]) if ((await s.db.bonds.countDocuments({ users: user })) >= MAX_PEOPLE) throw new ApiError('too_many_requests', 'There are too many people in the list.')
       await s.db.transaction(async (tx) => {

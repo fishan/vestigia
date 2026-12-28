@@ -7,6 +7,13 @@ import { z } from 'zod'
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(3000),
+  // Behind a tunnel or a proxy on the same computer: 127.0.0.1, so that nobody can go around it.
+  HOST: z.string().optional(),
+  // `invited`: a new person needs an invitation from someone who is already here.
+  REGISTRATION: z.enum(['open', 'invited']).default('open'),
+  QUOTA_GB: z.coerce.number().positive().default(10),
+  // New recordings are not accepted when less than this is left on the disk: a full disk would stop the database.
+  MIN_FREE_GB: z.coerce.number().min(0).default(1),
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27018/?replicaSet=vestigia'),
   MONGO_DB: z.string().default('vestigia'),
   APP_ORIGIN: z.url().default('http://localhost:5173'),
@@ -55,6 +62,10 @@ export type Config = {
   providers: Partial<Record<ProviderName, ProviderSettings>>
   production: boolean
   port: number
+  host: string | undefined
+  registration: 'open' | 'invited'
+  quotaBytes: number
+  minFreeBytes: number
   mongoUrl: string
   mongoDb: string
   origin: string
@@ -96,6 +107,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     providers,
     production,
     port: e.PORT,
+    host: e.HOST,
+    registration: e.REGISTRATION,
+    quotaBytes: Math.round(e.QUOTA_GB * 1024 ** 3),
+    minFreeBytes: Math.round(e.MIN_FREE_GB * 1024 ** 3),
     mongoUrl: e.MONGO_URL,
     mongoDb: e.MONGO_DB,
     origin: new URL(e.APP_ORIGIN).origin,

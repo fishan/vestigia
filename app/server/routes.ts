@@ -20,12 +20,13 @@ const PROVIDER_MS = 10 * MINUTE
 const JOIN_MS = 15 * MINUTE
 const LOST_CARD_MS = 7 * 24 * 60 * MINUTE
 const MAX_ATTEMPTS = 5
-const BASE_QUOTA = 10 * 1024 ** 3
 
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
 const code = z.string().trim().regex(/^\d{6}$/)
 const language = z.enum(LANGUAGES)
 const providerName = z.enum(PROVIDERS)
+/** Only the hash is used further on. */
+const invite = z.string().min(20).max(100).nullable().default(null).transform((v) => v && sha256(v))
 const wholeCard = z.union([z.object({ token: z.string().max(100) }), z.object({ number: z.string().max(40).transform((v) => v.replace(/\D/g, '')) })])
 
 const showUser = (u: User) => ({
@@ -63,7 +64,7 @@ async function useCode(s: Services, address: string, value: string) {
 
 const isDuplicate = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
-async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'language'>, also?: (userId: string, at: Date, tx: ClientSession) => Promise<unknown>) {
+async function createUser(s: Services, invite: string | null, start: Pick<User, 'email' | 'name' | 'language'>, also?: (userId: string, at: Date, tx: ClientSession) => Promise<unknown>) {
   const at = s.now()
   const user: User = {
     _id: newId(at.getTime()),
@@ -74,12 +75,16 @@ async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'lan
     death_status: 'ALIVE',
     archive_preferences: { default_access: 'private', external_ai: false, assistant: 'ask' },
     governance_preferences: { mode: 'participant', categories: ['important'], email: 'off' },
-    quota_bytes: BASE_QUOTA,
+    quota_bytes: s.config.quotaBytes,
     used_bytes: 0,
     version: 1,
     created_at: at,
   }
   await s.db.transaction(async (tx) => {
+    if (s.config.registration === 'invited') {
+      const { matchedCount } = invite ? await s.db.invites.updateOne({ _id: invite, for: null, expires_at: { $gt: at } }, { $set: { for: user._id } }, { session: tx }) : { matchedCount: 0 }
+      if (!matchedCount) throw new ApiError('invite_needed', 'For now new people come by invitation only.')
+    }
     await s.db.users.insertOne(user, { session: tx })
     await also?.(user._id, at, tx)
     await record(s.db, tx, { chain: userChain(user._id), type: 'UserJoined', actor: { kind: 'user', id: user._id }, subject: { kind: 'user', id: user._id }, at })
@@ -91,9 +96,9 @@ const newIdentity = (user_id: string, a: Outside, at: Date): Identity => ({
   _id: newId(at.getTime()), provider: a.provider, subject: a.subject, user_id, label: a.label, created_at: at,
 })
 
-async function createByEmail(s: Services, address: string, lang: User['language']) {
+async function createByEmail(s: Services, invite: string | null, address: string, lang: User['language']) {
   try {
-    return { user: await createUser(s, { email: address, name: null, language: lang }), isNew: true }
+    return { user: await createUser(s, invite, { email: address, name: null, language: lang }), isNew: true }
   } catch (error) {
     // The same person signed in on two devices at the same moment.
     const other = isDuplicate(error) && (await s.db.users.findOne({ email: address }))
@@ -145,7 +150,7 @@ const relayable = (s: Guest, name: ProviderName) => name === 'google' && Boolean
 const requestCookie = (s: Services) => (s.config.production ? '__Host-provider' : 'provider')
 
 /** Prepares a trip to Google or Microsoft. The cookie ties the answer to the browser that asked. */
-async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userId: string | null, lang: User['language']) {
+async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userId: string | null, lang: User['language'], invite: string | null = null) {
   const name = providerName.parse(s.req.params.provider)
   const relayed = needsRelay(s)
   if (!s.providers.names.includes(name) || (relayed && !relayable(s, name))) throw new ApiError('not_found', 'Not found.')
@@ -158,14 +163,14 @@ async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userI
     throw new ApiError('provider_unavailable', 'This service does not answer. Please try again later or sign in another way.')
   }
   await s.db.providerRequests.insertOne({
-    _id: sha256(trip.state), provider: name, purpose, user_id: userId, verifier: trip.verifier, nonce: trip.nonce, language: lang, at_home: atHome(s), relayed,
+    _id: sha256(trip.state), provider: name, purpose, user_id: userId, verifier: trip.verifier, nonce: trip.nonce, language: lang, at_home: atHome(s), relayed, invite,
     expires_at: new Date(s.now().getTime() + PROVIDER_MS),
   })
   setCookie(s, s.res, requestCookie(s), trip.state, PROVIDER_MS)
   return { url: trip.url }
 }
 
-type Outcome = 'done' | 'joined' | 'cancelled' | 'failed' | 'email_taken' | 'linked' | 'linked_elsewhere' | 'confirmed' | 'other_account'
+type Outcome = 'done' | 'invite_needed' | 'joined' | 'cancelled' | 'failed' | 'email_taken' | 'linked' | 'linked_elsewhere' | 'confirmed' | 'other_account'
 
 async function returnFromProvider(s: Guest): Promise<Outcome> {
   const provider = providerName.safeParse(s.req.params.provider).data
@@ -185,7 +190,7 @@ async function returnFromProvider(s: Guest): Promise<Outcome> {
     return 'failed'
   }
   const identity = await s.db.identities.findOne({ provider, subject: account.subject })
-  if (request.purpose === 'sign_in') return signInWith(s, account, identity, request.language)
+  if (request.purpose === 'sign_in') return signInWith(s, account, identity, request.language, request.invite ?? null)
 
   // The rest changes an account, so it must be the same person who asked for it.
   if (!s.auth || s.auth.user._id !== request.user_id) return 'failed'
@@ -198,7 +203,7 @@ async function returnFromProvider(s: Guest): Promise<Outcome> {
   return (await linkIfFree(s, s.auth.user._id, account)) ? 'linked' : 'linked_elsewhere'
 }
 
-async function signInWith(s: Guest, account: { provider: ProviderName } & Account, identity: Identity | null, lang: User['language'], again = false): Promise<Outcome> {
+async function signInWith(s: Guest, account: { provider: ProviderName } & Account, identity: Identity | null, lang: User['language'], invite: string | null, again = false): Promise<Outcome> {
   const { provider, trustedEmail, label } = account
   const join = await takeJoin(s)
   let user = identity && (await s.db.users.findOne({ _id: identity.user_id }))
@@ -219,11 +224,12 @@ async function signInWith(s: Guest, account: { provider: ProviderName } & Accoun
     return 'email_taken'
   }
   try {
-    user = await createUser(s, { email: trustedEmail, name: account.name?.slice(0, 120) ?? null, language: lang }, (id, at, tx) => s.db.identities.insertOne(newIdentity(id, account, at), { session: tx }))
+    user = await createUser(s, invite, { email: trustedEmail, name: account.name?.slice(0, 120) ?? null, language: lang }, (id, at, tx) => s.db.identities.insertOne(newIdentity(id, account, at), { session: tx }))
   } catch (error) {
+    if (error instanceof ApiError && error.code === 'invite_needed') return 'invite_needed'
     // The same person arrived twice at the same moment; now their account can be found.
     if (again || !isDuplicate(error)) throw error
-    return signInWith(s, account, await s.db.identities.findOne({ provider, subject: account.subject }), lang, true)
+    return signInWith(s, account, await s.db.identities.findOne({ provider, subject: account.subject }), lang, invite, true)
   }
   await openSession(s, user)
   return 'done'
@@ -325,6 +331,8 @@ async function removeAccount(s: Member) {
     for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
     await s.db.consents.deleteMany({ user_id: id }, { session: tx })
     await leaveEveryone(s, tx, id)
+    // Whoever only looked in may come back with the same invitation.
+    await s.db.invites.updateMany({ for: id }, { $set: { for: null } }, { session: tx })
     await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
     if (s.auth.user.email) {
       await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
@@ -411,7 +419,7 @@ export const routes: Route[] = [
   {
     method: 'post', path: '/auth/verify', who: 'anyone',
     async run(s) {
-      const body = z.object({ email, code, language }).parse(s.req.body)
+      const body = z.object({ email, code, language, invite }).parse(s.req.body)
       await limit(s, 'verify-address', s.req.ip ?? '', 60, 60 * MINUTE)
       await useCode(s, body.email, body.code)
       const join = await takeJoin(s)
@@ -430,7 +438,7 @@ export const routes: Route[] = [
         await saveJoin(s, { email: body.email, account: null })
         return { user: null, join_with: names }
       }
-      const created = await createByEmail(s, body.email, body.language)
+      const created = await createByEmail(s, body.invite, body.email, body.language)
       user = created.user
       await openSession(s, user)
       return { user: showUser(user), is_new: created.isNew, joined: false }
@@ -440,10 +448,10 @@ export const routes: Route[] = [
     // For people without email: an account at once, and a card to come back with.
     method: 'post', path: '/auth/start', who: 'anyone',
     async run(s) {
-      const body = z.object({ language }).parse(s.req.body)
+      const body = z.object({ language, invite }).parse(s.req.body)
       await limit(s, 'start-address', s.req.ip ?? '', 10, 60 * MINUTE)
       let card: CardSecrets | undefined
-      const user = await createUser(s, { email: null, name: null, language: body.language }, async (id, at, tx) => { card = await makeCard(s, tx, id, at) })
+      const user = await createUser(s, body.invite, { email: null, name: null, language: body.language }, async (id, at, tx) => { card = await makeCard(s, tx, id, at) })
       await openSession(s, user)
       return { user: showUser(user), card }
     },
@@ -509,10 +517,10 @@ export const routes: Route[] = [
     // The outside account on this mailbox belongs to someone else, so the person asks for an account of their own.
     method: 'post', path: '/auth/join/separate', who: 'anyone',
     async run(s) {
-      const body = z.object({ language }).parse(s.req.body)
+      const body = z.object({ language, invite }).parse(s.req.body)
       const join = await takeJoin(s)
       if (!join?.email) throw new ApiError('wrong_code', 'Too much time has passed. Please ask for a new code.')
-      const { user, isNew } = await createByEmail(s, join.email, body.language)
+      const { user, isNew } = await createByEmail(s, body.invite, join.email, body.language)
       await openSession(s, user)
       return { user: showUser(user), is_new: isNew }
     },
@@ -543,13 +551,14 @@ export const routes: Route[] = [
     async run(s) {
       // Google and Microsoft do not return people to addresses inside a home network.
       const items = s.providers.names.filter((name) => !needsRelay(s) || relayable(s, name))
-      return { items, at_home: !items.length && s.providers.names.length > 0 }
+      return { items, at_home: !items.length && s.providers.names.length > 0, by_invitation: s.config.registration === 'invited' }
     },
   },
   {
     method: 'post', path: '/auth/providers/:provider', who: 'anyone',
     async run(s) {
-      return goToProvider(s, 'sign_in', null, z.object({ language }).parse(s.req.body).language)
+      const body = z.object({ language, invite }).parse(s.req.body)
+      return goToProvider(s, 'sign_in', null, body.language, body.invite)
     },
   },
   {

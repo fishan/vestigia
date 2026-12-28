@@ -47,9 +47,12 @@ npm install
 npm run dev      # opens http://localhost:5173; sign-in codes are printed in the terminal
                  # it also prints an https address for a phone in the same network
 npm run models   # once, about 1.5 GB: the assistant's models, which work without the internet
+npm run live     # the application for real people through Cloudflare Tunnel, apart from development
 npm test         # server tests with a temporary database
 npm run check    # types
 ```
+
+`npm run live` has its own database in `app/.data/live` and its own keys in `app/.env.live`. Keep a copy of the keys elsewhere: without them the recordings cannot be opened. New people come only by invitation; the link for the first one is printed in the terminal. Another address can be set in `LIVE_ORIGIN`, and its domain must be on Cloudflare.
 
 The development database is kept in `app/.data`. To turn on sign-in with Google or Microsoft, copy `app/.env.example` to `app/.env` and fill it in. The website is in `site/`, the application in `app/`.
 

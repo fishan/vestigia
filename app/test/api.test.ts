@@ -42,7 +42,7 @@ let clock = Date.now()
 before(async () => {
   provider = await startProvider()
   mongo = await startMongo(folder, 27100 + Math.floor(Math.random() * 800))
-  const config = readConfig({ NODE_ENV: 'test', MONGO_URL: mongo.url, MONGO_DB: 'test', AI_DIR: 'nowhere' })
+  const config = readConfig({ NODE_ENV: 'test', MONGO_URL: mongo.url, MONGO_DB: 'test', AI_DIR: 'nowhere', MIN_FREE_GB: '0' })
   config.assistant = true
   for (const name of ['google', 'microsoft'] as const) config.providers[name] = { issuer: `${provider.url}/${name}`, clientId: 'client', clientSecret: 'secret' }
   db = await openDb(config)
@@ -1156,8 +1156,8 @@ test('at the home address Google works on the computer of the server, and a phon
         r.on('data', (d) => { body += d }).on('end', () => done({ body, location: r.headers.location }))
       }).on('error', fail)
     })
-    assert.deepEqual(JSON.parse((await at('home.test:5174', '/auth/providers', '::ffff:127.0.0.1')).body), { items: ['google', 'microsoft'], at_home: false })
-    assert.deepEqual(JSON.parse((await at('home.test:5174', '/auth/providers', '203.0.113.7')).body), { items: [], at_home: true })
+    assert.deepEqual(JSON.parse((await at('home.test:5174', '/auth/providers', '::ffff:127.0.0.1')).body), { items: ['google', 'microsoft'], at_home: false, by_invitation: false })
+    assert.deepEqual(JSON.parse((await at('home.test:5174', '/auth/providers', '203.0.113.7')).body), { items: [], at_home: true, by_invitation: false })
     // Google returns to the usual address; from there the person is led back, but only if they began at home.
     const trip = { provider: 'google' as const, purpose: 'sign_in' as const, user_id: null, verifier: '', nonce: '', language: 'ru' as const, expires_at: new Date(clock + 60_000) }
     await db.providerRequests.insertMany([{ ...trip, _id: sha(Buffer.from('home')), at_home: true }, { ...trip, _id: sha(Buffer.from('usual')), at_home: false }])
@@ -1183,7 +1183,7 @@ test('a phone at home returns from Google through our website', async () => {
     r.end(body && JSON.stringify(body))
   })
   try {
-    assert.deepEqual(JSON.parse((await phone('GET', '/auth/providers')).body), { items: ['google'], at_home: false })
+    assert.deepEqual(JSON.parse((await phone('GET', '/auth/providers')).body), { items: ['google'], at_home: false, by_invitation: false })
     assert.equal(JSON.parse((await phone('POST', '/auth/providers/microsoft', { language: 'ru' })).body).error.code, 'not_found')
     const { url } = JSON.parse((await phone('POST', '/auth/providers/google', { language: 'ru' })).body)
     assert.equal(new URL(url).searchParams.get('redirect_uri'), 'https://site.test/auth/google')
@@ -1196,4 +1196,53 @@ test('a phone at home returns from Google through our website', async () => {
   } finally {
     Object.assign(services.config, { phoneOrigin: null, relay: null })
   }
+})
+
+test('while new people come by invitation, one invitation lets in one person, whatever way they choose', async () => {
+  const peter = await named('peter@example.com', 'Пётр')
+  services.config.registration = 'invited'
+  try {
+    assert.equal((await call('POST', '/auth/start', { language: 'ru' })).body.error.code, 'invite_needed')
+    await call('POST', '/auth/code', { email: 'new@example.com', language: 'ru' })
+    assert.equal((await call('POST', '/auth/verify', { email: 'new@example.com', code: lastCode(), language: 'ru' })).body.error.code, 'invite_needed')
+    assert.equal((await through('google', { sub: 'g-new', email: 'new@gmail.com', email_verified: true })).outcome, 'invite_needed')
+    assert.equal(await db.users.countDocuments(), 1)
+    assert.equal((await signIn('peter@example.com')).body.is_new, false)
+
+    const token = await invite(peter)
+    const both = await Promise.all([1, 2].map(() => call('POST', '/auth/start', { language: 'ru', invite: token })))
+    assert.deepEqual(both.map((r) => r.status).sort(), [200, 403])
+    const { cookie } = both.find((r) => r.status === 200)!
+    assert.equal((await call('POST', '/invites/look', { token })).body.error.code, 'invite_used')
+    assert.equal((await call('POST', '/invites/look', { token }, cookie)).body.name, 'Пётр')
+    // Someone looked in and left; the invitation is as good as new.
+    assert.equal((await call('DELETE', '/auth/sessions/current', {}, cookie)).status, 200)
+    await call('POST', '/auth/code', { email: 'mary@example.com', language: 'ru' })
+    const mary = await call('POST', '/auth/verify', { email: 'mary@example.com', code: lastCode(), language: 'ru', invite: token })
+    assert.equal(mary.body.is_new, true)
+    assert.equal((await call('POST', '/invites/accept', { token }, mary.cookie)).body.person.name, 'Пётр')
+
+    // The very first person is invited by nobody.
+    const first = 'f'.repeat(43)
+    await db.invites.insertOne({ _id: sha(Buffer.from(first)), from: null, expires_at: new Date(clock + DAY) })
+    assert.deepEqual((await call('POST', '/invites/look', { token: first })).body, { name: '', state: 'open' })
+    const founder = await call('POST', '/auth/start', { language: 'ru', invite: first })
+    assert.deepEqual((await call('POST', '/invites/look', { token: first }, founder.cookie)).body, { name: '', state: 'entered' })
+    assert.equal((await call('POST', '/invites/accept', { token: first }, founder.cookie)).status, 400)
+    assert.equal((await call('POST', '/auth/start', { language: 'ru', invite: first })).body.error.code, 'invite_needed')
+  } finally {
+    services.config.registration = 'open'
+  }
+})
+
+test('a nearly full disk takes no new recordings, and the story waits on the device', async () => {
+  const { cookie } = await signIn()
+  const story = await startStory(cookie)
+  services.config.minFreeBytes = Number.MAX_SAFE_INTEGER
+  try {
+    assert.equal((await sendPart(cookie, story.upload, 1, randomBytes(100))).body.error.code, 'quota_exceeded')
+  } finally {
+    services.config.minFreeBytes = 0
+  }
+  assert.equal((await sendPart(cookie, story.upload, 1, randomBytes(100))).status, 200)
 })

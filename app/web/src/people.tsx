@@ -17,16 +17,22 @@ export function takeInviteFromAddress() {
   }
 }
 const forgetInvite = () => localStorage.removeItem(KEPT)
+/** A new account may need it. */
+export const keptInvite = () => localStorage.getItem(KEPT)
 
 /** Who invites. The answer is null until it is known and if there is no invitation. */
 export function useInvite(user: string | undefined) {
-  const [invite, setInvite] = useState<{ token: string; name: string; state: 'new' | 'own' | 'close' | 'used' } | null>(null)
+  const [invite, setInvite] = useState<{ token: string; name: string; state: 'new' | 'own' | 'close' | 'used' | 'open' } | null>(null)
   useEffect(() => {
     const token = localStorage.getItem(KEPT)
     if (!token) return
     let current = true
-    api<{ name: string; state: 'new' | 'own' | 'close' }>('POST', '/invites/look', { token }).then(
-      (r) => { if (current) setInvite({ token, ...r }) },
+    api<{ name: string; state: 'new' | 'own' | 'close' | 'open' | 'entered' }>('POST', '/invites/look', { token }).then(
+      (r) => {
+        if (!current) return
+        // The first person of all has come in; there is nobody to be introduced to yet.
+        if (r.state === 'entered') { forgetInvite(); setInvite(null) } else setInvite({ token, ...r, state: r.state })
+      },
       (e) => { if (current && e instanceof ApiFailure && e.code === 'invite_used') setInvite({ token, name: '', state: 'used' }) },
     )
     return () => { current = false }
@@ -36,7 +42,7 @@ export function useInvite(user: string | undefined) {
 type Invited = NonNullable<ReturnType<typeof useInvite>[0]>
 
 export const InviteBanner = ({ t, invite }: { t: Text; invite: Invited }) =>
-  <p className={invite.state === 'used' ? 'problem' : 'good'} role="status">{invite.state === 'used' ? t.errors.invite_used : `${invite.name} ${t.people.invitesYou} ${t.people.signInFirst}`}</p>
+  <p className={invite.state === 'used' ? 'problem' : 'good'} role="status">{invite.state === 'used' ? t.errors.invite_used : invite.state === 'open' ? t.people.first : `${invite.name} ${t.people.invitesYou} ${t.people.signInFirst}`}</p>
 
 export function InviteScreen({ t, invite, onDone }: { t: Text; invite: Invited; onDone: () => void }) {
   const { busy, error, run } = useAction(t)

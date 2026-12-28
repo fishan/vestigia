@@ -1,7 +1,7 @@
 const en = {
   languageName: 'English',
   signIn: {
-    title: 'Welcome', lead: 'Enter your email and we will send you a code. No password is needed.', with: 'Sign in with', or: 'or by email', atHome: 'Google does not work at this home address, which is only for trying things out. Enter the address of your Google mail below: the code will bring you to the same account.',
+    title: 'Welcome', lead: 'Enter your email and we will send you a code. No password is needed.', with: 'Sign in with', or: 'or by email', byInvitation: 'We are trying Vestigia out in a small circle. If you are already with us, sign in as usual. New people come by an invitation from someone close.', atHome: 'Google does not work at this home address, which is only for trying things out. Enter the address of your Google mail below: the code will bring you to the same account.',
     email: 'Your email', send: 'Send me a code', codeTitle: 'Check your email',
     codeLead: 'We sent a six-digit code to', code: 'Code from the letter', enter: 'Sign in',
     again: 'Send another code', other: 'Use a different address', sentAgain: 'A new code is on its way.',
@@ -54,7 +54,7 @@ const en = {
     title: 'Close people', lead: 'Those who are dear to you can ask you questions, and you decide who may hear your stories.', nobody: 'There is nobody here yet. Invite a grandson, a sister, or an old friend.',
     invite: 'Invite someone close', inviteTitle: 'An invitation for one person', inviteLead: 'If the person is next to you, let them point the camera of their phone at the pattern. If they are far away, send a link. It works for two weeks.', inviteText: 'This is an invitation to Vestigia, a place to keep memories and share them with those close to you.',
     send: 'Send the link', copy: 'Copy the link', copied: 'The link is copied. Paste it into a message to this person.', oneMore: 'Make one for another person',
-    invitesYou: 'invites you to be close here', signInFirst: 'Sign in or begin below, and we will bring you together.', acceptLead: 'You will be able to ask each other questions and share stories. None of your stories will open by itself.',
+    first: 'Welcome! Sign in or begin below.', invitesYou: 'invites you to be close here', signInFirst: 'Sign in or begin below, and we will bring you together.', acceptLead: 'You will be able to ask each other questions and share stories. None of your stories will open by itself.',
     careful: 'Agree only if you know this person yourself. If you are not sure, call them first.', accept: 'Yes, I know this person', refuse: 'No, I do not', ownInvite: 'This is your own invitation. Send it to someone close.', alreadyClose: 'You are already close here with',
     part: 'Remove', partLead: 'You will no longer hear each other’s stories or be able to ask questions. The stories themselves stay with their owners.', partFinal: 'Remove from my people',
     ask: 'Ask', asks: 'asks', about: 'about the story', askTitle: 'What would you like to ask?', to: 'To', question: 'Your question', sendQuestion: 'Send the question', sent: 'The question is on its way', sentLead: 'It will appear on the first page. The answer will come when the time is right.', askMore: 'Ask something else', notClose: 'This person is not in your list of close people.',
@@ -82,6 +82,7 @@ const en = {
     title: 'Please confirm that it is you', with: 'Confirm with', byEmail: 'Send a code by email', sent: 'Enter the code we sent to', check: 'Confirm', cancel: 'Cancel',
   },
   outcomes: {
+    invite_needed: 'For now new people come here only by invitation. Ask someone close who is already with us to send you one.',
     cancelled: 'You did not finish signing in. You can try again or choose another way.', failed: 'It did not work this time. Please try again.',
     email_taken: 'You already have an account with this email address. Enter a code from a letter once, and next time you can sign in either way.', joined: 'Done. Email is added to your account, and you can sign in either way.',
     linked: 'Done. You can now sign in this way too.', linked_elsewhere: 'It could not be added: it already belongs to another account, or you have already added a different one.',
@@ -92,7 +93,7 @@ const en = {
     final: 'Delete forever', cancel: 'Keep the account',
   },
   errors: {
-    invite_used: 'This invitation has already been used or has expired. Please ask for a new one.', no_contacts: 'Please write the question without links, addresses, and phone numbers.', enough_questions: 'Several of your questions are already waiting. Please give this person a little time.',
+    invite_needed: 'For now new people come here only by invitation. Ask someone close who is already with us to send you one.', invite_used: 'This invitation has already been used or has expired. Please ask for a new one.', no_contacts: 'Please write the question without links, addresses, and phone numbers.', enough_questions: 'Several of your questions are already waiting. Please give this person a little time.',
     insecure: 'This address is not protected, so the browser does not allow the microphone and camera here. Please open the address that begins with https.',
     offline: 'There is no connection to the server. Check your internet and try again.', wrong_code: 'The code is wrong or has expired. Check it or ask for another one.',
     too_many_requests: 'Too many attempts. Please wait a little and try again.', letter_not_sent: 'We could not send the letter. Please try again a little later.',
@@ -109,7 +110,7 @@ export type Text = typeof en
 const ru: Text = {
   languageName: 'Русский',
   signIn: {
-    title: 'Добро пожаловать', lead: 'Укажите свою почту, и мы пришлём код для входа. Пароль не нужен.', with: 'Войти через', or: 'или по почте', atHome: 'На этом домашнем адресе, он только для проверки, Google войти не даёт. Введите ниже свою почту Google: по коду вы попадёте в тот же аккаунт.',
+    title: 'Добро пожаловать', lead: 'Укажите свою почту, и мы пришлём код для входа. Пароль не нужен.', with: 'Войти через', or: 'или по почте', byInvitation: 'Пока мы пробуем Vestigia в узком кругу. Если вы уже с нами, входите как обычно. Новые люди приходят по приглашению близкого человека.', atHome: 'На этом домашнем адресе, он только для проверки, Google войти не даёт. Введите ниже свою почту Google: по коду вы попадёте в тот же аккаунт.',
     email: 'Ваша почта', send: 'Прислать код', codeTitle: 'Проверьте почту',
     codeLead: 'Мы отправили код из шести цифр на адрес', code: 'Код из письма', enter: 'Войти',
     again: 'Прислать новый код', other: 'Указать другой адрес', sentAgain: 'Новый код уже в пути.',
@@ -162,7 +163,7 @@ const ru: Text = {
     title: 'Близкие', lead: 'Дорогие вам люди могут задавать вопросы, а вы решаете, кто услышит ваши рассказы.', nobody: 'Здесь пока никого нет. Пригласите внука, сестру или старого друга.',
     invite: 'Пригласить близкого', inviteTitle: 'Приглашение для одного человека', inviteLead: 'Если человек рядом, пусть наведёт камеру своего телефона на узор. Если далеко, отправьте ссылку. Она работает две недели.', inviteText: 'Это приглашение в Vestigia: здесь можно бережно хранить воспоминания и делиться ими с близкими.',
     send: 'Отправить ссылку', copy: 'Скопировать ссылку', copied: 'Ссылка скопирована. Вставьте её в сообщение этому человеку.', oneMore: 'Сделать для другого человека',
-    invitesYou: 'приглашает вас в близкие', signInFirst: 'Войдите или начните ниже, и мы вас соединим.', acceptLead: 'Вы сможете задавать друг другу вопросы и делиться рассказами. Сами собой ваши рассказы не откроются.',
+    first: 'Добро пожаловать! Войдите или начните ниже.', invitesYou: 'приглашает вас в близкие', signInFirst: 'Войдите или начните ниже, и мы вас соединим.', acceptLead: 'Вы сможете задавать друг другу вопросы и делиться рассказами. Сами собой ваши рассказы не откроются.',
     careful: 'Соглашайтесь, только если сами знаете этого человека. Если сомневаетесь, сначала позвоните ему.', accept: 'Да, я знаю этого человека', refuse: 'Нет, не знаю', ownInvite: 'Это ваше собственное приглашение. Отправьте его близкому человеку.', alreadyClose: 'У вас в близких уже есть',
     part: 'Убрать', partLead: 'Вы больше не сможете слушать рассказы друг друга и задавать вопросы. Сами рассказы останутся у своих авторов.', partFinal: 'Убрать из близких',
     ask: 'Спросить', asks: 'спрашивает', about: 'о рассказе', askTitle: 'О чём хочется спросить?', to: 'Кому', question: 'Ваш вопрос', sendQuestion: 'Отправить вопрос', sent: 'Вопрос отправлен', sentLead: 'Он появится на первой странице. Ответ придёт, когда будет подходящее время.', askMore: 'Спросить ещё', notClose: 'Этого человека нет среди ваших близких.',
@@ -190,6 +191,7 @@ const ru: Text = {
     title: 'Подтвердите, что это вы', with: 'Подтвердить через', byEmail: 'Прислать код на почту', sent: 'Введите код, который мы отправили на', check: 'Подтвердить', cancel: 'Отмена',
   },
   outcomes: {
+    invite_needed: 'Пока новые люди приходят сюда только по приглашению. Попросите его у близкого человека, который уже с нами.',
     cancelled: 'Вы не завершили вход. Можно попробовать ещё раз или выбрать другой способ.', failed: 'В этот раз не получилось. Попробуйте ещё раз.',
     email_taken: 'У вас уже есть аккаунт с этой почтой. Один раз введите код из письма, и дальше можно будет входить любым способом.', joined: 'Готово. Почта добавлена к вашему аккаунту, входить можно любым способом.',
     linked: 'Готово. Теперь можно входить и так.', linked_elsewhere: 'Добавить не получилось: этот вход уже принадлежит другому аккаунту или у вас уже добавлен другой.',
@@ -200,7 +202,7 @@ const ru: Text = {
     final: 'Удалить навсегда', cancel: 'Оставить аккаунт',
   },
   errors: {
-    invite_used: 'Это приглашение уже использовано или устарело. Попросите новое.', no_contacts: 'Напишите вопрос без ссылок, адресов и номеров телефона.', enough_questions: 'Несколько ваших вопросов уже ждут ответа. Дайте человеку немного времени.',
+    invite_needed: 'Пока новые люди приходят сюда только по приглашению. Попросите его у близкого человека, который уже с нами.', invite_used: 'Это приглашение уже использовано или устарело. Попросите новое.', no_contacts: 'Напишите вопрос без ссылок, адресов и номеров телефона.', enough_questions: 'Несколько ваших вопросов уже ждут ответа. Дайте человеку немного времени.',
     insecure: 'Этот адрес не защищён, поэтому браузер не даёт здесь микрофон и камеру. Откройте адрес, который начинается с https.',
     offline: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.', wrong_code: 'Код неверный или устарел. Проверьте его или запросите новый.',
     too_many_requests: 'Слишком много попыток. Немного подождите и попробуйте снова.', letter_not_sent: 'Не удалось отправить письмо. Попробуйте чуть позже.',

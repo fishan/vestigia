@@ -156,6 +156,8 @@ export type ProviderRequest = {
   language: Language
   /** Asked for at the home address, which Google does not know; see `atHome` in routes.ts. */
   at_home?: boolean
+  /** The hash of the invitation the person came with. */
+  invite?: string | null
   /** The provider returns the person through our website. */
   relayed?: boolean
   expires_at: Date
@@ -163,7 +165,14 @@ export type ProviderRequest = {
 /** Two people who know each other. The id is made of both, so there is one bond at most. */
 export type Bond = { _id: string; users: string[]; created_at: Date }
 /** The id is the hash of the secret in the link. */
-export type Invite = { _id: string; from: string; expires_at: Date }
+export type Invite = {
+  _id: string
+  /** Nobody: the invitation of the very first person, printed by scripts/live.ts. */
+  from: string | null
+  /** Who has made an account with it. From then on it is of no use to anyone else. */
+  for?: string | null
+  expires_at: Date
+}
 /** A question from one person to another; the text is sealed with its own key. */
 export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; wrapped_key: string; sealed: string; created_at: Date }
 export type Event = {
@@ -257,6 +266,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.memories.createIndex({ 'access.people.id': 1, _id: -1 }),
     db.bonds.createIndex({ users: 1 }),
     db.invites.createIndex({ from: 1 }),
+    db.invites.createIndex({ for: 1 }),
     db.invites.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.asks.createIndex({ to: 1, _id: -1 }),
     db.asks.createIndex({ from: 1, _id: -1 }),

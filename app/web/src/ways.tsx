@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, go, type CardSecrets, type CardState, type Methods, type Provider, type User } from './api.ts'
 import { ShowCard, type Shown } from './card.tsx'
+import { keptInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
@@ -25,27 +26,32 @@ function Logo({ name }: { name: Provider }) {
 export function ProviderButtons({ t, language, only }: { t: Text; language: Language; only?: Provider[] }) {
   const [names, setNames] = useState<Provider[]>(only ?? [])
   const [atHome, setAtHome] = useState(false)
+  const [closed, setClosed] = useState(false)
   const { busy, error, run } = useAction(t)
   useEffect(() => {
     if (only) return
     let timer = 0
     // A button must not vanish because the server was a moment late.
-    const look = () => { api<{ items: Provider[]; at_home: boolean }>('GET', '/auth/providers').then((r) => { setNames(r.items); setAtHome(r.at_home) }, () => { timer = window.setTimeout(look, 2000) }) }
+    const look = () => { api<{ items: Provider[]; at_home: boolean; by_invitation: boolean }>('GET', '/auth/providers').then((r) => { setNames(r.items); setAtHome(r.at_home); setClosed(r.by_invitation && !keptInvite()) }, () => { timer = window.setTimeout(look, 2000) }) }
     look()
     return () => clearTimeout(timer)
   }, [only])
-  if (atHome) return <p className="panel">{t.signIn.atHome}</p>
-  if (!names.length) return null
+  const note = closed && <p className="panel">{t.signIn.byInvitation}</p>
+  if (atHome) return <>{note}<p className="panel">{t.signIn.atHome}</p></>
+  if (!names.length) return note || null
   return (
+    <>
+    {note}
     <div className="providers">
       {names.map((name) => (
-        <button key={name} className="provider" disabled={busy} onClick={() => run(() => go(`/auth/providers/${name}`, { language }))}>
+        <button key={name} className="provider" disabled={busy} onClick={() => run(() => go(`/auth/providers/${name}`, { language, invite: keptInvite() }))}>
           <Logo name={name} />{t.signIn.with} {PROVIDER_NAMES[name]}
         </button>
       ))}
       <Problem>{error}</Problem>
       {!only && <p className="or">{t.signIn.or}</p>}
     </div>
+    </>
   )
 }
 
