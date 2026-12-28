@@ -116,7 +116,7 @@ export default {
   steps: {
     heading: 'How we get there',
     stages: [
-      ['Now', 'Designing', ['The manifesto, a draft constitution, and the plan are ready', 'Next: data protection and system design', 'We are looking for people who share the idea']],
+      ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'Sign-in is ready, also for people without email', 'Next comes recording voice and video', 'We are looking for people who share the idea']],
       ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'Publishing stories', 'Proposals and voting', 'Passing the archive on to loved ones', 'A “Where the money goes” page']],
       ['After that', 'Growing', ['Your own AI agent', 'Family archive: ancestors’ photos and letters', 'Access for researchers', 'Archive fund and long-term storage']],
     ],
@@ -127,6 +127,7 @@ export default {
     heading: 'Common questions',
     items: [
       ['Can I record a story already?', 'Not yet; we have only just begun to write the software. Please do not email us recordings: we cannot protect them properly yet.'],
+      ['Do I need email?', 'No. You will be able to start with one button and return with a paper card that has a number on it. Anyone can help: family, a neighbour, a librarian.'],
       ['Will it cost money?', 'The project is non-profit and will live on donations. Everyone will have basic storage, and people with very large personal archives will need to pay for the extra space. Right now we are not collecting money in any form.'],
       ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Later you may be able to follow a storyteller’s new stories and write to them, if they want that.'],
       ['My life is ordinary. Who would care?', 'Your grandchildren and great-grandchildren, and one day anyone who wants to understand our time. Stories about home, nature, work, and people add up to a history that is not in the textbooks.'],
