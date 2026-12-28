@@ -2,7 +2,7 @@ import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/rubik/index.css'
 import './style.css'
-import { api, ApiFailure, type Device, type LogEntry, type Provider, type User } from './api.ts'
+import { api, ApiFailure, type CardSecrets, type Device, type LogEntry, type Provider, type User } from './api.ts'
 import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
 import { Choice, Memories, MemoryPage } from './memories.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
@@ -31,7 +31,7 @@ function usePage() {
 }
 const goHome = () => { location.hash = '#/' }
 
-function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: Language; joining: boolean; onDone: (u: User, outcome?: string) => void; onCard: (number: string) => void }) {
+function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: Language; joining: boolean; onDone: (u: User, outcome?: string) => void; onCard: (card: CardSecrets) => void }) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
@@ -54,13 +54,15 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
   })
   const separate = () => run(async () => onDone((await api<{ user: User }>('POST', '/auth/join/separate', { language })).user))
 
-  const start = () => run(async () => {
-    const reply = await api<{ user: User; card: string }>('POST', '/auth/start', { language })
+  // The answer has to appear next to the button that was pressed.
+  const fresh = useAction(t)
+  const start = () => fresh.run(async () => {
+    const reply = await api<{ user: User; card: CardSecrets }>('POST', '/auth/start', { language })
     onCard(reply.card)
     onDone(reply.user)
   })
 
-  if (withCard) return <CardSignIn t={t} initial={scanned} onDone={onDone} onBack={() => setWithCard(false)} />
+  if (withCard) return <CardSignIn t={t} token={scanned} onDone={onDone} onBack={() => setWithCard(false)} />
   if (others.length) {
     return (
       <section className="card">
@@ -100,7 +102,8 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
       {!joining && (
         <div className="providers">
           <p className="or">{t.card.noEmail}</p>
-          <button className="quiet" disabled={busy} onClick={start}>{t.card.start}</button>
+          <button className="main" disabled={fresh.busy} onClick={start}>{t.card.start}</button>
+          <Problem>{fresh.error}</Problem>
           <p className="hint after">{t.card.helper}</p>
           <button className="provider" onClick={() => setWithCard(true)}>{t.card.have}</button>
         </div>
@@ -246,7 +249,7 @@ function App() {
   const [offline, setOffline] = useState(false)
   const [changes, setChanges] = useState(0)
   const [outcome, setOutcome] = useState(arrived)
-  const [card, setCard] = useState('')
+  const [card, setCard] = useState<CardSecrets | null>(null)
   const page = usePage()
   const { stories } = useStories()
   const [notSent, setNotSent] = useState(false)
@@ -260,7 +263,7 @@ function App() {
       setOffline(!(e instanceof ApiFailure) || e.code !== 'sign_in_required')
     })
   }, [])
-  const leave = () => { setGuestLanguage(language); setOutcome(null); setCard(''); setNotSent(false); goHome(); setUser(null) }
+  const leave = () => { setGuestLanguage(language); setOutcome(null); setCard(null); setNotSent(false); goHome(); setUser(null) }
   const signOut = async () => {
     // A story that has not been sent yet lives only on this device. The second press leaves anyway.
     if (stories.length && !notSent) { setNotSent(true); sendStories(); return }
@@ -269,7 +272,7 @@ function App() {
       leave()
     } catch (e) {
       if (!(e instanceof ApiFailure) || e.code !== 'card_first') return setOffline(true)
-      await api<{ card: string }>('POST', '/auth/card').then((r) => setCard(r.card), () => setOffline(true))
+      await api<{ card: CardSecrets }>('POST', '/auth/card').then((r) => setCard(r.card), () => setOffline(true))
     }
   }
   const noteChange = () => setChanges((n) => n + 1)
@@ -295,11 +298,12 @@ function App() {
       </header>
       <main>
         {message && user !== undefined && <p className={['linked', 'joined', 'confirmed', 'email_taken'].includes(outcome) ? 'good' : 'problem'} role="status">{message}</p>}
+        {!isSecureContext && <Problem>{t.errors.insecure!}</Problem>}
         {offline && <Problem>{t.errors.offline!}</Problem>}
         {notSent && stories.length > 0 && <Problem>{t.home.notSent}</Problem>}
         {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} />}
         {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} />}
-        {user?.display_name && card && <CardScreen t={t} user={user} number={card} onDone={() => { setCard(''); noteChange() }} />}
+        {user?.display_name && card && <CardScreen t={t} user={user} card={card} onDone={() => { setCard(null); noteChange() }} />}
         {user?.display_name && !card && (
           <>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />

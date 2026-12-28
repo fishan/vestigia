@@ -33,8 +33,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 |---|---|---|
 | `POST /auth/code` | — | Send a one-time code to an email address |
 | `POST /auth/verify` | — | Exchange the code for a session; a new person registers here |
-| `POST /auth/start` | — | Create an account without email; the answer contains the card number, shown only once |
-| `POST /auth/card/sign-in` | — | Sign in with the card number |
+| `POST /auth/start` | — | Create an account without email; the answer contains the card, shown only once |
+| `POST /auth/card/sign-in` | — | Sign in with the QR code of the card or its 12 digits |
 | `POST /auth/card` | C | Make a new card; the old one stops working. Confirmation is not needed if the card is the only way in and was not saved yet, or was reported lost a week ago |
 | `POST /auth/card/saved` | U | The number is written down or printed |
 | `POST /auth/card/lost` | U | Report the card lost and start the one-week wait |
@@ -46,7 +46,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /auth/providers` | — | Which outside services are switched on |
 | `POST /auth/providers/{provider}` | — | Start sign-in with Google or Microsoft; the answer is the address to open |
 | `GET /auth/{provider}/callback` | — | The browser returns here from the service; opens the main page with `?sign_in=` and the result |
-| `POST /auth/confirm` | U | Confirm identity again for dangerous actions, with an emailed code or a card number |
+| `POST /auth/confirm` | U | Confirm identity again for dangerous actions, with an emailed code, the card, or the last 4 digits of its number |
 | `POST /auth/confirm/{provider}` | U | The same through an added service |
 | `GET /auth/methods` | U | My ways to sign in |
 | `POST /auth/methods/{provider}` | C | Add a service |

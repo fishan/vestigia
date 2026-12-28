@@ -1,42 +1,140 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { encode } from 'uqr'
-import { api, type CardState, type Methods, type User } from './api.ts'
-import { Form, Problem, useAction } from './parts.tsx'
+import { api, type CardSecrets, type CardState, type Methods, type User } from './api.ts'
+import { Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
-const digits = (v: string) => v.replace(/\D/g, '').slice(0, 16)
-const inFours = (v: string) => digits(v).replace(/(.{4})(?=.)/g, '$1 ')
+const inFours = (v: string) => v.replace(/(.{4})(?=.)/g, '$1 ')
+export type Shown = { token: string } | { number: string } | { last_digits: string }
 
-/** The number stays after `#`, so it is never sent to a server or written to its logs by opening the link. */
-const cardLink = (number: string) => `${location.origin}/#card=${number}`
+/** The secret stays after `#`, so opening the link never sends it to a server or writes it to logs. */
+const cardLink = (token: string) => `${location.origin}/#card=${token}`
+const tokenIn = (text: string) => text.match(/#card=([\w-]{22})$/)?.[1] ?? ''
 export function takeCardFromAddress() {
-  const found = location.hash.match(/^#card=(\d{16})$/)?.[1] ?? ''
+  const found = tokenIn(location.hash)
   if (found) history.replaceState(null, '', location.pathname + location.search)
   return found
 }
 
-export function CardNumberField({ t, value, onChange }: { t: Text; value: string; onChange: (v: string) => void }) {
+/** Uses the reader built into the browser, or our own where there is none. */
+async function qrReader(): Promise<(video: HTMLVideoElement) => Promise<string>> {
+  type Detector = { detect(v: HTMLVideoElement): Promise<{ rawValue: string }[]> }
+  const Native = (globalThis as { BarcodeDetector?: { new (o: { formats: string[] }): Detector; getSupportedFormats(): Promise<string[]> } }).BarcodeDetector
+  if (Native && (await Native.getSupportedFormats().catch((): string[] => [])).includes('qr_code')) {
+    const detector = new Native({ formats: ['qr_code'] })
+    return async (v) => (await detector.detect(v).catch(() => []))[0]?.rawValue ?? ''
+  }
+  const jsQR = (await import('jsqr')).default.default
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
+  return async (v) => {
+    const scale = Math.min(1, 800 / v.videoWidth)
+    canvas.width = v.videoWidth * scale
+    canvas.height = v.videoHeight * scale
+    context.drawImage(v, 0, 0, canvas.width, canvas.height)
+    const image = context.getImageData(0, 0, canvas.width, canvas.height)
+    return jsQR(image.data, image.width, image.height)?.data ?? ''
+  }
+}
+
+function Camera({ t, onToken, onFail }: { t: Text; onToken: (token: string) => void; onFail: () => void }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const [slow, setSlow] = useState(false)
+  // The latest handlers, so that the camera does not restart when the page is redrawn.
+  const handlers = useRef({ onToken, onFail })
+  handlers.current = { onToken, onFail }
+  useEffect(() => {
+    let open = true
+    let stream: MediaStream | undefined
+    const hint = setTimeout(() => setSlow(true), 12_000)
+    ;(async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } })
+        const read = await qrReader()
+        const v = video.current
+        if (!open || !v) return
+        v.srcObject = stream
+        await v.play()
+        while (open) {
+          const token = v.videoWidth ? tokenIn(await read(v)) : ''
+          if (token && open) { handlers.current.onToken(token); return }
+          await new Promise((r) => setTimeout(r, 150))
+        }
+      } catch {
+        if (open) handlers.current.onFail()
+      } finally {
+        if (!open) stream?.getTracks().forEach((track) => track.stop())
+      }
+    })()
+    return () => { open = false; clearTimeout(hint); stream?.getTracks().forEach((track) => track.stop()) }
+  }, [])
   return (
-    <label>{t.card.number}
-      <input className="number" name="card" inputMode="numeric" autoComplete="off" required minLength={19} maxLength={19} placeholder="0000 0000 0000 0000"
-        value={inFours(value)} onChange={(e) => onChange(digits(e.target.value))} />
-    </label>
+    <>
+      <video ref={video} className="scan" muted playsInline />
+      <p role="status">{slow ? t.card.scanSlow : t.card.scanning}</p>
+    </>
   )
 }
 
-export function CardSignIn({ t, initial, onDone, onBack }: { t: Text; initial: string; onDone: (u: User) => void; onBack: () => void }) {
-  const [number, setNumber] = useState(initial)
+/** Four digits at a time, as they are written on the card. The next group opens by itself. */
+function Digits({ t, groups, busy, onReady }: { t: Text; groups: number; busy: boolean; onReady: (digits: string) => void }) {
+  const [value, setValue] = useState('')
+  const group = Math.min(Math.floor(value.length / 4), groups - 1)
+  const current = value.slice(group * 4)
+  const change = (typed: string) => {
+    const next = value.slice(0, group * 4) + typed.replace(/\D/g, '').slice(0, 4)
+    setValue(next)
+    if (next.length === groups * 4) onReady(next)
+  }
+  return (
+    <>
+      <label>{groups === 1 ? t.card.last : t.card.groups[group]}
+        <input className="code" name="digits" inputMode="numeric" autoComplete="off" autoFocus disabled={busy} value={current} placeholder="0000"
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Backspace' && !current && value) { e.preventDefault(); setValue(value.slice(0, -1)) } }} />
+      </label>
+      {groups > 1 && <p className="sofar" aria-hidden="true">{Array.from({ length: groups }, (_, i) => <span key={i} data-now={i === group || undefined}>{value.slice(i * 4, i * 4 + 4).padEnd(4, '·')}</span>)}</p>}
+      {value && <p className="links"><button type="button" className="link" disabled={busy} onClick={() => setValue('')}>{t.card.again}</button></p>}
+    </>
+  )
+}
+
+/** Showing the card to the camera comes first; digits are for those who copied it by hand or have no camera. */
+export function ShowCard({ t, short = false, busy, error, onCard }: { t: Text; short?: boolean; busy: boolean; error: string; onCard: (shown: Shown) => void }) {
+  const [way, setWay] = useState<'choose' | 'camera' | 'digits'>('choose')
+  const [attempt, setAttempt] = useState(0)
+  const [noCamera, setNoCamera] = useState(false)
+  // After a mistake the digits start anew.
+  useEffect(() => { if (error) { setAttempt((n) => n + 1); setWay((w) => (w === 'camera' ? 'choose' : w)) } }, [error])
+  return (
+    <div className="big">
+      {way === 'camera' && <Camera t={t} onToken={(token) => { setWay('choose'); onCard({ token }) }} onFail={() => { setNoCamera(true); setWay('digits') }} />}
+      {noCamera && way === 'digits' && <p role="status">{t.card.noCamera}</p>}
+      {way === 'digits' && <div><Digits key={attempt} t={t} groups={short ? 1 : 3} busy={busy} onReady={(d) => onCard(short ? { last_digits: d } : { number: d })} /></div>}
+      <Problem>{error}</Problem>
+      {way !== 'camera' && !noCamera && <button type="button" className={way === 'choose' ? 'main' : 'quiet'} disabled={busy} onClick={() => setWay('camera')}>{t.card.show}</button>}
+      {way !== 'digits' && <button type="button" className="quiet" disabled={busy} onClick={() => setWay('digits')}>{short ? t.card.typeLast : t.card.type}</button>}
+    </div>
+  )
+}
+
+export function CardSignIn({ t, token, onDone, onBack }: { t: Text; token: string; onDone: (u: User) => void; onBack: () => void }) {
   const { busy, error, run } = useAction(t)
-  const enter = () => run(async () => onDone((await api<{ user: User }>('POST', '/auth/card/sign-in', { card: number })).user))
+  const enter = (shown: Shown) => run(async () => onDone((await api<{ user: User }>('POST', '/auth/card/sign-in', shown)).user))
   return (
     <section className="card">
       <h1>{t.card.signInTitle}</h1>
-      <p>{initial ? t.card.signInScanned : t.card.signInLead}</p>
-      <Form onSubmit={enter}>
-        <CardNumberField t={t} value={number} onChange={setNumber} />
-        <Problem>{error}</Problem>
-        <button className="main" disabled={busy}>{t.signIn.enter}</button>
-      </Form>
+      {token && !error ? (
+        <>
+          <p>{t.card.signInScanned}</p>
+          <div className="big"><button className="main" disabled={busy} onClick={() => enter({ token })}>{t.signIn.enter}</button></div>
+        </>
+      ) : (
+        <>
+          <p>{t.card.signInLead}</p>
+          <ShowCard t={t} busy={busy} error={error} onCard={enter} />
+        </>
+      )}
       <p className="links"><button className="link" onClick={onBack}>{t.card.back}</button></p>
     </section>
   )
@@ -50,7 +148,7 @@ function Qr({ text }: { text: string }) {
   return <svg className="qr" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" aria-hidden="true"><path fill="#fff" d={`M0 0h${size}v${size}H0z`} /><path d={path} /></svg>
 }
 
-export function CardScreen({ t, user, number, onDone }: { t: Text; user: User; number: string; onDone: () => void }) {
+export function CardScreen({ t, user, card, onDone }: { t: Text; user: User; card: CardSecrets; onDone: () => void }) {
   const { busy, error, run } = useAction(t)
   const saved = () => run(async () => { await api('POST', '/auth/card/saved'); onDone() })
   return (
@@ -61,11 +159,12 @@ export function CardScreen({ t, user, number, onDone }: { t: Text; user: User; n
         <div>
           <b className="mark">Vestigia</b>
           <p>{user.display_name}</p>
-          <p className="digits">{inFours(number)}</p>
+          <p className="digits">{inFours(card.number)}</p>
           <p>{location.host}</p>
         </div>
-        <Qr text={cardLink(number)} />
+        <Qr text={cardLink(card.token)} />
       </div>
+      <p>{t.card.byHand}</p>
       <p>{t.card.keep}</p>
       <Problem>{error}</Problem>
       <p className="row">
@@ -77,12 +176,12 @@ export function CardScreen({ t, user, number, onDone }: { t: Text; user: User; n
 }
 
 /** Stands at the top of the page while the card needs attention. */
-export function CardNotice({ t, language, version, onCard }: { t: Text; language: Language; version: string; onCard: (number: string) => void }) {
+export function CardNotice({ t, language, version, onCard }: { t: Text; language: Language; version: string; onCard: (card: CardSecrets) => void }) {
   const [card, setCard] = useState<CardState | null>(null)
   const { busy, error, run } = useAction(t)
   const load = useCallback(async () => setCard((await api<Methods>('GET', '/auth/methods')).card), [])
   useEffect(() => { load().catch(() => {}) }, [load, version])
-  const make = () => run(async () => onCard((await api<{ card: string }>('POST', '/auth/card')).card))
+  const make = () => run(async () => onCard((await api<{ card: CardSecrets }>('POST', '/auth/card')).card))
   const found = () => run(async () => setCard(await api<CardState>('DELETE', '/auth/card/lost')))
 
   if (!card?.only || !['unsaved', 'lost'].includes(card.state)) return null

@@ -8,6 +8,8 @@ const schema = z.object({
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27018/?replicaSet=vestigia'),
   MONGO_DB: z.string().default('vestigia'),
   APP_ORIGIN: z.url().default('http://localhost:5173'),
+  // For trying the application on a phone in the same network; see scripts/dev.ts.
+  PHONE_ORIGIN: z.url().optional(),
   // Protects sign-in codes and network addresses stored in the database.
   APP_SECRET: z.string().min(32).optional(),
   // Opens the keys of all memories: 32 random bytes in base64. If it is lost, every recording is lost.
@@ -40,6 +42,7 @@ export type Config = {
   mongoUrl: string
   mongoDb: string
   origin: string
+  phoneOrigin: string | null
   secret: string
   masterKey: Buffer
   filesDir: string
@@ -63,6 +66,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     if (!e.APP_SECRET) throw new Error('APP_SECRET is required in production')
     if (!e.MASTER_KEY) throw new Error('MASTER_KEY is required in production')
     if (!e.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production')
+    if (e.PHONE_ORIGIN) throw new Error('PHONE_ORIGIN is only for development')
     if (!e.APP_ORIGIN.startsWith('https://')) throw new Error('APP_ORIGIN must use https in production')
   }
   return {
@@ -72,6 +76,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     mongoUrl: e.MONGO_URL,
     mongoDb: e.MONGO_DB,
     origin: new URL(e.APP_ORIGIN).origin,
+    phoneOrigin: e.PHONE_ORIGIN ? new URL(e.PHONE_ORIGIN).origin : null,
     secret: e.APP_SECRET ?? 'development-only-secret-do-not-use',
     masterKey: e.MASTER_KEY ? Buffer.from(e.MASTER_KEY, 'base64') : createHash('sha256').update('development-only').digest(),
     filesDir: e.FILES_DIR,

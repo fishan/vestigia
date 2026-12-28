@@ -12,6 +12,18 @@ export type Storage = {
   remove(path: string): Promise<void>
 }
 
+/** Windows refuses for a moment if the same file is being replaced or read by someone else. */
+async function replace(from: string, to: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to)
+    } catch (error) {
+      if (attempt === 10 || !['EPERM', 'EACCES', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error
+      await new Promise((r) => setTimeout(r, attempt * 10))
+    }
+  }
+}
+
 export function localStorage(folder: string): Storage {
   const place = (path: string) => {
     if (!/^[\w-]+(\/[\w-]+)*$/.test(path)) throw new Error('Unexpected path')
@@ -29,7 +41,7 @@ export function localStorage(folder: string): Storage {
         // The file must be on the disk before anyone is told that it is safe.
         await file.sync()
         await file.close()
-        await rename(draft, target)
+        await replace(draft, target)
       } catch (error) {
         await file.close().catch(() => {})
         await rm(draft, { force: true })

@@ -83,7 +83,7 @@ export type Upload = {
   updated_at: Date
 }
 /** A paper card with a number: a way in for people without email. */
-export type Card = { _id: string; user_id: string; number_hash: string; saved_at: Date | null; lost_at: Date | null; created_at: Date }
+export type Card = { _id: string; user_id: string; token_hash: string; number_hash: string; last_hash: string; saved_at: Date | null; lost_at: Date | null; created_at: Date }
 /** Half of a proof that two ways to sign in belong to one person. The other half must come from the same browser. */
 export type PendingJoin = {
   _id: string
@@ -173,6 +173,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.uploads.createIndex({ updated_at: 1 }),
     db.cards.createIndex({ user_id: 1 }, { unique: true }),
     db.cards.createIndex({ number_hash: 1 }, { unique: true }),
+    db.cards.createIndex({ token_hash: 1 }, { unique: true }),
     db.joins.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.providerRequests.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.sessions.createIndex({ token_hash: 1 }, { unique: true }),

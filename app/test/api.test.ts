@@ -257,7 +257,7 @@ test('deleting an account needs a fresh confirmation and erases everything', asy
 test('production refuses to start without its secrets', () => {
   const good = { NODE_ENV: 'production', APP_SECRET: 'x'.repeat(32), MASTER_KEY: Buffer.alloc(32, 7).toString('base64'), RESEND_API_KEY: 'key', APP_ORIGIN: 'https://app.example' }
   assert.equal(readConfig(good).production, true)
-  for (const broken of [{ MASTER_KEY: undefined }, { MASTER_KEY: 'c2hvcnQ=' }, { APP_SECRET: undefined }, { RESEND_API_KEY: undefined }, { APP_ORIGIN: 'http://app.example' }]) assert.throws(() => readConfig({ ...good, ...broken }))
+  for (const broken of [{ PHONE_ORIGIN: 'https://192.168.1.2:5174' }, { MASTER_KEY: undefined }, { MASTER_KEY: 'c2hvcnQ=' }, { APP_SECRET: undefined }, { RESEND_API_KEY: undefined }, { APP_ORIGIN: 'http://app.example' }]) assert.throws(() => readConfig({ ...good, ...broken }))
 })
 
 const GMAIL: Person = { sub: 'g-1', email: 'Anna@gmail.com', email_verified: true, name: 'Anna Petrova' }
@@ -471,20 +471,23 @@ const DAY = 24 * 3_600_000
 async function startWithCard() {
   const reply = await call('POST', '/auth/start', { language: 'ru' })
   assert.equal(reply.status, 200)
-  return { cookie: reply.cookie, card: reply.body.card as string, id: reply.body.user.id as string }
+  return { cookie: reply.cookie, card: reply.body.card.number as string, token: reply.body.card.token as string, id: reply.body.user.id as string }
 }
 const cardOf = async (cookie: string) => (await call('GET', '/auth/methods', undefined, cookie)).body.card
 
 test('a person without email gets an account and comes back with a card', async () => {
-  const { cookie, card, id } = await startWithCard()
-  assert.match(card, /^\d{16}$/)
+  const { cookie, card, token, id } = await startWithCard()
+  assert.match(card, /^\d{12}$/)
   assert.deepEqual(await cardOf(cookie), { state: 'unsaved', ready_at: null, only: true })
   await call('POST', '/auth/card/saved', {}, cookie)
   assert.equal((await cardOf(cookie)).state, 'saved')
   const written = card.replace(/(.{4})(?=.)/g, '$1 - ')
-  const back = await call('POST', '/auth/card/sign-in', { card: written })
-  assert.equal((await call('GET', '/me', undefined, back.cookie)).body.user.id, id)
-  assert.ok(!JSON.stringify([await db.cards.find().toArray(), await db.events.find().toArray()]).includes(card))
+  for (const shown of [{ number: written }, { token }]) {
+    const back = await call('POST', '/auth/card/sign-in', shown)
+    assert.equal((await call('GET', '/me', undefined, back.cookie)).body.user.id, id)
+  }
+  const stored = JSON.stringify([await db.cards.find().toArray(), await db.events.find().toArray()])
+  assert.ok(!stored.includes(card) && !stored.includes(token))
 })
 
 test('nobody leaves without a way back', async () => {
@@ -497,12 +500,12 @@ test('nobody leaves without a way back', async () => {
 test('card numbers cannot be guessed, and accounts cannot be made in bulk', async () => {
   clock = Math.floor(clock / 3_600_000) * 3_600_000
   const { card } = await startWithCard()
-  const slip = card.slice(0, 15) + ((Number(card[15]) + 1) % 10)
-  for (const wrong of [slip, '', '1234', '0000000000000000', 'x'.repeat(16)]) {
-    assert.equal((await call('POST', '/auth/card/sign-in', { card: wrong })).body.error.code, 'wrong_card', wrong)
+  const slip = card.slice(0, 11) + ((Number(card[11]) + 1) % 10)
+  for (const wrong of [slip, '', '1234', '000000000000', 'x'.repeat(12)]) {
+    assert.equal((await call('POST', '/auth/card/sign-in', { number: wrong })).body.error.code, 'wrong_card', wrong)
   }
-  for (let i = 0; i < 25; i++) await call('POST', '/auth/card/sign-in', { card: slip })
-  assert.equal((await call('POST', '/auth/card/sign-in', { card })).status, 429)
+  for (let i = 0; i < 25; i++) await call('POST', '/auth/card/sign-in', { number: slip })
+  assert.equal((await call('POST', '/auth/card/sign-in', { number: card })).status, 429)
   for (let i = 0; i < 9; i++) await startWithCard()
   assert.equal((await call('POST', '/auth/start', { language: 'ru' })).status, 429)
 })
@@ -513,11 +516,12 @@ test('a card confirms its owner and nobody else', async () => {
   await call('POST', '/auth/card/saved', {}, anna.cookie)
   clock += 11 * 60_000
   assert.equal((await call('POST', '/auth/card', {}, anna.cookie)).status, 403)
-  assert.equal((await call('POST', '/auth/confirm', { card: ivan.card }, anna.cookie)).body.error.code, 'wrong_card')
-  assert.equal((await call('POST', '/auth/confirm', { card: anna.card }, anna.cookie)).status, 200)
+  assert.equal((await call('POST', '/auth/confirm', { number: ivan.card }, anna.cookie)).body.error.code, 'wrong_card')
+  assert.equal((await call('POST', '/auth/confirm', { token: anna.token }, anna.cookie)).status, 200)
   const next = (await call('POST', '/auth/card', {}, anna.cookie)).body.card
-  assert.equal((await call('POST', '/auth/card/sign-in', { card: anna.card })).status, 401)
-  assert.equal((await call('POST', '/auth/card/sign-in', { card: next })).status, 200)
+  assert.equal((await call('POST', '/auth/card/sign-in', { number: anna.card })).status, 401)
+  assert.equal((await call('POST', '/auth/card/sign-in', { token: anna.token })).status, 401)
+  assert.equal((await call('POST', '/auth/card/sign-in', { token: next.token })).status, 200)
   assert.equal((await call('DELETE', '/me', {}, anna.cookie)).status, 200)
   assert.equal(await db.cards.countDocuments(), 1)
 })
@@ -541,12 +545,12 @@ test('a lost card is replaced after a week, and the owner can stop it', async ()
   assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 403)
 
   await call('POST', '/auth/card/lost', {}, cookie)
-  await call('POST', '/auth/card/sign-in', { card })
+  await call('POST', '/auth/card/sign-in', { number: card })
   assert.equal((await cardOf(cookie)).state, 'saved')
   await call('POST', '/auth/card/lost', {}, cookie)
   clock += 7 * DAY
   assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 200)
-  assert.equal((await call('POST', '/auth/card/sign-in', { card })).status, 401)
+  assert.equal((await call('POST', '/auth/card/sign-in', { number: card })).status, 401)
 })
 
 test('the short way for a lost card is closed to accounts with another way to confirm', async () => {
@@ -743,4 +747,20 @@ test('an erased account takes its recordings with it', async () => {
   assert.equal((await call('DELETE', '/me', {}, anna.cookie)).status, 200)
   assert.deepEqual([allFiles().length, await db.memories.countDocuments(), await db.media.countDocuments(), await db.uploads.countDocuments()], [1, 1, 1, 0])
   assert.ok((await listen(ivan.cookie, kept)).bytes.equals(kept.whole))
+})
+
+test('four digits confirm the owner, with few attempts and only in their own account', async () => {
+  clock = Math.floor(clock / DAY) * DAY + 12 * 3_600_000
+  const { cookie, card, token } = await startWithCard()
+  await call('POST', '/auth/card/saved', {}, cookie)
+  clock += 11 * 60_000
+  const confirm = (last_digits: string) => call('POST', '/auth/confirm', { last_digits }, cookie)
+  const last = card.slice(-4)
+  const wrong = last === '0000' ? '1111' : '0000'
+  assert.equal((await confirm(wrong)).body.error.code, 'wrong_card')
+  assert.equal((await confirm(last)).status, 200)
+  assert.equal((await call('POST', '/auth/card/sign-in', { number: last })).status, 401)
+  for (let i = 0; i < 4; i++) await confirm(wrong)
+  assert.equal((await confirm(last)).status, 429)
+  assert.equal((await call('POST', '/auth/confirm', { token }, cookie)).status, 200)
 })

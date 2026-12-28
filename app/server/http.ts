@@ -108,7 +108,7 @@ export function createApi(services: Services, routes: Route[]) {
         console.log(JSON.stringify({ id: res.locals.requestId, method: req.method, path, status: res.statusCode, ms: Math.round(performance.now() - started) }))
       }
     })
-    if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== config.origin) {
+    if (!['GET', 'HEAD'].includes(req.method) && ![config.origin, config.phoneOrigin ?? config.origin].includes(req.headers.origin ?? '')) {
       throw new ApiError('wrong_origin', 'This request came from another site.')
     }
     next()

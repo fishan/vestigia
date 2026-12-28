@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 
 /** The last digit follows from the others (the Luhn rule), as on bank cards, so most slips of the pen are noticed. */
 function checkDigit(digits: string) {
@@ -10,10 +10,14 @@ function checkDigit(digits: string) {
   return String((10 - (sum % 10)) % 10)
 }
 
-/** 15 random digits: too many to guess when attempts are limited, few enough to copy by hand. */
-export function newCardNumber() {
-  const digits = Array.from({ length: 15 }, () => randomInt(10)).join('')
-  return digits + checkDigit(digits)
+/**
+ * `token` is in the QR code and cannot be guessed at all.
+ * `number` is for people who copy the card by hand. It is as short as it can be while attempts are strictly limited.
+ */
+export function newCard() {
+  const digits = Array.from({ length: 11 }, () => randomInt(10)).join('')
+  return { token: randomBytes(16).toString('base64url'), number: digits + checkDigit(digits) }
 }
+export type CardSecrets = ReturnType<typeof newCard>
 
-export const isCardNumber = (v: string) => /^\d{16}$/.test(v) && checkDigit(v.slice(0, 15)) === v[15]
+export const isCardNumber = (v: string) => /^\d{12}$/.test(v) && checkDigit(v.slice(0, 11)) === v[11]

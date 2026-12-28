@@ -12,6 +12,8 @@ export function useAction(t: Text) {
     try {
       await work()
     } catch (e) {
+      // A mistake of our own must be visible to developers, and not only as a polite message.
+      if (!(e instanceof ApiFailure)) console.error(e)
       setError(t.errors[e instanceof ApiFailure ? e.code : 'internal'] ?? t.errors.internal!)
     } finally {
       setBusy(false)

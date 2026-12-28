@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, ApiFailure, go, type CardState, type Methods, type Provider, type User } from './api.ts'
-import { CardNumberField } from './card.tsx'
+import { api, ApiFailure, go, type CardSecrets, type CardState, type Methods, type Provider, type User } from './api.ts'
+import { ShowCard, type Shown } from './card.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
@@ -59,7 +59,6 @@ export function useGuarded(t: Text) {
 export function Confirm({ t, user, onDone, onCancel, onLost }: { t: Text; user: User; onDone: () => void; onCancel: () => void; onLost: () => void }) {
   const [linked, setLinked] = useState<Provider[]>([])
   const [card, setCard] = useState<CardState | null>(null)
-  const [number, setNumber] = useState('')
   const [sent, setSent] = useState(false)
   const [code, setCode] = useState('')
   const { busy, error, run } = useAction(t)
@@ -68,7 +67,7 @@ export function Confirm({ t, user, onDone, onCancel, onLost }: { t: Text; user: 
   }, [])
   const send = () => run(async () => { await api('POST', '/auth/code', { email: user.email, language: user.language }); setSent(true) })
   const check = () => run(async () => { await api('POST', '/auth/confirm', { code }); onDone() })
-  const checkCard = () => run(async () => { await api('POST', '/auth/confirm', { card: number }); onDone() })
+  const checkCard = (shown: Shown) => run(async () => { await api('POST', '/auth/confirm', shown); onDone() })
   const lost = () => run(async () => { await api('POST', '/auth/card/lost'); onLost(); onCancel() })
   return (
     <div className="panel">
@@ -85,13 +84,7 @@ export function Confirm({ t, user, onDone, onCancel, onLost }: { t: Text; user: 
           {user.email && <button className="provider" disabled={busy} onClick={send}>{t.confirm.byEmail}</button>}
         </p>
       )}
-      {!sent && card?.state === 'saved' && (
-        <Form onSubmit={checkCard}>
-          <CardNumberField t={t} value={number} onChange={setNumber} />
-          <button className="main" disabled={busy}>{t.confirm.check}</button>
-        </Form>
-      )}
-      <Problem>{error}</Problem>
+      {!sent && card?.state === 'saved' ? <ShowCard t={t} short busy={busy} error={error} onCard={checkCard} /> : <Problem>{error}</Problem>}
       <p className="links">
         <button className="link" onClick={onCancel}>{t.confirm.cancel}</button>
         {card?.only && card.state === 'saved' && <button className="link" disabled={busy} onClick={lost}>{t.card.lost}</button>}
@@ -100,7 +93,7 @@ export function Confirm({ t, user, onDone, onCancel, onLost }: { t: Text; user: 
   )
 }
 
-export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User; onChange: (u: User) => void; onLog: () => void; onCard: (number: string) => void }) {
+export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User; onChange: (u: User) => void; onLog: () => void; onCard: (card: CardSecrets) => void }) {
   const [methods, setMethods] = useState<Methods | null>(null)
   const [step, setStep] = useState<'closed' | 'address' | 'code'>('closed')
   const [email, setEmail] = useState('')
@@ -118,7 +111,7 @@ export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User
   })
   const send = () => run(async () => { await api('POST', '/auth/code', { email, language: user.language }); setStep('code') })
   const save = () => run(async () => { onChange((await api<{ user: User }>('POST', '/auth/email', { email, code })).user); close() })
-  const makeCard = () => run(async () => onCard((await api<{ card: string }>('POST', '/auth/card')).card))
+  const makeCard = () => run(async () => onCard((await api<{ card: CardSecrets }>('POST', '/auth/card')).card))
   const toggle = (name: Provider, linked: boolean) => run(async () => {
     if (!linked) return go(`/auth/methods/${name}`)
     await api('DELETE', `/auth/methods/${name}`)

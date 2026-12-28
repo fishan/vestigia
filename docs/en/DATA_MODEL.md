@@ -64,7 +64,9 @@ interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string;
 interface Card {
   _id: Id
   user_id: Id
-  number_hash: string           // keyed hash; the number itself is never stored
+  token_hash: string            // of the secret in the QR code; only keyed hashes are stored
+  number_hash: string           // of the 12 digits for people who copy the card by hand
+  last_hash: string             // of the last 4 digits, to confirm a person who is signed in
   saved_at: Time | null         // the person has written the number down
   lost_at: Time | null          // reported lost; replaceable after a week
   created_at: Time
@@ -372,7 +374,7 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 | `users` | `email` | unique if set |
 | `identities` | `provider, subject` | one outside account opens one Vestigia account |
 | `identities` | `user_id, provider` | one account of each kind per person |
-| `cards` | `user_id`, `number_hash` | each is unique |
+| `cards` | `user_id`, `token_hash`, `number_hash` | each is unique |
 | `identities` | `label` | finding an account with the same address |
 | `sessions, sign_in_codes, provider_requests, pending_joins` | `expires_at` | removed automatically when they expire |
 | `memories` | `owner_id, client_id` | one recording is one memory |

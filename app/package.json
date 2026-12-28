@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node scripts/dev.ts",
+    "phone": "node scripts/dev.ts --phone",
     "build": "vite build web",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "check": "tsc --noEmit",
@@ -17,6 +18,7 @@
   "dependencies": {
     "@fontsource-variable/rubik": "6.0.0",
     "express": "5.3.0",
+    "jsqr": "1.4.0",
     "mongodb": "8.0.0",
     "openid-client": "6.9.1",
     "react": "19.3.1",
@@ -29,6 +31,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-basic-ssl": "2.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "typescript": "7.1.2",
     "vite": "8.4.6"

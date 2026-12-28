@@ -1,9 +1,9 @@
 import { MongoServerError, type ClientSession } from 'mongodb'
 import { z } from 'zod'
-import { isCardNumber, newCardNumber } from './card.ts'
+import { isCardNumber, newCard, type CardSecrets } from './card.ts'
 import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
-import { CATEGORIES, LANGUAGES, type Identity, type PendingJoin, type ProviderRequest, type Session, type User } from './db.ts'
+import { CATEGORIES, LANGUAGES, type Card, type Identity, type PendingJoin, type ProviderRequest, type Session, type User } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, CONFIRMATION_MS, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { removeErasedFiles } from './memories.ts'
@@ -24,7 +24,7 @@ const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
 const code = z.string().trim().regex(/^\d{6}$/)
 const language = z.enum(LANGUAGES)
 const providerName = z.enum(PROVIDERS)
-const cardNumber = z.string().max(40).transform((v) => v.replace(/\D/g, ''))
+const wholeCard = z.union([z.object({ token: z.string().max(100) }), z.object({ number: z.string().max(40).transform((v) => v.replace(/\D/g, '')) })])
 
 const showUser = (u: User) => ({
   id: u._id,
@@ -260,25 +260,35 @@ async function takeJoin(s: Guest) {
   return s.db.joins.findOneAndDelete(joinFilter(s))
 }
 
-const cardHash = (s: Services, number: string) => hmac(s.config.secret, `card:${number}`)
+const cardHash = (s: Services, kind: string, value: string) => hmac(s.config.secret, `card-${kind}:${value}`)
+const noCard = () => new ApiError('wrong_card', 'There is no such card.')
 
 /** Gives the person a new card; the previous one stops working at once. */
-async function makeCard(s: Services, tx: ClientSession, userId: string, at: Date) {
-  const number = newCardNumber()
+async function makeCard(s: Services, tx: ClientSession, userId: string, at: Date): Promise<CardSecrets> {
+  const card = newCard()
+  const hashes = { token_hash: cardHash(s, 'token', card.token), number_hash: cardHash(s, 'number', card.number), last_hash: cardHash(s, 'last', `${userId}:${card.number.slice(-4)}`) }
   await s.db.cards.updateOne(
     { user_id: userId },
-    { $set: { number_hash: cardHash(s, number), saved_at: null, lost_at: null, created_at: at }, $setOnInsert: { _id: newId(at.getTime()) } },
+    { $set: { ...hashes, saved_at: null, lost_at: null, created_at: at }, $setOnInsert: { _id: newId(at.getTime()) } },
     { upsert: true, session: tx },
   )
-  return number
+  return card
 }
 
-async function findCard(s: Guest, number: string) {
+/** Whoever shows the card or knows its number has it at hand. */
+const cardSeen = (s: Services, card: Card) => s.db.cards.updateOne({ _id: card._id }, { $set: { saved_at: card.saved_at ?? s.now(), lost_at: null } })
+
+async function findCard(s: Guest, shown: z.infer<typeof wholeCard>) {
   await limit(s, 'card-address', s.req.ip ?? '', 30, 60 * MINUTE)
-  const card = isCardNumber(number) ? await s.db.cards.findOne({ number_hash: cardHash(s, number) }) : null
-  if (!card) throw new ApiError('wrong_card', 'There is no card with this number.')
-  // Whoever types the number has the card at hand.
-  await s.db.cards.updateOne({ _id: card._id }, { $set: { saved_at: card.saved_at ?? s.now(), lost_at: null } })
+  let card: Card | null = null
+  if ('token' in shown) card = await s.db.cards.findOne({ token_hash: cardHash(s, 'token', shown.token) })
+  else {
+    // The number is short, so guessing from many addresses at once is limited too. The QR code keeps working.
+    await limit(s, 'card-numbers', 'all', 300, 60 * MINUTE)
+    if (isCardNumber(shown.number)) card = await s.db.cards.findOne({ number_hash: cardHash(s, 'number', shown.number) })
+  }
+  if (!card) throw noCard()
+  await cardSeen(s, card)
   return card
 }
 
@@ -389,7 +399,7 @@ export const routes: Route[] = [
     async run(s) {
       const body = z.object({ language }).parse(s.req.body)
       await limit(s, 'start-address', s.req.ip ?? '', 10, 60 * MINUTE)
-      let card = ''
+      let card: CardSecrets | undefined
       const user = await createUser(s, { email: null, name: null, language: body.language }, async (id, at, tx) => { card = await makeCard(s, tx, id, at) })
       await openSession(s, user)
       return { user: showUser(user), card }
@@ -398,7 +408,7 @@ export const routes: Route[] = [
   {
     method: 'post', path: '/auth/card/sign-in', who: 'anyone',
     async run(s) {
-      const card = await findCard(s, z.object({ card: cardNumber }).parse(s.req.body).card)
+      const card = await findCard(s, wholeCard.parse(s.req.body))
       const user = (await s.db.users.findOne({ _id: card.user_id }))!
       await openSession(s, user)
       return { user: showUser(user) }
@@ -467,9 +477,15 @@ export const routes: Route[] = [
   {
     method: 'post', path: '/auth/confirm', who: 'member',
     async run(s) {
-      const body = z.union([z.object({ code }), z.object({ card: cardNumber })]).parse(s.req.body)
-      if ('card' in body) {
-        if ((await findCard(s, body.card)).user_id !== s.auth.user._id) throw new ApiError('wrong_card', 'This is a card of another account.')
+      const body = z.union([z.object({ code }), z.object({ last_digits: z.string().regex(/^\d{4}$/) }), wholeCard]).parse(s.req.body)
+      if ('last_digits' in body) {
+        // The account is known already, so four digits are enough, as with a PIN code. There are few attempts a day.
+        await limit(s, 'card-last', s.auth.user._id, 6, 24 * 60 * MINUTE)
+        const card = await s.db.cards.findOne({ user_id: s.auth.user._id, last_hash: cardHash(s, 'last', `${s.auth.user._id}:${body.last_digits}`) })
+        if (!card) throw noCard()
+        await cardSeen(s, card)
+      } else if (!('code' in body)) {
+        if ((await findCard(s, body)).user_id !== s.auth.user._id) throw new ApiError('wrong_card', 'This is a card of another account.')
       } else {
         if (!s.auth.user.email) throw new ApiError('wrong_code', 'This account has no email address.')
         await useCode(s, s.auth.user.email, body.code)
@@ -482,7 +498,9 @@ export const routes: Route[] = [
   {
     method: 'get', path: '/auth/providers', who: 'anyone',
     async run(s) {
-      return { items: s.providers.names }
+      // Google and Microsoft do not return people to addresses inside a home network.
+      const atHome = s.config.phoneOrigin && s.req.headers.host === new URL(s.config.phoneOrigin).host
+      return { items: atHome ? [] : s.providers.names }
     },
   },
   {
