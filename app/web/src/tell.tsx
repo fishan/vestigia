@@ -24,7 +24,7 @@ const reason = (t: Text, e: unknown, kind: Kind) => {
   return t.tell.cannotRecord
 }
 
-function Live({ t, recording, paused, kind }: { t: Text; recording: Recording; paused: boolean; kind: Kind }) {
+export function Live({ t, recording, paused, kind }: { t: Text; recording: Recording; paused: boolean; kind: Kind }) {
   const bar = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const [time, setTime] = useState('0:00')
@@ -51,21 +51,13 @@ function Live({ t, recording, paused, kind }: { t: Text; recording: Recording; p
   )
 }
 
-export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; user: User; language: Language; kind: Kind; answer?: { memory?: string; question: { id: string; text: string } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
+/** Holds a recording while it goes on. Leaving the page finishes it; it is never thrown away. `onStory` tells where it is kept. */
+export function useVoice(t: Text, user: User, language: Language, kind: Kind, onStory: (id: string) => void) {
   const [recording, setRecording] = useState<Recording | null>(null)
   const [paused, setPaused] = useState(false)
-  const [finished, setFinished] = useState<string | null>(null)
-  const [idea, setIdea] = useState(() => Math.floor(Math.random() * t.tell.ideas.length))
-  const [title, setTitle] = useState('')
   const [problem, setProblem] = useState('')
   const { busy, error, run } = useAction(t)
-  const { arrived, problem: sending } = useStories()
   const live = useRef<Recording | null>(null)
-  const memory = finished ? arrived[finished] : undefined
-  const [helper] = useAssistant(answer?.memory ? undefined : memory?.id)
-  const [offered, setOffered] = useState<boolean | null>(null)
-
-  // Leaving the page finishes the recording; it is never thrown away.
   useEffect(() => () => { live.current?.stop() }, [])
   useEffect(() => {
     if (!recording) return
@@ -78,29 +70,35 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
     document.addEventListener('visibilitychange', stay)
     return () => { removeEventListener('beforeunload', warn); document.removeEventListener('visibilitychange', stay); awake?.release().catch(() => {}) }
   }, [recording])
+  const finished = (id: string) => { live.current = null; setRecording(null); onStory(id) }
+  return {
+    recording, paused, problem, busy, error,
+    start: (answer: { memory?: string; question: string | null }) => run(async () => {
+      setProblem('')
+      try {
+        const r = await record(kind, user.id, language, answer, (story, deviceFull) => { finished(story.id); setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted) })
+        live.current = r
+        setPaused(false)
+        setRecording(r)
+      } catch (e) {
+        setProblem(reason(t, e, kind))
+      }
+    }),
+    pause: () => { if (paused) recording!.resume(); else recording!.pause(); setPaused(!paused) },
+    stop: () => run(async () => finished((await recording!.stop()).id)),
+  }
+}
 
-  const start = () => run(async () => {
-    setProblem('')
-    try {
-      const r = await record(kind, user.id, language, { memory: answer?.memory, question: answer?.question?.id ?? null }, (story, deviceFull) => {
-        live.current = null
-        setRecording(null)
-        setFinished(story.id)
-        setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted)
-      })
-      live.current = r
-      setPaused(false)
-      setRecording(r)
-    } catch (e) {
-      setProblem(reason(t, e, kind))
-    }
-  })
-  const stop = () => run(async () => {
-    const story = await recording!.stop()
-    live.current = null
-    setRecording(null)
-    setFinished(story.id)
-  })
+export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; user: User; language: Language; kind: Kind; answer?: { memory?: string; question: { id: string; text: string } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
+  const [finished, setFinished] = useState<string | null>(null)
+  const [idea, setIdea] = useState(() => Math.floor(Math.random() * t.tell.ideas.length))
+  const [title, setTitle] = useState('')
+  const { recording, paused, problem, start, stop, pause, ...voice } = useVoice(t, user, language, kind, setFinished)
+  const { busy, error, run } = useAction(t)
+  const { arrived, problem: sending } = useStories()
+  const memory = finished ? arrived[finished] : undefined
+  const [helper] = useAssistant(answer?.memory ? undefined : memory?.id)
+  const [offered, setOffered] = useState<boolean | null>(null)
 
   if (finished) {
     const here = Boolean(memory)
@@ -140,15 +138,15 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
           <button className="link" onClick={() => setIdea((idea + 1) % t.tell.ideas.length)}>{t.tell.another}</button>
         </div>
       )}
-      <Problem>{problem}</Problem>
+      <Problem>{problem || voice.error}</Problem>
       {recording ? (
         <div className="big">
-          <button className="quiet" onClick={() => { if (paused) recording.resume(); else recording.pause(); setPaused(!paused) }}>{paused ? t.tell.resume : t.tell.pause}</button>
-          <button className="main" disabled={busy} onClick={stop}>{t.tell.finish}</button>
+          <button className="quiet" onClick={pause}>{paused ? t.tell.resume : t.tell.pause}</button>
+          <button className="main" disabled={voice.busy} onClick={stop}>{t.tell.finish}</button>
         </div>
       ) : (
         <div className="big">
-          <button className="record" disabled={busy} onClick={start}>{t.tell.start}</button>
+          <button className="record" disabled={voice.busy} onClick={() => start({ memory: answer?.memory, question: answer?.question?.id ?? null })}>{t.tell.start}</button>
           <button className="link" onClick={() => onDone(answer?.memory)}>{t.tell.back}</button>
         </div>
       )}

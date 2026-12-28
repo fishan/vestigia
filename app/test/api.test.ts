@@ -11,6 +11,7 @@ import { createApp } from '../server/app.ts'
 import { relay } from '../../site/worker.js'
 import { peopleRoutes } from '../server/people.ts'
 import { fitting, QUESTIONS } from '../server/ai/questions.ts'
+import { goodQuestion, TALK, turnsOf } from '../server/ai/talk.ts'
 import { assistantRoutes, checkFacts, workOnce } from '../server/assistant.ts'
 import { readConfig } from '../server/config.ts'
 import { newId } from '../server/crypto.ts'
@@ -975,8 +976,8 @@ const SAID = ['Меня зовут Мария, я родилась в 1948 го�
 const spoken = (texts = SAID): Segment[] => texts.map((text, i) => ({ start_ms: i * 5000, end_ms: i * 5000 + 4000, text }))
 const GARDEN = 'Что ещё росло в саду? Кто за ним ухаживал?'
 /** Stand-ins for the models: they say what the test tells them and remember what they were given. */
-function helpers(options: { said?: string[]; question?: string; facts?: object; during?: () => Promise<unknown>; fail?: boolean } = {}) {
-  const got = { sound: [] as Buffer[], texts: [] as string[], tasks: [] as string[] }
+function helpers(options: { said?: string[]; question?: string; facts?: object; next?: string[]; during?: () => Promise<unknown>; fail?: boolean } = {}) {
+  const got = { sound: [] as Buffer[], texts: [] as string[], tasks: [] as string[], turns: [] as string[][] }
   return {
     got,
     ears: { name: 'test', version: '1', async listen(audio: AsyncIterable<Buffer>) {
@@ -987,7 +988,10 @@ function helpers(options: { said?: string[]; question?: string; facts?: object; 
       if (options.fail) throw new Error('no luck')
       return spoken(options.said)
     } },
-    mind: { name: 'test', version: '1', rest() {}, async answer(task: string, text: string, form: any) {
+    mind: { name: 'test', version: '1', rest() {}, async next(task: string, turns: { role: string; content: string }[], max: number) {
+      got.turns.push(turns.map((x) => x.content))
+      return max === 1 ? '' : options.next?.shift() ?? ''
+    }, async answer(task: string, text: string, form: any) {
       got.tasks.push(task)
       got.texts.push(text)
       if (form.properties.question) return { question: options.question ?? GARDEN }
@@ -1823,4 +1827,81 @@ test('a question from a conversation waits for the person and is answered with a
   await call('POST', '/asks/own', { text: 'А каким был лес?' }, mary.cookie)
   await call('DELETE', '/me', {}, mary.cookie)
   assert.equal(await db.asks.countDocuments(), 0)
+})
+
+// ---- A conversation
+
+test('in a conversation every answer brings the next question about it, for as long as the person likes', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const { memory } = await tell(mary.cookie)
+  const talk = (body: object) => call('PUT', `/memories/${memory}/talk`, body, mary.cookie)
+  const opening = TALK.ru.openings[0]!
+  const h = helpers({ next: ['Кто ухаживал за садом?', 'Кем работал Иван Петрович?', 'Какой был номер вашего паспорта?', 'Как пахло в саду?', 'Чему вас научил отец?', 'Что ещё росло у бабушки?'] })
+  const begun = (await talk({ on: true, opening })).body
+  assert.deepEqual([begun.talk, begun.allowed, begun.state, begun.question], [true, true, 'listening', null])
+  await work(h)
+  const question = async () => (await assistant(mary.cookie, memory)).question
+  assert.equal((await question()).text, 'Кто ухаживал за садом?')
+  assert.deepEqual(h.got.turns[0], [TALK.ru.hello, opening, SAID.join(' ')])
+  assert.equal(h.got.tasks.length, 0, 'names and places wait until the end')
+
+  // More than three, which is the limit outside a conversation. What swindlers ask about is replaced.
+  const seen: string[] = []
+  for (let i = 0; i < 5; i++) {
+    const q = await question()
+    seen.push(q.text)
+    assert.equal((await answer(mary, q.id, memory)).saved.media.at(-1).question, q.text)
+    await work(h)
+  }
+  assert.equal(new Set(seen).size, 5)
+  assert.ok(seen.includes('Как пахло в саду?') && !seen.some((q) => /паспорт/.test(q)), seen.join())
+  assert.equal(h.got.turns.at(-1)!.length, 13)
+
+  // "Another question" says so to the model; "that is all" ends the talk, and then the story gets its title and names.
+  const put = await question()
+  await call('POST', `/memories/${memory}/assistant/skip`, { question_id: put.id }, mary.cookie)
+  await work(h)
+  assert.deepEqual(h.got.turns.at(-1)!.slice(-2), [put.text, TALK.ru.other])
+  assert.notEqual((await question()).text, put.text)
+  assert.equal((await talk({ on: false })).body.question, null)
+  await work(h)
+  const done = await assistant(mary.cookie, memory)
+  assert.deepEqual([done.talk, done.question, done.title], [false, null, 'Бабушкин сад'])
+  assert.ok(done.facts.length > 1)
+
+  const peter = await named('peter@example.com', 'Пётр')
+  assert.equal((await call('PUT', `/memories/${memory}/talk`, { on: true }, peter.cookie)).status, 404)
+})
+
+test('a conversation goes on without the text model, and the models get ready beforehand', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  assert.deepEqual((await call('POST', '/talk', {}, mary.cookie)).body, { available: true })
+  await call('POST', '/talk', {}, mary.cookie)
+  assert.equal(await db.jobs.countDocuments(), 1)
+  const h = await work()
+  assert.deepEqual([h.got.turns.length, await db.jobs.countDocuments()], [1, 0])
+  const { memory } = await tell(mary.cookie)
+  await call('PUT', `/memories/${memory}/talk`, { on: true }, mary.cookie)
+  while (await workOnce(services, { ears: h.ears, mind: null })) { /* until everything is done */ }
+  assert.ok((await assistant(mary.cookie, memory)).question.text.length > 5)
+})
+
+test('a question of the model is shown only if it is one plain question', () => {
+  assert.equal(goodQuestion('«Каким был ваш отец?»', []), 'Каким был ваш отец?')
+  assert.equal(goodQuestion('Как звали сестру? Она была старше?', []), 'Как звали сестру?')
+  for (const bad of ['', 'Хорошо', 'Как звали сестру', 'Назовите номер карты?', 'Зайдите на www.example.com?', 'а'.repeat(300) + '?']) assert.equal(goodQuestion(bad, []), null, bad)
+  assert.equal(goodQuestion('Каким был ваш отец?', ['каким был ваш отец']), null)
+})
+
+test('a long conversation is shortened rarely and in large pieces', () => {
+  const told = Array.from({ length: 60 }, (_, i) => ({ question: `Вопрос ${i}?`, text: `Ответ ${i} ${'слово '.repeat(60)}` }))
+  let kept = 0
+  let before: string[] = []
+  for (let n = 1; n <= told.length; n++) {
+    const turns = turnsOf('ru', told.slice(0, n)).map((x) => x.content)
+    assert.ok(turns.join('').length < 7000 && turns.at(-1)!.startsWith(`Ответ ${n - 1} `))
+    if (before.every((x, i) => x === turns[i])) kept++
+    before = turns
+  }
+  assert.ok(kept > 52, String(kept))
 })

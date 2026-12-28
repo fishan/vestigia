@@ -235,7 +235,8 @@ interface Job {                 // work for the assistant; holds no content
   _id: Id
   memory_id: Id
   owner_id: Id
-  kind: 'listen' | 'think'
+  kind: 'listen' | 'think' | 'wake' /* belongs to no story: the models get ready for a conversation */
+  urgent?: boolean              // someone is waiting for it in a conversation
   media_id: Id | null
   ticket: string
   attempts: number

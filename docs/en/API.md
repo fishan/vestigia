@@ -131,6 +131,8 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `GET /memories/{id}/assistant` | O | What it is doing, one question, a suggested title, facts, and the text |
 | `PUT /memories/{id}/consents` | O | Allow the assistant to listen or tell it to stop; `remember` covers new stories |
 | `POST /memories/{id}/assistant/skip` | O | Another question, or no more questions |
+| `POST /talk` | U | Someone has come to talk: the models get ready |
+| `PUT /memories/{id}/talk` | O | Begin a conversation (`on`), in which every answer brings the next question, or end it. Beginning is the consent to the assistant |
 | `POST /memories/{id}/confirm` | O | “Everything is right”: people, places, and dates become the author’s own words |
 | `PUT /memories/{id}/transcript` | O | Save a corrected text of the recording `media_id`; the machine one is kept |
 

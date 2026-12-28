@@ -11,6 +11,7 @@ import { KnockOffer, KnockSetting, NewsBar, NewsList, useKnocking, useNews } fro
 import { AskedYou, AskPage, InviteBanner, InviteScreen, People, PersonPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendRequests, FriendScreen, useInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
+import { TalkPage } from './talk.tsx'
 import { Answer, Tell } from './tell.tsx'
 import { texts, type Language, type Text } from './text.ts'
 import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
@@ -353,6 +354,7 @@ function App() {
               : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
               : page.name === 'people' ? <People t={t} user={user} />
               : page.name === 'person' ? <PersonPage key={page.detail} t={t} language={language} id={page.detail} />
+              : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} language={language} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} language={language} id={page.detail} video={page.extra === 'video'} onDone={goTo} />

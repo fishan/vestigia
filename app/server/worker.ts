@@ -24,5 +24,5 @@ while (working) {
     console.error('The assistant stumbled:', error instanceof Error ? error.message : 'unknown error')
     return false
   })
-  if (!busy) await new Promise((r) => setTimeout(r, 1500))
+  if (!busy) await new Promise((r) => setTimeout(r, 500))
 }

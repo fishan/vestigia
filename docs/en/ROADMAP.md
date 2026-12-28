@@ -56,6 +56,7 @@ Status: draft v0.1.
 - [ ] Topics, and the timeline of a life
 - [x] Invite your own AI for conversations (MCP)
 - [x] Give stories to any chat by a link or as text
+- [x] A conversation in Vestigia: a question, an answer with the voice, the next question
 - [ ] Processing in an isolated environment without network access on the real server
 
 ## After the MVP

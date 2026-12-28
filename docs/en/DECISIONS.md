@@ -64,6 +64,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | The voice is recorded without noise removal: a sigh or a laugh is part of the story |
 | 2026-12-28 | The assistant works on our own side with open models; voices and texts are not sent to other companies |
 | 2026-12-28 | The assistant's questions are written by people; the program only chooses among them (tentative) |
+| 2026-12-28 | A conversation takes place inside Vestigia: the person answers with their voice, the answer becomes text, and the built-in model asks the next question. Here the model finds the words itself, and every question is checked before it is shown. Other companies' chats do not allow being shown inside our page |
 | 2026-12-28 | Relatives and friends can find each other, ask questions, and share memories already in the first version |
 | 2026-12-28 | People find each other by a personal invitation or by the card “Be friends with me”. There is no search by name, because swindlers would use it to find older people |
 | 2026-12-28 | An answer is opened to the person who asked only when the author says so |

@@ -23,7 +23,7 @@ export function Choice({ t }: { t: Text }) {
     <div className="choice">
       <a href="#/tell/audio"><Icon kind="audio" />{t.memories.byVoice}</a>
       <a href="#/tell/video"><Icon kind="video" />{t.memories.onVideo}</a>
-      <a className="talk" href="#/chat"><Talk />{t.chat.title}</a>
+      <a className="talk" href="#/talk"><Talk />{t.talk.title}</a>
     </div>
   )
 }
@@ -161,7 +161,7 @@ export function MemoryPage({ t, language, id, onLeave }: { t: Text; language: La
       {waiting && <p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p>}
       <AssistantPart t={t} memory={memory} news={latest} onName={save} />
       <Listeners t={t} memory={memory.id} onChange={setShared} />
-      <p className="big"><a className="quiet button center" href={`#/chat/${memory.id}`}>{t.chat.aboutStory}</a></p>
+      <p className="big"><a className="quiet button center" href={`#/talk/${memory.id}`}>{t.talk.aboutStory}</a></p>
       <Form onSubmit={() => save()}>
         <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
         <Problem>{error}</Problem>

@@ -45,6 +45,8 @@ export type Assistant = {
   allowed: boolean
   state: 'listening' | 'thinking' | 'failed' | 'idle'
   question: { id: string; text: string } | null
+  /** A conversation is going on: one question follows another. */
+  talk: boolean
   title: string
   facts: Fact[]
   confirmed_at: string | null

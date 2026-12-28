@@ -29,7 +29,7 @@ Opening line: "Tell it in your own words. Where would you like to start?"
 
 - It listens only after the person has agreed: for one story or for all new ones. The answer can be changed at any time.
 - It works on the project's own computers. Speech becomes text with the open model GigaAM; an open language model (Gemma 4 E4B, or a smaller Qwen on a weak computer) chooses questions and finds people, places, and dates. Both can be replaced.
-- **The questions are written by people.** The program only chooses the one that suits the story, so nobody hears a clumsy or invented question.
+- **After a story the questions are written by people.** The program only chooses the one that suits the story, so nobody hears a clumsy or invented question.
 - There are three questions at most, and "That is all for today" ends them.
 - A person, place, or date is shown only if its exact words are found in the story. Until the author confirms it, it remains a guess of the program.
 - If the assistant is absent or makes a mistake, the recording does not suffer.
@@ -80,6 +80,16 @@ Conditions:
 - users can see what access was granted for.
 
 One proposal is to give people something in return for consent, such as extra quota or free AI tools. This may conflict with consent being freely given: [question 13](OPEN_QUESTIONS.md).
+
+## A conversation
+
+A person can talk with the built-in assistant: it asks, they answer with their voice, the answer is written down in words, and the next question is about what they have just told.
+
+- Everything happens on our own side; neither the voice nor the text goes to other companies.
+- The page says that this is a program and that it will listen. Beginning the conversation is the consent for this story.
+- Every answer is kept in its original voice, together with the question. The conversation is one story in the archive.
+- A question is shown only if it is one plain question, without links and numbers and not about documents or money. Otherwise a question written by people is asked.
+- The person can ask for another question or end the conversation at any moment, and go on with it another day.
 
 ## Replaceable AI and the user's own agent
 

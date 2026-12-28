@@ -4,7 +4,7 @@ import { Form, Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 
 /** What the assistant is doing with one story. While it works, the page looks every few seconds; `news` asks to look now. */
-export function useAssistant(memory: string | undefined, news: unknown = null) {
+export function useAssistant(memory: string | undefined, news: unknown = null, pace = 2500) {
   const [state, setState] = useState<Assistant | null>(null)
   const [turn, setTurn] = useState(0)
   useEffect(() => {
@@ -16,7 +16,7 @@ export function useAssistant(memory: string | undefined, news: unknown = null) {
   const working = state?.state === 'listening' || state?.state === 'thinking'
   useEffect(() => {
     if (!working) return
-    const timer = setTimeout(() => setTurn((n) => n + 1), 2500)
+    const timer = setTimeout(() => setTurn((n) => n + 1), pace)
     return () => clearTimeout(timer)
   }, [working, state])
   return [state, setState] as const
@@ -155,7 +155,7 @@ export function AssistantPart({ t, memory, news, onName }: { t: Text; memory: Me
         <section className="panel ask">
           <p className="question">{state.question.text}</p>
           <div className="big">
-            <a className="main button" href={`#/answer/${memory.id}`}>{t.assistant.answer}</a>
+            <a className="main button" href={`#/${state.talk ? 'talk' : 'answer'}/${memory.id}`}>{t.assistant.answer}</a>
           </div>
           <p className="row links">
             <button className="link" disabled={busy} onClick={() => skip(false)}>{t.assistant.other}</button>

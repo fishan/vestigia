@@ -4,8 +4,15 @@ import { createServer, type AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import type { AiConfig } from '../config.ts'
 
-/** Answers strictly in the given form. It has no tools and no memory: text goes in, JSON comes out. */
-export type Mind = { name: string; version: string; answer(task: string, text: string, form: object, maxTokens: number): Promise<unknown>; rest(): void }
+export type Turn = { role: 'user' | 'assistant'; content: string }
+/** It has no tools and no memory. `answer` answers strictly in the given form; `next` goes on with a conversation. */
+export type Mind = {
+  name: string
+  version: string
+  answer(task: string, text: string, form: object, maxTokens: number): Promise<unknown>
+  next(task: string, turns: Turn[], maxTokens: number): Promise<string>
+  rest(): void
+}
 
 const IDLE_MS = 3 * 60_000
 /** A long story takes minutes on a home computer. Nobody waits for it in front of the screen. */
@@ -57,31 +64,33 @@ export function localMind(c: AiConfig): Mind {
     throw new Error('The text model takes too long to start')
   }
 
+  async function say(messages: { role: string; content: string }[], settings: object) {
+    await wake()
+    try {
+      const reply = await fetch(`${base}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(PATIENCE_MS),
+        body: JSON.stringify({ model: version, chat_template_kwargs: { enable_thinking: false }, messages, ...settings }),
+      })
+      if (!reply.ok) throw new Error(`The text model answered ${reply.status}`)
+      const { choices } = (await reply.json()) as { choices: { message: { content: string | null } }[] }
+      return choices[0]!.message.content ?? ''
+    } finally {
+      // A sleeping model frees the memory of a small computer.
+      idle = setTimeout(rest, IDLE_MS)
+      idle.unref()
+    }
+  }
+
   return {
     name: c.textUrl ? 'server' : 'llama.cpp',
     version,
     rest,
-    async answer(task, text, form, maxTokens) {
-      await wake()
-      try {
-        const reply = await fetch(`${base}/v1/chat/completions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(PATIENCE_MS),
-          body: JSON.stringify({
-            model: version, temperature: 0.2, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false },
-            messages: [{ role: 'system', content: task }, { role: 'user', content: text }],
-            response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: form } },
-          }),
-        })
-        if (!reply.ok) throw new Error(`The text model answered ${reply.status}`)
-        const { choices } = (await reply.json()) as { choices: { message: { content: string } }[] }
-        return JSON.parse(choices[0]!.message.content)
-      } finally {
-        // A sleeping model frees the memory of a small computer.
-        idle = setTimeout(rest, IDLE_MS)
-        idle.unref()
-      }
-    },
+    answer: async (task, text, form, maxTokens) => JSON.parse(await say([{ role: 'system', content: task }, { role: 'user', content: text }], {
+      temperature: 0.2, max_tokens: maxTokens, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: form } },
+    })),
+    // The model remembers the beginning it has already read, so every next turn costs only the new words.
+    next: (task, turns, maxTokens) => say([{ role: 'system', content: task }, ...turns], { temperature: 0.6, max_tokens: maxTokens }),
   }
 }

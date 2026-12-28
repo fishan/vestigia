@@ -4,11 +4,12 @@ import { z } from 'zod'
 import type { Ears } from './ai/ears.ts'
 import type { Mind } from './ai/mind.ts'
 import { fitting } from './ai/questions.ts'
+import { nextQuestion, warmUp } from './ai/talk.ts'
 import { newId } from './crypto.ts'
-import type { Consent, Fact, Insight, Job, MediaFile, Memory, Segment, Transcript } from './db.ts'
+import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, type Core, type Member, type Route } from './http.ts'
-import { keyOf, openMemory, originalPath } from './memories.ts'
+import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
+import { keyOf, openMemory, originalPath, questionOf } from './memories.ts'
 import { getFile, open, seal } from './vault.ts'
 
 const MINUTE = 60_000
@@ -37,11 +38,11 @@ async function setConsent(s: Core, tx: ClientSession, memory: Memory, granted: b
 
 // ---- Work to do
 
-async function plan(s: Core, tx: ClientSession, memory: Memory, kind: Job['kind'], mediaId: string | null) {
+async function plan(s: Core, tx: ClientSession | undefined, memory: Pick<Memory, '_id' | 'owner_id'>, kind: Job['kind'], mediaId: string | null, urgent = false) {
   // A new request while the old one is being worked on changes `ticket`, so the work is repeated with the new material.
   await s.db.jobs.updateOne(
     { memory_id: memory._id, kind, media_id: mediaId },
-    { $set: { ticket: randomUUID(), attempts: 0, run_at: s.now() }, $setOnInsert: { _id: newId(s.now().getTime()), owner_id: memory.owner_id, locked_until: null } },
+    { $set: { ticket: randomUUID(), attempts: 0, run_at: s.now(), urgent }, $setOnInsert: { _id: newId(s.now().getTime()), owner_id: memory.owner_id, locked_until: null } },
     { upsert: true, session: tx },
   )
 }
@@ -53,7 +54,7 @@ export async function afterRecording(s: Core, tx: ClientSession, memory: Memory,
   const answered = await s.db.consents.countDocuments({ memory_id: memory._id }, { session: tx })
   // "Always" is a standing answer, written down for every memory separately.
   if (!answered && owner?.archive_preferences.assistant === 'always') await setConsent(s, tx, memory, true)
-  if (await agreed(s, memory._id, 'ai_transcription', tx)) await plan(s, tx, memory, 'listen', media._id)
+  if (await agreed(s, memory._id, 'ai_transcription', tx)) await plan(s, tx, memory, 'listen', media._id, await inTalk(s, memory, tx))
 }
 
 async function takeJob(s: Core) {
@@ -61,7 +62,7 @@ async function takeJob(s: Core) {
   return s.db.jobs.findOneAndUpdate(
     { run_at: { $lte: now }, attempts: { $lt: MAX_ATTEMPTS }, $or: [{ locked_until: null }, { locked_until: { $lt: now } }] },
     { $set: { locked_until: new Date(now.getTime() + LOCK_MS) }, $inc: { attempts: 1 } },
-    { sort: { run_at: 1 }, returnDocument: 'after' },
+    { sort: { urgent: -1, run_at: 1 }, returnDocument: 'after' },
   )
 }
 
@@ -71,6 +72,7 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }): 
   if (!job) return false
   const mine = { _id: job._id, ticket: job.ticket }
   try {
+    if (job.kind === 'wake' && ai.mind) await warmUp(ai.mind, job.media_id as Language)
     const memory = await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' })
     if (memory && (await agreed(s, memory._id, job.kind === 'listen' ? 'ai_transcription' : 'ai_structuring'))) {
       if (job.kind === 'listen') await listen(s, ai.ears, memory, job.media_id!)
@@ -105,7 +107,7 @@ async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
       }, { session: tx })
     }
     const waiting = await s.db.jobs.countDocuments({ memory_id: memory._id, kind: 'listen', media_id: { $ne: media._id } }, { session: tx })
-    if (!waiting && (await agreed(s, memory._id, 'ai_structuring', tx))) await plan(s, tx, memory, 'think', null)
+    if (!waiting && (await agreed(s, memory._id, 'ai_structuring', tx))) await plan(s, tx, memory, 'think', null, await inTalk(s, memory, tx))
   })
 }
 
@@ -125,11 +127,13 @@ export async function heard(s: Core, memory: Memory): Promise<Heard[]> {
 
 // ---- Thinking about the story
 
-export type Thoughts = { title: string; facts: Fact[]; question: { id: string; text: string } | null; asked: string[]; enough: boolean }
+export type Thoughts = { title: string; facts: Fact[]; question: { id: string; text: string } | null; asked: string[]; enough: boolean; /** One question follows another until the person has had enough. */ talk?: boolean }
 const NO_THOUGHTS: Thoughts = { title: '', facts: [], question: null, asked: [], enough: false }
 
 export const thoughtsOf = (s: Core, memory: Memory, insight: Insight | null): Thoughts =>
   insight ? (open(keyOf(s, memory), `insight:${memory._id}`, insight.sealed) as Thoughts) : NO_THOUGHTS
+
+const inTalk = async (s: Core, memory: Memory, tx?: ClientSession) => Boolean(thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx })).talk)
 
 async function keepThoughts(s: Core, tx: ClientSession, memory: Memory, thoughts: Thoughts, extra: Partial<Insight> = {}) {
   await s.db.insights.updateOne(
@@ -209,6 +213,16 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
   const words = story.map((p) => p.segments.map((x) => x.text).join('\n')).join('\n\n')
   const before = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }))
 
+  if (before.talk) {
+    // Names and places wait until the conversation is over: now the person is waiting for the next question.
+    if (before.question) return
+    const media = await s.db.media.find({ memory_id: memory._id }).sort({ part: 1, _id: 1 }).toArray()
+    const told = story.map((p) => ({ question: questionOf(s, memory, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
+    const skipped = before.asked.slice(before.asked.findLastIndex((q) => told.some((x) => x.question === q)) + 1)
+    const asked = [...before.asked, ...told.flatMap((x) => x.question ?? [])]
+    return save({ question: { id: randomUUID(), text: await nextQuestion(mind, memory.language, told, asked, skipped) } })
+  }
+
   let question: string | undefined
   // An empty recording gets no questions: perhaps the person has not found the words yet.
   if (plain(words) && !before.question && !before.enough && before.asked.length < MAX_QUESTIONS) {
@@ -260,6 +274,7 @@ async function stateOf(s: Member, memory: Memory) {
     allowed,
     state: active.some((j) => j.kind === 'listen') ? 'listening' : active.length ? 'thinking' : jobs.length ? 'failed' : 'idle',
     question: thoughts.question,
+    talk: Boolean(thoughts.talk),
     title: thoughts.title,
     facts: thoughts.facts,
     confirmed_at: insight?.confirmed_at ?? null,
@@ -279,6 +294,44 @@ export async function answerQuestion(s: Core, tx: ClientSession, memory: Memory,
 const factInput = z.strictObject({ kind: z.enum(['person', 'place', 'date']), value: z.string().trim().min(1).max(120), note: z.string().trim().max(80).default('') , id: z.uuid().optional() })
 
 export const assistantRoutes: Route[] = [
+  {
+    // Someone has come to talk: the models take a while to get ready.
+    method: 'post', path: '/talk', who: 'member',
+    async run(s) {
+      if (!s.config.assistant) return { available: false }
+      await limit(s, 'talk', s.auth.user._id, 500, 24 * 60 * MINUTE)
+      await plan(s, undefined, { _id: 'wake', owner_id: 'wake' }, 'wake', s.auth.user.language, true)
+      return { available: true }
+    },
+  },
+  {
+    // Begins a conversation about a story, or ends it. The page says beforehand that the assistant will listen.
+    method: 'put', path: '/memories/:id/talk', who: 'member',
+    async run(s) {
+      const body = z.strictObject({ on: z.boolean(), opening: z.string().trim().min(3).max(300).nullable().default(null) }).parse(s.req.body)
+      const memory = await openMemory(s, s.req.params.id)
+      if (body.on && !s.config.assistant) throw new ApiError('not_found', 'The assistant is not available here.')
+      await s.db.transaction(async (tx) => {
+        if (body.on && !(await agreed(s, memory._id, 'ai_structuring', tx))) await setConsent(s, tx, memory, true)
+        const media = await s.db.media.find({ memory_id: memory._id }, { session: tx }).sort({ part: 1, _id: 1 }).toArray()
+        // The first answer was recorded before the story existed, so its question is written down now.
+        if (body.opening && media.length === 1 && !media[0]!.question_sealed) await s.db.media.updateOne({ _id: media[0]!._id }, { $set: { question_sealed: seal(keyOf(s, memory), media[0]!._id, body.opening) } }, { session: tx })
+        const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
+        if (!body.on) {
+          if (!thoughts.talk) return
+          await keepThoughts(s, tx, memory, { ...thoughts, talk: false, enough: true, question: null, asked: thoughts.question ? [...thoughts.asked, thoughts.question.text] : thoughts.asked })
+          if (await agreed(s, memory._id, 'ai_structuring', tx)) await plan(s, tx, memory, 'think', null)
+          return
+        }
+        await keepThoughts(s, tx, memory, { ...thoughts, talk: true, enough: false })
+        const heardAlready = await s.db.transcripts.distinct('media_id', { memory_id: memory._id }, { session: tx })
+        const left = media.filter((m) => !heardAlready.includes(m._id))
+        for (const m of left) await plan(s, tx, memory, 'listen', m._id, true)
+        if (!left.length && !thoughts.question) await plan(s, tx, memory, 'think', null, true)
+      })
+      return stateOf(s, memory)
+    },
+  },
   {
     method: 'get', path: '/memories/:id/assistant', who: 'member',
     async run(s) {
@@ -319,7 +372,7 @@ export const assistantRoutes: Route[] = [
         if (thoughts.question?.id !== body.question_id) return
         const asked = [...thoughts.asked, thoughts.question.text]
         await keepThoughts(s, tx, memory, { ...thoughts, question: null, asked, enough: thoughts.enough || body.enough })
-        if (!body.enough && asked.length < MAX_QUESTIONS) await plan(s, tx, memory, 'think', null)
+        if (!body.enough && (thoughts.talk || asked.length < MAX_QUESTIONS)) await plan(s, tx, memory, 'think', null, thoughts.talk)
       })
       return stateOf(s, memory)
     },

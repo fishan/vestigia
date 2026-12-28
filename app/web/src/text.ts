@@ -84,8 +84,14 @@ const en = {
     words: 'The story in words', wordsHint: 'Written down by a program, so there may be mistakes. The recording always remains as it was.', fixWords: 'Correct the text', passage: 'Passage', noWords: 'No words were heard here.',
     setting: 'The assistant listens to new stories', settings: { ask: 'Ask me every time', always: 'Yes, to all of them', never: 'No' },
   },
+  talk: {
+    title: 'Have a conversation', aboutStory: 'Talk about this story', lead: 'Vestigia asks, you answer with your voice, and it asks about what you have just told.', how: 'The assistant writes your answers down in words and thinks of the next question. It is a program, not a person. It works on our own side, and nothing is sent to other companies. Everything you say is kept as your story.',
+    aboutThis: 'We will continue the story', begin: 'Start the conversation', said: 'That is my answer', finish: 'That is all for today', sending: 'Your answer is on its way', listening: 'Writing down what you said', thinking: 'Thinking of the next question', firstTime: 'The first time may take about a minute.',
+    voiceOnly: 'An answer with your voice', aloud: 'Read questions aloud', silent: 'Do not read aloud', impossible: 'The assistant is not available right now, so there is nobody here to ask questions. You can still record a story or talk in your own chat.', elsewhere: 'Would you rather talk in your own chat, such as ChatGPT or Claude?',
+    openings: ['What is the very first thing you remember?', 'What were your parents like when you were small?', 'What games did you play as a child?', 'Which childhood friend do you think of most often?', 'How did your family celebrate holidays?', 'What was your first job like?', 'What did you dream of when you were young?', 'Which day would you gladly live through once more?'],
+  },
   chat: {
-    title: 'Talk with an AI', aboutStory: 'Talk about this story with an AI', lead: 'Give your stories to the chat you already use on your phone, such as ChatGPT, Claude, or Gemini. It will read them and talk with you about your life.',
+    title: 'Give stories to your own chat', lead: 'Give your stories to the chat you already use on your phone, such as ChatGPT, Claude, or Gemini. It will read them and talk with you about your life.',
     choose: 'Choose the stories', none: 'You have no stories yet. Tell the first one, and then you can talk about it.', noText: 'An AI reads words, and your stories are only recorded so far. Open a story and call the assistant: it will write it down.', silent: 'no text yet', toWords: 'Write it down',
     give: 'Give them to the chat', careful: 'Only the text will leave, not your voice. It will be read by the company that owns the chat, and its rules will apply. If a story is about other people, think whether they would mind.',
     link: 'Make a link', linkHint: 'The chat opens it by itself. The link works for 7 days, and anyone who has it can read these stories.', text: 'Give the text', textHint: 'If the chat does not open links, send it the stories themselves.',
@@ -238,8 +244,14 @@ const ru: Text = {
     words: 'Рассказ словами', wordsHint: 'Записано программой, поэтому возможны ошибки. Сама запись всегда остаётся такой, какой была.', fixWords: 'Исправить текст', passage: 'Отрывок', noWords: 'Слов здесь не слышно.',
     setting: 'Помощник слушает новые рассказы', settings: { ask: 'Спрашивать каждый раз', always: 'Да, все', never: 'Нет' },
   },
+  talk: {
+    title: 'Побеседовать', aboutStory: 'Побеседовать об этом рассказе', lead: 'Vestigia спрашивает, вы отвечаете голосом, и она спрашивает дальше о том, что вы рассказали.', how: 'Помощник записывает ваши ответы словами и придумывает следующий вопрос. Это программа, а не человек. Она работает у нас, и другим компаниям ничего не отправляется. Всё сказанное сохраняется как ваш рассказ.',
+    aboutThis: 'Продолжим рассказ', begin: 'Начать беседу', said: 'Ответ готов', finish: 'На сегодня всё', sending: 'Ваш ответ отправляется', listening: 'Записываю ваши слова', thinking: 'Думаю над следующим вопросом', firstTime: 'В первый раз это может занять около минуты.',
+    voiceOnly: 'Ответ голосом', aloud: 'Читать вопросы вслух', silent: 'Не читать вслух', impossible: 'Сейчас помощник недоступен, и задавать вопросы здесь некому. Можно записать рассказ самому или побеседовать в своём чате.', elsewhere: 'Хотите беседовать в своём чате, например в ChatGPT или Claude?',
+    openings: ['Что вы помните самым первым?', 'Какими были ваши родители, когда вы были маленькими?', 'В какие игры вы играли в детстве?', 'Кого из друзей детства вы вспоминаете чаще других?', 'Как в вашей семье отмечали праздники?', 'Какой была ваша первая работа?', 'О чём вы мечтали в молодости?', 'Какой день вы с радостью прожили бы ещё раз?'],
+  },
   chat: {
-    title: 'Побеседовать с нейросетью', aboutStory: 'Побеседовать об этом с нейросетью', lead: 'Дайте свои рассказы чату, которым уже пользуетесь на телефоне: ChatGPT, Claude, Gemini или другому. Он прочитает их и поговорит с вами о вашей жизни.',
+    title: 'Дать рассказы своему чату', lead: 'Дайте свои рассказы чату, которым уже пользуетесь на телефоне: ChatGPT, Claude, Gemini или другому. Он прочитает их и поговорит с вами о вашей жизни.',
     choose: 'Выберите рассказы', none: 'Рассказов пока нет. Расскажите первый, и о нём можно будет побеседовать.', noText: 'Нейросеть читает слова, а ваши рассказы пока только записаны голосом. Откройте рассказ и позовите помощника: он запишет его словами.', silent: 'ещё нет текста', toWords: 'Записать словами',
     give: 'Передайте их чату', careful: 'Уйдёт только текст, голос останется здесь. Текст получит компания, которой принадлежит чат, и дальше действуют её правила. Если рассказ о других людях, подумайте, не будут ли они против.',
     link: 'Сделать ссылку', linkHint: 'Чат откроет её сам. Ссылка работает 7 дней, и прочитать рассказы сможет любой, у кого она есть.', text: 'Передать текст', textHint: 'Если чат не открывает ссылки, отправьте ему сами рассказы.',
