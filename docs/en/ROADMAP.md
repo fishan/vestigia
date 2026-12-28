@@ -34,6 +34,7 @@ The order has not been set:
 - distributed storage and publication of a Merkle root;
 - family archive and ancestors' materials;
 - inheritance and carrying out posthumous wishes;
+- connecting the user's own AI agent;
 - testimony module;
 - councils, auditors, vote delegation;
 - archive fund;

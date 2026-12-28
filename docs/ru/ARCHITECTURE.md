@@ -42,6 +42,17 @@ StorageProvider: upload  download  delete  exists  checksum
 /memories/{memory_id}/transcript/
 ```
 
+## Модуль ИИ
+
+ИИ, как и хранилище, скрыт за интерфейсом:
+
+```text
+AIProvider: transcribe  extract  suggest_question
+Реализации: свой сервер, внешний сервис
+
+Свой агент пользователя (позже): входит через отдельный ограниченный интерфейс, например MCP
+```
+
 ## Порядок обработки
 
 ```text

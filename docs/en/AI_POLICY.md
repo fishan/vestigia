@@ -70,6 +70,21 @@ Conditions:
 
 One proposal is to give people something in return for consent, such as extra quota or free AI tools. This may conflict with consent being freely given: [question 13](OPEN_QUESTIONS.md).
 
-## Undecided before coding begins
+## Replaceable AI and the user's own agent
 
-Whether to send recordings to an external AI service or process them on the project's own server. Privacy, cost, and architecture depend on the answer: [question 2](OPEN_QUESTIONS.md).
+AI is connected as a replaceable module. The archive works without it: recording and keeping the original never depend on AI.
+
+An idea for later: a person can connect an AI agent they already use. The agent comes to the archive with that person's permission; the archive does not ask for their AI account password.
+
+Rules for such an agent:
+
+- the voice is recorded in Vestigia, so the original never depends on the agent;
+- it sees only the recordings the person has opened to it, and access can be revoked at any time;
+- everything it adds is marked as inferred by AI until the person confirms it;
+- it cannot publish, delete, change access or consents, or vote;
+- its actions are recorded in the person's private event log;
+- before connecting, the person is told which company will receive the text.
+
+Connecting one's own agent is optional. People without an AI subscription must be able to do everything in the MVP.
+
+Which AI works by default is undecided: [question 2](OPEN_QUESTIONS.md).

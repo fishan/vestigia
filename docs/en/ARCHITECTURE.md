@@ -42,6 +42,17 @@ Implementations: LocalStorage, S3Storage, ArchiveStorage
 /memories/{memory_id}/transcript/
 ```
 
+## AI module
+
+AI is hidden behind an interface in the same way as storage:
+
+```text
+AIProvider: transcribe  extract  suggest_question
+Implementations: own server, external service
+
+User's own agent (later): enters through a separate limited interface, such as MCP
+```
+
 ## Processing order
 
 ```text

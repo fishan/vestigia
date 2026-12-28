@@ -7,8 +7,8 @@ These points are still undecided. Each question states the current default.
 **1. Is the React, Express, MongoDB stack suitable?**
 Default: yes.
 
-**2. Where does AI process recordings?** An external service is easier to launch, but private memories go to another company. The project's own server keeps everything inside but needs computing power.
-Default: AI is connected through a replaceable interface, and recordings are not sent outside without separate consent.
+**2. Which AI works by default?** It has been decided that AI is a replaceable module. An external service is easier to launch, but private memories go to another company. The project's own server keeps everything inside but needs computing power.
+Default: speech is transcribed on the project's own server, and nothing is sent outside without separate consent.
 
 **3. Can a person choose not to keep the original recording?** Under principle P3, a processed version does not replace it, but nothing says whether a person can opt out of keeping the original.
 Default: the original is always kept. A person can delete the entire memory.
