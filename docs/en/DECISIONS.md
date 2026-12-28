@@ -47,6 +47,8 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | People without email or relatives nearby come first: they can join with one button and return with a paper card |
 | 2026-12-28 | One application for all systems, running in the browser. WebAssembly is used where heavy work is done on the device (tentative) |
 | 2026-12-28 | Sign-in with Apple is postponed until the project grows |
+| 2026-12-28 | Deleting a memory asks for no confirmation, because it can be restored for 14 days. Deleting the account does |
+| 2026-12-28 | The voice is recorded without noise removal: a sigh or a laugh is part of the story |
 
 ## The name
 

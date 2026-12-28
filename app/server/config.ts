@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { join } from 'node:path'
 import { z } from 'zod'
 
 const schema = z.object({
@@ -8,6 +10,9 @@ const schema = z.object({
   APP_ORIGIN: z.url().default('http://localhost:5173'),
   // Protects sign-in codes and network addresses stored in the database.
   APP_SECRET: z.string().min(32).optional(),
+  // Opens the keys of all memories: 32 random bytes in base64. If it is lost, every recording is lost.
+  MASTER_KEY: z.base64().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes in base64').optional(),
+  FILES_DIR: z.string().default(join(import.meta.dirname, '../.data/files')),
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().default('Vestigia <signin@vestigia.men>'),
   GOOGLE_CLIENT_ID: z.string().optional(),
@@ -36,6 +41,8 @@ export type Config = {
   mongoDb: string
   origin: string
   secret: string
+  masterKey: Buffer
+  filesDir: string
   resendKey: string | undefined
   mailFrom: string
   trustProxy: number
@@ -54,6 +61,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const production = e.NODE_ENV === 'production'
   if (production) {
     if (!e.APP_SECRET) throw new Error('APP_SECRET is required in production')
+    if (!e.MASTER_KEY) throw new Error('MASTER_KEY is required in production')
     if (!e.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production')
     if (!e.APP_ORIGIN.startsWith('https://')) throw new Error('APP_ORIGIN must use https in production')
   }
@@ -65,6 +73,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     mongoDb: e.MONGO_DB,
     origin: new URL(e.APP_ORIGIN).origin,
     secret: e.APP_SECRET ?? 'development-only-secret-do-not-use',
+    masterKey: e.MASTER_KEY ? Buffer.from(e.MASTER_KEY, 'base64') : createHash('sha256').update('development-only').digest(),
+    filesDir: e.FILES_DIR,
     resendKey: e.RESEND_API_KEY,
     mailFrom: e.MAIL_FROM,
     trustProxy: e.TRUST_PROXY,

@@ -10,7 +10,7 @@ Vestigia is an open, non-profit project. People record their memories in their o
 
 It is not a social network, a cloud drive, or a data collection effort for AI.
 
-**Status:** early development. Accounts work on a developer’s computer (stage 1 of the [roadmap](docs/en/ROADMAP.md)). Recording memories is not available yet, and the service has not been launched.
+**Status:** early development. Accounts and recording of voice and video work on a developer’s computer (stages 1 and 2 of the [roadmap](docs/en/ROADMAP.md)). The service has not been launched.
 
 ## Documents
 

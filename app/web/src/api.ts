@@ -7,6 +7,15 @@ export type User = {
   governance_preferences: { mode: string; categories: string[]; email: 'off' | 'important' | 'weekly' }
   version: number
 }
+export type Memory = {
+  id: string
+  status: 'draft' | 'saved' | 'deleted'
+  title: string
+  version: number
+  recorded_at: string
+  erased_after: string | null
+  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null }[]
+}
 export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; fields?: string[] }; at: string }
 export type Device = { id: string; device: string; created_at: string; current: boolean }
 
@@ -22,12 +31,12 @@ export class ApiFailure extends Error {
   }
 }
 
-export async function api<T = { ok: true }>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
+export async function api<T = { ok: true }>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: object, headers: Record<string, string> = {}): Promise<T> {
   let reply: Response
   try {
     reply = await fetch(`/api/v1${path}`, {
       method,
-      ...(method === 'GET' ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
+      ...(method === 'GET' ? {} : body instanceof Blob ? { headers, body } : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }),
     })
   } catch {
     throw new ApiFailure('offline')

@@ -1,0 +1,42 @@
+import { createReadStream } from 'node:fs'
+import { mkdir, open, rename, rm } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+
+/** Keeps encrypted files. It never sees keys or content, so another provider can take its place. */
+export type Storage = {
+  name: string
+  write(path: string, source: AsyncIterable<Buffer>): Promise<void>
+  /** Both ends are included. */
+  read(path: string, start: number, end: number): AsyncIterable<Buffer>
+  /** Removes a file or a folder; a missing one is not an error. */
+  remove(path: string): Promise<void>
+}
+
+export function localStorage(folder: string): Storage {
+  const place = (path: string) => {
+    if (!/^[\w-]+(\/[\w-]+)*$/.test(path)) throw new Error('Unexpected path')
+    return join(folder, path)
+  }
+  return {
+    name: 'local',
+    async write(path, source) {
+      const target = place(path)
+      const draft = `${target}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`
+      await mkdir(dirname(target), { recursive: true })
+      const file = await open(draft, 'wx')
+      try {
+        for await (const piece of source) await file.writeFile(piece)
+        // The file must be on the disk before anyone is told that it is safe.
+        await file.sync()
+        await file.close()
+        await rename(draft, target)
+      } catch (error) {
+        await file.close().catch(() => {})
+        await rm(draft, { force: true })
+        throw error
+      }
+    },
+    read: (path, start, end) => createReadStream(place(path), { start, end }),
+    remove: (path) => rm(place(path), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
+  }
+}

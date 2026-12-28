@@ -116,7 +116,7 @@ export default {
   steps: {
     heading: 'How we get there',
     stages: [
-      ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'Sign-in is ready, also for people without email', 'Next comes recording voice and video', 'We are looking for people who share the idea']],
+      ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'The first test version can sign people in without email and record voice and video', 'Next comes the assistant that listens and asks', 'We are looking for people who share the idea']],
       ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'Publishing stories', 'Proposals and voting', 'Passing the archive on to loved ones', 'A “Where the money goes” page']],
       ['After that', 'Growing', ['Your own AI agent', 'Family archive: ancestors’ photos and letters', 'Access for researchers', 'Archive fund and long-term storage']],
     ],

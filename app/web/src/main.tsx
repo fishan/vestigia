@@ -4,7 +4,10 @@ import '@fontsource-variable/rubik/index.css'
 import './style.css'
 import { api, ApiFailure, type Device, type LogEntry, type Provider, type User } from './api.ts'
 import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
+import { Choice, Memories, MemoryPage } from './memories.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
+import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
+import { Tell } from './tell.tsx'
 import { texts, type Language, type Text } from './text.ts'
 import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 
@@ -12,6 +15,21 @@ import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 const arrived = new URLSearchParams(location.search).get('sign_in')
 if (arrived) history.replaceState(null, '', location.pathname)
 const scanned = takeCardFromAddress()
+// These answers concern the ways to sign in, so the person returns to the page they came from.
+if (['linked', 'linked_elsewhere', 'confirmed', 'other_account'].includes(arrived ?? '')) history.replaceState(null, '', '#/settings')
+
+/** The page is kept in the address, so the Back button of the phone works as people expect. */
+function usePage() {
+  const [page, setPage] = useState(location.hash)
+  useEffect(() => {
+    const change = () => { setPage(location.hash); scrollTo(0, 0) }
+    addEventListener('hashchange', change)
+    return () => removeEventListener('hashchange', change)
+  }, [])
+  const [, name = '', detail = ''] = page.split('/')
+  return { name, detail }
+}
+const goHome = () => { location.hash = '#/' }
 
 function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: Language; joining: boolean; onDone: (u: User, outcome?: string) => void; onCard: (number: string) => void }) {
   const [email, setEmail] = useState('')
@@ -209,7 +227,7 @@ function Log({ t, language, version }: { t: Text; language: Language; version: s
 function Remove({ t, user, onLeave, onLog }: { t: Text; user: User; onLeave: () => void; onLog: () => void }) {
   const [asked, setAsked] = useState(false)
   const { busy, error, run, pending, forget } = useGuarded(t)
-  const remove = () => run(async () => { await api('DELETE', '/me'); onLeave() })
+  const remove = () => run(async () => { await api('DELETE', '/me'); await dropStories().catch(() => {}); onLeave() })
   return (
     <section>
       <h2>{t.remove.title}</h2>
@@ -229,6 +247,10 @@ function App() {
   const [changes, setChanges] = useState(0)
   const [outcome, setOutcome] = useState(arrived)
   const [card, setCard] = useState('')
+  const page = usePage()
+  const { stories } = useStories()
+  const [notSent, setNotSent] = useState(false)
+  useEffect(() => { watchStories(user?.id ?? null) }, [user?.id])
   const language = user?.display_name ? user.language : guestLanguage
   const t = texts[language]
   useEffect(() => { document.documentElement.lang = language }, [language])
@@ -238,8 +260,10 @@ function App() {
       setOffline(!(e instanceof ApiFailure) || e.code !== 'sign_in_required')
     })
   }, [])
-  const leave = () => { setGuestLanguage(language); setOutcome(null); setCard(''); setUser(null) }
+  const leave = () => { setGuestLanguage(language); setOutcome(null); setCard(''); setNotSent(false); goHome(); setUser(null) }
   const signOut = async () => {
+    // A story that has not been sent yet lives only on this device. The second press leaves anyway.
+    if (stories.length && !notSent) { setNotSent(true); sendStories(); return }
     try {
       await api('DELETE', '/auth/sessions/current')
       leave()
@@ -261,19 +285,36 @@ function App() {
             {Object.entries(texts).map(([k, v]) => <button key={k} className="link" lang={k} aria-pressed={k === language} onClick={() => setGuestLanguage(k as Language)}>{v.languageName}</button>)}
           </nav>
         )}
-        {user?.display_name && !card && <button className="link" onClick={signOut}>{t.home.signOut}</button>}
+        {user?.display_name && !card && (
+          <nav>
+            <a className="link" href="#/" aria-current={page.name === '' ? 'page' : undefined}>{t.home.archive}</a>
+            <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
+            <button className="link" onClick={signOut}>{t.home.signOut}</button>
+          </nav>
+        )}
       </header>
       <main>
         {message && user !== undefined && <p className={['linked', 'joined', 'confirmed', 'email_taken'].includes(outcome) ? 'good' : 'problem'} role="status">{message}</p>}
         {offline && <Problem>{t.errors.offline!}</Problem>}
+        {notSent && stories.length > 0 && <Problem>{t.home.notSent}</Problem>}
         {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} />}
         {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} />}
         {user?.display_name && card && <CardScreen t={t} user={user} number={card} onDone={() => { setCard(''); noteChange() }} />}
         {user?.display_name && !card && (
           <>
-            <h1>{t.home.hello}, {user.display_name}!</h1>
-            <p className="lead">{t.home.soon}</p>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
+            {page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goHome} />
+              : page.name === 'memory' ? <MemoryPage t={t} language={language} id={page.detail} onLeave={goHome} />
+                : page.name !== 'settings' ? (
+                  <>
+                    <h1>{t.home.hello}, {user.display_name}!</h1>
+                    <p className="lead">{t.home.lead}</p>
+                    <Choice t={t} />
+                    <Memories t={t} language={language} />
+                  </>
+                ) : (
+                  <>
+                    <h1>{t.home.settings}</h1>
             <div className="columns">
               <Profile t={t} user={user} onChange={setUser} />
               <div>
@@ -283,6 +324,8 @@ function App() {
                 <Remove t={t} user={user} onLeave={leave} onLog={noteChange} />
               </div>
             </div>
+                  </>
+                )}
           </>
         )}
       </main>

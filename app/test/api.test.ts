@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,14 +9,20 @@ import { createApp } from '../server/app.ts'
 import { readConfig } from '../server/config.ts'
 import { openDb, type Db } from '../server/db.ts'
 import { findDamage, record, userChain } from '../server/events.ts'
+import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
+import { memoryRoutes, tidyUp } from '../server/memories.ts'
 import { createProviders } from '../server/providers.ts'
-import { routes } from '../server/routes.ts'
+import { routes as accountRoutes } from '../server/routes.ts'
+import { localStorage } from '../server/storage.ts'
 import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
+const routes = [...accountRoutes, ...memoryRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
+const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
+let services: Services
 let mongo: Awaited<ReturnType<typeof startMongo>>
 let provider: Awaited<ReturnType<typeof startProvider>>
 let db: Db
@@ -32,7 +39,8 @@ before(async () => {
   for (const name of ['google', 'microsoft'] as const) config.providers[name] = { issuer: `${provider.url}/${name}`, clientId: 'client', clientSecret: 'secret' }
   db = await openDb(config)
   const mailer = async (m: Mail) => { if (!mailWorks) throw new Error('down'); letters.push(m) }
-  server = createApp({ db, config, mailer, providers: createProviders(config), now: () => new Date(clock) }).listen(0, '127.0.0.1')
+  services = { db, config, mailer, providers: createProviders(config), storage: localStorage(files), now: () => new Date(clock) }
+  server = createApp(services).listen(0, '127.0.0.1')
   await new Promise((r) => server.once('listening', r))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`
 })
@@ -41,6 +49,7 @@ after(async () => {
   await provider?.stop()
   await db?.close()
   await mongo?.stop()
+  rmSync(files, { recursive: true, force: true })
   rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 })
 beforeEach(async () => {
@@ -48,7 +57,8 @@ beforeEach(async () => {
   mailWorks = true
   provider.setWorks(true)
   clock = Date.now()
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards].map((c) => (c as Db['users']).deleteMany({})))
+  rmSync(files, { recursive: true, force: true })
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures].map((c) => (c as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -74,7 +84,7 @@ test('every protected route refuses a visitor without a session', async () => {
   assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback'])
   for (const r of routes.filter((r) => r.who !== 'anyone')) {
     for (const cookie of ['', 'session=made-up']) {
-      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google'), r.method === 'get' ? undefined : {}, cookie)
+      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google').replace(':n', '1').replace(':media', 'x'), r.method === 'get' ? undefined : {}, cookie)
       assert.deepEqual([reply.status, reply.body.error.code], [401, 'sign_in_required'], `${r.method} ${r.path}`)
     }
   }
@@ -245,9 +255,9 @@ test('deleting an account needs a fresh confirmation and erases everything', asy
 })
 
 test('production refuses to start without its secrets', () => {
-  const good = { NODE_ENV: 'production', APP_SECRET: 'x'.repeat(32), RESEND_API_KEY: 'key', APP_ORIGIN: 'https://app.example' }
+  const good = { NODE_ENV: 'production', APP_SECRET: 'x'.repeat(32), MASTER_KEY: Buffer.alloc(32, 7).toString('base64'), RESEND_API_KEY: 'key', APP_ORIGIN: 'https://app.example' }
   assert.equal(readConfig(good).production, true)
-  for (const broken of [{ APP_SECRET: undefined }, { RESEND_API_KEY: undefined }, { APP_ORIGIN: 'http://app.example' }]) assert.throws(() => readConfig({ ...good, ...broken }))
+  for (const broken of [{ MASTER_KEY: undefined }, { MASTER_KEY: 'c2hvcnQ=' }, { APP_SECRET: undefined }, { RESEND_API_KEY: undefined }, { APP_ORIGIN: 'http://app.example' }]) assert.throws(() => readConfig({ ...good, ...broken }))
 })
 
 const GMAIL: Person = { sub: 'g-1', email: 'Anna@gmail.com', email_verified: true, name: 'Anna Petrova' }
@@ -553,4 +563,184 @@ test('a saved card counts as a way to sign in, an unsaved one does not', async (
   assert.equal((await call('DELETE', '/auth/methods/microsoft', {}, cookie)).body.error.code, 'last_method')
   await call('POST', '/auth/card/saved', {}, cookie)
   assert.equal((await call('DELETE', '/auth/methods/microsoft', {}, cookie)).status, 200)
+})
+
+const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex')
+async function sendPart(cookie: string, upload: string, n: number, body: Buffer, hash = sha(body)) {
+  const r = await fetch(`${base}/uploads/${upload}/parts/${n}`, { method: 'PUT', headers: { Cookie: cookie, Origin: ORIGIN, 'X-Part-SHA256': hash, 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(body) })
+  return { status: r.status, body: await r.json() as any }
+}
+async function startStory(cookie: string, kind: 'audio' | 'video' = 'audio') {
+  const { memory } = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, cookie)).body
+  const upload = await call('POST', `/memories/${memory.id}/uploads`, { kind, mime: `${kind}/webm` }, cookie)
+  assert.equal(upload.status, 200, JSON.stringify(upload.body))
+  return { memory: memory.id as string, upload: upload.body.id as string }
+}
+async function tell(cookie: string, parts = [randomBytes(200_000), randomBytes(70_000), randomBytes(5)]) {
+  const story = await startStory(cookie)
+  for (const [i, p] of parts.entries()) assert.equal((await sendPart(cookie, story.upload, i + 1, p)).status, 200)
+  const done = await call('POST', `/uploads/${story.upload}/complete`, { parts: parts.length, duration_ms: 12_000 }, cookie)
+  assert.equal(done.status, 200, JSON.stringify(done.body))
+  return { ...story, whole: Buffer.concat(parts), saved: done.body.memory }
+}
+const listen = async (cookie: string, story: { memory: string; upload: string }, range?: string) => {
+  const r = await fetch(`${base}/memories/${story.memory}/media/${story.upload}`, { headers: { Cookie: cookie, ...(range ? { Range: range } : {}) } })
+  return { status: r.status, headers: r.headers, bytes: Buffer.from(await r.arrayBuffer()) }
+}
+const allFiles = () => (existsSync(files) ? readdirSync(files, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)) : [])
+const usedBytes = async (cookie: string) => (await call('GET', '/me', undefined, cookie)).body.user.used_bytes
+
+test('a story comes back exactly as it was told, and can be played from any place', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  assert.deepEqual([story.saved.status, story.saved.media[0].sha256, story.saved.access.level], ['saved', sha(story.whole), 'private'])
+  const full = await listen(cookie, story)
+  assert.ok(full.bytes.equals(story.whole))
+  assert.deepEqual([full.headers.get('content-type'), full.headers.get('x-content-type-options')], ['audio/webm', 'nosniff'])
+  for (const [range, from, to] of [['bytes=0-0', 0, 1], ['bytes=65535-65536', 65535, 65537], ['bytes=100000-', 100000, undefined], ['bytes=-7', -7, undefined], ['bytes=131072-196607', 131072, 196608]] as const) {
+    const part = await listen(cookie, story, range)
+    assert.equal(part.status, 206, range)
+    assert.ok(part.bytes.equals(story.whole.subarray(from, to)), range)
+  }
+  assert.equal((await listen(cookie, story, 'bytes=999999-')).status, 416)
+  assert.equal(await usedBytes(cookie), story.whole.length)
+  assert.equal(allFiles().length, 1)
+  assert.equal(await findDamage(db, userChain((await call('GET', '/me', undefined, cookie)).body.user.id)), null)
+})
+
+test('files on the disk are unreadable, and a changed one is not played', async () => {
+  const { cookie } = await signIn()
+  const words = Buffer.from('My first memory is the smell of apples. '.repeat(5000))
+  const story = await tell(cookie, [words])
+  const [file] = allFiles()
+  const stored = readFileSync(file!)
+  assert.ok(!stored.includes('apples'))
+  stored[100_000]! ^= 1
+  writeFileSync(file!, stored)
+  await assert.rejects(listen(cookie, story))
+  assert.equal((await listen(cookie, story, 'bytes=0-99')).status, 206)
+})
+
+test('nobody else can see, change, play, or finish a memory', async () => {
+  const anna = await signIn()
+  const ivan = await signIn('ivan@example.com')
+  const story = await tell(anna.cookie)
+  const open = await startStory(anna.cookie)
+  const memory = `/memories/${story.memory}`
+  for (const [method, path, body] of [
+    ['GET', memory], ['PATCH', memory, { version: 1, title: 'x' }], ['DELETE', memory, {}], ['POST', `${memory}/restore`, {}],
+    ['POST', `/memories/${open.memory}/uploads`, { kind: 'audio', mime: 'audio/webm' }], ['POST', `/uploads/${open.upload}/complete`, { parts: 1, duration_ms: 1 }],
+    ['POST', `/uploads/${story.upload}/complete`, { parts: 3, duration_ms: 1 }],
+  ] as const) assert.equal((await call(method, path, body, ivan.cookie)).status, 404, `${method} ${path}`)
+  assert.equal((await listen(ivan.cookie, story)).status, 404)
+  assert.equal((await listen('', story)).status, 401)
+  assert.equal((await sendPart(ivan.cookie, open.upload, 1, Buffer.from('x'))).status, 404)
+  assert.equal((await call('GET', '/memories', undefined, ivan.cookie)).body.items.length, 0)
+})
+
+test('repeated and simultaneous requests do no harm', async () => {
+  const { cookie } = await signIn()
+  const client_id = randomUUID()
+  const create = () => call('POST', '/memories', { client_id, language: 'en', recorded_at: new Date(clock) }, cookie)
+  const [a, b] = await Promise.all([create(), create()])
+  assert.equal(a!.body.memory.id, b!.body.memory.id)
+  const begin = () => call('POST', `/memories/${a!.body.memory.id}/uploads`, { kind: 'audio', mime: 'audio/webm' }, cookie)
+  const [x, y] = await Promise.all([begin(), begin()])
+  assert.equal(x!.body.id, y!.body.id)
+  const part = randomBytes(100_000)
+  const sent = await Promise.all([1, 2, 3].map(() => sendPart(cookie, x!.body.id, 1, part)))
+  assert.deepEqual(sent.map((r) => r.status), [200, 200, 200])
+  assert.equal(await usedBytes(cookie), part.length)
+  assert.equal((await sendPart(cookie, x!.body.id, 1, randomBytes(10))).body.error.code, 'part_differs')
+  const finish = () => call('POST', `/uploads/${x!.body.id}/complete`, { parts: 1, duration_ms: 5 }, cookie)
+  await Promise.all([finish(), finish()])
+  const last = await finish()
+  assert.deepEqual([last.status, last.body.memory.status], [200, 'saved'])
+  assert.deepEqual([await db.media.countDocuments(), (await db.events.find({ type: 'MemoryCreated' }).toArray()).length], [1, 1])
+})
+
+test('damaged, missing, huge, and strange parts are refused', async () => {
+  const { cookie } = await signIn()
+  const story = await startStory(cookie)
+  assert.equal((await sendPart(cookie, story.upload, 1, Buffer.from('abc'), sha(Buffer.from('abd')))).body.error.code, 'hash_mismatch')
+  assert.equal((await sendPart(cookie, story.upload, 1, Buffer.alloc(0))).status, 400)
+  assert.equal((await sendPart(cookie, story.upload, 0, Buffer.from('a'))).status, 400)
+  assert.equal((await sendPart(cookie, story.upload, 2, Buffer.from('b'))).status, 200)
+  assert.equal((await call('POST', `/uploads/${story.upload}/complete`, { parts: 2, duration_ms: 1 }, cookie)).body.error.code, 'parts_missing')
+  assert.equal((await sendPart(cookie, story.upload, 1, Buffer.from('a'))).status, 200)
+  assert.equal((await call('POST', `/uploads/${story.upload}/complete`, { parts: 2, duration_ms: 1 }, cookie)).status, 200)
+  assert.equal((await listen(cookie, story)).bytes.toString(), 'ab')
+  const other = await startStory(cookie)
+  assert.equal((await call('POST', `/memories/${other.memory}/uploads`, { kind: 'audio', mime: 'text/html' }, cookie)).status, 400)
+})
+
+test('the space of a person has a limit', async () => {
+  const { cookie, body } = await signIn()
+  await db.users.updateOne({ _id: body.user.id }, { $set: { quota_bytes: 1000 } })
+  const story = await startStory(cookie)
+  const two = await Promise.all([1, 2].map((n) => sendPart(cookie, story.upload, n, randomBytes(600))))
+  assert.deepEqual(two.map((r) => r.status).sort(), [200, 413])
+  assert.equal(await usedBytes(cookie), 600)
+})
+
+test('a story whose device went silent is saved by the server', async () => {
+  const { cookie } = await signIn()
+  const story = await startStory(cookie)
+  for (const [n, text] of [[1, 'one '], [2, 'two '], [4, 'four']] as const) await sendPart(cookie, story.upload, n, Buffer.from(text))
+  const silent = await startStory(cookie)
+  await tidyUp(services)
+  assert.equal((await call('GET', '/memories', undefined, cookie)).body.items.length, 0)
+  clock += DAY + 1
+  await tidyUp(services)
+  const { items } = (await call('GET', '/memories', undefined, cookie)).body
+  assert.deepEqual(items.map((m: any) => m.id), [story.memory])
+  assert.equal((await listen(cookie, story)).bytes.toString(), 'one two ')
+  assert.equal(await usedBytes(cookie), 8)
+  assert.equal(await db.memories.countDocuments({ _id: silent.memory }), 0)
+  assert.equal(allFiles().length, 1)
+})
+
+test('a deleted memory can be restored for two weeks and is then gone for good', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  const path = `/memories/${story.memory}`
+  assert.equal((await call('DELETE', path, {}, cookie)).body.memory.status, 'deleted')
+  assert.equal((await listen(cookie, story)).status, 404)
+  assert.equal((await call('GET', '/memories?deleted=true', undefined, cookie)).body.items.length, 1)
+  clock += 13 * DAY
+  await tidyUp(services)
+  assert.equal((await call('POST', `${path}/restore`, {}, cookie)).body.memory.status, 'saved')
+  assert.ok((await listen(cookie, story)).bytes.equals(story.whole))
+  await call('DELETE', path, {}, cookie)
+  clock += 14 * DAY + 1
+  await tidyUp(services)
+  assert.equal((await call('POST', `${path}/restore`, {}, cookie)).status, 404)
+  assert.deepEqual([allFiles().length, await usedBytes(cookie), await db.media.countDocuments(), await db.erasures.countDocuments()], [0, 0, 0, 0])
+})
+
+test('titles are edited carefully, and the list has pages', async () => {
+  const { cookie } = await signIn()
+  const one = await tell(cookie, [Buffer.from('1')])
+  clock += 1000
+  const two = await tell(cookie, [Buffer.from('2')])
+  const saved = await call('PATCH', `/memories/${one.memory}`, { version: 1, title: ' Бабушкин сад ' }, cookie)
+  assert.deepEqual([saved.body.memory.title, saved.body.memory.version], ['Бабушкин сад', 2])
+  assert.equal((await call('PATCH', `/memories/${one.memory}`, { version: 1, title: 'x' }, cookie)).status, 409)
+  assert.equal((await call('PATCH', `/memories/${one.memory}`, { version: 2, status: 'draft' }, cookie)).status, 400)
+  const first = (await call('GET', '/memories?limit=1', undefined, cookie)).body
+  assert.equal(first.items[0].id, two.memory)
+  assert.deepEqual((await call('GET', `/memories?limit=1&cursor=${first.next_cursor}`, undefined, cookie)).body.items.map((m: any) => m.id), [one.memory])
+  assert.doesNotMatch(JSON.stringify(await db.events.find().toArray()), /Бабушкин/)
+})
+
+test('an erased account takes its recordings with it', async () => {
+  const anna = await signIn()
+  const ivan = await signIn('ivan@example.com')
+  await tell(anna.cookie)
+  const open = await startStory(anna.cookie)
+  await sendPart(anna.cookie, open.upload, 1, Buffer.from('half'))
+  const kept = await tell(ivan.cookie)
+  assert.equal((await call('DELETE', '/me', {}, anna.cookie)).status, 200)
+  assert.deepEqual([allFiles().length, await db.memories.countDocuments(), await db.media.countDocuments(), await db.uploads.countDocuments()], [1, 1, 1, 0])
+  assert.ok((await listen(ivan.cookie, kept)).bytes.equals(kept.whole))
 })

@@ -36,6 +36,52 @@ export type Session = {
 }
 export type SignInCode = { _id: string; email: string; code_hash: string; attempts: number; expires_at: Date }
 export type Identity = { _id: string; provider: ProviderName; subject: string; user_id: string; label: string | null; created_at: Date }
+export type Memory = {
+  _id: string
+  owner_id: string
+  /** Made on the device; one recording is one memory, however many times it is sent. */
+  client_id: string
+  status: 'draft' | 'saved' | 'deleted'
+  title: string
+  description: string
+  language: Language
+  access: { level: 'private' }
+  wrapped_key: string
+  version: number
+  recorded_at: Date
+  created_at: Date
+  updated_at: Date
+  deleted_at: Date | null
+}
+export type MediaFile = {
+  _id: string
+  memory_id: string
+  owner_id: string
+  role: 'original'
+  part: number
+  kind: 'audio' | 'video'
+  mime: string
+  size: number
+  duration_ms: number | null
+  /** Of the file before encryption. */
+  sha256: string
+  derived_from: string | null
+  copies: { provider: string; path: string; checked_at: Date; ok: boolean }[]
+  storage_version: number
+  created_at: Date
+}
+export type Upload = {
+  _id: string
+  memory_id: string
+  owner_id: string
+  kind: 'audio' | 'video'
+  mime: string
+  parts: { n: number; size: number; sha256: string }[]
+  /** Set while the parts are being put together. */
+  closing_at: Date | null
+  created_at: Date
+  updated_at: Date
+}
 /** A paper card with a number: a way in for people without email. */
 export type Card = { _id: string; user_id: string; number_hash: string; saved_at: Date | null; lost_at: Date | null; created_at: Date }
 /** Half of a proof that two ways to sign in belong to one person. The other half must come from the same browser. */
@@ -80,6 +126,11 @@ export type Db = {
   providerRequests: Collection<ProviderRequest>
   joins: Collection<PendingJoin>
   cards: Collection<Card>
+  memories: Collection<Memory>
+  media: Collection<MediaFile>
+  uploads: Collection<Upload>
+  /** Files whose keys are destroyed and which still have to be removed. */
+  erasures: Collection<{ _id: string }>
   events: Collection<Event>
   chains: Collection<Chain>
   limits: Collection<Limit>
@@ -98,6 +149,10 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     providerRequests: base.collection('provider_requests'),
     joins: base.collection('pending_joins'),
     cards: base.collection('cards'),
+    memories: base.collection('memories'),
+    media: base.collection('media_files'),
+    uploads: base.collection('uploads'),
+    erasures: base.collection('erasures'),
     events: base.collection('events'),
     chains: base.collection('chains'),
     limits: base.collection('limits'),
@@ -110,6 +165,12 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.identities.createIndex({ provider: 1, subject: 1 }, { unique: true }),
     db.identities.createIndex({ user_id: 1, provider: 1 }, { unique: true }),
     db.identities.createIndex({ label: 1 }),
+    db.memories.createIndex({ owner_id: 1, client_id: 1 }, { unique: true }),
+    db.memories.createIndex({ owner_id: 1, status: 1, _id: -1 }),
+    db.memories.createIndex({ status: 1, deleted_at: 1 }),
+    db.media.createIndex({ memory_id: 1 }),
+    db.uploads.createIndex({ memory_id: 1 }, { unique: true }),
+    db.uploads.createIndex({ updated_at: 1 }),
     db.cards.createIndex({ user_id: 1 }, { unique: true }),
     db.cards.createIndex({ number_hash: 1 }, { unique: true }),
     db.joins.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),

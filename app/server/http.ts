@@ -5,6 +5,7 @@ import { hmac, newId, sha256 } from './crypto.ts'
 import type { Db, Session, User } from './db.ts'
 import type { Mailer } from './mail.ts'
 import type { Providers } from './providers.ts'
+import type { Storage } from './storage.ts'
 
 const STATUS = {
   invalid_request: 400,
@@ -18,6 +19,10 @@ const STATUS = {
   email_taken: 409,
   last_method: 409,
   card_first: 409,
+  part_differs: 409,
+  parts_missing: 409,
+  quota_exceeded: 413,
+  hash_mismatch: 422,
   too_many_requests: 429,
   letter_not_sent: 502,
   provider_unavailable: 502,
@@ -31,7 +36,7 @@ export class ApiError extends Error {
   }
 }
 
-export type Services = { db: Db; mailer: Mailer; providers: Providers; config: Config; now: () => Date }
+export type Services = { db: Db; mailer: Mailer; providers: Providers; storage: Storage; config: Config; now: () => Date }
 export type Guest = Services & { req: Request; res: Response; auth: { user: User; session: Session } | null }
 export type Member = Guest & { auth: { user: User; session: Session } }
 
@@ -44,8 +49,8 @@ export const isConfirmed = (s: Member) => s.now().getTime() - s.auth.session.con
 
 /** Every route must say who may call it. There is no default that lets a request through. */
 export type Route =
-  | { method: 'get' | 'post' | 'patch' | 'delete'; path: string; who: 'anyone'; run: (c: Guest) => Promise<unknown> }
-  | { method: 'get' | 'post' | 'patch' | 'delete'; path: string; who: 'member' | 'confirmed'; run: (c: Member) => Promise<unknown> }
+  | { method: 'get' | 'post' | 'put' | 'patch' | 'delete'; path: string; who: 'anyone'; run: (c: Guest) => Promise<unknown> }
+  | { method: 'get' | 'post' | 'put' | 'patch' | 'delete'; path: string; who: 'member' | 'confirmed'; run: (c: Member) => Promise<unknown> }
 
 export const sessionCookie = (c: Config) => (c.production ? '__Host-session' : 'session')
 

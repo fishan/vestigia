@@ -37,6 +37,15 @@ Status: draft v0.1.
 - [ ] Passkeys
 - [ ] Family and chosen people (needed for stage 4)
 
+## Status of stage 2
+
+- [x] Recording voice and video in the browser, with pauses
+- [x] Parts are kept on the device and sent while the person speaks; a dead battery or a lost connection does not lose the story
+- [x] Original with SHA-256, encrypted with its own key
+- [x] My memories: listen, name, download, delete, restore
+- [ ] A copy prepared for quick seeking, with long pauses removed
+- [ ] A second copy of the originals and regular checks
+
 ## After the MVP
 
 The order has not been set:

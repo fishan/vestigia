@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from 'react'
+import type { User } from './api.ts'
+import { Form, Problem, useAction } from './parts.tsx'
+import { record, type Recording } from './recorder.ts'
+import { nameStory, useStories, type Kind } from './stories.ts'
+import type { Language, Text } from './text.ts'
+
+export function clock(ms: number) {
+  const s = Math.round(ms / 1000)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`
+}
+
+/** Why a story is still on the way. The person needs to hear that it is safe, not what went wrong in the network. */
+export const delayed = (t: Text, problem: string) => (problem === 'quota_exceeded' ? t.errors.quota_exceeded! : t.tell.waiting)
+
+const reason = (t: Text, e: unknown, kind: Kind) => {
+  const name = e instanceof DOMException ? e.name : ''
+  if (name === 'NotAllowedError' || name === 'SecurityError') return kind === 'video' ? t.tell.allowCamera : t.tell.allowMicrophone
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return kind === 'video' ? t.tell.noCamera : t.tell.noMicrophone
+  if (name === 'NotReadableError') return t.tell.busyDevice
+  return t.tell.cannotRecord
+}
+
+function Live({ t, recording, paused, kind }: { t: Text; recording: Recording; paused: boolean; kind: Kind }) {
+  const bar = useRef<HTMLDivElement>(null)
+  const video = useRef<HTMLVideoElement>(null)
+  const [time, setTime] = useState('0:00')
+  const [quiet, setQuiet] = useState(false)
+  useEffect(() => { if (video.current) video.current.srcObject = recording.stream }, [recording])
+  useEffect(() => {
+    let heard = performance.now()
+    const tick = setInterval(() => {
+      const level = paused ? 0 : recording.loudness()
+      if (paused || level === null || level > 0.02) heard = performance.now()
+      if (bar.current) bar.current.style.transform = `scaleX(${level ?? 0})`
+      setTime(clock(recording.elapsed()))
+      setQuiet(performance.now() - heard > 8000)
+    }, 100)
+    return () => clearInterval(tick)
+  }, [recording, paused])
+  return (
+    <>
+      {kind === 'video' && <video ref={video} className="mirror" autoPlay muted playsInline />}
+      <p className="time" role="timer">{time}</p>
+      <div className="loudness" aria-hidden="true"><div ref={bar} /></div>
+      <p className="center" role="status">{paused ? t.tell.paused : quiet ? t.tell.quiet : t.tell.listening}</p>
+    </>
+  )
+}
+
+export function Tell({ t, user, language, kind, onDone }: { t: Text; user: User; language: Language; kind: Kind; onDone: () => void }) {
+  const [recording, setRecording] = useState<Recording | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [finished, setFinished] = useState<string | null>(null)
+  const [idea, setIdea] = useState(() => Math.floor(Math.random() * t.tell.ideas.length))
+  const [title, setTitle] = useState('')
+  const [problem, setProblem] = useState('')
+  const { busy, error, run } = useAction(t)
+  const { arrived, problem: sending } = useStories()
+  const live = useRef<Recording | null>(null)
+
+  // Leaving the page finishes the recording; it is never thrown away.
+  useEffect(() => () => { live.current?.stop() }, [])
+  useEffect(() => {
+    if (!recording) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    addEventListener('beforeunload', warn)
+    // Keeps the screen from going dark in the middle of a story.
+    let awake: WakeLockSentinel | undefined
+    const stay = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((l) => { awake = l }, () => {}) }
+    stay()
+    document.addEventListener('visibilitychange', stay)
+    return () => { removeEventListener('beforeunload', warn); document.removeEventListener('visibilitychange', stay); awake?.release().catch(() => {}) }
+  }, [recording])
+
+  const start = () => run(async () => {
+    setProblem('')
+    try {
+      const r = await record(kind, user.id, language, (story, deviceFull) => {
+        live.current = null
+        setRecording(null)
+        setFinished(story.id)
+        setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted)
+      })
+      live.current = r
+      setPaused(false)
+      setRecording(r)
+    } catch (e) {
+      setProblem(reason(t, e, kind))
+    }
+  })
+  const stop = () => run(async () => {
+    const story = await recording!.stop()
+    live.current = null
+    setRecording(null)
+    setFinished(story.id)
+  })
+
+  if (finished) {
+    const here = Boolean(arrived[finished])
+    return (
+      <section className="card">
+        <h1>{t.tell.thanks}</h1>
+        <Problem>{problem}</Problem>
+        <p role="status" className={here ? 'good' : ''}>{here ? t.tell.saved : sending ? delayed(t, sending) : t.tell.sending}</p>
+        <Form onSubmit={() => run(async () => { await nameStory(finished, title.trim()); onDone() })}>
+          <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
+          <p className="hint">{t.tell.nameHint}</p>
+          <Problem>{error}</Problem>
+          <button className="main" disabled={busy}>{t.tell.done}</button>
+        </Form>
+      </section>
+    )
+  }
+  return (
+    <section className="card">
+      {recording ? <Live t={t} recording={recording} paused={paused} kind={kind} /> : (
+        <>
+          <h1>{kind === 'video' ? t.tell.video : t.tell.audio}</h1>
+          <p>{t.tell.lead}</p>
+        </>
+      )}
+      <div className="idea">
+        <p>{t.tell.ideas[idea]}</p>
+        <button className="link" onClick={() => setIdea((idea + 1) % t.tell.ideas.length)}>{t.tell.another}</button>
+      </div>
+      <Problem>{problem}</Problem>
+      {recording ? (
+        <div className="big">
+          <button className="quiet" onClick={() => { if (paused) recording.resume(); else recording.pause(); setPaused(!paused) }}>{paused ? t.tell.resume : t.tell.pause}</button>
+          <button className="main" disabled={busy} onClick={stop}>{t.tell.finish}</button>
+        </div>
+      ) : (
+        <div className="big">
+          <button className="record" disabled={busy} onClick={start}>{t.tell.start}</button>
+          <button className="link" onClick={onDone}>{t.tell.back}</button>
+        </div>
+      )}
+    </section>
+  )
+}

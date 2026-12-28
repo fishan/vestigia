@@ -80,23 +80,23 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /memories` | U | Create a draft |
-| `GET /memories` | U | My archive; `?shared=true` shows what others opened to me |
+| `POST /memories` | U | Create a draft; `client_id` from the device protects against duplicates |
+| `GET /memories` | U | My archive; `?deleted=true` shows what can still be restored, `?shared=true` what others opened to me |
 | `GET /memories/{id}` | A | One memory with its facts |
 | `PATCH /memories/{id}` | O | Correct the title, description, date, or facts |
 | `POST /memories/{id}/confirm` | O | “All correct”: confirm the facts and save |
 | `PUT /memories/{id}/access` | O, C* | Set the access level; publication needs confirmation |
 | `PUT /memories/{id}/consents` | O | Give or withdraw consents |
-| `DELETE /memories/{id}` | C, O | Delete; it can be restored for 14 days |
+| `DELETE /memories/{id}` | O | Delete; it can be restored for 14 days, so no confirmation is asked for |
 | `POST /memories/{id}/restore` | O | Restore |
 
 ### Recording
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /memories/{id}/uploads` | O | Start an upload; returns the part size |
-| `PUT /uploads/{id}/parts/{n}` | O | Send a part; repeating it is safe |
-| `POST /uploads/{id}/complete` | O | Finish and compare SHA-256 |
+| `POST /memories/{id}/uploads` | O | Start an upload; returns the parts already received |
+| `PUT /uploads/{id}/parts/{n}` | O | Send a part of up to 8 MB with its SHA-256 in `X-Part-SHA256`; repeating is safe |
+| `POST /uploads/{id}/complete` | O | Put the parts together, check the original, and save the memory; repeating is safe |
 | `GET /memories/{id}/media/{media_id}` | A | Listen or watch; supports partial requests |
 | `GET /memories/{id}/transcript` | A | Transcript |
 | `PUT /memories/{id}/transcript` | O | Save a corrected version |
@@ -162,6 +162,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 
 1. `POST /memories` creates a draft.
 2. The device records and stores the parts locally while sending them.
+   If the device goes silent for a day, the server saves the story from the parts it has.
 3. `complete` compares hashes. Only after a match may the device erase its copy.
 4. If there is consent, transcription starts. The assistant asks at most one question at a time.
 5. `structure` suggests facts marked `source: "ai"`.
@@ -208,6 +209,8 @@ GET /api/v1/initiatives/{id}
 | 401 | `wrong_card` | There is no card with this number |
 | 409 | `last_method` | This is the only way to sign in |
 | 409 | `card_first` | There is no way back yet: the card number has not been kept |
+| 409 | `parts_missing` | Not all parts have arrived yet |
+| 409 | `part_differs` | A different part with this number is already here |
 | 409 | `wrong_stage` | Not allowed at this stage of the initiative |
 | 413 | `quota_exceeded` | Not enough space |
 | 422 | `hash_mismatch` | The file was damaged in transfer |

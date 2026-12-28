@@ -6,6 +6,7 @@ import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
 import { CATEGORIES, LANGUAGES, type Identity, type PendingJoin, type ProviderRequest, type Session, type User } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, CONFIRMATION_MS, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
+import { removeErasedFiles } from './memories.ts'
 import { codeLetter } from './mail.ts'
 import type { Account } from './providers.ts'
 
@@ -624,6 +625,12 @@ export const routes: Route[] = [
         await s.db.sessions.deleteMany({ user_id: id }, { session: tx })
         await s.db.identities.deleteMany({ user_id: id }, { session: tx })
         await s.db.cards.deleteMany({ user_id: id }, { session: tx })
+        // The keys go with the memories, so the files cannot be read from this moment on.
+        const memories = await s.db.memories.find({ owner_id: id }, { session: tx }).toArray()
+        const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
+        const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`)]
+        if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
+        for (const c of [s.db.memories, s.db.media, s.db.uploads] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
         await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
         if (s.auth.user.email) {
           await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
@@ -632,6 +639,7 @@ export const routes: Route[] = [
         await s.db.events.deleteMany({ chain: userChain(id) }, { session: tx })
         await s.db.chains.deleteOne({ _id: userChain(id) }, { session: tx })
       })
+      await removeErasedFiles(s)
       setCookie(s, s.res, sessionCookie(s.config), '', 0)
     },
   },

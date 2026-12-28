@@ -109,6 +109,7 @@ interface Circle {
 interface Memory {
   _id: Id
   owner_id: Id
+  client_id: string             // made on the device: one recording, one memory
   status: 'draft' | 'processing' | 'review' | 'saved' | 'deleted'
   title: string
   description: string
@@ -172,7 +173,19 @@ interface MediaFile {
   created_at: Time
 }
 
-interface Upload { _id: Id; memory_id: Id; owner_id: Id; size: number; received: number[]; expires_at: Time }
+interface Upload {
+  _id: Id                       // becomes the id of the original
+  memory_id: Id
+  owner_id: Id
+  kind: 'audio' | 'video'
+  mime: string
+  parts: { n: number; size: number; sha256: string }[]
+  closing_at: Time | null       // the parts are being put together
+  created_at: Time
+  updated_at: Time
+}
+
+interface Erasure { _id: string }   // a file whose key is destroyed and which still has to be removed
 
 interface Transcript {
   _id: Id
@@ -361,7 +374,9 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 | `identities` | `user_id, provider` | one account of each kind per person |
 | `cards` | `user_id`, `number_hash` | each is unique |
 | `identities` | `label` | finding an account with the same address |
-| `sessions, sign_in_codes, provider_requests, pending_joins, uploads` | `expires_at` | removed automatically when they expire |
+| `sessions, sign_in_codes, provider_requests, pending_joins` | `expires_at` | removed automatically when they expire |
+| `memories` | `owner_id, client_id` | one recording is one memory |
+| `uploads` | `memory_id` | unique |
 | `memories` | `owner_id, status, recorded_at` | personal archive |
 | `memories` | `access.level, access.published_at` | public memories |
 | `memories` | `access.circle_ids` | shared with a circle |
