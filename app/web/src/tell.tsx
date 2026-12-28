@@ -51,7 +51,7 @@ function Live({ t, recording, paused, kind }: { t: Text; recording: Recording; p
   )
 }
 
-export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; user: User; language: Language; kind: Kind; answer?: { memory?: string; question: { id: string; text: string } | null; from?: { id: string; name: string }; shared: boolean }; onDone: (memory?: string) => void }) {
+export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; user: User; language: Language; kind: Kind; answer?: { memory?: string; question: { id: string; text: string } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
   const [recording, setRecording] = useState<Recording | null>(null)
   const [paused, setPaused] = useState(false)
   const [finished, setFinished] = useState<string | null>(null)

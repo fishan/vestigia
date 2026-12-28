@@ -106,6 +106,11 @@ interface FriendRequest { _id: string /* from:to */; from: Id; to: Id; refused: 
 interface News   { _id: Id; to: Id; kind: 'question' | 'story' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; from: Id | null; subject: Id | null; sign?: Sign; seen: boolean; expires_at: Time }
 interface Device { _id: string /* hash of the address */; user_id: Id; session_id: Id; endpoint: string }   // where to send notifications
 type Sign = 'heart' | 'hug' | 'smile' | 'flowers' | 'bravo' | 'thanks'
+
+interface Agent        { _id: Id; user_id: Id; client_id: string; name: string; host: string; memories: Id[]; fresh_from: Id | null; created_at: Time; last_at: Time | null; expires_at: Time | null }   // the person's own AI
+interface AgentClient  { _id: string; name: string; redirect_uris: string[]; expires_at: Time | null }
+interface AgentRequest { _id: string; client_id: string; name: string; host: string; redirect_uri: string; state: string | null; challenge: string; expires_at: Time }
+interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'access' | 'refresh'; used_at: Time | null; redirect_uri: string | null; challenge: string | null; expires_at: Time }
 interface Ask {
   _id: Id
   from: Id

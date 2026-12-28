@@ -49,6 +49,10 @@ form + .panel, .panel form { margin-top: 0.8rem; }
 .wide { max-width: 40rem; }
 .paper { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border: 3px solid var(--ink); border-radius: 1.2rem; padding: 1.2rem 1.4rem; margin: 0 0 1.2rem; }
 .paper p { margin: 0.3rem 0 0; }
+.stories { max-height: 22rem; overflow-y: auto; }
+.address { display: block; padding: 0.7rem 1rem; border-radius: 0.8rem; background: var(--sky); font: inherit; font-weight: 600; user-select: all; }
+.steps { padding-left: 1.4rem; }
+.steps li { margin-bottom: 0.4rem; }
 .face { font-size: 1.5rem; line-height: 1; }
 .warmth { margin-top: 1.8rem; }
 .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.6rem; margin-bottom: 0.8rem; }

@@ -4,6 +4,8 @@ import express from 'express'
 import { createApi, type Services } from './http.ts'
 import { assistantRoutes } from './assistant.ts'
 import { memoryRoutes } from './memories.ts'
+import { agentRoutes } from './agents.ts'
+import { createMcp } from './mcp.ts'
 import { newsRoutes } from './news.ts'
 import { peopleRoutes } from './people.ts'
 import { routes } from './routes.ts'
@@ -30,7 +32,8 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes]))
+  app.use(createMcp(services))
 
   const web = services.config.webDir
   if (existsSync(web)) {

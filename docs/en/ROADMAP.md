@@ -54,7 +54,7 @@ Status: draft v0.1.
 - [x] People, places, and dates found in the story and confirmed by the author
 - [x] The text of the story can be corrected
 - [ ] Topics, and the timeline of a life
-- [ ] Invite your own AI for conversations (MCP); the application needs an address on the internet
+- [x] Invite your own AI for conversations (MCP)
 - [ ] Processing in an isolated environment without network access on the real server
 
 ## After the MVP

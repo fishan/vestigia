@@ -50,7 +50,7 @@ StorageProvider: upload  download  delete  exists  checksum
 AIProvider: transcribe  extract  suggest_question
 Реализации: свой сервер, внешний сервис
 
-Свой агент пользователя (позже): входит через отдельный ограниченный интерфейс, например MCP
+Своя нейросеть пользователя: входит через отдельный ограниченный интерфейс MCP
 ```
 
 ## Порядок обработки

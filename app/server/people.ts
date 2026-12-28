@@ -1,6 +1,7 @@
 import type { ClientSession } from 'mongodb'
 import { z } from 'zod'
 import { hmac, newId, newToken, sha256 } from './crypto.ts'
+import { agentsFor, removeAgents } from './agents.ts'
 import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
@@ -44,21 +45,34 @@ export async function answerAsk(s: Core, tx: ClientSession, memory: Memory, askI
   const ask = await s.db.asks.findOneAndUpdate({ _id: askId, to: memory.owner_id, answer: null }, { $set: { answer: memory._id } }, { session: tx })
   if (!ask) return null
   await untell(s, tx, { subject: ask._id })
-  const from = await s.db.users.findOne({ _id: ask.from }, { session: tx })
-  return `${from ? `${from.display_name}: ` : ''}${words(s, ask)}`
+  const from = (await s.db.users.findOne({ _id: ask.from }, { session: tx }))?.display_name ?? (await s.db.agents.findOne({ _id: ask.from }, { session: tx }))?.name
+  return `${from ? `${from}: ` : ''}${words(s, ask)}`
+}
+
+/** Swindlers lead people away to other places. A question about life needs neither links nor phone or card numbers. */
+const LEADS_AWAY = /:\/\/|www\.|@|(?:\d[\s()+-]*){10,}/i
+
+export async function putAsk(s: Core, ask: Pick<Ask, 'from' | 'to' | 'about'> & { text: string }) {
+  const { text, ...rest } = ask
+  if (LEADS_AWAY.test(text)) throw new ApiError('no_contacts', 'Links, addresses, and long numbers cannot be sent in a question.')
+  const _id = newId(s.now().getTime())
+  const wrapped_key = newKey(s.config.masterKey, _id)
+  await s.db.asks.insertOne({ _id, ...rest, answer: null, wrapped_key, sealed: seal(openKey(s.config.masterKey, _id, wrapped_key), 'ask', text), created_at: s.now() })
+  return _id
 }
 
 async function asksOf(s: Member) {
   const me = s.auth.user._id
-  const [asks, people] = await Promise.all([s.db.asks.find({ $or: [{ to: me }, { from: me }] }).sort({ _id: -1 }).limit(200).toArray(), peopleOf(s, me)])
-  const nameOf = (user: string) => people.find((p) => p.id === user)?.name
+  const [agents, asks, people] = await Promise.all([s.db.agents.find({ user_id: me, expires_at: null }).toArray(), s.db.asks.find({ $or: [{ to: me }, { from: me }] }).sort({ _id: -1 }).limit(200).toArray(), peopleOf(s, me)])
+  const agentOf = (from: string) => agents.find((a) => a._id === from)
+  const nameOf = (user: string) => people.find((p) => p.id === user)?.name ?? agentOf(user)?.name
   const memories = await s.db.memories.find({ _id: { $in: asks.flatMap((a) => [a.about, a.answer]).filter((m) => m !== null) }, status: 'saved' }).toArray()
   /** Only what this person may open anyway. */
   const seen = (memoryId: string | null) => {
     const m = memories.find((x) => x._id === memoryId)
     return m && (m.owner_id === me || m.access.people?.some((p) => p.id === me)) ? { id: m._id, title: m.title } : null
   }
-  const view = (a: Ask, person: string) => ({ id: a._id, text: words(s, a), person: { id: person, name: nameOf(person)! }, about: seen(a.about), at: a.created_at })
+  const view = (a: Ask, person: string) => ({ id: a._id, text: words(s, a), person: { id: person, name: nameOf(person)! }, ai: agentOf(person) ? { sees_new: Boolean(agentOf(person)!.fresh_from) } : null, about: seen(a.about), at: a.created_at })
   return {
     to_me: asks.filter((a) => a.to === me && !a.answer && nameOf(a.from)).map((a) => view(a, a.from)),
     // Whether an answer has been recorded but not shared stays the business of its author.
@@ -71,6 +85,7 @@ async function asksOf(s: Member) {
 async function accessOf(s: Core, memory: Memory) {
   const [people, asks] = await Promise.all([peopleOf(s, memory.owner_id), s.db.asks.find({ answer: memory._id }).toArray()])
   return {
+    agents: await agentsFor(s, memory),
     people: people.map(({ id: person, name }) => {
       const given = memory.access.people?.find((p) => p.id === person)
       return { id: person, name, open: Boolean(given), heard_at: given?.heard_at ?? null, sign: given?.sign ?? null, waiting: !given && asks.some((a) => a.from === person) }
@@ -121,6 +136,7 @@ export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) 
   await untell(s, tx, { from: userId })
   await untell(s, tx, { to: userId })
   await s.db.devices.deleteMany({ user_id: userId }, { session: tx })
+  await removeAgents(s, tx, (await s.db.agents.find({ user_id: userId }, { session: tx }).toArray()).map((a) => a._id))
 }
 
 // ---- Meeting
@@ -173,9 +189,6 @@ async function invited(s: Guest, token: string) {
 }
 
 const token = z.object({ token: z.string().min(20).max(100) })
-/** Swindlers lead people away to other places. A question about life needs neither links nor phone or card numbers. */
-const LEADS_AWAY = /:\/\/|www\.|@|(?:\d[\s()+-]*){10,}/i
-
 export const peopleRoutes: Route[] = [
   {
     method: 'get', path: '/people', who: 'member',
@@ -310,14 +323,11 @@ export const peopleRoutes: Route[] = [
       const body = z.strictObject({ to: id, text: z.string().trim().min(3).max(300), about: id.nullable().default(null) }).parse(s.req.body)
       const from = s.auth.user._id
       if (!(await areClose(s, from, body.to))) throw missing()
-      if (LEADS_AWAY.test(body.text)) throw new ApiError('no_contacts', 'Links, addresses, and long numbers cannot be sent in a question.')
       if (body.about && !(await s.db.memories.countDocuments({ _id: body.about, owner_id: body.to, status: 'saved', 'access.people.id': from }))) throw missing()
       // An older person must not be buried under questions.
       if ((await s.db.asks.countDocuments({ from, to: body.to, answer: null })) >= MAX_WAITING) throw new ApiError('enough_questions', 'There are already several questions waiting for an answer.')
       await limit(s, 'ask', from, 50, DAY)
-      const _id = newId(s.now().getTime())
-      const wrapped_key = newKey(s.config.masterKey, _id)
-      await s.db.asks.insertOne({ _id, from, to: body.to, about: body.about, answer: null, wrapped_key, sealed: seal(openKey(s.config.masterKey, _id, wrapped_key), 'ask', body.text), created_at: s.now() })
+      const _id = await putAsk(s, { from, to: body.to, about: body.about, text: body.text })
       await tell(s, undefined, body.to, 'question', from, _id)
       knock(s, body.to)
       return asksOf(s)

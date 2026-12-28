@@ -50,7 +50,7 @@ AI is hidden behind an interface in the same way as storage:
 AIProvider: transcribe  extract  suggest_question
 Implementations: own server, external service
 
-User's own agent (later): enters through a separate limited interface, such as MCP
+User's own AI: enters through a separate limited interface, MCP
 ```
 
 ## Processing order

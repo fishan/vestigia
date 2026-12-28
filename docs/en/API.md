@@ -215,6 +215,27 @@ GET /api/v1/initiatives/{id}
 }
 ```
 
+## A person’s own AI
+
+An AI connects through MCP at `/mcp` (Streamable HTTP, versions 2025-03-26 to 2026-07-28), after the person has agreed on a page of Vestigia. Permission follows OAuth 2.1 with PKCE; services register themselves. The addresses are described in `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`.
+
+| Tool | What it does |
+|---|---|
+| `list_stories` | The stories the person has opened to this AI, and the state of its questions |
+| `read_story` | The text of an opened story and the facts the person has confirmed, by pages; no recordings |
+| `leave_question` | A question that waits in Vestigia for an answer by voice; at most 3 may wait |
+
+There are no tools to publish, delete, share, or change anything. In the application:
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /agents` | U | The address for connecting and the AIs already connected |
+| `GET /agents/requests/{id}` | U | Who asks to be connected: the name it gives, the address, and the company behind it if we know it |
+| `POST /agents/requests/{id}` | U | Allow with chosen stories, or refuse |
+| `PUT /agents/{id}` | U | Choose the stories again; `fresh` opens the future ones |
+| `PUT, DELETE /agents/{id}/memories/{memory}` | U | Open or close one story |
+| `DELETE /agents/{id}` | U | Disconnect; its keys stop working at once |
+
 ## Errors
 
 ```json
@@ -246,4 +267,4 @@ GET /api/v1/initiatives/{id}
 
 ## Not in this version
 
-Access for a person’s own AI agent (MCP), following and letters ([COMMUNITY.md](COMMUNITY.md)), the family archive, and research access. They will be separate modules and will use the same access checks.
+Following and letters ([COMMUNITY.md](COMMUNITY.md)), the family archive, and research access. They will be separate modules and will use the same access checks.

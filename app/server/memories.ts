@@ -57,6 +57,9 @@ async function showShared(s: Member, list: Memory[]) {
   })
 }
 
+/** Which question a recording answers. */
+export const questionOf = (s: Core, m: Memory, f: MediaFile) => (f.question_sealed ? open(keyOf(s, m), f._id, f.question_sealed) as string : null)
+
 const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   id: m._id,
   status: m.status,
@@ -68,7 +71,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   recorded_at: m.recorded_at,
   deleted_at: m.deleted_at,
   erased_after: m.deleted_at && new Date(m.deleted_at.getTime() + RESTORE_MS),
-  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: f.question_sealed ? open(keyOf(s, m), f._id, f.question_sealed) as string : null })),
+  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f) })),
 })
 const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
 

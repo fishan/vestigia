@@ -111,7 +111,7 @@ async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
 
 type Heard = { media_id: string; transcript_id: string; version: number; kind: Transcript['kind']; segments: Segment[] }
 /** What was said, in order: the corrected text where there is one, otherwise what the machine heard. */
-async function heard(s: Core, memory: Memory): Promise<Heard[]> {
+export async function heard(s: Core, memory: Memory): Promise<Heard[]> {
   const key = keyOf(s, memory)
   const [media, all] = await Promise.all([
     s.db.media.find({ memory_id: memory._id }).sort({ part: 1, _id: 1 }).toArray(),
@@ -128,7 +128,7 @@ async function heard(s: Core, memory: Memory): Promise<Heard[]> {
 export type Thoughts = { title: string; facts: Fact[]; question: { id: string; text: string } | null; asked: string[]; enough: boolean }
 const NO_THOUGHTS: Thoughts = { title: '', facts: [], question: null, asked: [], enough: false }
 
-const thoughtsOf = (s: Core, memory: Memory, insight: Insight | null): Thoughts =>
+export const thoughtsOf = (s: Core, memory: Memory, insight: Insight | null): Thoughts =>
   insight ? (open(keyOf(s, memory), `insight:${memory._id}`, insight.sealed) as Thoughts) : NO_THOUGHTS
 
 async function keepThoughts(s: Core, tx: ClientSession, memory: Memory, thoughts: Thoughts, extra: Partial<Insight> = {}) {

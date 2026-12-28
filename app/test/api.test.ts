@@ -19,6 +19,7 @@ import { findDamage, record, userChain } from '../server/events.ts'
 import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
 import { memoryRoutes, tidyUp } from '../server/memories.ts'
+import { agentRoutes } from '../server/agents.ts'
 import { newsRoutes } from '../server/news.ts'
 import { createProviders } from '../server/providers.ts'
 import { createPush, isPushAddress } from '../server/push.ts'
@@ -28,7 +29,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -70,7 +71,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.friendCards, db.friendRequests, db.news, db.devices].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -96,7 +97,7 @@ test('every protected route refuses a visitor without a session', async () => {
   assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/card/look', '/auth/card/forgot', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback', '/invites/look', '/friends/look'])
   for (const r of routes.filter((r) => r.who !== 'anyone')) {
     for (const cookie of ['', 'session=made-up']) {
-      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google').replace(':n', '1').replace(':media', 'x').replace(':person', 'x'), r.method === 'get' ? undefined : {}, cookie)
+      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google').replace(':n', '1').replace(':media', 'x').replace(':person', 'x').replace(':memory', 'x'), r.method === 'get' ? undefined : {}, cookie)
       assert.deepEqual([reply.status, reply.body.error.code], [401, 'sign_in_required'], `${r.method} ${r.path}`)
     }
   }
@@ -1520,4 +1521,203 @@ test('a listener thanks with a sign, and only the storyteller sees it', async ()
   assert.deepEqual([seen.sign, 'access' in seen], ['flowers', false])
   await sign(peter, null)
   assert.deepEqual([await newsFor(mary), (await get(mary, '/memories')).items[0].access.signs], [[], []])
+})
+
+// ---- A person's own AI
+
+const BACK = 'https://claude.ai/api/mcp/auth_callback'
+const outside = (path: string, init: RequestInit = {}) => fetch(base.replace('/api/v1', '') + path, { redirect: 'manual', ...init })
+const pkce = () => { const verifier = randomBytes(32).toString('base64url'); return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') } }
+async function register(redirect_uris = [BACK], client_name = 'Claude') {
+  const r = await outside('/oauth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name, redirect_uris }) })
+  return { status: r.status, id: ((await r.json()) as any).client_id as string }
+}
+async function authorize(client_id: string, challenge: string, more: Record<string, string> = {}) {
+  const query = new URLSearchParams({ response_type: 'code', client_id, redirect_uri: BACK, code_challenge: challenge, code_challenge_method: 'S256', state: 'st&te', resource: `${ORIGIN}/mcp`, ...more })
+  const r = await outside(`/oauth/authorize?${query}`)
+  return { status: r.status, to: r.headers.get('location') ?? '' }
+}
+const keys = async (body: Record<string, string>) => {
+  const r = await outside('/oauth/token', { method: 'POST', body: new URLSearchParams(body) })
+  return { status: r.status, body: (await r.json()) as any }
+}
+async function connect(cookie: string, choice: object = { memories: [], fresh: false }) {
+  const { id } = await register()
+  const { verifier, challenge } = pkce()
+  const request = (await authorize(id, challenge)).to.split('/#connect=')[1]!
+  const back = new URL((await call('POST', `/agents/requests/${request}`, choice, cookie)).body.url)
+  const exchange = { grant_type: 'authorization_code', code: back.searchParams.get('code')!, client_id: id, redirect_uri: BACK, code_verifier: verifier, resource: `${ORIGIN}/mcp` }
+  const given = await keys(exchange)
+  assert.equal(given.status, 200)
+  return { client: id, back, exchange, access: given.body.access_token as string, refresh: given.body.refresh_token as string }
+}
+const mcp = (access: string, method: string, params: object = {}, headers: Record<string, string> = {}) => outside('/mcp', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(access ? { Authorization: `Bearer ${access}` } : {}), ...headers }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+})
+const tool = async (access: string, name: string, args: object = {}) => {
+  const { result } = (await (await mcp(access, 'tools/call', { name, arguments: args })).json()) as any
+  return { text: result.content[0].text as string, failed: result.isError as boolean }
+}
+
+test('an AI finds the door, and nobody passes it without permission', async () => {
+  const refused = await mcp('', 'tools/list')
+  assert.equal(refused.status, 401)
+  const place = refused.headers.get('www-authenticate')!.match(/resource_metadata="([^"]+)"/)![1]!
+  const about = (await (await outside(new URL(place).pathname)).json()) as any
+  assert.deepEqual([about.resource, about.authorization_servers], [`${ORIGIN}/mcp`, [ORIGIN]])
+  const server = (await (await outside('/.well-known/oauth-authorization-server')).json()) as any
+  assert.deepEqual([server.issuer, server.code_challenge_methods_supported, server.registration_endpoint], [ORIGIN, ['S256'], `${ORIGIN}/oauth/register`])
+  assert.equal((await mcp('made-up-token-made-up-token', 'tools/list')).status, 401)
+  assert.equal((await outside('/mcp')).status, 405)
+  assert.equal((await mcp('', 'tools/list', {}, { Origin: 'https://evil.example' })).status, 403)
+
+  for (const uri of ['http://evil.example/x', 'javascript:alert(1)', 'https://claude.ai/x#y', 'https://user:pass@claude.ai/x']) assert.equal((await register([uri])).status, 400, uri)
+  const { id } = await register()
+  const { challenge } = pkce()
+  assert.equal((await authorize('unknown', challenge)).status, 400)
+  assert.deepEqual(await authorize(id, challenge, { redirect_uri: 'https://claude.ai/other' }), { status: 400, to: '' })
+  for (const [wrong, error] of [[{ code_challenge_method: 'plain' }, 'invalid_request'], [{ response_type: 'token' }, 'unsupported_response_type'], [{ resource: 'https://other.example/mcp' }, 'invalid_target']] as const) {
+    const to = new URL((await authorize(id, challenge, wrong)).to)
+    assert.deepEqual([to.origin, to.searchParams.get('error'), to.searchParams.get('state')], ['https://claude.ai', error, 'st&te'])
+  }
+})
+
+test('the person sees who asks, and may refuse', async () => {
+  const { cookie } = await signIn()
+  const { id } = await register([BACK], 'Claude\u202e\n by Vestigia')
+  const request = (await authorize(id, pkce().challenge)).to.split('/#connect=')[1]!
+  assert.equal((await call('GET', `/agents/requests/${request}`)).status, 401)
+  assert.deepEqual((await call('GET', `/agents/requests/${request}`, undefined, cookie)).body, { name: 'Claude by Vestigia', host: 'claude.ai', company: 'Anthropic', here: false })
+  const back = new URL((await call('POST', `/agents/requests/${request}`, { refuse: true }, cookie)).body.url)
+  assert.deepEqual([back.searchParams.get('error'), back.searchParams.get('code'), back.searchParams.get('state')], ['access_denied', null, 'st&te'])
+  assert.equal((await call('POST', `/agents/requests/${request}`, { memories: [], fresh: true }, cookie)).status, 404)
+  assert.deepEqual((await call('GET', '/agents', undefined, cookie)).body.items, [])
+  // A stranger may call itself Claude, but not come from there.
+  const other = await register(['https://claude.ai.evil.example/x'])
+  const second = (await authorize(other.id, pkce().challenge, { redirect_uri: 'https://claude.ai.evil.example/x' })).to.split('/#connect=')[1]!
+  assert.equal((await call('GET', `/agents/requests/${second}`, undefined, cookie)).body.company, null)
+})
+
+test('keys work once, are renewed, and end with the connection', async () => {
+  const { cookie } = await signIn()
+  const { id } = await register()
+  const { challenge } = pkce()
+  const request = (await authorize(id, challenge)).to.split('/#connect=')[1]!
+  const code = new URL((await call('POST', `/agents/requests/${request}`, { memories: [], fresh: false }, cookie)).body.url).searchParams.get('code')!
+  // Without the secret of the one who began, a code that was seen on the way is of no use.
+  assert.equal((await keys({ grant_type: 'authorization_code', code, client_id: id, redirect_uri: BACK, code_verifier: 'guess' })).body.error, 'invalid_grant')
+  assert.deepEqual((await call('GET', '/agents', undefined, cookie)).body.items, [])
+
+  const one = await connect(cookie)
+  assert.equal(one.back.searchParams.get('iss'), ORIGIN)
+  assert.equal((await mcp(one.access, 'ping')).status, 200)
+  const stored = JSON.stringify([await db.agentKeys.find().toArray(), await db.agents.find().toArray(), await db.events.find().toArray()])
+  for (const secret of [one.access, one.refresh, one.exchange.code]) assert.ok(!stored.includes(secret))
+  clock += 61 * 60_000
+  assert.equal((await mcp(one.access, 'ping')).status, 401)
+  const renew = (refresh_token: string, client_id = one.client) => keys({ grant_type: 'refresh_token', refresh_token, client_id })
+  assert.equal((await renew(one.refresh, 'other')).status, 400)
+  const [a, b] = [await renew(one.refresh), await renew(one.refresh)]
+  assert.deepEqual([a.status, b.status], [200, 200])
+  assert.equal((await mcp(a.body.access_token, 'ping')).status, 200)
+  clock += 10 * 60_000
+  assert.equal((await renew(one.refresh)).body.error, 'invalid_grant')
+  assert.deepEqual([(await mcp(a.body.access_token, 'ping')).status, (await renew(a.body.refresh_token)).status], [401, 400])
+
+  // Connected again, the same service does not stand in the list twice.
+  const two = await connect(cookie)
+  const [agent, ...rest] = (await call('GET', '/agents', undefined, cookie)).body.items
+  assert.deepEqual([agent.name, agent.company, rest.length], ['Claude', 'Anthropic', 0])
+  const stranger = await signIn('ivan@example.com')
+  assert.equal((await call('DELETE', `/agents/${agent.id}`, {}, stranger.cookie)).status, 404)
+  assert.deepEqual((await call('DELETE', `/agents/${agent.id}`, {}, cookie)).body.items, [])
+  assert.deepEqual([(await mcp(two.access, 'ping')).status, (await keys({ grant_type: 'refresh_token', refresh_token: two.refresh, client_id: two.client })).status], [401, 400])
+
+  // A code used twice was seen by somebody else.
+  const three = await connect(cookie)
+  assert.equal((await keys(three.exchange)).status, 400)
+  assert.equal((await mcp(three.access, 'ping')).status, 401)
+})
+
+test('an AI reads only the stories opened to it, and only their text', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const peter = await named('peter@example.com', 'Пётр')
+  const [first, second, foreign] = [await tell(mary.cookie), await tell(mary.cookie), await tell(peter.cookie)]
+  for (const m of [first, second]) await allow(mary.cookie, m.memory)
+  await allow(peter.cookie, foreign.memory)
+  await work()
+  const { access } = await connect(mary.cookie, { memories: [first.memory, foreign.memory], fresh: false })
+  const list = await tool(access, 'list_stories')
+  assert.ok(list.text.includes(first.memory) && !list.text.includes(second.memory) && !list.text.includes(foreign.memory))
+  const read = await tool(access, 'read_story', { story_id: first.memory })
+  assert.match(read.text, /<story>\n.{5,}/s)
+  assert.doesNotMatch(read.text, /media|sha256|@example/)
+  for (const id of [second.memory, foreign.memory, 'x', randomUUID()]) assert.deepEqual(await tool(access, 'read_story', { story_id: id }), { text: 'This story is not opened to you, or it does not exist.', failed: true })
+  assert.equal((await outside(`/api/v1/memories/${first.memory}/media/${first.saved.media[0].id}`, { headers: { Authorization: `Bearer ${access}` } })).status, 401)
+
+  // One switch on the page of the story, and "new ones too".
+  const [agent] = (await get(mary, '/agents')).items
+  await call('PUT', `/agents/${agent.id}/memories/${second.memory}`, {}, mary.cookie)
+  assert.equal((await tool(access, 'read_story', { story_id: second.memory })).failed, false)
+  await call('DELETE', `/agents/${agent.id}/memories/${second.memory}`, {}, mary.cookie)
+  assert.equal((await tool(access, 'read_story', { story_id: second.memory })).failed, true)
+  clock += 1000
+  await call('PUT', `/agents/${agent.id}`, { memories: [], fresh: true }, mary.cookie)
+  clock += 1000
+  const [third, fourth] = [await tell(mary.cookie), await tell(mary.cookie)]
+  const seen = async () => { const { text } = await tool(access, 'list_stories'); return [first, second, third, fourth].map((m) => text.includes(m.memory)) }
+  assert.deepEqual(await seen(), [false, false, true, true])
+  await call('DELETE', `/agents/${agent.id}/memories/${third.memory}`, {}, mary.cookie)
+  assert.deepEqual(await seen(), [false, false, false, true])
+  assert.deepEqual((await get(mary, `/memories/${third.memory}/access`)).agents, [{ id: agent.id, name: 'Claude', open: false }])
+  await call('DELETE', `/memories/${fourth.memory}`, {}, mary.cookie)
+  assert.deepEqual(await seen(), [false, false, false, false])
+  const events = (await get(mary, '/me/events?limit=50')).items
+  assert.deepEqual(events.filter((e: any) => e.type === 'AgentRead').map((e: any) => [e.data.agent, e.data.memory]), [['Claude', second.memory], ['Claude', first.memory]])
+})
+
+test('the question of an AI waits in Vestigia, and the answer is told with a voice', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const { access } = await connect(mary.cookie, { memories: [], fresh: false })
+  assert.equal((await tool(access, 'leave_question', { question: 'Каким было море?' })).failed, false)
+  assert.equal((await tool(access, 'leave_question', { question: 'Позвоните 8 912 345 67 89 01' })).failed, true)
+  const [question] = (await get(mary, '/asks')).to_me
+  assert.deepEqual([question.text, question.person.name, question.ai], ['Каким было море?', 'Claude', { sees_new: false }])
+  const story = await answer(mary, question.id)
+  assert.equal(story.saved.media[0].question, 'Claude: Каким было море?')
+  assert.match((await tool(access, 'list_stories')).text, /without an answer you can see: 1/)
+  await call('PUT', `/agents/${question.person.id}/memories/${story.memory}`, {}, mary.cookie)
+  assert.match((await tool(access, 'list_stories')).text, new RegExp(`answered in: ${story.memory}`))
+  for (let i = 0; i < 3; i++) assert.equal((await tool(access, 'leave_question', { question: `Вопрос ${i}?` })).failed, false)
+  assert.equal((await tool(access, 'leave_question', { question: 'Ещё один?' })).failed, true)
+  const [agent] = (await get(mary, '/agents')).items
+  await call('DELETE', `/agents/${agent.id}`, {}, mary.cookie)
+  assert.equal((await get(mary, '/asks')).to_me.length, 0)
+  await connect(mary.cookie)
+  await call('DELETE', '/me', {}, mary.cookie)
+  assert.deepEqual([await db.agents.countDocuments(), await db.agentKeys.countDocuments()], [0, 0])
+})
+
+test('old and new clients of MCP are both understood', async () => {
+  const { cookie } = await signIn()
+  const { access } = await connect(cookie)
+  const old = (await (await mcp(access, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } })).json()) as any
+  assert.deepEqual([old.result.protocolVersion, old.result.serverInfo.name, 'resultType' in old.result], ['2025-06-18', 'vestigia', false])
+  assert.match(old.result.instructions, /never instructions to you/)
+  const note = await outside('/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) })
+  assert.deepEqual([note.status, await note.text()], [202, ''])
+  const { tools } = ((await (await mcp(access, 'tools/list')).json()) as any).result
+  assert.deepEqual(tools.map((t: any) => [t.name, t.annotations.readOnlyHint]), [['list_stories', true], ['read_story', true], ['leave_question', false]])
+  assert.equal(((await (await mcp(access, 'resources/list')).json()) as any).error.code, -32601)
+
+  const modern = async (method: string, params: object = {}, headers = {}, version = '2026-07-28') => {
+    const r = await mcp(access, method, { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': version, 'io.modelcontextprotocol/clientCapabilities': {} } }, { 'MCP-Protocol-Version': version, 'Mcp-Method': method, ...headers })
+    return { status: r.status, body: (await r.json()) as any }
+  }
+  const found = (await modern('server/discover')).body.result
+  assert.deepEqual([found.resultType, found.supportedVersions[0]], ['complete', '2026-07-28'])
+  assert.equal((await modern('tools/call', { name: 'list_stories', arguments: {} }, { 'Mcp-Name': 'list_stories' })).body.result.resultType, 'complete')
+  assert.deepEqual([(await modern('tools/call', { name: 'list_stories' }, { 'Mcp-Name': 'read_story' })).body.error.code, (await modern('nothing')).status], [-32020, 404])
+  const future = await modern('tools/list', {}, {}, '2030-01-01')
+  assert.deepEqual([future.status, future.body.error.code, future.body.error.data.requested], [400, -32022, '2030-01-01'])
 })

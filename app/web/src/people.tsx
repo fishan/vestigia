@@ -213,7 +213,7 @@ export function AskedYou({ t, all = false }: { t: Text; all?: boolean }) {
     <>
       {questions.slice(0, all ? undefined : 2).map((q) => (
         <section key={q.id} className="panel ask notice">
-          <p><b>{q.person.name}</b> {t.people.asks}{q.about && ` ${t.people.about} «${q.about.title || t.memories.untitled}»`}:</p>
+          <p><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && ` ${t.people.about} «${q.about.title || t.memories.untitled}»`}:</p>
           <p className="question">{q.text}</p>
           <div className="big"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
           <p className="row links">
@@ -365,7 +365,7 @@ export function Reply({ t, user, language, id, video, onDone }: { t: Text; user:
   useEffect(() => { api<AskState>('GET', '/asks').then((s) => setAsk(s.to_me.find((a) => a.id === id) ?? null), () => setAsk(null)) }, [id])
   if (ask === undefined) return null
   if (!ask) return <section className="card"><Problem>{t.people.noQuestion}</Problem><a className="link" href="#/">{t.memories.back}</a></section>
-  return <Tell t={t} user={user} language={language} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: ask.person, shared: Boolean(ask.about) }} onDone={onDone} />
+  return <Tell t={t} user={user} language={language} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
 }
 
 // ---- Opening a story to someone
@@ -373,13 +373,13 @@ export function Reply({ t, user, language, id, video, onDone }: { t: Text; user:
 const allow = (memory: string, person: string, open: boolean) => api<{ people: Listener[] }>(open ? 'PUT' : 'DELETE', `/memories/${memory}/access/${person}`)
 
 /** Offered right after an answer is recorded. Nothing is opened until the person says so. */
-export function OfferToShare({ t, memory, person, onAnswer }: { t: Text; memory: string; person: { id: string; name: string }; onAnswer: (open: boolean) => void }) {
+export function OfferToShare({ t, memory, person, onAnswer }: { t: Text; memory: string; person: { id: string; name: string; ai: boolean }; onAnswer: (open: boolean) => void }) {
   const { busy, error, run } = useAction(t)
   return (
     <section className="panel ask">
-      <p className="question">{person.name} {t.people.waitsForStory}</p>
+      <p className="question">{person.name} {person.ai ? t.ai.wantsToRead : t.people.waitsForStory}</p>
       <div className="big">
-        <button className="main" disabled={busy} onClick={() => run(async () => { await allow(memory, person.id, true); onAnswer(true) })}>{t.people.yesOpen}</button>
+        <button className="main" disabled={busy} onClick={() => run(async () => { await (person.ai ? api('PUT', `/agents/${person.id}/memories/${memory}`) : allow(memory, person.id, true)); onAnswer(true) })}>{t.people.yesOpen}</button>
         <button className="link" disabled={busy} onClick={() => onAnswer(false)}>{t.people.notYet}</button>
       </div>
       <Problem>{error}</Problem>
@@ -389,9 +389,11 @@ export function OfferToShare({ t, memory, person, onAnswer }: { t: Text; memory:
 
 export function Listeners({ t, memory, onChange }: { t: Text; memory: string; onChange: (count: number) => void }) {
   const [people, setPeople] = useState<Listener[] | null>(null)
+  type Reader = { id: string; name: string; open: boolean }
+  const [agents, setAgents] = useState<Reader[]>([])
   const { busy, error, run } = useAction(t)
   const put = useCallback((list: Listener[]) => { setPeople(list); onChange(list.filter((p) => p.open).length) }, [])
-  useEffect(() => { api<{ people: Listener[] }>('GET', `/memories/${memory}/access`).then((r) => put(r.people), () => {}) }, [memory, put])
+  useEffect(() => { api<{ people: Listener[]; agents: Reader[] }>('GET', `/memories/${memory}/access`).then((r) => { put(r.people); setAgents(r.agents) }, () => {}) }, [memory, put])
   if (!people) return null
   const change = (p: Listener) => run(async () => put((await allow(memory, p.id, !p.open)).people))
   return (
@@ -404,6 +406,13 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
             <label className="tick"><input type="checkbox" checked={p.open} disabled={busy} onChange={() => change(p)} />
               <span>{p.name}{(p.waiting || p.open) && <small>{p.waiting ? t.people.waitsForStory : p.sign ? t.signs[p.sign] : p.heard_at ? t.people.heard : t.people.notHeard}</small>}</span>
               {p.sign && <span className="face" aria-hidden="true">{FACES[p.sign]}</span>}
+            </label>
+          </li>
+        ))}
+        {agents.map((a) => (
+          <li key={a.id}>
+            <label className="tick"><input type="checkbox" checked={a.open} disabled={busy} onChange={() => run(async () => setAgents((await api<{ agents: Reader[] }>(a.open ? 'DELETE' : 'PUT', `/agents/${a.id}/memories/${memory}`)).agents))} />
+              <span>{a.name}<small>{t.ai.readsText}</small></span>
             </label>
           </li>
         ))}

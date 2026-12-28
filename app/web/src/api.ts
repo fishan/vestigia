@@ -26,7 +26,8 @@ export type Memory = {
 }
 export type Person = { id: string; name: string; since: string }
 export type Listener = { id: string; name: string; open: boolean; heard_at: string | null; sign: Sign | null; waiting: boolean }
-type Ask = { id: string; text: string; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
+export type Agent = { id: string; name: string; host: string; company: string | null; here: boolean; memories: string[]; fresh_from: string | null; created_at: string; last_at: string | null }
+type Ask = { id: string; ai: { sees_new: boolean } | null; text: string; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
 export type AskState = { to_me: Ask[]; from_me: (Ask & { answer: { id: string; title: string } | null })[] }
 export type Fact = { id: string; kind: 'person' | 'place' | 'date'; value: string; note: string; confirmed_by_author: boolean }
 export type Assistant = {
@@ -40,7 +41,7 @@ export type Assistant = {
   confirmed_at: string | null
   transcript: { media_id: string; version: number; corrected: boolean; segments: { start_ms: number; end_ms: number; text: string }[] }[]
 }
-export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; fields?: string[] }; at: string }
+export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; agent?: string; fields?: string[] }; at: string }
 export type Device = { id: string; device: string; created_at: string; current: boolean }
 
 export type Provider = 'google' | 'microsoft'
