@@ -25,6 +25,17 @@ Rules of behavior:
 
 Opening line: "Tell it in your own words. Where would you like to start?"
 
+### How it works in the first version
+
+- It listens only after the person has agreed: for one story or for all new ones. The answer can be changed at any time.
+- It works on the project's own computers. Speech becomes text with the open model GigaAM; a small open language model (Qwen) chooses questions and finds people, places, and dates. Both can be replaced.
+- **The questions are written by people.** The program only chooses the one that suits the story, so nobody hears a clumsy or invented question.
+- There are three questions at most, and "That is all for today" ends them.
+- A person, place, or date is shown only if its exact words are found in the story. Until the author confirms it, it remains a guess of the program.
+- If the assistant is absent or makes a mistake, the recording does not suffer.
+
+A question from someone close always matters more than a question from a program: see "Close people" in the [API](API.md).
+
 ### Modes
 
 | Mode | What it does |
@@ -87,4 +98,4 @@ Rules for such an agent:
 
 Connecting one's own agent is optional. People without an AI subscription must be able to do everything in the MVP.
 
-Which AI works by default is undecided: [question 2](OPEN_QUESTIONS.md).
+Our own models work by default; the remaining details are in [question 2](OPEN_QUESTIONS.md).

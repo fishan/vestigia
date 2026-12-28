@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
 import { createApp } from '../server/app.ts'
+import { peopleRoutes } from '../server/people.ts'
 import { fitting, QUESTIONS } from '../server/ai/questions.ts'
 import { assistantRoutes, checkFacts, workOnce } from '../server/assistant.ts'
 import { readConfig } from '../server/config.ts'
@@ -22,7 +23,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -62,7 +63,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs].map((c) => (c as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -85,10 +86,10 @@ const wrongFor = (code: string) => (code === '000000' ? '111111' : '000000')
 
 test('every protected route refuses a visitor without a session', async () => {
   const open = routes.filter((r) => r.who === 'anyone').map((r) => r.path)
-  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback'])
+  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback', '/invites/look'])
   for (const r of routes.filter((r) => r.who !== 'anyone')) {
     for (const cookie of ['', 'session=made-up']) {
-      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google').replace(':n', '1').replace(':media', 'x'), r.method === 'get' ? undefined : {}, cookie)
+      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google').replace(':n', '1').replace(':media', 'x').replace(':person', 'x'), r.method === 'get' ? undefined : {}, cookie)
       assert.deepEqual([reply.status, reply.body.error.code], [401, 'sign_in_required'], `${r.method} ${r.path}`)
     }
   }
@@ -994,4 +995,133 @@ test('an answer that never arrived does not take the story with it', async () =>
   await tidyUp(services)
   assert.ok((await listen(cookie, story)).bytes.equals(story.whole))
   assert.deepEqual([await usedBytes(cookie), await db.uploads.countDocuments()], [story.whole.length, 0])
+})
+
+async function named(email: string, display_name: string) {
+  const { cookie, body } = await signIn(email)
+  await call('PATCH', '/me', { version: body.user.version, display_name }, cookie)
+  return { cookie, id: body.user.id as string }
+}
+type Someone = Awaited<ReturnType<typeof named>>
+const invite = async (from: Someone) => (await call('POST', '/invites', {}, from.cookie)).body.link.split('/#invite=')[1] as string
+async function family() {
+  const [mary, peter] = [await named('mary@example.com', 'Мария'), await named('peter@example.com', 'Пётр')]
+  assert.equal((await call('POST', '/invites/accept', { token: await invite(peter) }, mary.cookie)).status, 200)
+  return { mary, peter }
+}
+const ask = (from: Someone, to: Someone, text = 'Каким был прадедушка?', about?: string) => call('POST', '/asks', { to: to.id, text, ...(about ? { about } : {}) }, from.cookie)
+const share = (owner: Someone, memory: string, to: Someone, method = 'PUT') => call(method, `/memories/${memory}/access/${to.id}`, {}, owner.cookie)
+const get = async (who: Someone, path: string) => (await call('GET', path, undefined, who.cookie)).body
+async function answer(who: Someone, question_id: string, memory?: string) {
+  memory ??= (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, who.cookie)).body.memory.id as string
+  const upload = (await call('POST', `/memories/${memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID(), question_id }, who.cookie)).body.id as string
+  await sendPart(who.cookie, upload, 1, Buffer.from('He was kind'))
+  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, who.cookie)
+  assert.equal(done.status, 200)
+  return { memory, upload, saved: done.body.memory }
+}
+
+test('an invitation joins exactly two people, once', async () => {
+  const [mary, peter, stranger] = [await named('mary@example.com', 'Мария'), await named('peter@example.com', 'Пётр'), await named('x@example.com', 'Чужой')]
+  const token = await invite(peter)
+  assert.doesNotMatch(JSON.stringify(await db.invites.find().toArray()), new RegExp(token))
+  assert.deepEqual((await call('POST', '/invites/look', { token })).body, { name: 'Пётр', state: 'new' })
+  assert.equal((await call('POST', '/invites/look', { token }, peter.cookie)).body.state, 'own')
+  assert.equal((await call('POST', '/invites/accept', { token }, peter.cookie)).status, 400)
+  const both = await Promise.all([mary, stranger].map((p) => call('POST', '/invites/accept', { token }, p.cookie)))
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409])
+  assert.equal((await get(peter, '/people')).items.length, 1)
+  assert.equal((await call('POST', '/invites/look', { token })).body.error.code, 'invite_used')
+  const late = await invite(peter)
+  clock += 15 * DAY
+  assert.equal((await call('POST', '/invites/accept', { token: late }, stranger.cookie)).body.error.code, 'invite_used')
+})
+
+test('a question from someone close is answered with a story, and the author decides whether to open it', async () => {
+  const { mary, peter } = await family()
+  assert.equal((await ask(peter, mary)).status, 200)
+  assert.doesNotMatch(JSON.stringify(await db.asks.find().toArray()), /прадедушка/)
+  const [question] = (await get(mary, '/asks')).to_me
+  assert.deepEqual([question.text, question.person.name], ['Каким был прадедушка?', 'Пётр'])
+  const story = await answer(mary, question.id)
+  assert.equal(story.saved.media[0].question, 'Пётр: Каким был прадедушка?')
+  assert.deepEqual([(await get(mary, '/asks')).to_me.length, (await get(peter, '/asks')).from_me[0].answer], [0, null])
+  assert.equal((await listen(peter.cookie, story)).status, 404)
+  assert.deepEqual((await get(mary, `/memories/${story.memory}/access`)).people.map((p: any) => [p.name, p.open, p.waiting]), [['Пётр', false, true]])
+
+  await share(mary, story.memory, peter)
+  await share(mary, story.memory, peter)
+  assert.equal((await listen(peter.cookie, story)).bytes.toString(), 'He was kind')
+  assert.equal((await get(peter, '/asks')).from_me[0].answer.id, story.memory)
+  const [heard] = (await get(peter, '/memories?shared=true')).items
+  assert.deepEqual([heard.owner.name, heard.heard, 'description' in heard], ['Мария', false, false])
+  assert.equal((await get(peter, '/memories')).items.length, 0)
+  await call('POST', `/memories/${story.memory}/heard`, {}, peter.cookie)
+  assert.ok((await get(mary, `/memories/${story.memory}/access`)).people[0].heard_at)
+
+  await share(mary, story.memory, peter, 'DELETE')
+  assert.deepEqual([(await listen(peter.cookie, story)).status, (await get(peter, '/memories?shared=true')).items.length], [404, 0])
+})
+
+test('a listener may only listen', async () => {
+  const { mary, peter } = await family()
+  const story = await tell(mary.cookie)
+  await share(mary, story.memory, peter)
+  const memory = `/memories/${story.memory}`
+  for (const [method, path, body] of [
+    ['PATCH', memory, { version: 1, title: 'x' }], ['DELETE', memory, {}], ['POST', `${memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }],
+    ['GET', `${memory}/assistant`], ['PUT', `${memory}/consents`, { assistant: true }], ['POST', `${memory}/confirm`, { facts: [] }], ['PUT', `${memory}/transcript`, { media_id: story.upload, version: 1, texts: [] }],
+    ['GET', `${memory}/access`], ['PUT', `${memory}/access/${peter.id}`, {}], ['DELETE', `${memory}/access/${peter.id}`, {}],
+  ] as const) assert.equal((await call(method, path, body, peter.cookie)).status, 404, `${method} ${path}`)
+  assert.equal((await call('GET', memory, undefined, peter.cookie)).status, 200)
+  await call('DELETE', memory, {}, mary.cookie)
+  assert.equal((await call('GET', memory, undefined, peter.cookie)).status, 404)
+  assert.equal((await listen(peter.cookie, story)).status, 404)
+})
+
+test('strangers can neither ask nor be given a story, and questions lead nowhere else', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('x@example.com', 'Чужой')
+  const story = await tell(mary.cookie)
+  assert.equal((await ask(stranger, mary)).status, 404)
+  assert.equal((await share(mary, story.memory, stranger)).status, 404)
+  assert.equal((await ask(peter, mary, 'А что было потом?', story.memory)).status, 404)
+  for (const bad of ['Напиши на a@b.ru', 'Смотри http://x.ru', 'Позвони +7 (900) 123-45-67']) assert.equal((await ask(peter, mary, bad)).body.error.code, 'no_contacts', bad)
+  for (let i = 0; i < 10; i++) assert.equal((await ask(peter, mary, `Как вы жили в 1941-1945 годах? ${i}`)).status, 200)
+  assert.equal((await ask(peter, mary)).body.error.code, 'enough_questions')
+  const [first] = (await get(mary, '/asks')).to_me
+  await call('DELETE', `/asks/${first.id}`, {}, stranger.cookie)
+  assert.equal((await get(mary, '/asks')).to_me.length, 10)
+  assert.equal((await call('DELETE', `/asks/${first.id}`, {}, mary.cookie)).body.to_me.length, 9)
+  const foreign = await answer(stranger, first.id)
+  assert.equal(foreign.saved.media[0].question, null)
+})
+
+test('a question about a shared story is answered inside it', async () => {
+  const { mary, peter } = await family()
+  const story = await tell(mary.cookie)
+  await share(mary, story.memory, peter)
+  assert.equal((await ask(peter, mary, 'А что было потом?', story.memory)).status, 200)
+  const [question] = (await get(mary, '/asks')).to_me
+  assert.equal(question.about.id, story.memory)
+  const more = await answer(mary, question.id, story.memory)
+  assert.equal(more.saved.media.length, 2)
+  assert.equal((await listen(peter.cookie, more)).status, 200)
+})
+
+test('parting closes everything at once, in both directions', async () => {
+  const { mary, peter } = await family()
+  const [a, b] = [await tell(mary.cookie), await tell(peter.cookie)]
+  await share(mary, a.memory, peter)
+  await share(peter, b.memory, mary)
+  await ask(peter, mary)
+  assert.equal((await call('DELETE', `/people/${peter.id}`, {}, mary.cookie)).status, 200)
+  assert.deepEqual([(await listen(peter.cookie, a)).status, (await listen(mary.cookie, b)).status, (await get(peter, '/people')).items.length, await db.asks.countDocuments()], [404, 404, 0, 0])
+  // Meeting again does not open old stories by itself.
+  await call('POST', '/invites/accept', { token: await invite(peter) }, mary.cookie)
+  assert.equal((await listen(peter.cookie, a)).status, 404)
+  await share(mary, a.memory, peter)
+  const again = await signIn('peter@example.com')
+  assert.equal((await call('DELETE', '/me', {}, again.cookie)).status, 200)
+  assert.deepEqual([await db.bonds.countDocuments(), (await get(mary, `/memories/${a.memory}/access`)).people.length, (await db.memories.findOne({ _id: a.memory }))!.access.people], [0, 0, []])
 })

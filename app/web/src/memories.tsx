@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Memory } from './api.ts'
 import { AssistantPart } from './assistant.tsx'
+import { Listeners } from './people.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
@@ -80,10 +81,39 @@ export function Memories({ t, language }: { t: Text; language: Language }) {
   )
 }
 
+function Recordings({ t, memory, onPlay }: { t: Text; memory: Memory; onPlay?: () => void }) {
+  return memory.media.map((f, i) => {
+    const props = { className: 'player', controls: true, preload: 'metadata', src: `/api/v1/memories/${memory.id}/media/${f.id}`, onPlay } as const
+    return (
+      <div key={f.id}>
+        {(f.question || i > 0) && <h3>{f.question ?? t.assistant.addition}</h3>}
+        {f.kind === 'video' ? <video playsInline {...props} /> : <audio {...props} />}
+      </div>
+    )
+  })
+}
+
+/** A story that someone close has opened to this person. */
+function Heard({ t, language, memory, owner }: { t: Text; language: Language; memory: Memory; owner: { id: string; name: string } }) {
+  const [told, setTold] = useState(Boolean(memory.heard))
+  const heard = () => { if (!told) { setTold(true); api('POST', `/memories/${memory.id}/heard`).catch(() => setTold(false)) } }
+  return (
+    <section className="card wide">
+      <h1>{nameOf(t, memory)}</h1>
+      <p>{t.people.tells} <b>{owner.name}</b><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
+      <Recordings t={t} memory={memory} onPlay={heard} />
+      <p className="hint after">{t.people.heardHint}</p>
+      <p className="big later"><a className="main button" href={`#/ask/${owner.id}/${memory.id}`}>{t.people.askAbout}</a></p>
+      <p className="links"><a className="link" href="#/">{t.memories.back}</a></p>
+    </section>
+  )
+}
+
 export function MemoryPage({ t, language, id, onLeave }: { t: Text; language: Language; id: string; onLeave: () => void }) {
   const [memory, setMemory] = useState<Memory | null>(null)
   const [title, setTitle] = useState('')
   const [saved, setSaved] = useState(false)
+  const [shared, setShared] = useState(0)
   const { busy, error, run } = useAction(t)
   const { stories, problem, arrived } = useStories()
   const put = (m: Memory) => { setMemory(m); setTitle(m.title) }
@@ -95,23 +125,18 @@ export function MemoryPage({ t, language, id, onLeave }: { t: Text; language: La
   const file = memory?.media[0]
   if (!memory || !file) return <section className="card"><Problem>{error}</Problem>{back}</section>
 
+  if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
+
   const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name })).memory); setSaved(true) })
   const waiting = stories.some((s) => s.memory === id)
   return (
     <section className="card wide">
       <h1>{nameOf(t, memory)}</h1>
-      <p>{day(language, memory.recorded_at)}{lasting(memory)}<br />{t.memories.onlyYou}</p>
-      {memory.media.map((f, i) => {
-        const source = `/api/v1/memories/${memory.id}/media/${f.id}`
-        return (
-          <div key={f.id}>
-            {i > 0 && <h3>{f.question ?? t.assistant.addition}</h3>}
-            {f.kind === 'video' ? <video className="player" controls playsInline preload="metadata" src={source} /> : <audio className="player" controls preload="metadata" src={source} />}
-          </div>
-        )
-      })}
+      <p>{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
+      <Recordings t={t} memory={memory} />
       {waiting && <p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p>}
       <AssistantPart t={t} memory={memory} news={latest} onName={save} />
+      <Listeners t={t} memory={memory.id} onChange={setShared} />
       <Form onSubmit={() => save()}>
         <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
         <Problem>{error}</Problem>

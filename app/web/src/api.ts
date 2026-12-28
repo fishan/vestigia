@@ -15,8 +15,17 @@ export type Memory = {
   version: number
   recorded_at: string
   erased_after: string | null
+  /** How many people the owner has opened it to; absent for listeners. */
+  access?: { level: 'private' | 'selected'; people: number }
+  /** Only in a memory of someone else. */
+  owner?: { id: string; name: string }
+  heard?: boolean
   media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null }[]
 }
+export type Person = { id: string; name: string; since: string }
+export type Listener = { id: string; name: string; open: boolean; heard_at: string | null; waiting: boolean }
+type Ask = { id: string; text: string; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
+export type AskState = { to_me: Ask[]; from_me: (Ask & { answer: { id: string; title: string } | null })[] }
 export type Fact = { id: string; kind: 'person' | 'place' | 'date'; value: string; note: string; confirmed_by_author: boolean }
 export type Assistant = {
   available: boolean

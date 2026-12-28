@@ -8,6 +8,7 @@ import { newId, sha256 } from './crypto.ts'
 import { LANGUAGES, type MediaFile, type Memory, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, type Core, type Member, type Route, type Services } from './http.ts'
+import { answerAsk, areClose } from './people.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
 const HOUR = 3_600_000
@@ -28,12 +29,31 @@ export const originalPath = (m: { _id: string; memory_id: string }) => `memories
 const partPath = (u: Upload, n: number, hash: string) => `uploads/${u._id}/${n}-${hash}`
 const uniqueViolation = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
-/** The only place that decides who may open a memory. For now that is the owner. */
+/** Everything about a memory except listening to it belongs to its owner alone. */
 export async function openMemory(s: Member, memoryId: unknown, statuses: Memory['status'][] = ['saved']) {
   const parsed = id.safeParse(memoryId)
   const memory = parsed.success && (await s.db.memories.findOne({ _id: parsed.data, owner_id: s.auth.user._id, status: { $in: statuses } }))
   if (!memory) throw missing()
   return memory
+}
+
+/** The only place that decides who may listen: the owner, and those the owner has opened the memory to, while they are close. */
+async function openToHear(s: Member, memoryId: unknown, statuses: Memory['status'][] = ['saved']) {
+  const me = s.auth.user._id
+  const parsed = id.safeParse(memoryId)
+  const memory = parsed.success && (await s.db.memories.findOne({ _id: parsed.data, $or: [{ owner_id: me, status: { $in: statuses } }, { 'access.people.id': me, status: 'saved' }] }))
+  if (!memory || (memory.owner_id !== me && !(await areClose(s, me, memory.owner_id)))) throw missing()
+  return memory
+}
+
+/** What a listener sees. Descriptions, facts, and texts stay with the owner. */
+async function showShared(s: Member, list: Memory[]) {
+  const owners = await s.db.users.find({ _id: { $in: list.map((m) => m.owner_id) } }, { projection: { display_name: 1 } }).toArray()
+  const media = await s.db.media.find({ memory_id: { $in: list.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
+  return list.map((m) => {
+    const { id: memoryId, title, recorded_at, language, media: files, status, version } = show(s, m, media.filter((f) => f.memory_id === m._id))
+    return { id: memoryId, status, version, title, recorded_at, language, media: files, owner: { id: m.owner_id, name: owners.find((o) => o._id === m.owner_id)?.display_name ?? '' }, heard: Boolean(m.access.people?.find((p) => p.id === s.auth.user._id)?.heard_at) }
+  })
 }
 
 const show = (s: Core, m: Memory, media: MediaFile[]) => ({
@@ -42,7 +62,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   title: m.title,
   description: m.description,
   language: m.language,
-  access: { level: m.access.level },
+  access: { level: m.access.people?.length ? 'selected' : 'private', people: m.access.people?.length ?? 0 },
   version: m.version,
   recorded_at: m.recorded_at,
   deleted_at: m.deleted_at,
@@ -116,7 +136,7 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
       if (!deletedCount) throw new Error('Another process is finishing this recording')
       const others = await s.db.media.countDocuments({ memory_id: memory._id }, { session: tx })
       media.part = others + 1
-      const question = upload.question_id && (await answerQuestion(s, tx, memory, upload.question_id))
+      const question = upload.question_id && ((await answerQuestion(s, tx, memory, upload.question_id)) ?? (await answerAsk(s, tx, memory, upload.question_id)))
       if (question) media.question_sealed = seal(secret, media._id, question)
       await s.db.media.insertOne(media, { session: tx })
       await afterRecording(s, tx, memory, media)
@@ -150,6 +170,8 @@ export async function eraseMemory(s: Services, memory: Memory) {
     await s.db.consents.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.jobs.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.insights.deleteOne({ _id: memory._id }, { session: tx })
+    await s.db.asks.deleteMany({ answer: memory._id }, { session: tx })
+    await s.db.asks.updateMany({ about: memory._id }, { $set: { about: null } }, { session: tx })
     await s.db.users.updateOne({ _id: memory.owner_id }, { $inc: { used_bytes: -size } }, { session: tx })
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
     for (const u of uploads) await s.db.erasures.insertOne({ _id: `uploads/${u._id}` }, { session: tx })
@@ -241,11 +263,13 @@ export const memoryRoutes: Route[] = [
   {
     method: 'get', path: '/memories', who: 'member',
     async run(s) {
-      const q = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30), cursor: id.optional(), deleted: z.literal('true').optional() }).parse(s.req.query)
+      const q = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30), cursor: id.optional(), deleted: z.literal('true').optional(), shared: z.literal('true').optional() }).parse(s.req.query)
+      const me = s.auth.user._id
       const list = await s.db.memories
-        .find({ owner_id: s.auth.user._id, status: q.deleted ? 'deleted' : 'saved', ...(q.cursor ? { _id: { $lt: q.cursor } } : {}) })
+        .find({ ...(q.shared ? { 'access.people.id': me, status: 'saved' as const } : { owner_id: me, status: q.deleted ? 'deleted' as const : 'saved' as const }), ...(q.cursor ? { _id: { $lt: q.cursor } } : {}) })
         .sort({ _id: -1 }).limit(q.limit + 1).toArray()
       const items = list.slice(0, q.limit)
+      if (q.shared) return { items: await showShared(s, items), next_cursor: list.length > q.limit ? items.at(-1)!._id : null }
       const media = await s.db.media.find({ memory_id: { $in: items.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
       return { items: items.map((m) => show(s, m, media.filter((f) => f.memory_id === m._id))), next_cursor: list.length > q.limit ? items.at(-1)!._id : null }
     },
@@ -253,7 +277,8 @@ export const memoryRoutes: Route[] = [
   {
     method: 'get', path: '/memories/:id', who: 'member',
     async run(s) {
-      return { memory: await showOne(s, await openMemory(s, s.req.params.id, ['saved', 'deleted'])) }
+      const memory = await openToHear(s, s.req.params.id, ['saved', 'deleted'])
+      return { memory: memory.owner_id === s.auth.user._id ? await showOne(s, memory) : (await showShared(s, [memory]))[0] }
     },
   },
   {
@@ -370,9 +395,17 @@ export const memoryRoutes: Route[] = [
     },
   },
   {
+    // Sent when a listener presses "play": the storyteller is glad to know that they were heard.
+    method: 'post', path: '/memories/:id/heard', who: 'member',
+    async run(s) {
+      const memory = await openToHear(s, s.req.params.id)
+      await s.db.memories.updateOne({ _id: memory._id, 'access.people': { $elemMatch: { id: s.auth.user._id, heard_at: null } } }, { $set: { 'access.people.$.heard_at': s.now() } })
+    },
+  },
+  {
     method: 'get', path: '/memories/:id/media/:media', who: 'member',
     async run(s) {
-      const memory = await openMemory(s, s.req.params.id)
+      const memory = await openToHear(s, s.req.params.id)
       const file = await s.db.media.findOne({ _id: String(s.req.params.media), memory_id: memory._id })
       if (!file) throw missing()
       const { res } = s

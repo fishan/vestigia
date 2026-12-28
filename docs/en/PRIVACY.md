@@ -11,6 +11,8 @@ A level is chosen separately for each recording:
 3. selected people;
 4. public.
 
+In the first version the owner opens a memory to particular close people, one by one, and can close it again. They hear the recording but not the text, facts, or notes, and the owner sees who has listened.
+
 Access answers the question "who can see it." Consents answer the question "what can it be used for." A public recording is not automatically cleared for AI training.
 
 ## Consents

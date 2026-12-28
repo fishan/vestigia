@@ -43,9 +43,9 @@ The API trusts neither the device nor the content of files. Processing receives 
 | T4 | A database, disk, or backup is stolen | A separate key for each memory; encrypted backups; the master key is never stored in backups | Metadata in the database is protected less strongly than files |
 | T5 | A recording is lost before or after upload | The device keeps its copy until the server confirms the hash; upload in parts; 3–2–1 copies; regular restore tests | A lost or broken device before the upload finishes |
 | T6 | The original is changed unnoticed | Originals are write-once; SHA-256; scheduled checks; a linked event log | Public proof appears only with the Merkle root, after the MVP |
-| T7 | A malicious file attacks the media processor or a listener | Type and size checks; processing in an isolated container without network access; files are never served as web pages | Unknown flaws in media libraries, so they need prompt updates |
+| T7 | A malicious file attacks the media processor or a listener | Type and size checks; processing in an isolated container without network access; files are never served as web pages | Unknown flaws in media libraries, so they need prompt updates. For now the converter is a separate process that may read only its input; full isolation is needed before launch |
 | T8 | Private text leaks through logs, error reports, or emails | No names, titles, or transcripts in technical logs; emails contain only a link | — |
-| T9 | An AI guess is taken for the author’s words | Every fact stores its source, precision, and the place in the transcript; it counts as the author’s only after confirmation | The author may confirm without reading carefully |
+| T9 | An AI guess is taken for the author’s words | A fact is shown only if its words are found in the story; it stores its source and the place in the recording; it counts as the author’s only after confirmation | The author may confirm without reading carefully |
 | T10 | Text inside a story gives commands to the AI | The story is passed as data; the model has no access to actions; its answer is checked against a strict format | The model may still suggest a wrong fact |
 | T11 | A recording goes to an outside AI company without permission | Outside processing is off by default and needs separate consent naming the company | We cannot check what happens on the company’s side |
 | T12 | Deleted data survives in copies | Deleting a memory destroys its key; backups expire on schedule | People who had access may have kept their own copies |
@@ -76,6 +76,7 @@ The API trusts neither the device nor the content of files. Processing receives 
 
 | No. | Threat | Protection | What remains |
 |---|---|---|---|
+| T23 | A swindler gets among an older person's close people and asks questions | There is no search: only a personal invitation that works once, with a warning to agree only if the person is known; questions cannot contain links, addresses, or long numbers; at most ten may wait; removing a person closes everything at once | A swindler can still persuade someone by phone to accept an invitation, and choose any name |
 | T21 | Swindlers or harassers contact storytellers through following and letters | The module is off until the author turns it on; the rules are in [COMMUNITY.md](COMMUNITY.md) | Older people are a frequent target of fraud |
 | T22 | A person’s own AI agent does more than it was allowed to | Separate limited access that can be revoked; no publishing, deleting, or voting ([AI_POLICY.md](AI_POLICY.md)) | The text goes to the company that runs the agent |
 

@@ -66,15 +66,20 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /me/events` | U | My event log |
 | `DELETE /me` | C | Delete the account |
 
-### Family and chosen people
+### Close people
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /circles` | U | My lists and those I belong to |
-| `POST /circles` | U | Create a list |
-| `PATCH /circles/{id}` | O | Rename it or change its members |
-| `POST /circles/{id}/accept` | U | Accept an invitation |
-| `DELETE /circles/{id}/members/me` | U | Leave |
+| `GET /people` | U | People close to me |
+| `DELETE /people/{id}` | U | Part: shared stories and questions close at once, in both directions |
+| `POST /invites` | U | An invitation for one person, valid for 14 days |
+| `POST /invites/look` | — | See who the invitation is from; limited by address |
+| `POST /invites/accept` | U | Accept; the invitation stops working |
+| `GET /asks` | U | Questions to me and from me |
+| `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
+| `DELETE /asks/{id}` | U | Take a question away; either side may do it |
+
+People cannot be searched for. Links, addresses, and long numbers are refused in questions.
 
 ### Memories
 
@@ -84,9 +89,9 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /memories` | U | My archive; `?deleted=true` shows what can still be restored, `?shared=true` what others opened to me |
 | `GET /memories/{id}` | A | One memory with its facts |
 | `PATCH /memories/{id}` | O | Correct the title, description, date, or facts |
-| `POST /memories/{id}/confirm` | O | “All correct”: confirm the facts and save |
-| `PUT /memories/{id}/access` | O, C* | Set the access level; publication needs confirmation |
-| `PUT /memories/{id}/consents` | O | Give or withdraw consents |
+| `GET /memories/{id}/access` | O | Who may listen, who has listened, and who is waiting for this answer |
+| `PUT`, `DELETE /memories/{id}/access/{person}` | O | Open the memory to someone close, or close it |
+| `PUT /memories/{id}/publication` | C | Publish; stage 5 |
 | `DELETE /memories/{id}` | O | Delete; it can be restored for 14 days, so no confirmation is asked for |
 | `POST /memories/{id}/restore` | O | Restore |
 
@@ -94,20 +99,21 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /memories/{id}/uploads` | O | Start an upload; returns the parts already received |
+| `POST /memories/{id}/uploads` | O | Start an upload, also an answer to a question or an addition (`client_id`, `question_id`); returns the parts already received |
 | `PUT /uploads/{id}/parts/{n}` | O | Send a part of up to 8 MB with its SHA-256 in `X-Part-SHA256`; repeating is safe |
 | `POST /uploads/{id}/complete` | O | Put the parts together, check the original, and save the memory; repeating is safe |
 | `GET /memories/{id}/media/{media_id}` | A | Listen or watch; supports partial requests |
-| `GET /memories/{id}/transcript` | A | Transcript |
-| `PUT /memories/{id}/transcript` | O | Save a corrected version |
+| `POST /memories/{id}/heard` | A | A listener pressed “play”; the owner sees it |
 
 ### Assistant
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /memories/{id}/assistant/next` | O | Get one question, or none, about what has been told |
-| `POST /memories/{id}/assistant/structure` | O | Suggest a title, people, places, dates, and topics |
-| `PUT /memories/{id}/keep` | O | Choose what to keep from the conversation |
+| `GET /memories/{id}/assistant` | O | What it is doing, one question, a suggested title, facts, and the text |
+| `PUT /memories/{id}/consents` | O | Allow the assistant to listen or tell it to stop; `remember` covers new stories |
+| `POST /memories/{id}/assistant/skip` | O | Another question, or no more questions |
+| `POST /memories/{id}/confirm` | O | “Everything is right”: people, places, and dates become the author’s own words |
+| `PUT /memories/{id}/transcript` | O | Save a corrected text of the recording `media_id`; the machine one is kept |
 
 ### Collections and export
 

@@ -91,17 +91,22 @@ interface Session  { _id: Id; token_hash: string; user_id: Id; device: string; c
 interface Limit    { _id: string /* keyed hash of who and when */; count: number; expires_at: Time }
 ```
 
-## Family and chosen people
+## Close people
 
-“Family” in the MVP is a list that the person makes. An invitation starts working after it is accepted.
+A bond appears when one person accepts an invitation from another. It opens nothing by itself. “Family” in the MVP is simply the people someone chooses for a particular memory.
 
 ```ts
-interface Circle {
+interface Bond   { _id: string /* both ids */; users: [Id, Id]; created_at: Time }
+interface Invite { _id: string /* hash of the secret in the link */; from: Id; expires_at: Time }
+interface Ask {
   _id: Id
-  owner_id: Id
-  kind: 'family' | 'people'
-  title: string
-  members: { email: string; name: string; user_id: Id | null; accepted_at: Time | null }[]
+  from: Id
+  to: Id
+  about: Id | null              // a memory the question is about
+  answer: Id | null             // the memory with the answer; the asker learns of it only after it is opened to them
+  wrapped_key: string
+  sealed: string                // the text
+  created_at: Time
 }
 ```
 
@@ -118,10 +123,9 @@ interface Memory {
   language: string
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
   event_date: DateRange | null
-  facts: Fact[]                 // people, places, dates, topics
   access: {
-    level: 'private' | 'family' | 'selected' | 'public'
-    circle_ids: Id[]
+    level: 'private' | 'selected' | 'public'
+    people: { id: Id; at: Time; heard_at: Time | null }[]   // works only while the bond exists
     parts: ('audio' | 'video' | 'transcript')[]
     published_at: Time | null
   }
@@ -138,14 +142,12 @@ interface Memory {
 
 interface Fact {
   id: Id
-  kind: 'title' | 'person' | 'place' | 'date' | 'topic' | 'other'
+  kind: 'person' | 'place' | 'date'
   value: string
-  date: DateRange | null
+  note: string                  // who a person is to the storyteller
   source: 'author' | 'ai'
-  precision: 'exact' | 'approximate' | 'unknown'
   confirmed_by_author: boolean
-  quote: { transcript_id: Id; start_ms: number; end_ms: number } | null
-  person_id: Id | null
+  quote: { media_id: Id; start_ms: number; end_ms: number } | null
 }
 
 interface Collection { _id: Id; owner_id: Id; title: string; memory_ids: Id[]; created_at: Time }
@@ -162,6 +164,8 @@ interface MediaFile {
   _id: Id
   memory_id: Id
   owner_id: Id
+  client_id: string             // made on the device: one recording is added once
+  question_sealed: string | null // the question this recording answers
   role: 'original' | 'cleaned'
   part: number                  // a story can be recorded in several parts
   kind: 'audio' | 'video'
@@ -177,6 +181,8 @@ interface MediaFile {
 
 interface Upload {
   _id: Id                       // becomes the id of the original
+  client_id: string
+  question_id: Id | null
   memory_id: Id
   owner_id: Id
   kind: 'audio' | 'video'
@@ -192,19 +198,39 @@ interface Erasure { _id: string }   // a file whose key is destroyed and which s
 interface Transcript {
   _id: Id
   memory_id: Id
+  owner_id: Id
   media_id: Id
-  kind: 'machine' | 'corrected' | 'translation'
+  kind: 'machine' | 'corrected'
   language: string
   engine: { name: string; version: string } | null
-  segments: { start_ms: number; end_ms: number; speaker: 'author' | 'other'; text: string }[]
+  sealed: string                // { start_ms, end_ms, text }[]
   version: number
   created_at: Time
 }
 
-interface Conversation { _id: Id; memory_id: Id; turns: { role: 'author' | 'assistant'; text: string; at: Time }[]; expires_at: Time | null }
+interface Insight {             // one for a memory
+  _id: Id                       // the id of the memory
+  owner_id: Id
+  sealed: string                // title, facts, the current question, questions already asked
+  engine: { name: string; version: string } | null
+  confirmed_at: Time | null
+  updated_at: Time
+}
+
+interface Job {                 // work for the assistant; holds no content
+  _id: Id
+  memory_id: Id
+  owner_id: Id
+  kind: 'listen' | 'think'
+  media_id: Id | null
+  ticket: string
+  attempts: number
+  run_at: Time
+  locked_until: Time | null
+}
 ```
 
-A correction creates a new transcript version; the machine version remains. A conversation with the assistant is erased after processing unless the author chose to keep it.
+`sealed` is encrypted with the key of the memory, so texts and facts become unreadable together with the recording. A correction creates a new transcript version; the machine version remains.
 
 ## Consents
 

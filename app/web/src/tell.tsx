@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Invite, useAssistant } from './assistant.tsx'
-import { api, type Assistant, type User } from './api.ts'
+import { api, type Assistant, type Memory, type User } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import { record, type Recording } from './recorder.ts'
+import { OfferToShare } from './people.tsx'
 import { nameStory, useStories, type Kind } from './stories.ts'
 import type { Language, Text } from './text.ts'
 
@@ -50,7 +51,7 @@ function Live({ t, recording, paused, kind }: { t: Text; recording: Recording; p
   )
 }
 
-export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; user: User; language: Language; kind: Kind; answer?: { memory: string; question: { id: string; text: string } | null }; onDone: (memory?: string) => void }) {
+export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; user: User; language: Language; kind: Kind; answer?: { memory?: string; question: { id: string; text: string } | null; from?: { id: string; name: string }; shared: boolean }; onDone: (memory?: string) => void }) {
   const [recording, setRecording] = useState<Recording | null>(null)
   const [paused, setPaused] = useState(false)
   const [finished, setFinished] = useState<string | null>(null)
@@ -61,7 +62,8 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
   const { arrived, problem: sending } = useStories()
   const live = useRef<Recording | null>(null)
   const memory = finished ? arrived[finished] : undefined
-  const [helper] = useAssistant(answer ? undefined : memory?.id)
+  const [helper] = useAssistant(answer?.memory ? undefined : memory?.id)
+  const [offered, setOffered] = useState<boolean | null>(null)
 
   // Leaving the page finishes the recording; it is never thrown away.
   useEffect(() => () => { live.current?.stop() }, [])
@@ -107,9 +109,10 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
       <section className="card">
         <h1>{t.tell.thanks}</h1>
         <Problem>{problem}</Problem>
-        <p role="status" className={here ? 'good' : ''}>{here ? t.tell.saved : sending ? delayed(t, sending) : t.tell.sending}</p>
-        {answer ? <button className="main" onClick={() => onDone(answer.memory)}>{t.assistant.toStory}</button> : <>
-        {memory && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { await name(); onDone(memory.id) } }} />}
+        <p role="status" className={here ? 'good' : ''}>{here ? (answer?.shared || offered ? t.people.savedShared : t.tell.saved) : sending ? delayed(t, sending) : t.tell.sending}</p>
+        {answer?.memory ? <button className="main" onClick={() => onDone(answer.memory)}>{t.assistant.toStory}</button> : <>
+        {memory && answer?.from && offered === null && <OfferToShare t={t} memory={memory.id} person={answer.from} onAnswer={setOffered} />}
+        {memory && (!answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { await name(); onDone(memory.id) } }} />}
         <Form onSubmit={() => run(async () => { await name(); onDone(helper?.allowed ? memory?.id : undefined) })}>
           <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
           <p className="hint">{t.tell.nameHint}</p>
@@ -124,11 +127,14 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
     <section className="card">
       {recording ? <Live t={t} recording={recording} paused={paused} kind={kind} /> : (
         <>
-          <h1>{answer ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
+          <h1>{answer?.from ? `${answer.from.name} ${t.people.asks}` : answer ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
           <p>{t.tell.lead}</p>
         </>
       )}
-      {answer ? answer.question && <p className="panel question">{answer.question.text}</p> : (
+      {answer ? <>
+        {answer.question && <p className="panel question">{answer.question.text}</p>}
+        {answer.shared && !recording && <p>{t.people.addsToShared}</p>}
+      </> : (
         <div className="idea">
           <p>{t.tell.ideas[idea]}</p>
           <button className="link" onClick={() => setIdea((idea + 1) % t.tell.ideas.length)}>{t.tell.another}</button>
@@ -152,8 +158,11 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
 
 /** An answer to the question of the assistant, or simply an addition to the story. */
 export function Answer({ t, user, language, memory, onDone }: { t: Text; user: User; language: Language; memory: string; onDone: (memory?: string) => void }) {
-  const [question, setQuestion] = useState<{ id: string; text: string } | null | undefined>(undefined)
+  const [state, setState] = useState<{ question: { id: string; text: string } | null; shared: boolean } | null>(null)
   // The question stays on the screen as it was when the person came here.
-  useEffect(() => { api<Assistant>('GET', `/memories/${memory}/assistant`).then((s) => setQuestion(s.question), () => setQuestion(null)) }, [memory])
-  return question === undefined ? null : <Tell t={t} user={user} language={language} kind="audio" answer={{ memory, question }} onDone={onDone} />
+  useEffect(() => {
+    Promise.all([api<Assistant>('GET', `/memories/${memory}/assistant`), api<{ memory: Memory }>('GET', `/memories/${memory}`)])
+      .then(([s, m]) => setState({ question: s.question, shared: Boolean(m.memory.access?.people) }), () => setState({ question: null, shared: false }))
+  }, [memory])
+  return !state ? null : <Tell t={t} user={user} language={language} kind="audio" answer={{ memory, ...state }} onDone={onDone} />
 }

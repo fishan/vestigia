@@ -8,7 +8,7 @@ These points are still undecided. Each question states the current default.
 Default: yes.
 
 **2. Which AI works by default?** It has been decided that AI is a replaceable module. An external service is easier to launch, but private memories go to another company. The project's own server keeps everything inside but needs computing power.
-Default: speech is transcribed on the project's own server, and nothing is sent outside without separate consent.
+Default: open models on the project's own server (GigaAM for speech, a small Qwen model for text), and nothing is sent outside without separate consent. Speech is recognized in Russian and English; other languages will need another model.
 
 **3. Can a person choose not to keep the original recording?** Under principle P3, a processed version does not replace it, but nothing says whether a person can opt out of keeping the original.
 Default: the original is always kept. A person can delete the entire memory.
@@ -19,7 +19,7 @@ Default: the original is always kept. A person can delete the entire memory.
 Default: views and saves, no likes.
 
 **5. What does "family" mean in the MVP?** The access level exists, but the family archive is postponed.
-Default: a list of people compiled by the owner of the recording.
+Default: people who have accepted each other's invitation; for each memory its owner chooses who of them may listen.
 
 **6. What remains after deletion?** The history of decisions is not destroyed, but people have a right to have their data erased.
 Default: the recording is deleted completely; the votes and comments of a participant who has left remain without a name. Legal review is needed.

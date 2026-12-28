@@ -9,6 +9,7 @@ import type { Storage } from './storage.ts'
 
 const STATUS = {
   invalid_request: 400,
+  no_contacts: 400,
   sign_in_required: 401,
   wrong_code: 401,
   wrong_card: 401,
@@ -19,10 +20,12 @@ const STATUS = {
   email_taken: 409,
   last_method: 409,
   card_first: 409,
+  invite_used: 409,
   part_differs: 409,
   parts_missing: 409,
   quota_exceeded: 413,
   hash_mismatch: 422,
+  enough_questions: 429,
   too_many_requests: 429,
   letter_not_sent: 502,
   provider_unavailable: 502,

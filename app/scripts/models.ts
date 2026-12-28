@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream, existsSync } from 'node:fs'
 import { cp, mkdir, readdir, rename, rm, stat, statfs } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { readConfig } from '../server/config.ts'
@@ -12,7 +12,6 @@ import { readConfig } from '../server/config.ts'
 type Item = { name: string; ready: string; to: string; url: string; size: number; sha256: string; unpack?: boolean }
 
 const { folder } = readConfig(process.env).ai
-const SPEECH = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models'
 const LLAMA = 'b13743'
 const PROGRAMS: Record<string, [file: string, size: number, sha256: string]> = {
   'win32-x64': ['win-cpu-x64.zip', 27795455, 'd354478ffd7e390a97d56469e6d039cb6a3f83fee4152f612cd6c8afb0f153cb'],
@@ -24,13 +23,21 @@ const PROGRAMS: Record<string, [file: string, size: number, sha256: string]> = {
 const program = PROGRAMS[`${process.platform}-${process.arch}`]
 
 const items: Item[] = [
-  // The encoder is what the server looks for, so the speech model is downloaded last of all and appears at once.
-  { name: 'Pauses in speech (Silero VAD, MIT)', ready: 'vad.onnx', to: 'vad.onnx', url: `${SPEECH}/silero_vad.onnx`, size: 643854, sha256: '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6' },
+  { name: 'Pauses in speech (Silero VAD, MIT)', ready: 'vad.onnx', to: 'vad.onnx', url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx', size: 643854, sha256: '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6' },
   ...(program ? [
     { name: 'The program for the text model (llama.cpp, MIT)', ready: 'llama', to: 'llama', url: `https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA}/llama-${LLAMA}-bin-${program[0]}`, size: program[1], sha256: program[2], unpack: true },
     { name: 'The text model (Qwen3.5 2B, Apache-2.0)', ready: 'text.gguf', to: 'text.gguf', url: 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf', size: 1280835840, sha256: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223' },
   ] : []),
-  { name: 'Speech into text (GigaAM v4, MIT)', ready: 'speech/encoder.int8.onnx', to: 'speech', url: `${SPEECH}/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28.tar.bz2`, size: 166999918, sha256: 'e4221f872c942dd8b552df3c855eb7a7a01ab11893a0aceae7578bef2b5b2b23', unpack: true },
+  // The encoder is what the server looks for, so it comes last.
+  ...([
+    ['tokens.txt', 9982, '4af4f59269ff664ea6a55838b12fa0cb5e07bd5e019202b4d38b3fbc9275e923'],
+    ['joiner.onnx', 2712927, '5dd00da87105cefba92ee239a04d6e1fdb8b22c3e8240223aa435da732828aee'],
+    ['decoder.onnx', 4600143, 'af4b2b18119edd8886f7f1707e425fdf6d33b04fecee10694946c097b75073d2'],
+    ['encoder.int8.onnx', 240077125, 'fb46dc31e87e4984dae9a2505dceb2cb9bf7b45dc12992dd09425dc0a773ce9d'],
+  ] as const).map(([file, size, sha256]) => ({
+    name: `Speech into text (GigaAM v4, MIT), ${file}`, ready: `speech/${file}`, to: `speech/${file}`, size, sha256,
+    url: `https://huggingface.co/csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28/resolve/963201ca6ea635f0c37efa8b1d1ab62f9b47cdb1/${file}`,
+  })),
 ]
 
 async function hashOf(file: string) {
@@ -68,7 +75,6 @@ async function download(item: Item, file: string) {
 
 /** Unpacks aside and moves into place, so a half-unpacked folder is never taken for a ready one. */
 async function unpack(archive: string, target: string) {
-  console.log('  Unpacking, this may take a few minutes')
   const aside = `${target}.new`
   await rm(aside, { recursive: true, force: true })
   await mkdir(aside, { recursive: true })
@@ -103,6 +109,9 @@ for (const item of missing) {
   if (item.unpack) {
     await unpack(file, join(folder, item.to))
     await rm(file, { force: true })
-  } else await rename(file, join(folder, item.to))
+  } else {
+    await mkdir(dirname(join(folder, item.to)), { recursive: true })
+    await rename(file, join(folder, item.to))
+  }
 }
 console.log(missing.length ? 'Everything is ready. Restart the app, and the assistant will appear.' : 'Everything is already here.')

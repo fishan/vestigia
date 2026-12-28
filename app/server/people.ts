@@ -1,0 +1,223 @@
+import type { ClientSession } from 'mongodb'
+import { z } from 'zod'
+import { newId, newToken, sha256 } from './crypto.ts'
+import type { Ask, Memory } from './db.ts'
+import { record, userChain } from './events.ts'
+import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
+import { openMemory } from './memories.ts'
+import { newKey, open, openKey, seal } from './vault.ts'
+
+/**
+ * People who know each other. Nobody can be searched for: a connection begins with an invitation handed over personally,
+ * by link or by QR code. The connection itself opens nothing. It only lets both ask questions and choose each other
+ * when they share a story.
+ */
+const DAY = 24 * 3_600_000
+const INVITE_MS = 14 * DAY
+const MAX_PEOPLE = 200
+const MAX_WAITING = 10
+const id = z.uuid()
+const missing = () => new ApiError('not_found', 'Not found.')
+
+const pairOf = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`)
+export const areClose = async (s: Core, a: string, b: string, tx?: ClientSession) => Boolean(await s.db.bonds.countDocuments({ _id: pairOf(a, b) }, { session: tx }))
+
+async function peopleOf(s: Core, userId: string) {
+  const bonds = await s.db.bonds.find({ users: userId }).sort({ created_at: 1 }).toArray()
+  const others = bonds.map((b) => b.users.find((u) => u !== userId)!)
+  const users = await s.db.users.find({ _id: { $in: others } }, { projection: { display_name: 1 } }).toArray()
+  return others.flatMap((other, i) => {
+    const user = users.find((u) => u._id === other)
+    return user ? [{ id: other, name: user.display_name, since: bonds[i]!.created_at }] : []
+  })
+}
+
+// ---- Questions
+
+const words = (s: Core, a: Ask) => open(openKey(s.config.masterKey, a._id, a.wrapped_key), 'ask', a.sealed) as string
+
+/** The person has recorded an answer. The one who asked hears it only after the owner opens the story to them. */
+export async function answerAsk(s: Core, tx: ClientSession, memory: Memory, askId: string): Promise<string | null> {
+  const ask = await s.db.asks.findOneAndUpdate({ _id: askId, to: memory.owner_id, answer: null }, { $set: { answer: memory._id } }, { session: tx })
+  if (!ask) return null
+  const from = await s.db.users.findOne({ _id: ask.from }, { session: tx })
+  return `${from ? `${from.display_name}: ` : ''}${words(s, ask)}`
+}
+
+async function asksOf(s: Member) {
+  const me = s.auth.user._id
+  const [asks, people] = await Promise.all([s.db.asks.find({ $or: [{ to: me }, { from: me }] }).sort({ _id: -1 }).limit(200).toArray(), peopleOf(s, me)])
+  const nameOf = (user: string) => people.find((p) => p.id === user)?.name
+  const memories = await s.db.memories.find({ _id: { $in: asks.flatMap((a) => [a.about, a.answer]).filter((m) => m !== null) }, status: 'saved' }).toArray()
+  /** Only what this person may open anyway. */
+  const seen = (memoryId: string | null) => {
+    const m = memories.find((x) => x._id === memoryId)
+    return m && (m.owner_id === me || m.access.people?.some((p) => p.id === me)) ? { id: m._id, title: m.title } : null
+  }
+  const view = (a: Ask, person: string) => ({ id: a._id, text: words(s, a), person: { id: person, name: nameOf(person)! }, about: seen(a.about), at: a.created_at })
+  return {
+    to_me: asks.filter((a) => a.to === me && !a.answer && nameOf(a.from)).map((a) => view(a, a.from)),
+    // Whether an answer has been recorded but not shared stays the business of its author.
+    from_me: asks.filter((a) => a.from === me && nameOf(a.to)).map((a) => ({ ...view(a, a.to), answer: seen(a.answer) })),
+  }
+}
+
+// ---- Who may listen to a story
+
+async function accessOf(s: Core, memory: Memory) {
+  const [people, asks] = await Promise.all([peopleOf(s, memory.owner_id), s.db.asks.find({ answer: memory._id }).toArray()])
+  return {
+    people: people.map(({ id: person, name }) => {
+      const given = memory.access.people?.find((p) => p.id === person)
+      return { id: person, name, open: Boolean(given), heard_at: given?.heard_at ?? null, waiting: !given && asks.some((a) => a.from === person) }
+    }),
+  }
+}
+
+async function changeAccess(s: Member, allow: boolean) {
+  const memory = await openMemory(s, s.req.params.id)
+  const person = id.parse(s.req.params.person)
+  const me = s.auth.user._id
+  const at = s.now()
+  const changed = await s.db.transaction(async (tx) => {
+    if (allow && !(await areClose(s, me, person, tx))) throw missing()
+    const m = await s.db.memories.findOneAndUpdate(
+      { _id: memory._id, status: 'saved', 'access.people.id': allow ? { $ne: person } : person },
+      allow ? { $push: { 'access.people': { id: person, at, heard_at: null } } } : { $pull: { 'access.people': { id: person } } },
+      { returnDocument: 'after', session: tx },
+    )
+    if (m) await record(s.db, tx, { chain: userChain(me), type: allow ? 'MemoryShared' : 'MemoryUnshared', actor: { kind: 'user', id: me }, subject: { kind: 'memory', id: m._id }, data: { person }, at })
+    return m
+  })
+  return accessOf(s, changed ?? (await openMemory(s, memory._id)))
+}
+
+// ---- Parting
+
+/** Everything the two could see of each other closes at the same moment, in both directions. */
+async function part(s: Core, tx: ClientSession, a: string, b: string) {
+  const { deletedCount } = await s.db.bonds.deleteOne({ _id: pairOf(a, b) }, { session: tx })
+  for (const [owner, other] of [[a, b], [b, a]] as const) {
+    await s.db.memories.updateMany({ owner_id: owner, 'access.people.id': other }, { $pull: { 'access.people': { id: other } } }, { session: tx })
+    await s.db.asks.deleteMany({ from: owner, to: other }, { session: tx })
+  }
+  return deletedCount > 0
+}
+
+/** For a deleted account. */
+export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) {
+  for (const b of await s.db.bonds.find({ users: userId }, { session: tx }).toArray()) await part(s, tx, b.users[0]!, b.users[1]!)
+  await s.db.invites.deleteMany({ from: userId }, { session: tx })
+}
+
+async function invited(s: Services, token: string) {
+  const invite = await s.db.invites.findOne({ _id: sha256(token), expires_at: { $gt: s.now() } })
+  const from = invite && (await s.db.users.findOne({ _id: invite.from }))
+  if (!from) throw new ApiError('invite_used', 'This invitation has already been used or has expired.')
+  return from
+}
+
+const token = z.object({ token: z.string().min(20).max(100) })
+/** Swindlers lead people away to other places. A question about life needs neither links nor phone or card numbers. */
+const LEADS_AWAY = /:\/\/|www\.|@|(?:\d[\s()+-]*){10,}/i
+
+export const peopleRoutes: Route[] = [
+  {
+    method: 'get', path: '/people', who: 'member',
+    async run(s) {
+      return { items: await peopleOf(s, s.auth.user._id) }
+    },
+  },
+  {
+    // One invitation is for one person, so a link that was passed on lets in nobody else.
+    method: 'post', path: '/invites', who: 'member',
+    async run(s) {
+      const from = s.auth.user._id
+      await limit(s, 'invite', from, 30, DAY)
+      const value = newToken()
+      const expires_at = new Date(s.now().getTime() + INVITE_MS)
+      await s.db.invites.insertOne({ _id: sha256(value), from, expires_at })
+      // In development the page may be open at an address that only this computer understands.
+      return { link: `${s.config.phoneOrigin ?? s.config.origin}/#invite=${value}`, expires_at }
+    },
+  },
+  {
+    // Whoever holds the invitation sees who it is from, even before signing in.
+    method: 'post', path: '/invites/look', who: 'anyone',
+    async run(s) {
+      await limit(s, 'invite-look', s.req.ip ?? '', 60, 3_600_000)
+      const from = await invited(s, token.parse(s.req.body).token)
+      const me = s.auth?.user._id
+      return { name: from.display_name, state: from._id === me ? 'own' : me && (await areClose(s, me, from._id)) ? 'close' : 'new' }
+    },
+  },
+  {
+    method: 'post', path: '/invites/accept', who: 'member',
+    async run(s) {
+      const body = token.parse(s.req.body)
+      const me = s.auth.user._id
+      const from = await invited(s, body.token)
+      if (from._id === me) throw new ApiError('invalid_request', 'This is your own invitation.')
+      const at = s.now()
+      for (const user of [me, from._id]) if ((await s.db.bonds.countDocuments({ users: user })) >= MAX_PEOPLE) throw new ApiError('too_many_requests', 'There are too many people in the list.')
+      await s.db.transaction(async (tx) => {
+        if (await areClose(s, me, from._id, tx)) return
+        const { deletedCount } = await s.db.invites.deleteOne({ _id: sha256(body.token) }, { session: tx })
+        if (!deletedCount) throw new ApiError('invite_used', 'This invitation has already been used or has expired.')
+        const _id = pairOf(me, from._id)
+        await s.db.bonds.insertOne({ _id, users: _id.split(':'), created_at: at }, { session: tx })
+        for (const user of [me, from._id]) await record(s.db, tx, { chain: userChain(user), type: 'PersonAdded', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: user === me ? from._id : me }, at })
+      })
+      return { person: { id: from._id, name: from.display_name } }
+    },
+  },
+  {
+    // The other person is not told: they simply no longer find each other in their lists.
+    method: 'delete', path: '/people/:person', who: 'member',
+    async run(s) {
+      const person = id.parse(s.req.params.person)
+      const me = s.auth.user._id
+      await s.db.transaction(async (tx) => {
+        if (await part(s, tx, me, person)) await record(s.db, tx, { chain: userChain(me), type: 'PersonRemoved', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: person }, at: s.now() })
+      })
+    },
+  },
+  {
+    method: 'get', path: '/asks', who: 'member',
+    run: asksOf,
+  },
+  {
+    method: 'post', path: '/asks', who: 'member',
+    async run(s) {
+      const body = z.strictObject({ to: id, text: z.string().trim().min(3).max(300), about: id.nullable().default(null) }).parse(s.req.body)
+      const from = s.auth.user._id
+      if (!(await areClose(s, from, body.to))) throw missing()
+      if (LEADS_AWAY.test(body.text)) throw new ApiError('no_contacts', 'Links, addresses, and long numbers cannot be sent in a question.')
+      if (body.about && !(await s.db.memories.countDocuments({ _id: body.about, owner_id: body.to, status: 'saved', 'access.people.id': from }))) throw missing()
+      // An older person must not be buried under questions.
+      if ((await s.db.asks.countDocuments({ from, to: body.to, answer: null })) >= MAX_WAITING) throw new ApiError('enough_questions', 'There are already several questions waiting for an answer.')
+      await limit(s, 'ask', from, 50, DAY)
+      const _id = newId(s.now().getTime())
+      const wrapped_key = newKey(s.config.masterKey, _id)
+      await s.db.asks.insertOne({ _id, from, to: body.to, about: body.about, answer: null, wrapped_key, sealed: seal(openKey(s.config.masterKey, _id, wrapped_key), 'ask', body.text), created_at: s.now() })
+      return asksOf(s)
+    },
+  },
+  {
+    // Either side may take a question away, without explanations.
+    method: 'delete', path: '/asks/:id', who: 'member',
+    async run(s) {
+      const me = s.auth.user._id
+      await s.db.asks.deleteOne({ _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] })
+      return asksOf(s)
+    },
+  },
+  {
+    method: 'get', path: '/memories/:id/access', who: 'member',
+    async run(s) {
+      return accessOf(s, await openMemory(s, s.req.params.id))
+    },
+  },
+  { method: 'put', path: '/memories/:id/access/:person', who: 'member', run: (s) => changeAccess(s, true) },
+  { method: 'delete', path: '/memories/:id/access/:person', who: 'member', run: (s) => changeAccess(s, false) },
+]

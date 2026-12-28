@@ -35,7 +35,7 @@ Status: draft v0.1.
 - [x] Private event log linked by hashes
 - [x] Account deletion
 - [ ] Passkeys
-- [ ] Family and chosen people (needed for stage 4)
+- [x] Close people: invitations, questions to each other, sharing chosen stories
 
 ## Status of stage 2
 
@@ -45,6 +45,15 @@ Status: draft v0.1.
 - [x] My memories: listen, name, download, delete, restore
 - [ ] A copy prepared for quick seeking, with long pauses removed
 - [ ] A second copy of the originals and regular checks
+
+## Status of stage 3
+
+- [x] Speech into text on our own side, in Russian and English
+- [x] One fitting question at a time, answered by voice
+- [x] People, places, and dates found in the story and confirmed by the author
+- [x] The text of the story can be corrected
+- [ ] Topics, and the timeline of a life
+- [ ] Processing in an isolated environment without network access on the real server
 
 ## After the MVP
 

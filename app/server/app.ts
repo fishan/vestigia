@@ -4,6 +4,7 @@ import express from 'express'
 import { createApi, type Services } from './http.ts'
 import { assistantRoutes } from './assistant.ts'
 import { memoryRoutes } from './memories.ts'
+import { peopleRoutes } from './people.ts'
 import { routes } from './routes.ts'
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -20,7 +21,7 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes]))
 
   const web = join(import.meta.dirname, '../web/dist')
   if (existsSync(web)) {

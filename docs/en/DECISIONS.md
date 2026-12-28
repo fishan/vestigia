@@ -50,6 +50,11 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | Sign-in with Apple is postponed until the project grows |
 | 2026-12-28 | Deleting a memory asks for no confirmation, because it can be restored for 14 days. Deleting the account does |
 | 2026-12-28 | The voice is recorded without noise removal: a sigh or a laugh is part of the story |
+| 2026-12-28 | The assistant works on our own side with open models; voices and texts are not sent to other companies |
+| 2026-12-28 | The assistant's questions are written by people; the program only chooses among them (tentative) |
+| 2026-12-28 | Relatives and friends can find each other, ask questions, and share memories already in the first version |
+| 2026-12-28 | People find each other only by a personal invitation, a link or a QR code. There is no search, because swindlers would use it to find older people (tentative) |
+| 2026-12-28 | An answer is opened to the person who asked only when the author says so |
 
 ## The name
 

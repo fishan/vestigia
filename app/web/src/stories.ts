@@ -132,7 +132,7 @@ async function send(story: Story) {
       })
       if (!begun) {
         // The memory was deleted meanwhile. The words are not lost: they become a story of their own.
-        await update(story.id, { memory: undefined, question: null })
+        await update(story.id, { memory: undefined })
         again = true
         return
       }

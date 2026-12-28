@@ -45,7 +45,8 @@ export type Memory = {
   title: string
   description: string
   language: Language
-  access: { level: 'private' }
+  /** Closed unless the owner has opened it to someone. `heard_at` is when that person first listened. */
+  access: { level: 'private'; people?: { id: string; at: Date; heard_at: Date | null }[] }
   wrapped_key: string
   version: number
   recorded_at: Date
@@ -57,7 +58,7 @@ export type MediaFile = {
   _id: string
   /** Made on the device, so that a repeated request does not add the same recording twice. */
   client_id?: string
-  /** The question of the assistant that this recording answers, encrypted with the key of the memory. */
+  /** The question that this recording answers, from the assistant or from someone close, encrypted with the key of the memory. */
   question_sealed?: string | null
   memory_id: string
   owner_id: string
@@ -155,6 +156,12 @@ export type ProviderRequest = {
   language: Language
   expires_at: Date
 }
+/** Two people who know each other. The id is made of both, so there is one bond at most. */
+export type Bond = { _id: string; users: string[]; created_at: Date }
+/** The id is the hash of the secret in the link. */
+export type Invite = { _id: string; from: string; expires_at: Date }
+/** A question from one person to another; the text is sealed with its own key. */
+export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; wrapped_key: string; sealed: string; created_at: Date }
 export type Event = {
   _id: string
   chain: string
@@ -185,6 +192,9 @@ export type Db = {
   insights: Collection<Insight>
   consents: Collection<Consent>
   jobs: Collection<Job>
+  bonds: Collection<Bond>
+  invites: Collection<Invite>
+  asks: Collection<Ask>
   /** Files whose keys are destroyed and which still have to be removed. */
   erasures: Collection<{ _id: string }>
   events: Collection<Event>
@@ -212,6 +222,9 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     insights: base.collection('insights'),
     consents: base.collection('consents'),
     jobs: base.collection('jobs'),
+    bonds: base.collection('bonds'),
+    invites: base.collection('invites'),
+    asks: base.collection('asks'),
     erasures: base.collection('erasures'),
     events: base.collection('events'),
     chains: base.collection('chains'),
@@ -237,6 +250,14 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.consents.createIndex({ memory_id: 1, purpose: 1, _id: -1 }),
     db.jobs.createIndex({ memory_id: 1, kind: 1, media_id: 1 }, { unique: true }),
     db.jobs.createIndex({ run_at: 1 }),
+    db.memories.createIndex({ 'access.people.id': 1, _id: -1 }),
+    db.bonds.createIndex({ users: 1 }),
+    db.invites.createIndex({ from: 1 }),
+    db.invites.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    db.asks.createIndex({ to: 1, _id: -1 }),
+    db.asks.createIndex({ from: 1, _id: -1 }),
+    db.asks.createIndex({ answer: 1 }),
+    db.asks.createIndex({ about: 1 }),
     db.uploads.createIndex({ updated_at: 1 }),
     db.cards.createIndex({ user_id: 1 }, { unique: true }),
     db.cards.createIndex({ number_hash: 1 }, { unique: true }),

@@ -7,6 +7,7 @@ import { CATEGORIES, LANGUAGES, type Card, type Identity, type PendingJoin, type
 import { record, userChain } from './events.ts'
 import { ApiError, CONFIRMATION_MS, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { removeErasedFiles } from './memories.ts'
+import { leaveEveryone } from './people.ts'
 import { codeLetter } from './mail.ts'
 import type { Account } from './providers.ts'
 
@@ -650,6 +651,7 @@ export const routes: Route[] = [
         if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
         for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
         await s.db.consents.deleteMany({ user_id: id }, { session: tx })
+        await leaveEveryone(s, tx, id)
         await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
         if (s.auth.user.email) {
           await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })

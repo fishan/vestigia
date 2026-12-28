@@ -10,7 +10,7 @@ Vestigia is an open, non-profit project. People record their memories in their o
 
 It is not a social network, a cloud drive, or a data collection effort for AI.
 
-**Status:** early development. Accounts and recording of voice and video work on a developer’s computer (stages 1 and 2 of the [roadmap](docs/en/ROADMAP.md)). The service has not been launched.
+**Status:** early development. Accounts, recording of voice and video, the assistant, and questions between close people work on a developer’s computer (see the [roadmap](docs/en/ROADMAP.md)). The service has not been launched.
 
 ## Documents
 
@@ -46,6 +46,7 @@ cd app
 npm install
 npm run dev      # opens http://localhost:5173; sign-in codes are printed in the terminal
                  # it also prints an https address for a phone in the same network
+npm run models   # once, about 1.5 GB: the assistant's models, which work without the internet
 npm test         # server tests with a temporary database
 npm run check    # types
 ```

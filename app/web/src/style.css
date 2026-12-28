@@ -93,5 +93,22 @@ audio.player { display: block; width: 100%; margin: 0.5rem 0 1.6rem; }
 .words { margin-top: 1rem; }
 .words p { margin-bottom: 0.7rem; }
 textarea { display: block; width: 100%; margin-bottom: 0.7rem; padding: 0.7rem 0.9rem; border: 2px solid var(--line); border-radius: 0.8rem; background: var(--paper); color: var(--ink); font: inherit; field-sizing: content; }
+.narrow { max-width: 40rem; }
+.new { background: var(--sun); border-radius: 999px; padding: 0.1rem 0.8rem; font-weight: 600; font-size: 0.9rem; }
+.shared { margin-bottom: 3rem; }
+.later { margin-top: 2.5rem; }
+.invite { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.4rem; margin-bottom: 1rem; }
+.invite p { flex: 1 1 13rem; margin: 0; }
+.invite .qr { border-radius: 0.8rem; }
+.invite-first { margin: 1.5rem 0; }
+.person { flex-wrap: wrap; }
+.ideas { display: grid; gap: 0.6rem; margin-top: 2rem; }
+.ideas .provider { justify-content: flex-start; text-align: left; border-radius: 1.2rem; font-weight: 500; }
+.ideas h3 { margin: 0; }
+.tick { display: flex; align-items: center; gap: 0.9rem; margin: 0; flex: 1; cursor: pointer; }
+.tick input { width: 1.6rem; height: 1.6rem; margin: 0; flex: none; accent-color: var(--ink); }
+.tick small { font-weight: 400; }
+label textarea { margin-top: 0.35rem; font-weight: 400; min-height: 6.5rem; }
+@media (max-width: 34rem) { header { position: relative; } header .out { position: absolute; top: 1.1rem; right: var(--gutter); } header nav { gap: 0 1rem; } }
 @media (max-width: 52rem) { html { font-size: 112.5%; } .columns { grid-template-columns: minmax(0, 1fr); } }
 @media print { body * { visibility: hidden; } .paper, .paper * { visibility: visible; } .paper { position: absolute; top: 0; left: 0; width: 16cm; } .qr { width: 4.5cm; } }

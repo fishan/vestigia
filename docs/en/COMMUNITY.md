@@ -4,6 +4,8 @@ Status: an idea for an optional module after the MVP. The rules below are propos
 
 Some people tell their stories with such warmth that others will want to hear more, and perhaps talk with them. Conversation matters, but it is not the foundation of the project: the archive must work fully without this module.
 
+Relatives and friends do not need this module: they invite each other, ask questions, and share stories in the archive itself. This page is about strangers.
+
 ## Following a storyteller
 
 - The author decides whether people can follow them. By default they cannot.

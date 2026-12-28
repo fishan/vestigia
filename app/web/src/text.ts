@@ -50,6 +50,21 @@ const en = {
     words: 'The story in words', wordsHint: 'Written down by a program, so there may be mistakes. The recording always remains as it was.', fixWords: 'Correct the text', passage: 'Passage', noWords: 'No words were heard here.',
     setting: 'The assistant listens to new stories', settings: { ask: 'Ask me every time', always: 'Yes, to all of them', never: 'No' },
   },
+  people: {
+    title: 'Close people', lead: 'Those who are dear to you can ask you questions, and you decide who may hear your stories.', nobody: 'There is nobody here yet. Invite a grandson, a sister, or an old friend.',
+    invite: 'Invite someone close', inviteTitle: 'An invitation for one person', inviteLead: 'If the person is next to you, let them point the camera of their phone at the pattern. If they are far away, send a link. It works for two weeks.', inviteText: 'This is an invitation to Vestigia, a place to keep memories and share them with those close to you.',
+    send: 'Send the link', copy: 'Copy the link', copied: 'The link is copied. Paste it into a message to this person.', oneMore: 'Make one for another person',
+    invitesYou: 'invites you to be close here', signInFirst: 'Sign in or begin below, and we will bring you together.', acceptLead: 'You will be able to ask each other questions and share stories. None of your stories will open by itself.',
+    careful: 'Agree only if you know this person yourself. If you are not sure, call them first.', accept: 'Yes, I know this person', refuse: 'No, I do not', ownInvite: 'This is your own invitation. Send it to someone close.', alreadyClose: 'You are already close here with',
+    part: 'Remove', partLead: 'You will no longer hear each other’s stories or be able to ask questions. The stories themselves stay with their owners.', partFinal: 'Remove from my people',
+    ask: 'Ask', asks: 'asks', about: 'about the story', askTitle: 'What would you like to ask?', to: 'To', question: 'Your question', sendQuestion: 'Send the question', sent: 'The question is on its way', sentLead: 'It will appear on the first page. The answer will come when the time is right.', askMore: 'Ask something else', notClose: 'This person is not in your list of close people.',
+    ideasTitle: 'For example', ideas: ['What was my great-grandfather like?', 'What was my great-grandmother like?', 'How did Grandma and Grandpa meet?', 'What was your childhood home like?', 'What did you dream of when you were young?', 'Which family story should we never forget?'],
+    onVideo: 'Answer on video', dropQuestion: 'Put the question away', moreQuestions: 'More questions', noQuestion: 'This question is no longer here. Perhaps you have already answered it.',
+    myQuestions: 'My questions', waiting: 'waiting for an answer', hear: 'Listen', shared: 'Opened to me', fresh: 'New',
+    waitsForStory: 'is waiting for this story', yesOpen: 'Yes, let them listen', notYet: 'Not yet', savedShared: 'The story is in your archive. Those you have opened it to can hear it.', addsToShared: 'This story is open to people close to you. They will hear the addition too.',
+    whoHears: 'Who may listen', onlyYou: 'For now only you.', openTo: 'People it is open to', heard: 'has listened', notHeard: 'has not listened yet',
+    tells: 'Told by', heardHint: 'The storyteller will see that you have listened.', askAbout: 'Ask about this story',
+  },
   profile: {
     title: 'Profile', displayName: 'Name others will see', name: 'Your full name', nameHint: 'Only you can see it. You may leave it empty.',
     language: 'Language', letters: 'Letters about community decisions', off: 'Never', important: 'Only important ones', weekly: 'Once a week', save: 'Save', saved: 'Saved',
@@ -57,7 +72,7 @@ const en = {
   devices: { title: 'Where you are signed in', current: 'this device', end: 'Sign out', since: 'since', signOut: 'Sign out here' },
   log: {
     title: 'What happened in your account', lead: 'Only you can see this list.', more: 'Show earlier',
-    types: { UserJoined: 'You joined Vestigia', SignedIn: 'Signed in', SignedOut: 'Signed out on a device', ProfileChanged: 'Profile changed', SignInMethodAdded: 'A way to sign in was added', SignInMethodRemoved: 'A way to sign in was removed', EmailChanged: 'Email changed', MemoryCreated: 'A story was saved', MemoryUpdated: 'A story was changed', MemoryDeleted: 'A story was deleted', MemoryRestored: 'A story was restored', MemoryExtended: 'A story was added to', ConsentChanged: 'Your answer about the assistant', FactsConfirmed: 'People, places, and dates confirmed', TranscriptCorrected: 'The text of a story was corrected', MemoryErased: 'A story was erased for good', CardMade: 'A card was made', CardLost: 'The card was reported lost', CardFound: 'The card was found' } as Record<string, string>,
+    types: { UserJoined: 'You joined Vestigia', SignedIn: 'Signed in', SignedOut: 'Signed out on a device', ProfileChanged: 'Profile changed', SignInMethodAdded: 'A way to sign in was added', SignInMethodRemoved: 'A way to sign in was removed', EmailChanged: 'Email changed', MemoryCreated: 'A story was saved', MemoryUpdated: 'A story was changed', MemoryDeleted: 'A story was deleted', MemoryRestored: 'A story was restored', MemoryExtended: 'A story was added to', ConsentChanged: 'Your answer about the assistant', FactsConfirmed: 'People, places, and dates confirmed', TranscriptCorrected: 'The text of a story was corrected', MemoryShared: 'A story was opened to someone close', MemoryUnshared: 'A story was closed to someone', PersonAdded: 'Someone close was added', PersonRemoved: 'Someone was removed from close people', MemoryErased: 'A story was erased for good', CardMade: 'A card was made', CardLost: 'The card was reported lost', CardFound: 'The card was found' } as Record<string, string>,
   },
   ways: {
     title: 'Ways to sign in', lead: 'Have at least two, so that you never lose access.', email: 'Code by email', none: 'No address', on: 'Added', off: 'Not added',
@@ -77,6 +92,7 @@ const en = {
     final: 'Delete forever', cancel: 'Keep the account',
   },
   errors: {
+    invite_used: 'This invitation has already been used or has expired. Please ask for a new one.', no_contacts: 'Please write the question without links, addresses, and phone numbers.', enough_questions: 'Several of your questions are already waiting. Please give this person a little time.',
     insecure: 'This address is not protected, so the browser does not allow the microphone and camera here. Please open the address that begins with https.',
     offline: 'There is no connection to the server. Check your internet and try again.', wrong_code: 'The code is wrong or has expired. Check it or ask for another one.',
     too_many_requests: 'Too many attempts. Please wait a little and try again.', letter_not_sent: 'We could not send the letter. Please try again a little later.',
@@ -142,6 +158,21 @@ const ru: Text = {
     words: 'Рассказ словами', wordsHint: 'Записано программой, поэтому возможны ошибки. Сама запись всегда остаётся такой, какой была.', fixWords: 'Исправить текст', passage: 'Отрывок', noWords: 'Слов здесь не слышно.',
     setting: 'Помощник слушает новые рассказы', settings: { ask: 'Спрашивать каждый раз', always: 'Да, все', never: 'Нет' },
   },
+  people: {
+    title: 'Близкие', lead: 'Дорогие вам люди могут задавать вопросы, а вы решаете, кто услышит ваши рассказы.', nobody: 'Здесь пока никого нет. Пригласите внука, сестру или старого друга.',
+    invite: 'Пригласить близкого', inviteTitle: 'Приглашение для одного человека', inviteLead: 'Если человек рядом, пусть наведёт камеру своего телефона на узор. Если далеко, отправьте ссылку. Она работает две недели.', inviteText: 'Это приглашение в Vestigia: здесь можно бережно хранить воспоминания и делиться ими с близкими.',
+    send: 'Отправить ссылку', copy: 'Скопировать ссылку', copied: 'Ссылка скопирована. Вставьте её в сообщение этому человеку.', oneMore: 'Сделать для другого человека',
+    invitesYou: 'приглашает вас в близкие', signInFirst: 'Войдите или начните ниже, и мы вас соединим.', acceptLead: 'Вы сможете задавать друг другу вопросы и делиться рассказами. Сами собой ваши рассказы не откроются.',
+    careful: 'Соглашайтесь, только если сами знаете этого человека. Если сомневаетесь, сначала позвоните ему.', accept: 'Да, я знаю этого человека', refuse: 'Нет, не знаю', ownInvite: 'Это ваше собственное приглашение. Отправьте его близкому человеку.', alreadyClose: 'У вас в близких уже есть',
+    part: 'Убрать', partLead: 'Вы больше не сможете слушать рассказы друг друга и задавать вопросы. Сами рассказы останутся у своих авторов.', partFinal: 'Убрать из близких',
+    ask: 'Спросить', asks: 'спрашивает', about: 'о рассказе', askTitle: 'О чём хочется спросить?', to: 'Кому', question: 'Ваш вопрос', sendQuestion: 'Отправить вопрос', sent: 'Вопрос отправлен', sentLead: 'Он появится на первой странице. Ответ придёт, когда будет подходящее время.', askMore: 'Спросить ещё', notClose: 'Этого человека нет среди ваших близких.',
+    ideasTitle: 'Например', ideas: ['Каким был прадедушка?', 'Какой была прабабушка?', 'Как познакомились бабушка и дедушка?', 'Каким был дом, где прошло детство?', 'О чём мечталось в молодости?', 'Какую семейную историю нам нельзя забыть?'],
+    onVideo: 'Ответить на видео', dropQuestion: 'Убрать вопрос', moreQuestions: 'Ещё вопросы', noQuestion: 'Этого вопроса здесь больше нет. Возможно, вы на него уже ответили.',
+    myQuestions: 'Мои вопросы', waiting: 'ждёт ответа', hear: 'Послушать', shared: 'Открыто мне', fresh: 'Новое',
+    waitsForStory: 'ждёт этот рассказ', yesOpen: 'Да, пусть послушает', notYet: 'Пока нет', savedShared: 'Рассказ в вашем архиве. Его слышат те, кому вы его открыли.', addsToShared: 'Этот рассказ открыт вашим близким. Дополнение они тоже услышат.',
+    whoHears: 'Кто может слушать', onlyYou: 'Пока только вы.', openTo: 'Открыт близким', heard: 'уже слушали', notHeard: 'ещё не слушали',
+    tells: 'Рассказывает', heardHint: 'Рассказчик увидит, что вы послушали.', askAbout: 'Спросить об этом рассказе',
+  },
   profile: {
     title: 'Профиль', displayName: 'Имя, которое видят другие', name: 'Полное имя', nameHint: 'Его видите только вы. Можно не заполнять.',
     language: 'Язык', letters: 'Письма о решениях сообщества', off: 'Не присылать', important: 'Только важные', weekly: 'Раз в неделю', save: 'Сохранить', saved: 'Сохранено',
@@ -149,7 +180,7 @@ const ru: Text = {
   devices: { title: 'Где вы вошли', current: 'это устройство', end: 'Завершить', since: 'с', signOut: 'Выйти здесь' },
   log: {
     title: 'Что происходило в вашем аккаунте', lead: 'Этот список видите только вы.', more: 'Показать раньше',
-    types: { UserJoined: 'Вы присоединились к Vestigia', SignedIn: 'Вход', SignedOut: 'Выход на одном из устройств', ProfileChanged: 'Профиль изменён', SignInMethodAdded: 'Добавлен способ входа', SignInMethodRemoved: 'Убран способ входа', EmailChanged: 'Почта изменена', MemoryCreated: 'Рассказ сохранён', MemoryUpdated: 'Рассказ изменён', MemoryDeleted: 'Рассказ удалён', MemoryRestored: 'Рассказ возвращён', MemoryExtended: 'Рассказ дополнен', ConsentChanged: 'Ваш ответ о помощнике', FactsConfirmed: 'Подтверждены люди, места и даты', TranscriptCorrected: 'Исправлен текст рассказа', MemoryErased: 'Рассказ стёрт окончательно', CardMade: 'Сделана карточка', CardLost: 'Сообщено о потере карточки', CardFound: 'Карточка нашлась' },
+    types: { UserJoined: 'Вы присоединились к Vestigia', SignedIn: 'Вход', SignedOut: 'Выход на одном из устройств', ProfileChanged: 'Профиль изменён', SignInMethodAdded: 'Добавлен способ входа', SignInMethodRemoved: 'Убран способ входа', EmailChanged: 'Почта изменена', MemoryCreated: 'Рассказ сохранён', MemoryUpdated: 'Рассказ изменён', MemoryDeleted: 'Рассказ удалён', MemoryRestored: 'Рассказ возвращён', MemoryExtended: 'Рассказ дополнен', ConsentChanged: 'Ваш ответ о помощнике', FactsConfirmed: 'Подтверждены люди, места и даты', TranscriptCorrected: 'Исправлен текст рассказа', MemoryShared: 'Рассказ открыт близкому', MemoryUnshared: 'Рассказ закрыт для одного из близких', PersonAdded: 'Добавлен близкий человек', PersonRemoved: 'Человек убран из близких', MemoryErased: 'Рассказ стёрт окончательно', CardMade: 'Сделана карточка', CardLost: 'Сообщено о потере карточки', CardFound: 'Карточка нашлась' },
   },
   ways: {
     title: 'Способы входа', lead: 'Лучше иметь хотя бы два, чтобы никогда не потерять доступ.', email: 'Код по почте', none: 'Адрес не указан', on: 'Добавлен', off: 'Не добавлен',
@@ -169,6 +200,7 @@ const ru: Text = {
     final: 'Удалить навсегда', cancel: 'Оставить аккаунт',
   },
   errors: {
+    invite_used: 'Это приглашение уже использовано или устарело. Попросите новое.', no_contacts: 'Напишите вопрос без ссылок, адресов и номеров телефона.', enough_questions: 'Несколько ваших вопросов уже ждут ответа. Дайте человеку немного времени.',
     insecure: 'Этот адрес не защищён, поэтому браузер не даёт здесь микрофон и камеру. Откройте адрес, который начинается с https.',
     offline: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.', wrong_code: 'Код неверный или устарел. Проверьте его или запросите новый.',
     too_many_requests: 'Слишком много попыток. Немного подождите и попробуйте снова.', letter_not_sent: 'Не удалось отправить письмо. Попробуйте чуть позже.',

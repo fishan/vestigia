@@ -1,0 +1,288 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api, ApiFailure, type AskState, type Listener, type Memory, type Person, type User } from './api.ts'
+import { Qr } from './card.tsx'
+import { Form, Problem, useAction } from './parts.tsx'
+import { Tell } from './tell.tsx'
+import type { Language, Text } from './text.ts'
+
+// ---- An invitation that has just been opened
+
+const KEPT = 'vestigia-invite'
+/** The secret stays after `#`, so it reaches neither a server log nor Google. It waits here while the person signs in. */
+export function takeInviteFromAddress() {
+  const found = location.hash.match(/#invite=([\w-]{20,100})$/)?.[1]
+  if (found) {
+    localStorage.setItem(KEPT, found)
+    history.replaceState(null, '', location.pathname + location.search)
+  }
+}
+const forgetInvite = () => localStorage.removeItem(KEPT)
+
+/** Who invites. The answer is null until it is known and if there is no invitation. */
+export function useInvite(user: string | undefined) {
+  const [invite, setInvite] = useState<{ token: string; name: string; state: 'new' | 'own' | 'close' | 'used' } | null>(null)
+  useEffect(() => {
+    const token = localStorage.getItem(KEPT)
+    if (!token) return
+    let current = true
+    api<{ name: string; state: 'new' | 'own' | 'close' }>('POST', '/invites/look', { token }).then(
+      (r) => { if (current) setInvite({ token, ...r }) },
+      (e) => { if (current && e instanceof ApiFailure && e.code === 'invite_used') setInvite({ token, name: '', state: 'used' }) },
+    )
+    return () => { current = false }
+  }, [user])
+  return [invite, () => { forgetInvite(); setInvite(null) }] as const
+}
+type Invited = NonNullable<ReturnType<typeof useInvite>[0]>
+
+export const InviteBanner = ({ t, invite }: { t: Text; invite: Invited }) =>
+  <p className={invite.state === 'used' ? 'problem' : 'good'} role="status">{invite.state === 'used' ? t.errors.invite_used : `${invite.name} ${t.people.invitesYou} ${t.people.signInFirst}`}</p>
+
+export function InviteScreen({ t, invite, onDone }: { t: Text; invite: Invited; onDone: () => void }) {
+  const { busy, error, run } = useAction(t)
+  const accept = () => run(async () => { await api('POST', '/invites/accept', { token: invite.token }); onDone(); location.hash = '#/people' })
+  return (
+    <section className="card">
+      {invite.state === 'new' ? (
+        <>
+          <h1>{invite.name} {t.people.invitesYou}</h1>
+          <p>{t.people.acceptLead}</p>
+          <p className="problem">{t.people.careful}</p>
+          <div className="big">
+            <button className="main" disabled={busy} onClick={accept}>{t.people.accept}</button>
+            <button className="link" onClick={onDone}>{t.people.refuse}</button>
+          </div>
+          <Problem>{error}</Problem>
+        </>
+      ) : (
+        <>
+          <h1>{t.people.title}</h1>
+          <p>{invite.state === 'own' ? t.people.ownInvite : invite.state === 'close' ? `${t.people.alreadyClose} ${invite.name}.` : t.errors.invite_used}</p>
+          <button className="main" onClick={onDone}>{t.tell.done}</button>
+        </>
+      )}
+    </section>
+  )
+}
+
+// ---- What others want to hear, and what they have opened
+
+/** Looks again from time to time and whenever the person comes back to the page. */
+function useFresh<T>(path: string) {
+  const [data, setData] = useState<T | null>(null)
+  useEffect(() => {
+    let current = true
+    const look = () => { if (document.visibilityState === 'visible') api<T>('GET', path).then((d) => { if (current) setData(d) }, () => {}) }
+    look()
+    const timer = setInterval(look, 30_000)
+    document.addEventListener('visibilitychange', look)
+    return () => { current = false; clearInterval(timer); document.removeEventListener('visibilitychange', look) }
+  }, [path])
+  return [data, setData] as const
+}
+
+export function AskedYou({ t, all = false }: { t: Text; all?: boolean }) {
+  const [asks, setAsks] = useFresh<AskState>('/asks')
+  const { busy, error, run } = useAction(t)
+  // The question that has waited longest comes first.
+  const questions = asks?.to_me.toReversed() ?? []
+  return (
+    <>
+      {questions.slice(0, all ? undefined : 2).map((q) => (
+        <section key={q.id} className="panel ask notice">
+          <p><b>{q.person.name}</b> {t.people.asks}{q.about && ` ${t.people.about} «${q.about.title || t.memories.untitled}»`}:</p>
+          <p className="question">{q.text}</p>
+          <div className="big"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
+          <p className="row links">
+            <a className="link" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>
+            <button className="link" disabled={busy} onClick={() => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${q.id}`)))}>{t.people.dropQuestion}</button>
+          </p>
+        </section>
+      ))}
+      {!all && questions.length > 2 && <p className="notice"><a className="link" href="#/people">{t.people.moreQuestions}: {questions.length - 2}</a></p>}
+      <Problem>{error}</Problem>
+    </>
+  )
+}
+
+export function SharedWithMe({ t, language }: { t: Text; language: Language }) {
+  const [data] = useFresh<{ items: Memory[] }>('/memories?shared=true&limit=100')
+  if (!data?.items.length) return null
+  return (
+    <section className="shared">
+      <h2>{t.people.shared}</h2>
+      <ul className="list memories">
+        {data.items.map((m) => (
+          <li key={m.id}><a href={`#/memory/${m.id}`}>
+            <span><b>{m.title || t.memories.untitled}</b><small>{m.owner!.name} · {new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(m.recorded_at))}</small></span>
+            {!m.heard && <span className="new">{t.people.fresh}</span>}
+          </a></li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// ---- The list of people
+
+function NewInvite({ t }: { t: Text }) {
+  const [link, setLink] = useState('')
+  const [copied, setCopied] = useState(false)
+  const { busy, error, run } = useAction(t)
+  const make = () => run(async () => { setCopied(false); setLink((await api<{ link: string }>('POST', '/invites')).link) })
+  const send = () => run(async () => {
+    if (navigator.share) {
+      // Closing the list of messengers is not a mistake.
+      await navigator.share({ text: t.people.inviteText, url: link }).catch((e) => { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e })
+    } else {
+      await navigator.clipboard.writeText(`${t.people.inviteText} ${link}`)
+      setCopied(true)
+    }
+  })
+  return link ? (
+    <section className="panel">
+      <h2>{t.people.inviteTitle}</h2>
+      <div className="invite">
+        <Qr text={link} />
+        <p>{t.people.inviteLead}</p>
+      </div>
+      <div className="big"><button className="main" disabled={busy} onClick={send}>{'share' in navigator ? t.people.send : t.people.copy}</button></div>
+      {copied && <p role="status" className="after-list">{t.people.copied}</p>}
+      <Problem>{error}</Problem>
+      <p className="row links"><button className="link" disabled={busy} onClick={make}>{t.people.oneMore}</button></p>
+    </section>
+  ) : (
+    <div className="big invite-first">
+      <button className="main" disabled={busy} onClick={make}>{t.people.invite}</button>
+      <Problem>{error}</Problem>
+    </div>
+  )
+}
+
+export function People({ t }: { t: Text }) {
+  const [people, setPeople] = useFresh<{ items: Person[] }>('/people')
+  const [asks, setAsks] = useFresh<AskState>('/asks')
+  const [leaving, setLeaving] = useState('')
+  const { busy, error, run } = useAction(t)
+  const part = (p: Person) => run(async () => { await api('DELETE', `/people/${p.id}`); setPeople(await api('GET', '/people')); setAsks(await api('GET', '/asks')); setLeaving('') })
+  return (
+    <section className="narrow">
+      <h1>{t.people.title}</h1>
+      <p className="lead">{t.people.lead}</p>
+      <AskedYou t={t} all />
+      {people?.items.length === 0 && <p>{t.people.nobody}</p>}
+      <ul className="list">
+        {people?.items.map((p) => (
+          <li key={p.id} className="person">
+            <b>{p.name}</b>
+            {leaving === p.id ? (
+              <span>
+                <p>{t.people.partLead}</p>
+                <span className="row"><button className="danger" disabled={busy} onClick={() => part(p)}>{t.people.partFinal}</button><button className="link" onClick={() => setLeaving('')}>{t.confirm.cancel}</button></span>
+              </span>
+            ) : <span className="row tight"><a className="quiet button" href={`#/ask/${p.id}`}>{t.people.ask}</a><button className="link" onClick={() => setLeaving(p.id)}>{t.people.part}</button></span>}
+          </li>
+        ))}
+      </ul>
+      <Problem>{error}</Problem>
+      <NewInvite t={t} />
+      {asks && asks.from_me.length > 0 && (
+        <>
+          <h2 className="later">{t.people.myQuestions}</h2>
+          <ul className="list">
+            {asks.from_me.map((a) => (
+              <li key={a.id}>
+                <span><b>{a.text}</b><small>{a.person.name}{!a.answer && ` · ${t.people.waiting}`}</small></span>
+                {a.answer ? <a className="quiet button" href={`#/memory/${a.answer.id}`}>{t.people.hear}</a>
+                  : <button className="link" disabled={busy} onClick={() => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${a.id}`)))}>{t.assistant.drop}</button>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
+
+export function AskPage({ t, person, about, onDone }: { t: Text; person: string; about?: string; onDone: () => void }) {
+  const [to, setTo] = useState<Person | null | undefined>(undefined)
+  const [text, setText] = useState('')
+  const [sent, setSent] = useState(false)
+  const { busy, error, run } = useAction(t)
+  useEffect(() => { api<{ items: Person[] }>('GET', '/people').then((r) => setTo(r.items.find((p) => p.id === person) ?? null), () => setTo(null)) }, [person])
+  if (to === undefined) return null
+  if (!to) return <section className="card"><Problem>{t.people.notClose}</Problem><a className="link" href="#/people">{t.people.title}</a></section>
+  const send = () => run(async () => { await api('POST', '/asks', { to: person, text, about: about ?? null }); setText(''); setSent(true) })
+  return (
+    <section className="card">
+      <h1>{sent ? t.people.sent : t.people.askTitle}</h1>
+      <p>{sent ? t.people.sentLead : <>{t.people.to}: <b>{to.name}</b></>}</p>
+      {sent ? <div className="big"><button className="main" onClick={onDone}>{t.tell.done}</button><button className="link" onClick={() => setSent(false)}>{t.people.askMore}</button></div> : (
+        <Form onSubmit={send}>
+          <label>{t.people.question}<textarea name="text" required minLength={3} maxLength={300} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
+          <Problem>{error}</Problem>
+          <button className="main" disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>
+          {!about && (
+            <div className="ideas">
+              <h3>{t.people.ideasTitle}</h3>
+              {t.people.ideas.map((i) => <button key={i} type="button" className="provider" onClick={() => setText(i)}>{i}</button>)}
+            </div>
+          )}
+        </Form>
+      )}
+    </section>
+  )
+}
+
+/** A question from someone close, answered by voice or on camera. */
+export function Reply({ t, user, language, id, video, onDone }: { t: Text; user: User; language: Language; id: string; video: boolean; onDone: (memory?: string) => void }) {
+  const [ask, setAsk] = useState<AskState['to_me'][number] | null | undefined>(undefined)
+  useEffect(() => { api<AskState>('GET', '/asks').then((s) => setAsk(s.to_me.find((a) => a.id === id) ?? null), () => setAsk(null)) }, [id])
+  if (ask === undefined) return null
+  if (!ask) return <section className="card"><Problem>{t.people.noQuestion}</Problem><a className="link" href="#/">{t.memories.back}</a></section>
+  return <Tell t={t} user={user} language={language} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: ask.person, shared: Boolean(ask.about) }} onDone={onDone} />
+}
+
+// ---- Opening a story to someone
+
+const allow = (memory: string, person: string, open: boolean) => api<{ people: Listener[] }>(open ? 'PUT' : 'DELETE', `/memories/${memory}/access/${person}`)
+
+/** Offered right after an answer is recorded. Nothing is opened until the person says so. */
+export function OfferToShare({ t, memory, person, onAnswer }: { t: Text; memory: string; person: { id: string; name: string }; onAnswer: (open: boolean) => void }) {
+  const { busy, error, run } = useAction(t)
+  return (
+    <section className="panel ask">
+      <p className="question">{person.name} {t.people.waitsForStory}</p>
+      <div className="big">
+        <button className="main" disabled={busy} onClick={() => run(async () => { await allow(memory, person.id, true); onAnswer(true) })}>{t.people.yesOpen}</button>
+        <button className="link" disabled={busy} onClick={() => onAnswer(false)}>{t.people.notYet}</button>
+      </div>
+      <Problem>{error}</Problem>
+    </section>
+  )
+}
+
+export function Listeners({ t, memory, onChange }: { t: Text; memory: string; onChange: (count: number) => void }) {
+  const [people, setPeople] = useState<Listener[] | null>(null)
+  const { busy, error, run } = useAction(t)
+  const put = useCallback((list: Listener[]) => { setPeople(list); onChange(list.filter((p) => p.open).length) }, [])
+  useEffect(() => { api<{ people: Listener[] }>('GET', `/memories/${memory}/access`).then((r) => put(r.people), () => {}) }, [memory, put])
+  if (!people) return null
+  const change = (p: Listener) => run(async () => put((await allow(memory, p.id, !p.open)).people))
+  return (
+    <section className="facts">
+      <h2>{t.people.whoHears}</h2>
+      {people.length === 0 && <p>{t.people.onlyYou} <a className="link" href="#/people">{t.people.invite}</a></p>}
+      <ul className="list">
+        {people.map((p) => (
+          <li key={p.id}>
+            <label className="tick"><input type="checkbox" checked={p.open} disabled={busy} onChange={() => change(p)} />
+              <span>{p.name}{(p.waiting || p.open) && <small>{p.waiting ? t.people.waitsForStory : p.heard_at ? t.people.heard : t.people.notHeard}</small>}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <Problem>{error}</Problem>
+    </section>
+  )
+}
