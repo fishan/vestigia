@@ -1,4 +1,5 @@
 import { MongoClient, type ClientSession, type Collection } from 'mongodb'
+import type { Speech } from './ai/speech.ts'
 import type { Config, ProviderName } from './config.ts'
 
 export const LANGUAGES = ['en', 'ru'] as const
@@ -11,6 +12,8 @@ export type User = {
   name: string | null
   display_name: string
   language: Language
+  /** The language the person tells their stories in; absent if it is the language of the pages. */
+  speech_language?: Speech
   role: 'participant' | 'moderator' | 'admin'
   identity_status: 'unverified' | 'verified'
   death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
@@ -44,7 +47,8 @@ export type Memory = {
   status: 'draft' | 'saved' | 'deleted'
   title: string
   description: string
-  language: Language
+  /** The language of the story, not of the pages. */
+  language: Speech
   /** Closed unless the owner has opened it to someone. `heard_at` is when that person first listened. */
   access: { level: 'private'; people?: { id: string; at: Date; heard_at: Date | null; sign?: Sign | null }[] }
   wrapped_key: string
@@ -83,7 +87,7 @@ export type Transcript = {
   owner_id: string
   media_id: string
   kind: 'machine' | 'corrected'
-  language: Language
+  language: Speech
   engine: { name: string; version: string } | null
   sealed: string
   version: number
@@ -225,7 +229,7 @@ export type AgentRequest = { _id: string; client_id: string; name: string; host:
 /** One-time codes and keys; the id is the hash of the secret. */
 export type AgentKey = { _id: string; agent_id: string; kind: 'code' | 'access' | 'refresh'; used_at: Date | null; redirect_uri: string | null; challenge: string | null; expires_at: Date }
 /** Something to talk about, before there is a story. The first question about it waits here for the page. */
-export type Topic = { _id: string; owner_id: string; language: Language; wrapped_key: string; sealed: string; expires_at: Date }
+export type Topic = { _id: string; owner_id: string; language: Speech; wrapped_key: string; sealed: string; expires_at: Date }
 /** A secret link to the text of chosen stories, for a chat that a person talks with. */
 export type Reading = { _id: string; token_hash: string; user_id: string; memories: string[]; created_at: Date; expires_at: Date; opened: number; last_at: Date | null }
 /** `subject` is the memory or the question it is about. */

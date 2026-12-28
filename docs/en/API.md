@@ -63,8 +63,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /me` | U | Profile, settings, used storage |
-| `PATCH /me` | U | Change the name, language, or preferences |
+| `GET /me` | U | Profile, settings, used storage. `features.speech` lists the languages in which stories can be told on this server |
+| `PATCH /me` | U | Change the name, `language` (of the pages), `speech_language` (of the stories), or preferences |
 | `PUT /me/posthumous-policy` | C | Name executors and record wishes |
 | `POST /me/alive` | U | Answer “I am alive” to a report of death |
 | `GET /me/events` | U | My event log |
@@ -104,7 +104,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /memories` | U | Create a draft; `client_id` from the device protects against duplicates |
+| `POST /memories` | U | Create a draft; `client_id` from the device protects against duplicates, `language` is the language of the story |
 | `GET /memories` | U | My archive; `?deleted=true` shows what can still be restored, `?shared=true` what others opened to me |
 | `GET /memories/{id}` | A | One memory with its facts |
 | `PATCH /memories/{id}` | O | Correct the title, description, date, or facts |

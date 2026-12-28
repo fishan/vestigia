@@ -10,6 +10,7 @@ import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from 
 import { KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
 import { AskPage, InviteBanner, InviteScreen, People, PersonPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
+import { speechList } from './speech.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
 import { Home } from './home.tsx'
 import { TalkPage } from './talk.tsx'
@@ -151,7 +152,7 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
   const save = () => run(async () => {
     try {
       const reply = await api<{ user: User }>('PATCH', '/me', {
-        version: user.version, display_name: draft.display_name, name: draft.name || null, language: draft.language, governance_preferences: draft.governance_preferences, archive_preferences: draft.archive_preferences,
+        version: user.version, display_name: draft.display_name, name: draft.name || null, language: draft.language, speech_language: draft.speech_language, governance_preferences: draft.governance_preferences, archive_preferences: draft.archive_preferences,
       })
       onChange(reply.user)
       setSaved(true)
@@ -171,6 +172,11 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
         <label>{t.profile.language}
           <select value={draft.language} onChange={(e) => edit({ language: e.target.value as Language })}>
             {Object.entries(texts).map(([k, v]) => <option key={k} value={k}>{v.languageName}</option>)}
+          </select>
+        </label>
+        <label>{t.speech.label}
+          <select name="speech_language" value={draft.speech_language} onChange={(e) => edit({ speech_language: e.target.value })}>
+            {speechList(user).map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
           </select>
         </label>
         <label>{t.assistant.setting}
@@ -355,12 +361,12 @@ function App() {
               : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
               : page.name === 'people' ? <People t={t} user={user} />
               : page.name === 'person' ? <PersonPage key={page.detail} t={t} video={user.features.video} language={language} id={page.detail} />
-              : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} language={language} id={page.detail || undefined} />
+              : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
-              : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} language={language} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
-              : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
-              : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} language={language} memory={page.detail} onDone={goTo} />
+              : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
+              : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
+              : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
               : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} onLeave={() => { location.hash = '#/memories' }} />
                 : page.name === 'memories' ? (
                   <>

@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import type { AiConfig } from '../config.ts'
+import { GEMMA_EARS, type AiConfig } from '../config.ts'
 
 export type Turn = { role: 'user' | 'assistant'; content: string }
 /** It has no tools and no memory. `answer` answers strictly in the given form; `next` goes on with a conversation. */
@@ -11,6 +11,8 @@ export type Mind = {
   version: string
   answer(task: string, text: string, form: object, maxTokens: number): Promise<unknown>
   next(task: string, turns: Turn[], maxTokens: number): Promise<string>
+  /** Turns a phrase of at most 30 seconds, as a WAV file, into text. */
+  hear?(wav: Buffer, language: string): Promise<string>
   /** Puts off falling asleep. False if it is asleep already. */
   stayAwake(): boolean
   rest(): void
@@ -39,6 +41,8 @@ export function localMind(c: AiConfig): Mind {
   let server: ChildProcess | undefined
   let idle: NodeJS.Timeout | undefined
   let awake = false
+  let busy = 0
+  let starting: Promise<void> | undefined
   let base = c.textUrl ?? ''
   const [file, name] = found(c) ?? MODELS[1]
   const version = c.textUrl ? c.textModel : name
@@ -52,15 +56,20 @@ export function localMind(c: AiConfig): Mind {
   // A sleeping model frees the memory of a small computer.
   function sleepLater() {
     clearTimeout(idle)
+    if (busy) return
     idle = setTimeout(rest, IDLE_MS)
     idle.unref()
   }
-  async function wake() {
+  function wake() {
     clearTimeout(idle)
-    if (c.textUrl || server) return
+    if (c.textUrl) return
+    if (!server) starting = start()
+    return starting
+  }
+  async function start() {
     const port = await freePort()
     base = `http://127.0.0.1:${port}`
-    const started = spawn(program(c), ['-m', join(c.folder, file), '--host', '127.0.0.1', '--port', String(port), '-c', '8192', '-np', '1', '-t', String(c.threads), '--jinja', '--no-webui', '--reasoning-budget', '0'], { stdio: 'ignore', windowsHide: true })
+    const started = spawn(program(c), ['-m', join(c.folder, file), '--host', '127.0.0.1', '--port', String(port), '-c', '8192', '-np', '1', '-t', String(c.threads), '--jinja', '--no-webui', '--reasoning-budget', '0', ...(c.gemmaListens ? ['--mmproj', join(c.folder, GEMMA_EARS)] : [])], { stdio: 'ignore', windowsHide: true })
     server = started
     let gone = false
     started.once('error', () => { gone = true })
@@ -74,9 +83,10 @@ export function localMind(c: AiConfig): Mind {
     throw new Error('The text model takes too long to start')
   }
 
-  async function say(messages: { role: string; content: string }[], settings: object) {
-    await wake()
+  async function say(messages: { role: string; content: string | object[] }[], settings: object) {
+    busy++
     try {
+      await wake()
       const reply = await fetch(`${base}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -88,6 +98,7 @@ export function localMind(c: AiConfig): Mind {
       const { choices } = (await reply.json()) as { choices: { message: { content: string | null } }[] }
       return choices[0]!.message.content ?? ''
     } finally {
+      busy--
       sleepLater()
     }
   }
@@ -96,6 +107,10 @@ export function localMind(c: AiConfig): Mind {
     name: c.textUrl ? 'server' : 'llama.cpp',
     version,
     rest,
+    ...(c.gemmaListens ? { hear: (wav: Buffer, language: string) => say([{ role: 'user', content: [
+      { type: 'text', text: `Transcribe the following speech segment in ${language} into ${language} text. Only output the transcription, with no newlines.` },
+      { type: 'input_audio', input_audio: { data: wav.toString('base64'), format: 'wav' } },
+    ] }], { temperature: 0, max_tokens: 400 }) } : {}),
     stayAwake() {
       if (awake) sleepLater()
       return awake

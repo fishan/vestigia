@@ -1,6 +1,7 @@
 import { networkInterfaces } from 'node:os'
 import { MongoServerError, type ClientSession, type Filter } from 'mongodb'
 import { z } from 'zod'
+import { SPEECH, speechHere } from './ai/speech.ts'
 import { isCardNumber, newCard, plain, sameName, type CardSecrets } from './card.ts'
 import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
@@ -40,12 +41,14 @@ const cardToEnter = z.union([cardToken, cardNumber.extend({ name: z.string().max
 const secretName = z.object({ secret: z.string().max(200).default('') })
 
 const showUser = (s: Pick<Services, 'config'>, u: User) => ({
-  features: { video: s.config.video },
+  // Whatever was chosen before stays on the list, even if nobody here understands it at the moment.
+  features: { video: s.config.video, speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
   id: u._id,
   email: u.email,
   name: u.name,
   display_name: u.display_name,
   language: u.language,
+  speech_language: u.speech_language ?? u.language,
   identity_status: u.identity_status,
   archive_preferences: { assistant: 'ask' as const, ...u.archive_preferences },
   governance_preferences: u.governance_preferences,
@@ -436,6 +439,7 @@ const profileChange = z
     display_name: z.string().trim().min(1).max(80),
     name: z.string().trim().max(120).nullable().transform((v) => v || null),
     language,
+    speech_language: z.enum(SPEECH),
     archive_preferences: z.strictObject({ default_access: z.literal('private'), external_ai: z.boolean(), assistant: z.enum(['ask', 'always', 'never']) }),
     governance_preferences: z.strictObject({
       mode: z.enum(['observer', 'participant', 'active']),

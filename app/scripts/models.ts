@@ -6,12 +6,13 @@ import { existsSync } from 'node:fs'
 import { cp, mkdir, readdir, rename, rm, statfs } from 'node:fs/promises'
 import { totalmem } from 'node:os'
 import { dirname, join } from 'node:path'
-import { readConfig } from '../server/config.ts'
+import { GEMMA_EARS, readConfig } from '../server/config.ts'
 import { download } from './download.ts'
 
 type Item = { name: string; ready: string; to: string; url: string; size: number; sha256: string; unpack?: boolean }
 
 const { folder } = readConfig(process.env).ai
+const gemmaListens = process.env.GEMMA_LISTENS === 'on' && !process.env.TEXT_MODEL_URL
 const LLAMA = 'b13743'
 const PROGRAMS: Record<string, [file: string, size: number, sha256: string]> = {
   'win32-x64': ['win-cpu-x64.zip', 27795455, 'd354478ffd7e390a97d56469e6d039cb6a3f83fee4152f612cd6c8afb0f153cb'],
@@ -30,6 +31,7 @@ const items: Item[] = [
     { name: 'The program for the text model (llama.cpp, MIT)', ready: 'llama', to: 'llama', url: `https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA}/llama-${LLAMA}-bin-${program[0]}`, size: program[1], sha256: program[2], unpack: true },
     small ? { name: 'The text model (Qwen3.5 2B, Apache-2.0)', ready: 'text.gguf', to: 'text.gguf', url: 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf', size: 1280835840, sha256: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223' }
       : { name: 'The text model (Gemma 4 E4B, Apache-2.0)', ready: 'gemma-4-e4b.gguf', to: 'gemma-4-e4b.gguf', url: 'https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf', size: 4977171584, sha256: '85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87' },
+    ...(gemmaListens && !small ? [{ name: 'The ears of Gemma 4 E4B (Apache-2.0)', ready: GEMMA_EARS, to: GEMMA_EARS, url: 'https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/mmproj-gemma-4-E4B-it-Q8_0.gguf', size: 559874848, sha256: '9257f21a0f5358204b4a612cff83fad2e56412f4f607f0049331ce60c0cf9d34' }] : []),
   ] : []),
   // The encoder is what the server looks for, so it comes last.
   ...([

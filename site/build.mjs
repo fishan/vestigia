@@ -68,7 +68,8 @@ function layout(t, { page, title, description, body, main = '' }) {
   const alternates = (page ? documents : languages)
     .map((l) => `<link rel="alternate" hreflang="${l.code}" href="${SITE}${url(l)}">`)
     .join('\n')
-  const switcher = languages
+  // By name, as people look for their own: first the Latin letters, then the Cyrillic ones.
+  const switcher = [...languages].sort((a, b) => a.name.localeCompare(b.name, 'en'))
     .map((l) =>
       l === t
         ? `<li><span aria-current="true" lang="${l.code}">${l.name}</span></li>`
@@ -87,7 +88,7 @@ function layout(t, { page, title, description, body, main = '' }) {
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${SITE}${url(t)}">
 ${alternates}
-<link rel="alternate" hreflang="x-default" href="${SITE}${url(languages[0])}">
+<link rel="alternate" hreflang="x-default" href="${SITE}${url(en)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Vestigia">
 <meta property="og:title" content="${esc(title)}">

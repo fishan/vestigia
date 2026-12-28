@@ -1,11 +1,13 @@
 export type User = {
   /** What is turned on at this server. */
-  features: { video: boolean }
+  features: { video: boolean; speech: string[] }
   id: string
   email: string | null
   name: string | null
   display_name: string
   language: 'en' | 'ru'
+  /** The language the person tells their stories in. */
+  speech_language: string
   archive_preferences: { default_access: 'private'; external_ai: boolean; assistant: 'ask' | 'always' | 'never' }
   governance_preferences: { mode: string; categories: string[]; email: 'off' | 'important' | 'weekly' }
   version: number
@@ -15,6 +17,7 @@ export type Memory = {
   id: string
   status: 'draft' | 'saved' | 'deleted'
   title: string
+  language: string
   version: number
   recorded_at: string
   erased_after: string | null

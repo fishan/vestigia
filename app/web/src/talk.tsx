@@ -4,7 +4,8 @@ import { useAssistant } from './assistant.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
-import type { Language, Text } from './text.ts'
+import { SpeechChoice } from './speech.tsx'
+import type { Text } from './text.ts'
 import { Voice } from './voice.tsx'
 
 const WAKE_MS = 2 * 60_000
@@ -12,9 +13,9 @@ const WAKE_MS = 2 * 60_000
 const PRESENT_MS = 6 * 60_000
 const ALOUD = 'vestigia-aloud'
 /** Only a voice that lives on the device: others send the words to the company of the browser. */
-const voiceFor = (language: Language) => ('speechSynthesis' in window ? speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(language)) : undefined)
+const voiceFor = (language: string) => ('speechSynthesis' in window ? speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(language)) : undefined)
 
-function useAloud(language: Language, question: string | undefined, quiet: boolean) {
+function useAloud(language: string, question: string | undefined, quiet: boolean) {
   const [voice, setVoice] = useState(() => voiceFor(language))
   const [on, setOn] = useState(Boolean(localStorage.getItem(ALOUD)))
   useEffect(() => {
@@ -40,7 +41,7 @@ function useAloud(language: Language, question: string | undefined, quiet: boole
 type Start = { topic: string; question: string | null; ask: string | null }
 
 /** The gentle way in: speak at once, name a subject, take a question from someone close, or ask for a suggestion. */
-function Beginning({ t, busy, start, onStart, onSpeak }: { t: Text; busy: boolean; start: Start; onStart: (s: Start) => void; onSpeak: () => void }) {
+function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text; user: User; onUser: (u: User) => void; busy: boolean; start: Start; onStart: (s: Start) => void; onSpeak: () => void }) {
   const [topic, setTopic] = useState(start.topic)
   const [asked, setAsked] = useState<{ id: string; topic: string } | null>(null)
   const [before, setBefore] = useState<string[]>([])
@@ -73,6 +74,7 @@ function Beginning({ t, busy, start, onStart, onSpeak }: { t: Text; busy: boolea
       <p className="says now">{t.talk.ask}</p>
       <div className="big"><button className="record" disabled={busy} onClick={onSpeak}>{t.talk.speak}</button></div>
       <p className="hint under-big">{t.talk.speakHint}</p>
+      <SpeechChoice t={t} user={user} onUser={onUser} />
       {asked && <div className="says waiting" role="status"><p>{t.talk.thinking}<Dots /></p><small>{t.talk.firstTime} {t.talk.orWait}</small></div>}
       {suggested && (
         <div className="panel ask">
@@ -126,7 +128,7 @@ function Subject({ t, memory, name, onChange }: { t: Text; memory: Memory; name:
 }
 
 /** A conversation: a question, an answer with the voice, and the next question about what has been told. It is kept as one story. */
-export function TalkPage({ t, user, language, id }: { t: Text; user: User; language: Language; id?: string }) {
+export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser: (u: User) => void; id?: string }) {
   const [available, setAvailable] = useState<boolean | null>(null)
   const [memory, setMemory] = useState<Memory | null>(null)
   const [sent, setSent] = useState<string | null>(null)
@@ -134,7 +136,7 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
   const [start, setStart] = useState<Start>({ topic: '', question: null, ask: null })
   const { arrived, stories, problem: sending } = useStories()
   const { busy, error, run } = useAction(t)
-  const voice = useVoice(t, user, language, 'audio', setSent)
+  const voice = useVoice(t, user, 'audio', setSent)
   const [state, setState] = useAssistant(id, null, 1000)
   const came = sent ? arrived[sent] : undefined
   const end = useRef<HTMLDivElement>(null)
@@ -167,7 +169,7 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
   const talking = !id || state?.talk
   const question = id ? state?.question : start.question ? { id: start.ask, text: start.question } : null
   const speak = () => voice.start({ memory: id, question: question?.id ?? null, talk: id ? undefined : { opening: start.question, title: start.topic } })
-  const aloud = useAloud(language, talking && !sent ? question?.text : undefined, Boolean(voice.recording))
+  const aloud = useAloud(memory?.language ?? user.speech_language, talking && !sent ? question?.text : undefined, Boolean(voice.recording))
   const count = memory?.media.length ?? 0
   useEffect(() => { present.current = Date.now() }, [Boolean(voice.recording), question?.text])
   useEffect(() => { if (id && talking) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [question?.text, sent, count, Boolean(voice.recording), state?.state])
@@ -232,7 +234,7 @@ export function TalkPage({ t, user, language, id }: { t: Text; user: User; langu
           </p>
         </>
       ) : !id && !sent ? (
-        <Beginning t={t} busy={voice.busy} start={start} onStart={setStart} onSpeak={speak} />
+        <Beginning t={t} user={user} onUser={onUser} busy={voice.busy} start={start} onStart={setStart} onSpeak={speak} />
       ) : working && (
         <div className="says waiting" role="status">
           <p>{working === 'sending' ? (sending && waiting ? delayed(t, sending) : t.talk.sending) : t.talk[working]}<Dots /></p>

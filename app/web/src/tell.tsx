@@ -4,8 +4,9 @@ import { api, type Assistant, type Memory, type User } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import { record, type Recording } from './recorder.ts'
 import { OfferToShare } from './people.tsx'
+import { SpeechChoice } from './speech.tsx'
 import { nameStory, useStories, type Kind } from './stories.ts'
-import type { Language, Text } from './text.ts'
+import type { Text } from './text.ts'
 
 export function clock(ms: number) {
   const s = Math.round(ms / 1000)
@@ -52,7 +53,7 @@ export function Live({ t, recording, paused, kind }: { t: Text; recording: Recor
 }
 
 /** Holds a recording while it goes on. Leaving the page finishes it; it is never thrown away. `onStory` tells where it is kept. */
-export function useVoice(t: Text, user: User, language: Language, kind: Kind, onStory: (id: string) => void) {
+export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) => void) {
   const [recording, setRecording] = useState<Recording | null>(null)
   const [paused, setPaused] = useState(false)
   const [problem, setProblem] = useState('')
@@ -76,7 +77,7 @@ export function useVoice(t: Text, user: User, language: Language, kind: Kind, on
     start: (answer: { memory?: string; question: string | null; talk?: { opening: string | null; title: string } }) => run(async () => {
       setProblem('')
       try {
-        const r = await record(kind, user.id, language, answer, (story, deviceFull) => { finished(story.id); setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted) })
+        const r = await record(kind, user.id, user.speech_language, answer, (story, deviceFull) => { finished(story.id); setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted) })
         live.current = r
         setPaused(false)
         setRecording(r)
@@ -89,11 +90,11 @@ export function useVoice(t: Text, user: User, language: Language, kind: Kind, on
   }
 }
 
-export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; user: User; language: Language; kind: Kind; answer?: { memory?: string; question: { id: string; text: string } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
+export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user: User; onUser: (u: User) => void; kind: Kind; answer?: { memory?: string; question: { id: string; text: string } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
   const [finished, setFinished] = useState<string | null>(null)
   const [idea, setIdea] = useState(() => Math.floor(Math.random() * t.tell.ideas.length))
   const [title, setTitle] = useState('')
-  const { recording, paused, problem, start, stop, pause, ...voice } = useVoice(t, user, language, kind, setFinished)
+  const { recording, paused, problem, start, stop, pause, ...voice } = useVoice(t, user, kind, setFinished)
   const { busy, error, run } = useAction(t)
   const { arrived, problem: sending } = useStories()
   const memory = finished ? arrived[finished] : undefined
@@ -127,6 +128,7 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
         <>
           <h1>{answer?.from ? `${answer.from.name} ${t.people.asks}` : answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
           <p>{t.tell.lead}</p>
+          {!answer?.memory && <SpeechChoice t={t} user={user} onUser={onUser} />}
         </>
       )}
       {answer ? <>
@@ -155,12 +157,12 @@ export function Tell({ t, user, language, kind, answer, onDone }: { t: Text; use
 }
 
 /** An answer to the question of the assistant, or simply an addition to the story. */
-export function Answer({ t, user, language, memory, onDone }: { t: Text; user: User; language: Language; memory: string; onDone: (memory?: string) => void }) {
+export function Answer({ t, user, onUser, memory, onDone }: { t: Text; user: User; onUser: (u: User) => void; memory: string; onDone: (memory?: string) => void }) {
   const [state, setState] = useState<{ question: { id: string; text: string } | null; shared: boolean } | null>(null)
   // The question stays on the screen as it was when the person came here.
   useEffect(() => {
     Promise.all([api<Assistant>('GET', `/memories/${memory}/assistant`), api<{ memory: Memory }>('GET', `/memories/${memory}`)])
       .then(([s, m]) => setState({ question: s.question, shared: Boolean(m.memory.access?.people) }), () => setState({ question: null, shared: false }))
   }, [memory])
-  return !state ? null : <Tell t={t} user={user} language={language} kind="audio" answer={{ memory, ...state }} onDone={onDone} />
+  return !state ? null : <Tell t={t} user={user} onUser={onUser} kind="audio" answer={{ memory, ...state }} onDone={onDone} />
 }

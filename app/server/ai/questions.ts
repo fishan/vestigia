@@ -1,4 +1,5 @@
 import type { Language } from '../db.ts'
+import { wordsOf, type Speech } from './speech.ts'
 
 /**
  * The questions are written by people. The model only chooses the one that suits the story best, among those
@@ -97,7 +98,10 @@ const plain = (v: string) => v.toLowerCase().replaceAll('ё', 'е')
 const pattern = (clue: string) => new RegExp(`(?<!\\p{L})${plain(clue).replaceAll('_', '\\s+').replace('*', '\\p{L}*')}(?!\\p{L})`, 'gu')
 
 /** Questions about what was mentioned, the latest first: an answer has just been about it. General ones are for a story without clues. */
-export function fitting(language: Language, story: string, asked: string[]): string[] {
+export function fitting(speech: Speech, story: string, asked: string[]): string[] {
+  const own = wordsOf(speech)
+  if (own) return own.more.filter((q) => !asked.includes(q))
+  const language = speech as Language
   const said = plain(story)
   const left = QUESTIONS[language].filter(([, ask]) => !asked.includes(ask))
   const place = (clues: string) => Math.max(-1, ...clues.split(' ').filter(Boolean).flatMap((c) => [...said.matchAll(pattern(c))].map((m) => m.index)))

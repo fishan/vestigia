@@ -6,11 +6,13 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { AiConfig } from '../config.ts'
 import type { Segment } from '../db.ts'
+import type { Mind } from './mind.ts'
+import { englishName, wordsOf, type Speech } from './speech.ts'
 
 /** `more`: the person is still speaking. Then only finished phrases are returned, and the rest waits for the next time. */
 export type Since = { from_ms: number; more: boolean }
 /** Turns speech into text. Another engine can take its place. */
-export type Ears = { name: string; version: string; listen(audio: AsyncIterable<Buffer>, since?: Since): Promise<{ segments: Segment[]; upto_ms: number }> }
+export type Ears = { /** Who listens to this language. */ of(language: Speech): { name: string; version: string }; listen(audio: AsyncIterable<Buffer>, language: Speech, since?: Since): Promise<{ segments: Segment[]; upto_ms: number }> }
 
 const RATE = 16_000
 const WINDOW = 512
@@ -39,24 +41,41 @@ const ENGINE = { name: 'Parakeet TDT 0.6B', version: 'v3-int8', folder: 'parakee
 
 export const hasEars = (c: AiConfig) => existsSync(join(c.folder, ENGINE.folder, ENGINE.encoder)) && existsSync(join(c.folder, 'vad.onnx')) && Boolean(c.ffmpeg && existsSync(c.ffmpeg))
 
-/** Works on this very computer: nothing is sent anywhere. */
-export function localEars(c: AiConfig): Ears {
+function wavOf(samples: Float32Array) {
+  const file = Buffer.alloc(44 + samples.length * 2)
+  file.write('RIFF', 0)
+  file.writeUInt32LE(36 + samples.length * 2, 4)
+  file.write('WAVEfmt ', 8)
+  file.writeUInt32LE(16, 16)
+  file.writeUInt16LE(1, 20)
+  file.writeUInt16LE(1, 22)
+  file.writeUInt32LE(RATE, 24)
+  file.writeUInt32LE(RATE * 2, 28)
+  file.writeUInt16LE(2, 32)
+  file.writeUInt16LE(16, 34)
+  file.write('data', 36)
+  file.writeUInt32LE(samples.length * 2, 40)
+  samples.forEach((x, i) => file.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x)) * 32767), 44 + i * 2))
+  return file
+}
+
+/** Works on this very computer: nothing is sent anywhere. Languages that Parakeet does not know are left to Gemma, if it may listen. */
+export function localEars(c: AiConfig, mind: Mind | null = null): Ears {
+  const byGemma = (language: Speech) => (wordsOf(language)?.gemma && mind?.hear) || null
   const at = (file: string) => join(c.folder, ENGINE.folder, file)
-  let loaded: { sherpa: Sherpa; recognizer: InstanceType<Sherpa['OfflineRecognizer']> } | undefined
-  function load() {
-    const sherpa = createRequire(import.meta.url)('sherpa-onnx-node') as Sherpa
-    const recognizer = new sherpa.OfflineRecognizer({
+  let recognizer: InstanceType<Sherpa['OfflineRecognizer']> | undefined
+  function load(sherpa: Sherpa) {
+    return new sherpa.OfflineRecognizer({
       featConfig: { sampleRate: RATE, featureDim: ENGINE.features },
       modelConfig: { transducer: { encoder: at(ENGINE.encoder), decoder: at(ENGINE.decoder), joiner: at(ENGINE.joiner) }, tokens: at('tokens.txt'), numThreads: c.threads, provider: 'cpu', modelType: 'nemo_transducer' },
     })
-    return { sherpa, recognizer }
   }
 
   return {
-    name: ENGINE.name,
-    version: ENGINE.version,
-    async listen(audio, { from_ms, more } = { from_ms: 0, more: false }) {
-      const { sherpa, recognizer } = (loaded ??= load())
+    of: (language) => (byGemma(language) ? { name: 'Gemma', version: mind!.version } : { name: ENGINE.name, version: ENGINE.version }),
+    async listen(audio, language, { from_ms, more } = { from_ms: 0, more: false }) {
+      const gemma = byGemma(language)
+      const sherpa = createRequire(import.meta.url)('sherpa-onnx-node') as Sherpa
       // The decoder is a separate program. It gets the bytes of one recording and nothing else: no files, no network, no settings.
       const decoder = spawn(c.ffmpeg!, ['-v', 'error', '-protocol_whitelist', 'pipe', '-i', 'pipe:0', '-vn', ...TRACKS, '-ac', '2', '-ar', String(RATE), '-f', 'f32le', 'pipe:1'], { env: {}, windowsHide: true })
       const closed = new Promise<number | null>((r) => decoder.once('close', r))
@@ -75,31 +94,37 @@ export function localEars(c: AiConfig): Ears {
       let upto = 0
       let phrases: { start: number; samples: Float32Array }[] = []
       const length = () => (phrases.length ? phrases.at(-1)!.start + phrases.at(-1)!.samples.length - phrases[0]!.start : 0)
-      const hear = () => {
+      const hear = async () => {
         if (!phrases.length) return
         const start = phrases[0]!.start
         const samples = new Float32Array(length())
         for (const p of phrases) samples.set(p.samples, p.start - start)
         phrases = []
-        const stream = recognizer.createStream()
-        stream.acceptWaveform({ sampleRate: RATE, samples: louder(samples) })
-        recognizer.decode(stream)
+        let heard: string
+        if (gemma) heard = await gemma(wavOf(louder(samples)), englishName(language))
+        else {
+          recognizer ??= load(sherpa)
+          const stream = recognizer.createStream()
+          stream.acceptWaveform({ sampleRate: RATE, samples: louder(samples) })
+          recognizer.decode(stream)
+          heard = recognizer.getResult(stream).text
+        }
         // A sound it has no letter for comes out as a mark, which nobody should see.
-        const text = recognizer.getResult(stream).text.replaceAll('<unk>', '').replace(/\s+/g, ' ').trim()
+        const text = heard.replaceAll('<unk>', '').replace(/\s+/g, ' ').trim()
         upto = start + samples.length
         if (text) segments.push({ start_ms: ms(start), end_ms: ms(upto), text })
       }
       // The sound as it is, for the last seconds.
       const recent = new Float32Array(KEPT)
       let count = 0
-      const collect = () => {
+      const collect = async () => {
         while (!vad.isEmpty()) {
           const { start, samples: { length: size } } = vad.front()
           vad.pop()
           const samples = Float32Array.from({ length: size }, (_, i) => (start + i < count ? recent[(start + i) % KEPT]! : 0))
-          if (phrases.length && (start - phrases[0]!.start + samples.length > MAX_SECONDS * RATE || start - phrases[0]!.start - length() > LONGEST_PAUSE * RATE)) hear()
+          if (phrases.length && (start - phrases[0]!.start + samples.length > MAX_SECONDS * RATE || start - phrases[0]!.start - length() > LONGEST_PAUSE * RATE)) await hear()
           phrases.push({ start, samples })
-          if (length() >= ENOUGH_SECONDS * RATE) hear()
+          if (length() >= ENOUGH_SECONDS * RATE) await hear()
         }
       }
       try {
@@ -118,7 +143,7 @@ export function localEars(c: AiConfig): Ears {
           for (let i = 0; i < samples.length; i += WINDOW * 2) {
             for (let k = 0; k < WINDOW; k++) recent[count++ % KEPT] = samples[i + k * 2]!
             vad.acceptWaveform(Float32Array.from({ length: WINDOW }, (_, k) => samples[i + k * 2 + 1]!))
-            collect()
+            await collect()
           }
           rest = rest.subarray(whole)
         }
@@ -128,8 +153,8 @@ export function localEars(c: AiConfig): Ears {
         if (code !== 0 && !more) throw new Error(`The sound could not be decoded: ${complaint.replace(/\s+/g, ' ')}`)
         if (!more) {
           vad.flush()
-          collect()
-          hear()
+          await collect()
+          await hear()
         }
         return { segments, upto_ms: ms(upto) }
       } finally {

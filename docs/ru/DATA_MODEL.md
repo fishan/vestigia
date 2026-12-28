@@ -31,7 +31,8 @@ interface User {
   email: string | null          // unique, lowercase, never shown to others
   name: string | null           // private
   display_name: string          // real name or pseudonym
-  language: string              // BCP 47: "en", "ru"
+  language: string              // язык страниц: "en", "ru"
+  speech_language?: string      // язык рассказов, если он другой: "pl", "uk"
   role: 'participant' | 'moderator' | 'admin'
   identity_status: 'unverified' | 'verified'
   death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
@@ -136,7 +137,7 @@ interface Memory {
   status: 'draft' | 'processing' | 'review' | 'saved' | 'deleted'
   title: string
   description: string
-  language: string
+  language: string              // язык рассказа
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
   event_date: DateRange | null
   access: {

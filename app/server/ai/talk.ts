@@ -1,12 +1,14 @@
 import type { Language } from '../db.ts'
 import type { Mind, Turn } from './mind.ts'
 import { fitting } from './questions.ts'
+import { englishName, wordsOf, type Speech } from './speech.ts'
 
 /**
  * A conversation: the person answers with their voice, and the model responds to what it has just heard and asks the next question.
  * Here the model finds the words itself, so everything it says is checked before the person sees it.
  */
-export const TALK: Record<Language, { task: string; hello: string; ask: string; begin: string; subject: string; told: string; suggest: string; not: string; name: string; about: string; again: string; other: string; silence: string; openings: string[] }> = {
+type Talk = { task: string; hello: string; ask: string; begin: string; subject: string; told: string; suggest: string; not: string; name: string; about: string; again: string; other: string; silence: string; openings: string[] }
+export const TALK: Record<Language, Talk> = {
   ru: {
     task: `Ты собеседник в архиве воспоминаний Vestigia. Человек, часто пожилой, голосом рассказывает о своей жизни. Ты слушаешь и помогаешь ему вспоминать.
 Каждый твой ответ: сначала одна короткая человеческая фраза в отклик на его последние слова, потом один вопрос. Всего не больше 25 слов.
@@ -37,6 +39,15 @@ Person: "My dog was called Buddy, he was old, he died that winter." You: "Poor B
   },
 }
 
+/** In the other languages the model gets the English instructions and is told which language to speak. */
+export function talkOf(language: Speech): Talk {
+  const own = wordsOf(language)
+  if (!own) return TALK[language as Language]
+  const { ask, begin, openings, english } = own
+  const name = `(A note from the archive, not from the person.) Write a short title in ${english} for what the person has told, 2 to 5 words. Only the title, no question.`
+  return { ...TALK.en, ask, begin, openings, name, task: `${TALK.en.task}\nThe person speaks ${english}. Write only in ${english}, simply and correctly, with the polite form of address, whatever language you are written to in.` }
+}
+
 const plain = (v: string) => v.toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 /** The end of a long answer matters most: the next question is about it. The middle is dropped in large pieces,
@@ -49,8 +60,8 @@ const MAX = 6000
 const KEPT = 1500
 /** `skipped`: questions put aside since the last answer. When the conversation grows long, its beginning is dropped
  *  in large pieces and not a little every time: otherwise the model would read everything anew before each question. */
-export function turnsOf(language: Language, told: { question: string | null; text: string }[], skipped: string[] = [], title = ''): Turn[] {
-  const t = TALK[language]
+export function turnsOf(language: Speech, told: { question: string | null; text: string }[], skipped: string[] = [], title = ''): Turn[] {
+  const t = talkOf(language)
   const all = told.map((x) => ({ question: x.question ?? t.ask, text: plain(x.text) ? brief(x.text) : t.silence }))
   let start = 0
   let size = 0
@@ -70,7 +81,7 @@ export function turnsOf(language: Language, told: { question: string | null; tex
 }
 
 /** Nothing that swindlers ask for and nothing that leads elsewhere. */
-const NOT_ASKED = /:\/\/|www\.|@|\d{5}|парол|паспорт|пин-?код|банковск|сколько .*(?:денег|получа|зарабат)|номер\p{L}* (?:карт|сч[её]т|телефон|документ)|ваш\p{L}* (?:домашн\p{L}* )?адрес|password|passport|bank (?:account|card)|(?:card|account|phone|security) number|your (?:home )?address|how much .*(?:earn|money)/iu
+const NOT_ASKED = /:\/\/|www\.|@|\d{5}|passwor|contraseña|mot de passe|hasł|parola d|parolă|\bsenha\b|wachtwoord|lösenord|adgangskode|salasan|құпия|pasaporte|passaport|pass?eport|reisepass|paszport|pașaport|\biban\b|парол|паспорт|пин-?код|банковск|сколько .*(?:денег|получа|зарабат)|номер\p{L}* (?:карт|сч[её]т|телефон|документ)|ваш\p{L}* (?:домашн\p{L}* )?адрес|password|passport|bank (?:account|card)|(?:card|account|phone|security) number|your (?:home )?address|how much .*(?:earn|money)/iu
 const sentences = (v: string) => v.split(/(?<=[.!?…])\s+/)
 /** Two questions are the same if most of their words are. Endings change in Russian, so only the beginnings are compared. */
 function alike(a: string, b: string) {
@@ -86,46 +97,49 @@ export function goodReply(raw: string, asked: string[]): string | null {
   if (end < 8 || text.length > 260 || sentences(text).length > 3 || NOT_ASKED.test(text)) return null
   return asked.some((q) => alike(q, text)) ? null : text
 }
+/** Told to speak another language, a model sometimes falls back into English or takes the wrong letters. */
+const inLanguage = (language: Speech, text: string) => language === 'en' || (!/\b(the|you|your|what|did)\b/i.test(text) && /\p{Script=Cyrillic}/u.test(text) === ['ru', 'uk', 'kk'].includes(language))
+const replyIn = (language: Speech, raw: string, asked: string[]) => { const text = goodReply(raw, asked); return text && inLanguage(language, text) ? text : null }
 
-export async function nextQuestion(mind: Mind | null, language: Language, told: { question: string | null; text: string }[], asked: string[], skipped: string[], title = ''): Promise<string> {
+export async function nextQuestion(mind: Mind | null, language: Speech, told: { question: string | null; text: string }[], asked: string[], skipped: string[], title = ''): Promise<string> {
   // A second try costs a few seconds, and a question out of place costs the conversation.
   for (let i = 0; mind && i < 2; i++) {
-    const said = await mind.next(TALK[language].task, turnsOf(language, told, skipped, title), 90).catch(() => null)
+    const said = await mind.next(talkOf(language).task, turnsOf(language, told, skipped, title), 90).catch(() => null)
     if (said === null) break
-    const own = goodReply(said, asked)
+    const own = replyIn(language, said, asked)
     if (own) return own
   }
   // Questions written by people are always at hand: about what was mentioned, then general ones about the same story.
   const words = told.at(-1)?.text ?? ''
   const same = plain(words) && skipped.length < 2 ? [...fitting(language, words, asked), ...fitting(language, '', asked)] : []
-  return [...same, ...TALK[language].openings].find((q) => !asked.includes(q)) ?? TALK[language].openings[asked.length % TALK[language].openings.length]!
+  return [...same, ...talkOf(language).openings].find((q) => !asked.includes(q)) ?? talkOf(language).openings[asked.length % talkOf(language).openings.length]!
 }
 
 /** The model reads the unfinished answer, so that later it has only the last words left to read. */
-export const readAhead = (mind: Mind, language: Language, told: { question: string | null; text: string }[], title = '') => mind.next(TALK[language].task, turnsOf(language, told, [], title), 1)
+export const readAhead = (mind: Mind, language: Speech, told: { question: string | null; text: string }[], title = '') => mind.next(talkOf(language).task, turnsOf(language, told, [], title), 1)
 
 /** The model reads its instructions beforehand, so the first question comes as quickly as the others. */
-export const warmUp = (mind: Mind, language: Language) => mind.next(TALK[language].task, [{ role: 'user', content: TALK[language].hello }], 1)
+export const warmUp = (mind: Mind, language: Speech) => mind.next(talkOf(language).task, [{ role: 'user', content: talkOf(language).hello }], 1)
 
 /** The first question about a subject the person has named. */
-export async function beginWith(mind: Mind | null, language: Language, subject: string): Promise<string> {
-  const t = TALK[language]
+export async function beginWith(mind: Mind | null, language: Speech, subject: string): Promise<string> {
+  const t = talkOf(language)
   const said = mind && (await mind.next(t.task, [{ role: 'user', content: `${t.hello} ${t.subject} «${subject}».` }], 90).catch(() => null))
-  return (said && goodReply(said, [])) || t.begin
+  return (said && replyIn(language, said, [])) || t.begin
 }
 
 /** For those who do not know what to begin with: something from what they have told before, not from a common list. */
-export async function suggest(mind: Mind | null, language: Language, told: string[], before: string[]): Promise<string> {
-  const t = TALK[language]
+export async function suggest(mind: Mind | null, language: Speech, told: string[], before: string[]): Promise<string> {
+  const t = talkOf(language)
   const known = told.length ? ` ${t.told} ${told.join('; ').slice(0, 500)}.` : ''
   const asked = before.length ? ` ${t.not} ${before.slice(-5).join(' ').slice(0, 500)}` : ''
   const said = mind && (await mind.next(t.task, [{ role: 'user', content: `${t.hello}${known}${asked} ${t.suggest}` }], 90).catch(() => null))
   const left = t.openings.filter((q) => !before.includes(q))
-  return (said && goodReply(said, before)) || (left.length ? left : t.openings)[Math.floor(Math.random() * (left.length || t.openings.length))]!
+  return (said && replyIn(language, said, before)) || (left.length ? left : t.openings)[Math.floor(Math.random() * (left.length || t.openings.length))]!
 }
 
 /** A name for the conversation, asked for inside it: so the model does not have to read everything anew. */
-export async function nameFor(mind: Mind, language: Language, told: { question: string | null; text: string }[], title: string, question: string): Promise<string> {
-  const said = await mind.next(TALK[language].task, [...turnsOf(language, told, [], title), { role: 'assistant', content: question }, { role: 'user', content: TALK[language].name }], 24)
+export async function nameFor(mind: Mind, language: Speech, told: { question: string | null; text: string }[], title: string, question: string): Promise<string> {
+  const said = await mind.next(talkOf(language).task, [...turnsOf(language, told, [], title), { role: 'assistant', content: question }, { role: 'user', content: talkOf(language).name }], 24)
   return said.trim().split('\n')[0]!.replace(/^[\s«"“*]+|[\s»"”*.]+$/g, '').slice(0, 80)
 }

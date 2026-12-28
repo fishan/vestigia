@@ -82,7 +82,7 @@ const CALLS: Record<string, (s: Services, who: Caller, input: unknown) => Promis
     const waiting = asks.filter((a) => !open(a.answer)).length
     const answered = asks.flatMap((a) => open(a.answer) ?? [])
     return say([
-      `The name of the person here: ${who.user.display_name}. Language: ${who.user.language}.`,
+      `The name of the person here: ${who.user.display_name}. Language: ${who.user.speech_language ?? who.user.language}.`,
       lines.length ? `Stories opened to you: ${lines.length}\n${lines.join('\n')}` : 'No stories are opened to you yet. The person can open them in the settings of Vestigia, under "My own AI". You can still talk and leave questions.',
       ...(waiting ? [`Your questions without an answer you can see: ${waiting}`] : []),
       ...(answered.length ? [`Your questions were answered in: ${[...new Set(answered.map((m) => m._id))].join(', ')}`] : []),

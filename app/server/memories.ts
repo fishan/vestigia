@@ -5,7 +5,8 @@ import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
 import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, type Opening } from './assistant.ts'
 import { newId, sha256 } from './crypto.ts'
-import { LANGUAGES, SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
+import { SPEECH } from './ai/speech.ts'
+import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
 import { knock, tell, untell } from './news.ts'
@@ -250,7 +251,7 @@ export const memoryRoutes: Route[] = [
     // `client_id` is made on the device, so a repeated request after a lost answer does not create a second memory.
     method: 'post', path: '/memories', who: 'member',
     async run(s) {
-      const body = z.object({ client_id: id, language: z.enum(LANGUAGES), recorded_at: z.coerce.date(), title: title.default('') }).parse(s.req.body)
+      const body = z.object({ client_id: id, language: z.enum(SPEECH), recorded_at: z.coerce.date(), title: title.default('') }).parse(s.req.body)
       const at = s.now()
       const owner_id = s.auth.user._id
       const _id = newId(at.getTime())

@@ -10,6 +10,7 @@ import { createApp } from '../server/app.ts'
 // @ts-expect-error The website is plain JavaScript.
 import { relay } from '../../site/worker.js'
 import { peopleRoutes } from '../server/people.ts'
+import { SPEECH, speechHere, wordsOf } from '../server/ai/speech.ts'
 import type { Since } from '../server/ai/ears.ts'
 import { fitting, QUESTIONS } from '../server/ai/questions.ts'
 import { goodReply, TALK, turnsOf } from '../server/ai/talk.ts'
@@ -979,11 +980,12 @@ const spoken = (texts = SAID): Segment[] => texts.map((text, i) => ({ start_ms: 
 const GARDEN = 'Что ещё росло в саду? Кто за ним ухаживал?'
 /** Stand-ins for the models: they say what the test tells them and remember what they were given. */
 function helpers(options: { said?: string[]; question?: string; facts?: object; next?: string[]; during?: () => Promise<unknown>; fail?: boolean; awake?: boolean } = {}) {
-  const got = { sound: [] as Buffer[], since: [] as (Since | undefined)[], texts: [] as string[], tasks: [] as string[], turns: [] as string[][] }
+  const got = { sound: [] as Buffer[], since: [] as (Since | undefined)[], spoken: [] as string[], texts: [] as string[], tasks: [] as string[], turns: [] as string[][] }
   return {
     got,
-    ears: { name: 'test', version: '1', async listen(audio: AsyncIterable<Buffer>, since?: Since) {
+    ears: { of: () => ({ name: 'test', version: '1' }), async listen(audio: AsyncIterable<Buffer>, language: string, since?: Since) {
       got.since.push(since)
+      got.spoken.push(language)
       const pieces: Buffer[] = []
       for await (const p of audio) pieces.push(p)
       got.sound.push(Buffer.concat(pieces))
@@ -1987,6 +1989,44 @@ test('a suggestion knows only the stories that the assistant may know', async ()
   assert.match(h.got.turns[0]![0]!, /Бабушкин сад.*Иван Петрович/)
   assert.doesNotMatch(h.got.turns[0]![0]!, /тайна|Аркадий/)
   assert.ok(TALK.ru.openings.includes(await suggested([first])), 'the same suggestion does not come twice')
+})
+
+test('a story is told in a language of its own, whatever the language of the pages', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const me = async () => (await get(mary, '/me')).user
+  const before = await me()
+  assert.equal(before.speech_language, before.language)
+  assert.ok(before.features.speech.includes('pl') && !before.features.speech.includes('kk'), 'nobody here understands Kazakh')
+  const save = (speech_language: string, version: number) => call('PATCH', '/me', { version, speech_language }, mary.cookie)
+  assert.equal((await save('xx', before.version)).status, 400)
+  assert.equal((await save('pl', before.version)).status, 200)
+  assert.deepEqual([(await me()).speech_language, (await me()).language], ['pl', before.language])
+
+  // The model gets a second chance, and then a question written by people is asked, all in Polish.
+  const h = helpers({ next: ['What did you do there?', 'Что вы там делали?'], said: ['Moja babcia miała ogród.'] })
+  const { id } = (await call('POST', '/talk/topics', { topic: 'Ogród babci' }, mary.cookie)).body
+  await work(h)
+  assert.equal((await get(mary, `/talk/topics/${id}`)).question, wordsOf('pl')!.begin)
+  const { memory } = (await call('POST', '/memories', { client_id: randomUUID(), language: 'pl', recorded_at: new Date(clock) }, mary.cookie)).body
+  assert.equal(memory.language, 'pl')
+  const upload = (await call('POST', `/memories/${memory.id}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID(), talk: { opening: null, title: '' } }, mary.cookie)).body.id
+  await sendPart(mary.cookie, upload, 1, Buffer.from('one'))
+  await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, mary.cookie)
+  await work(h)
+  assert.deepEqual(h.got.spoken, ['pl'])
+  assert.deepEqual(h.got.turns.find((x) => x.includes('Moja babcia miała ogród.'))!.slice(1), [wordsOf('pl')!.ask, 'Moja babcia miała ogród.'])
+  assert.ok(wordsOf('pl')!.more.includes((await assistant(mary.cookie, memory.id)).question.text))
+})
+
+test('every language of speech has questions written by people that the model would be allowed to ask', () => {
+  for (const language of SPEECH) {
+    const words = wordsOf(language)
+    for (const q of words ? [words.ask, words.begin, ...words.more, ...words.openings] : TALK[language as 'ru'].openings) assert.equal(goodReply(q, []), q)
+    assert.ok(!words || (words.more.length >= 3 && words.openings.length >= 6))
+  }
+  assert.deepEqual(SPEECH.filter((l) => !speechHere({ gemmaListens: false }).includes(l)), ['nb', 'kk'])
+  for (const ordinary of ['Quali parole diceva suo nonno?', 'Was konnte er alles lösen?', 'O que desenhava em criança?', 'Из какой банки ели варенье?']) assert.ok(goodReply(ordinary, []), ordinary)
+  for (const secret of ['¿Cuál es su contraseña?', 'Wie lautet Ihr Passwort?', 'Jaki jest numer Pani paszportu?', 'Vad är ditt lösenord?']) assert.equal(goodReply(secret, []), null, secret)
 })
 
 test('a conversation goes on without the text model, and the models get ready beforehand', async () => {

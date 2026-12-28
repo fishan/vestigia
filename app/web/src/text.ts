@@ -1,5 +1,6 @@
 const en = {
   languageName: 'English',
+  speech: { label: 'I tell my stories in', now: 'Language of the story' },
   signIn: {
     title: 'Welcome', lead: 'Enter your email and we will send you a code. No password is needed.', with: 'Sign in with', or: 'or by email', byInvitation: 'We are trying Vestigia out in a small circle. If you are already with us, sign in as usual. New people come by an invitation from someone close.', atHome: 'Google does not work at this home address, which is only for trying things out. Enter the address of your Google mail below: the code will bring you to the same account.',
     email: 'Your email', send: 'Send me a code', codeTitle: 'Check your email',
@@ -121,7 +122,7 @@ const en = {
   },
   profile: {
     title: 'Profile', displayName: 'Name others will see', newName: 'If you have a paper card, write the new name on it: you will need it to sign in with the digits.', name: 'Your full name', nameHint: 'Only you can see it. You may leave it empty.',
-    language: 'Language', letters: 'Letters about community decisions', off: 'Never', important: 'Only important ones', weekly: 'Once a week', save: 'Save', saved: 'Saved',
+    language: 'Language of the pages', letters: 'Letters about community decisions', off: 'Never', important: 'Only important ones', weekly: 'Once a week', save: 'Save', saved: 'Saved',
   },
   devices: { title: 'Where you are signed in', current: 'this device', end: 'Sign out', since: 'since', signOut: 'Sign out here' },
   log: {
@@ -164,6 +165,7 @@ export type Text = typeof en
 
 const ru: Text = {
   languageName: 'Русский',
+  speech: { label: 'Язык, на котором вы рассказываете', now: 'Язык рассказа' },
   signIn: {
     title: 'Добро пожаловать', lead: 'Укажите свою почту, и мы пришлём код для входа. Пароль не нужен.', with: 'Войти через', or: 'или по почте', byInvitation: 'Пока мы пробуем Vestigia в узком кругу. Если вы уже с нами, входите как обычно. Новые люди приходят по приглашению близкого человека.', atHome: 'На этом домашнем адресе, он только для проверки, Google войти не даёт. Введите ниже свою почту Google: по коду вы попадёте в тот же аккаунт.',
     email: 'Ваша почта', send: 'Прислать код', codeTitle: 'Проверьте почту',
@@ -285,7 +287,7 @@ const ru: Text = {
   },
   profile: {
     title: 'Профиль', displayName: 'Имя, которое видят другие', newName: 'Если у вас есть бумажная карточка, впишите в неё новое имя: оно понадобится для входа по цифрам.', name: 'Полное имя', nameHint: 'Его видите только вы. Можно не заполнять.',
-    language: 'Язык', letters: 'Письма о решениях сообщества', off: 'Не присылать', important: 'Только важные', weekly: 'Раз в неделю', save: 'Сохранить', saved: 'Сохранено',
+    language: 'Язык страниц', letters: 'Письма о решениях сообщества', off: 'Не присылать', important: 'Только важные', weekly: 'Раз в неделю', save: 'Сохранить', saved: 'Сохранено',
   },
   devices: { title: 'Где вы вошли', current: 'это устройство', end: 'Завершить', since: 'с', signOut: 'Выйти здесь' },
   log: {

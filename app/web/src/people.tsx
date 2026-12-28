@@ -474,12 +474,12 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
 }
 
 /** A question from someone close, answered by voice or on camera. */
-export function Reply({ t, user, language, id, video, onDone }: { t: Text; user: User; language: Language; id: string; video: boolean; onDone: (memory?: string) => void }) {
+export function Reply({ t, user, onUser, id, video, onDone }: { t: Text; user: User; onUser: (u: User) => void; id: string; video: boolean; onDone: (memory?: string) => void }) {
   const [ask, setAsk] = useState<AskState['to_me'][number] | null | undefined>(undefined)
   useEffect(() => { api<AskState>('GET', '/asks').then((s) => setAsk(s.to_me.find((a) => a.id === id) ?? null), () => setAsk(null)) }, [id])
   if (ask === undefined) return null
   if (!ask) return <section className="card"><Problem>{t.people.noQuestion}</Problem><a className="link" href="#/memories">{t.memories.back}</a></section>
-  return <Tell t={t} user={user} language={language} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: ask.own ? undefined : { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
+  return <Tell t={t} user={user} onUser={onUser} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: ask.own ? undefined : { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
 }
 
 // ---- Opening a story to someone

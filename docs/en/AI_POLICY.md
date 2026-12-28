@@ -29,6 +29,7 @@ Opening line: "Tell it in your own words. Where would you like to start?"
 
 - It listens only after the person has agreed: for one story or for all new ones. The answer can be changed at any time.
 - It works on the project's own computers. Speech becomes text with the open model Parakeet v3 by NVIDIA (CC-BY-4.0), which knows 25 European languages; an open language model (Gemma 4 E4B, or a smaller Qwen on a weak computer) chooses questions and finds people, places, and dates. Both can be replaced.
+- A person chooses the language of their stories, and the assistant asks in that language. On a fast server Gemma can also listen to languages that Parakeet does not know.
 - **After a story the questions are written by people.** The program only chooses the one that suits the story, so nobody hears a clumsy or invented question.
 - There are three questions at most, and "That is all for today" ends them.
 - A person, place, or date is shown only if its exact words are found in the story. Until the author confirms it, it remains a guess of the program.

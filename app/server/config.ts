@@ -35,6 +35,8 @@ const schema = z.object({
   // The assistant. TEXT_MODEL_URL is for a stronger server of ours; without it a model works on this computer. TEXT_MODEL is its name there.
   AI_DIR: z.string().default(join(import.meta.dirname, '../.data/ai')),
   AI_THREADS: z.coerce.number().int().min(1).default(2),
+  // Lets Gemma itself listen to languages that the speech model does not know. For a fast server: on an ordinary computer it is slower than speech.
+  GEMMA_LISTENS: z.enum(['on', 'off']).default('off'),
   FFMPEG: z.string().optional(),
   TEXT_MODEL_URL: z.url().optional(),
   TEXT_MODEL: z.string().default('default'),
@@ -58,7 +60,9 @@ const ISSUERS: Record<ProviderName, string> = {
   microsoft: 'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0',
 }
 
-export type AiConfig = { folder: string; threads: number; ffmpeg: string | null; textUrl: string | null; textModel: string }
+/** The part of Gemma that hears; it works together with the text model. */
+export const GEMMA_EARS = 'gemma-4-e4b-ears.gguf'
+export type AiConfig = { folder: string; threads: number; ffmpeg: string | null; gemmaListens: boolean; textUrl: string | null; textModel: string }
 
 export type Config = {
   ai: AiConfig
@@ -106,6 +110,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   }
   const ai: AiConfig = {
     folder: e.AI_DIR, threads: e.AI_THREADS, textUrl: e.TEXT_MODEL_URL?.replace(/\/$/, '') ?? null, textModel: e.TEXT_MODEL,
+    gemmaListens: e.GEMMA_LISTENS === 'on' && Boolean(e.TEXT_MODEL_URL || existsSync(join(e.AI_DIR, GEMMA_EARS))),
     ffmpeg: e.FFMPEG ?? (createRequire(import.meta.url)('ffmpeg-static') as string | null),
   }
   return {

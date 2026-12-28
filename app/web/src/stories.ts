@@ -2,7 +2,6 @@
 // so neither a dead battery nor a lost connection can take them away. They are removed only when the archive has everything.
 import { useSyncExternalStore } from 'react'
 import { api, ApiFailure, type Memory } from './api.ts'
-import type { Language } from './text.ts'
 
 export type Kind = 'audio' | 'video'
 export type Story = {
@@ -12,7 +11,7 @@ export type Story = {
   user: string
   kind: Kind
   mime: string
-  language: Language
+  language: string
   recorded_at: string
   duration_ms: number
   parts: number

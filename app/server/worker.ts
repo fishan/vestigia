@@ -12,8 +12,8 @@ if (!hasEars(config.ai)) {
   process.exit(0)
 }
 const db = await openDb(config)
-const ears = localEars(config.ai)
 const mind = hasMind(config.ai) ? localMind(config.ai) : null
+const ears = localEars(config.ai, mind)
 console.log(`The assistant is ready${mind ? '' : ', but only turns speech into text: there is no text model'}.`)
 
 let working = true
