@@ -115,7 +115,7 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
   )
 }
 
-function Welcome({ t, user, onChange }: { t: Text; user: User; onChange: (u: User) => void }) {
+function Welcome({ t, user, onChange, onLeave }: { t: Text; user: User; onChange: (u: User) => void; onLeave: () => void }) {
   const [name, setName] = useState(user.name?.slice(0, 80) ?? '')
   const { busy, error, run } = useAction(t)
   const save = () => run(async () => onChange((await api<{ user: User }>('PATCH', '/me', { version: user.version, display_name: name })).user))
@@ -128,6 +128,7 @@ function Welcome({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
         <Problem>{error}</Problem>
         <button className="main" disabled={busy}>{t.welcome.next}</button>
       </Form>
+      <p className="links"><button className="link" onClick={onLeave}>{t.card.back}</button></p>
     </section>
   )
 }
@@ -181,15 +182,15 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
 
 const when = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(at))
 
-function Devices({ t, language, onLeave }: { t: Text; language: Language; onLeave: () => void }) {
+function Devices({ t, language, onSignOut }: { t: Text; language: Language; onSignOut: () => Promise<void> }) {
   const [items, setItems] = useState<Device[]>([])
   const { busy, error, run } = useAction(t)
   const load = useCallback(async () => setItems((await api<{ items: Device[] }>('GET', '/auth/sessions')).items), [])
   useEffect(() => { load().catch(() => {}) }, [load])
   const end = (d: Device) => run(async () => {
+    if (d.current) return onSignOut()
     await api('DELETE', `/auth/sessions/${d.id}`)
-    if (d.current) onLeave()
-    else await load()
+    await load()
   })
   return (
     <section>
@@ -272,16 +273,21 @@ function App() {
       setOffline(!(e instanceof ApiFailure) || e.code !== 'sign_in_required')
     })
   }, [])
-  const leave = () => { setGuestLanguage(language); setOutcome(null); setCard(null); setNotSent(false); goHome(); setUser(null) }
-  const signOut = async () => {
+  const leave = () => { setGuestLanguage(language); setOutcome(null); setCard(null); setLeaving(false); setNotSent(false); goHome(); setUser(null) }
+  const [leaving, setLeaving] = useState(false)
+  const signOut = async (withoutCard = false) => {
     // A story that has not been sent yet lives only on this device. The second press leaves anyway.
-    if (stories.length && !notSent) { setNotSent(true); sendStories(); return }
+    if (stories.length && !notSent && !withoutCard) { setNotSent(true); sendStories(); return }
     try {
-      await api('DELETE', '/auth/sessions/current')
+      await api('DELETE', '/auth/sessions/current', { without_card: withoutCard, unsent: stories.length > 0 })
       leave()
     } catch (e) {
-      if (!(e instanceof ApiFailure) || e.code !== 'card_first') return setOffline(true)
-      await api<{ card: CardSecrets }>('POST', '/auth/card').then((r) => setCard(r.card), () => setOffline(true))
+      const code = e instanceof ApiFailure ? e.code : ''
+      // The session has already ended: the way out must not be closed by that.
+      if (code === 'sign_in_required') return leave()
+      if (code !== 'card_first') return setOffline(true)
+      setLeaving(true)
+      if (!card) await api<{ card: CardSecrets }>('POST', '/auth/card').then((r) => setCard(r.card), () => setOffline(true))
     }
   }
   const noteChange = () => setChanges((n) => n + 1)
@@ -297,12 +303,13 @@ function App() {
             {Object.entries(texts).map(([k, v]) => <button key={k} className="link" lang={k} aria-pressed={k === language} onClick={() => setGuestLanguage(k as Language)}>{v.languageName}</button>)}
           </nav>
         )}
+        {user && (!user.display_name || card) && <nav><button className="link out" onClick={() => signOut()}>{t.home.signOut}</button></nav>}
         {user?.display_name && !card && (
           <nav>
             <a className="link" href="#/" aria-current={page.name === '' ? 'page' : undefined}>{t.home.archive}</a>
             <a className="link" href="#/people" aria-current={page.name === 'people' ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
-            <button className="link out" onClick={signOut}>{t.home.signOut}</button>
+            <button className="link out" onClick={() => signOut()}>{t.home.signOut}</button>
           </nav>
         )}
       </header>
@@ -313,8 +320,8 @@ function App() {
         {notSent && stories.length > 0 && <Problem>{t.home.notSent}</Problem>}
         {user === null && invite && <InviteBanner t={t} invite={invite} />}
         {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} />}
-        {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} />}
-        {user?.display_name && card && <CardScreen t={t} user={user} card={card} onDone={() => { setCard(null); noteChange() }} />}
+        {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} onLeave={() => signOut()} />}
+        {user?.display_name && card && <CardScreen t={t} user={user} card={card} leaving={leaving} onDone={() => { setCard(null); setLeaving(false); noteChange() }} onLeave={signOut} />}
         {user?.display_name && !card && (
           <>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
@@ -341,7 +348,7 @@ function App() {
               <Profile t={t} user={user} onChange={setUser} />
               <div>
                 <Ways t={t} user={user} onChange={setUser} onLog={noteChange} onCard={setCard} />
-                <Devices t={t} language={language} onLeave={leave} />
+                <Devices t={t} language={language} onSignOut={() => signOut()} />
                 <Log t={t} language={language} version={`${user.version}-${changes}`} />
                 <Remove t={t} user={user} onLeave={leave} onLog={noteChange} />
               </div>

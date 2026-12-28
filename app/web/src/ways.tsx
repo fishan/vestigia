@@ -24,8 +24,17 @@ function Logo({ name }: { name: Provider }) {
 /** Offers the services that this server is set up for, or only the given ones. */
 export function ProviderButtons({ t, language, only }: { t: Text; language: Language; only?: Provider[] }) {
   const [names, setNames] = useState<Provider[]>(only ?? [])
+  const [atHome, setAtHome] = useState(false)
   const { busy, error, run } = useAction(t)
-  useEffect(() => { if (!only) api<{ items: Provider[] }>('GET', '/auth/providers').then((r) => setNames(r.items)).catch(() => {}) }, [only])
+  useEffect(() => {
+    if (only) return
+    let timer = 0
+    // A button must not vanish because the server was a moment late.
+    const look = () => { api<{ items: Provider[]; at_home: boolean }>('GET', '/auth/providers').then((r) => { setNames(r.items); setAtHome(r.at_home) }, () => { timer = window.setTimeout(look, 2000) }) }
+    look()
+    return () => clearTimeout(timer)
+  }, [only])
+  if (atHome) return <p className="panel">{t.signIn.atHome}</p>
   if (!names.length) return null
   return (
     <div className="providers">

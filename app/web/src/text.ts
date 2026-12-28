@@ -1,7 +1,7 @@
 const en = {
   languageName: 'English',
   signIn: {
-    title: 'Welcome', lead: 'Enter your email and we will send you a code. No password is needed.', with: 'Sign in with', or: 'or by email',
+    title: 'Welcome', lead: 'Enter your email and we will send you a code. No password is needed.', with: 'Sign in with', or: 'or by email', atHome: 'Google does not work at this home address, which is only for trying things out. Enter the address of your Google mail below: the code will bring you to the same account.',
     email: 'Your email', send: 'Send me a code', codeTitle: 'Check your email',
     codeLead: 'We sent a six-digit code to', code: 'Code from the letter', enter: 'Sign in',
     again: 'Send another code', other: 'Use a different address', sentAgain: 'A new code is on its way.',
@@ -12,7 +12,7 @@ const en = {
   card: {
     noEmail: 'no email?', start: 'Start without email', helper: 'Helping someone close to you? Open this page on their phone or tablet and press this button there.', have: 'I have a card',
     title: 'Your card', lead: 'If you change your phone or sign out, this card will let you back in. Print it or copy it by hand.',
-    keep: 'Keep it with your important papers and do not show it to strangers: anyone who has it can sign in.', saved: 'I have kept the card', print: 'Print', byHand: 'No printer? Copy the 12 digits onto paper.',
+    keep: 'Keep it with your important papers and do not show it to strangers: anyone who has it can sign in.', saved: 'I have kept the card', later: 'Later', leaving: 'Your stories or close people are here. Without this card you will not be able to return to them.', savedLeave: 'I have kept the card, sign out', leaveWithout: 'Sign out without the card', stay: 'Stay', print: 'Print', byHand: 'No printer? Copy the 12 digits onto paper.',
     signInTitle: 'Sign in with a card', signInLead: 'Show your card to the camera of this device. There is nothing to type.', signInScanned: 'We have recognised your card. Press the button to sign in.',
     show: 'Show the card to the camera', type: 'I have only the digits', typeLast: 'Type the last 4 digits', last: 'The last 4 digits on the card', groups: ['The first 4 digits', 'The next 4 digits', 'The last 4 digits'], again: 'Start again',
     scanning: 'Hold the card so that the square pattern is in the picture.', scanSlow: 'Move the card a little closer or further away, and make sure there is enough light.', noCamera: 'The camera does not open here. Please type the digits.', back: 'Another way to sign in',
@@ -109,7 +109,7 @@ export type Text = typeof en
 const ru: Text = {
   languageName: 'Русский',
   signIn: {
-    title: 'Добро пожаловать', lead: 'Укажите свою почту, и мы пришлём код для входа. Пароль не нужен.', with: 'Войти через', or: 'или по почте',
+    title: 'Добро пожаловать', lead: 'Укажите свою почту, и мы пришлём код для входа. Пароль не нужен.', with: 'Войти через', or: 'или по почте', atHome: 'На этом домашнем адресе, он только для проверки, Google войти не даёт. Введите ниже свою почту Google: по коду вы попадёте в тот же аккаунт.',
     email: 'Ваша почта', send: 'Прислать код', codeTitle: 'Проверьте почту',
     codeLead: 'Мы отправили код из шести цифр на адрес', code: 'Код из письма', enter: 'Войти',
     again: 'Прислать новый код', other: 'Указать другой адрес', sentAgain: 'Новый код уже в пути.',
@@ -120,7 +120,7 @@ const ru: Text = {
   card: {
     noEmail: 'нет почты?', start: 'Начать без почты', helper: 'Помогаете близкому человеку? Откройте эту страницу на его телефоне или планшете и нажмите эту кнопку там.', have: 'У меня есть карточка',
     title: 'Ваша карточка', lead: 'Если вы смените телефон или выйдете, по этой карточке можно будет вернуться. Распечатайте её или перепишите от руки.',
-    keep: 'Храните её вместе с важными бумагами и не показывайте посторонним: по ней может войти любой.', saved: 'Карточка у меня сохранена', print: 'Распечатать', byHand: 'Нет принтера? Перепишите на бумагу 12 цифр.',
+    keep: 'Храните её вместе с важными бумагами и не показывайте посторонним: по ней может войти любой.', saved: 'Карточка у меня сохранена', later: 'Позже', leaving: 'Здесь остаются ваши рассказы или близкие. Без этой карточки вернуться к ним не получится.', savedLeave: 'Карточка сохранена, выйти', leaveWithout: 'Выйти без карточки', stay: 'Остаться', print: 'Распечатать', byHand: 'Нет принтера? Перепишите на бумагу 12 цифр.',
     signInTitle: 'Вход по карточке', signInLead: 'Покажите карточку камере этого устройства. Набирать ничего не нужно.', signInScanned: 'Мы узнали вашу карточку. Нажмите кнопку, чтобы войти.',
     show: 'Показать карточку камере', type: 'У меня только цифры', typeLast: 'Набрать последние 4 цифры', last: 'Последние 4 цифры на карточке', groups: ['Первые 4 цифры', 'Следующие 4 цифры', 'Последние 4 цифры'], again: 'Набрать заново',
     scanning: 'Держите карточку так, чтобы квадратный узор был виден на экране.', scanSlow: 'Поднесите карточку чуть ближе или дальше и проверьте, хватает ли света.', noCamera: 'Камера здесь не открывается. Наберите цифры.', back: 'Войти по-другому',

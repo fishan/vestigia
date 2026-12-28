@@ -53,7 +53,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `DELETE /auth/methods/{provider}` | C | Remove a service; the last way to sign in cannot be removed |
 | `POST /auth/email` | C | Add or change email with a code sent to the new address |
 | `GET /auth/sessions` | U | List devices |
-| `DELETE /auth/sessions/{id}` | U | Sign a device out; `current` means this one |
+| `DELETE /auth/sessions/{id}` | U | Sign a device out; `current` means this one; an empty account without email is removed on the way out, one with stories asks to keep the card first and can still be left without it |
 
 ### My profile
 

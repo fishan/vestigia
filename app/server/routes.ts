@@ -295,6 +295,34 @@ async function findCard(s: Guest, shown: z.infer<typeof wholeCard>) {
 
 const readyAt = (lost: Date) => new Date(lost.getTime() + LOST_CARD_MS)
 
+/** Nothing of the person stays: neither records nor the keys of the recordings. */
+async function removeAccount(s: Member) {
+  const id = s.auth.user._id
+  await s.db.transaction(async (tx) => {
+    await s.db.users.deleteOne({ _id: id }, { session: tx })
+    await s.db.sessions.deleteMany({ user_id: id }, { session: tx })
+    await s.db.identities.deleteMany({ user_id: id }, { session: tx })
+    await s.db.cards.deleteMany({ user_id: id }, { session: tx })
+    // The keys go with the memories, so the files cannot be read from this moment on.
+    const memories = await s.db.memories.find({ owner_id: id }, { session: tx }).toArray()
+    const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
+    const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`)]
+    if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
+    for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
+    await s.db.consents.deleteMany({ user_id: id }, { session: tx })
+    await leaveEveryone(s, tx, id)
+    await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
+    if (s.auth.user.email) {
+      await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
+      await s.db.joins.deleteMany({ $or: [{ email: s.auth.user.email }, { 'account.label': s.auth.user.email }] }, { session: tx })
+    }
+    await s.db.events.deleteMany({ chain: userChain(id) }, { session: tx })
+    await s.db.chains.deleteOne({ _id: userChain(id) }, { session: tx })
+  })
+  await removeErasedFiles(s)
+  setCookie(s, s.res, sessionCookie(s.config), '', 0)
+}
+
 /** People with nothing but a card cannot confirm themselves once it is lost, so they have rules of their own. */
 async function onlyCard(s: Member) {
   return !s.auth.user.email && !(await s.db.identities.countDocuments({ user_id: s.auth.user._id }))
@@ -501,7 +529,7 @@ export const routes: Route[] = [
     async run(s) {
       // Google and Microsoft do not return people to addresses inside a home network.
       const atHome = s.config.phoneOrigin && s.req.headers.host === new URL(s.config.phoneOrigin).host
-      return { items: atHome ? [] : s.providers.names }
+      return { items: atHome ? [] : s.providers.names, at_home: Boolean(atHome && s.providers.names.length) }
     },
   },
   {
@@ -582,9 +610,14 @@ export const routes: Route[] = [
     method: 'delete', path: '/auth/sessions/:id', who: 'member',
     async run(s) {
       const id = s.req.params.id === 'current' ? s.auth.session._id : String(s.req.params.id)
+      const me = s.auth.user._id
       // Without a card, email, or anything else there would be no way back.
-      if (id === s.auth.session._id && (await onlyCard(s)) && !(await s.db.cards.countDocuments({ user_id: s.auth.user._id, saved_at: { $ne: null } }))) {
-        throw new ApiError('card_first', 'Please keep the number of your card first, or you will not be able to return.')
+      if (id === s.auth.session._id && (await onlyCard(s)) && !(await s.db.cards.countDocuments({ user_id: me, saved_at: { $ne: null } }))) {
+        const leaving = z.object({ without_card: z.boolean().default(false), unsent: z.boolean().default(false) }).parse(s.req.body ?? {})
+        // Someone only looked in: there is nothing to come back to, so nothing is left behind and nothing is asked.
+        const empty = !leaving.unsent && !(await s.db.memories.countDocuments({ owner_id: me })) && !(await s.db.bonds.countDocuments({ users: me }))
+        if (empty) return removeAccount(s)
+        if (!leaving.without_card) throw new ApiError('card_first', 'Please keep the number of your card first, or you will not be able to return.')
       }
       await s.db.transaction(async (tx) => {
         const { deletedCount } = await s.db.sessions.deleteOne({ _id: id, user_id: s.auth.user._id }, { session: tx })
@@ -638,30 +671,7 @@ export const routes: Route[] = [
   {
     method: 'delete', path: '/me', who: 'confirmed',
     async run(s) {
-      const id = s.auth.user._id
-      await s.db.transaction(async (tx) => {
-        await s.db.users.deleteOne({ _id: id }, { session: tx })
-        await s.db.sessions.deleteMany({ user_id: id }, { session: tx })
-        await s.db.identities.deleteMany({ user_id: id }, { session: tx })
-        await s.db.cards.deleteMany({ user_id: id }, { session: tx })
-        // The keys go with the memories, so the files cannot be read from this moment on.
-        const memories = await s.db.memories.find({ owner_id: id }, { session: tx }).toArray()
-        const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
-        const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`)]
-        if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
-        for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
-        await s.db.consents.deleteMany({ user_id: id }, { session: tx })
-        await leaveEveryone(s, tx, id)
-        await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
-        if (s.auth.user.email) {
-          await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
-          await s.db.joins.deleteMany({ $or: [{ email: s.auth.user.email }, { 'account.label': s.auth.user.email }] }, { session: tx })
-        }
-        await s.db.events.deleteMany({ chain: userChain(id) }, { session: tx })
-        await s.db.chains.deleteOne({ _id: userChain(id) }, { session: tx })
-      })
-      await removeErasedFiles(s)
-      setCookie(s, s.res, sessionCookie(s.config), '', 0)
+      await removeAccount(s)
     },
   },
 ]

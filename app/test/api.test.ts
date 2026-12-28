@@ -505,9 +505,27 @@ test('a person without email gets an account and comes back with a card', async 
 
 test('nobody leaves without a way back', async () => {
   const { cookie } = await startWithCard()
+  await startStory(cookie)
   assert.equal((await call('DELETE', '/auth/sessions/current', {}, cookie)).body.error.code, 'card_first')
   await call('POST', '/auth/card/saved', {}, cookie)
   assert.equal((await call('DELETE', '/auth/sessions/current', {}, cookie)).status, 200)
+})
+
+test('whoever only looked in without email leaves with one press, and nothing is left behind', async () => {
+  const { cookie } = await startWithCard()
+  // A story on the way from the device would be lost with the account.
+  assert.equal((await call('DELETE', '/auth/sessions/current', { unsent: true }, cookie)).body.error.code, 'card_first')
+  assert.equal((await call('DELETE', '/auth/sessions/current', {}, cookie)).status, 200)
+  assert.equal((await call('GET', '/me', undefined, cookie)).status, 401)
+  assert.deepEqual(await Promise.all([db.users, db.cards, db.sessions, db.events].map((c) => (c as unknown as Db['users']).countDocuments())), [0, 0, 0, 0])
+})
+
+test('a person may leave without the card if they insist, and their stories stay', async () => {
+  const { cookie } = await startWithCard()
+  await tell(cookie)
+  assert.equal((await call('DELETE', '/auth/sessions/current', { without_card: true }, cookie)).status, 200)
+  assert.equal((await call('GET', '/me', undefined, cookie)).status, 401)
+  assert.deepEqual([await db.users.countDocuments(), await db.memories.countDocuments()], [1, 1])
 })
 
 test('card numbers cannot be guessed, and accounts cannot be made in bulk', async () => {

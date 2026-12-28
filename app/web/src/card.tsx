@@ -148,13 +148,13 @@ export function Qr({ text }: { text: string }) {
   return <svg className="qr" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" aria-hidden="true"><path fill="#fff" d={`M0 0h${size}v${size}H0z`} /><path d={path} /></svg>
 }
 
-export function CardScreen({ t, user, card, onDone }: { t: Text; user: User; card: CardSecrets; onDone: () => void }) {
+export function CardScreen({ t, user, card, leaving, onDone, onLeave }: { t: Text; user: User; card: CardSecrets; leaving: boolean; onDone: () => void; onLeave: (withoutCard: boolean) => void }) {
   const { busy, error, run } = useAction(t)
-  const saved = () => run(async () => { await api('POST', '/auth/card/saved'); onDone() })
+  const saved = () => run(async () => { await api('POST', '/auth/card/saved'); if (leaving) onLeave(false); else onDone() })
   return (
     <section className="card wide">
       <h1>{t.card.title}</h1>
-      <p>{t.card.lead}</p>
+      <p>{leaving ? t.card.leaving : t.card.lead}</p>
       <div className="paper">
         <div>
           <b className="mark">Vestigia</b>
@@ -168,8 +168,12 @@ export function CardScreen({ t, user, card, onDone }: { t: Text; user: User; car
       <p>{t.card.keep}</p>
       <Problem>{error}</Problem>
       <p className="row">
-        <button className="main" disabled={busy} onClick={saved}>{t.card.saved}</button>
+        <button className="main" disabled={busy} onClick={saved}>{leaving ? t.card.savedLeave : t.card.saved}</button>
         <button className="quiet" onClick={() => print()}>{t.card.print}</button>
+      </p>
+      <p className="links">
+        {leaving && <button className="link" onClick={() => onLeave(true)}>{t.card.leaveWithout}</button>}
+        <button className="link" onClick={onDone}>{leaving ? t.card.stay : t.card.later}</button>
       </p>
     </section>
   )
