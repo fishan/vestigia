@@ -1,6 +1,6 @@
 import { get as httpGet, request as httpRequest } from 'node:http'
 import assert from 'node:assert/strict'
-import { createHash, randomBytes, randomUUID, generateKeyPairSync } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes, verify as checkSignature, randomUUID, generateKeyPairSync } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -19,14 +19,16 @@ import { findDamage, record, userChain } from '../server/events.ts'
 import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
 import { memoryRoutes, tidyUp } from '../server/memories.ts'
+import { newsRoutes } from '../server/news.ts'
 import { createProviders } from '../server/providers.ts'
+import { createPush, isPushAddress } from '../server/push.ts'
 import { routes as accountRoutes } from '../server/routes.ts'
 import { localStorage } from '../server/storage.ts'
 import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -37,6 +39,7 @@ let base: string
 let server: ReturnType<ReturnType<typeof createApp>['listen']>
 let letters: Mail[] = []
 let mailWorks = true
+let knocks: string[] = []
 let clock = Date.now()
 
 before(async () => {
@@ -47,7 +50,7 @@ before(async () => {
   for (const name of ['google', 'microsoft'] as const) config.providers[name] = { issuer: `${provider.url}/${name}`, clientId: 'client', clientSecret: 'secret' }
   db = await openDb(config)
   const mailer = async (m: Mail) => { if (!mailWorks) throw new Error('down'); letters.push(m) }
-  services = { db, config, mailer, providers: createProviders(config), storage: localStorage(files), now: () => new Date(clock) }
+  services = { db, config, mailer, providers: createProviders(config), push: { key: 'key', knock: async (e) => { knocks.push(e); return e.endsWith('gone') ? 'gone' : 'sent' } }, storage: localStorage(files), now: () => new Date(clock) }
   server = createApp(services).listen(0, '127.0.0.1')
   await new Promise((r) => server.once('listening', r))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`
@@ -62,11 +65,12 @@ after(async () => {
 })
 beforeEach(async () => {
   letters = []
+  knocks = []
   mailWorks = true
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.friendCards, db.friendRequests].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.friendCards, db.friendRequests, db.news, db.devices].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -635,7 +639,9 @@ test('the owner stops a thief who waits with the card by making a new one at onc
   clock += DAY
   assert.equal((await call('POST', '/auth/card', {}, cookie)).status, 403)
   await call('POST', '/auth/card/forgot', { token })
+  assert.deepEqual((await newsFor({ cookie })).map((n) => n.kind), ['card'])
   const next = await call('POST', '/auth/card', {}, cookie)
+  assert.deepEqual(await newsFor({ cookie }), [])
   assert.equal(next.status, 200)
   assert.equal((await cardOf(cookie)).entry_at, null)
   clock += 8 * DAY
@@ -1195,6 +1201,9 @@ async function family() {
 const ask = (from: Someone, to: Someone, text = 'Каким был прадедушка?', about?: string) => call('POST', '/asks', { to: to.id, text, ...(about ? { about } : {}) }, from.cookie)
 const share = (owner: Someone, memory: string, to: Someone, method = 'PUT') => call(method, `/memories/${memory}/access/${to.id}`, {}, owner.cookie)
 const get = async (who: Someone, path: string) => (await call('GET', path, undefined, who.cookie)).body
+const newsFor = async (who: { cookie: string }) => (await get(who as Someone, '/news')).items as { id: string; kind: string; text: string; memory: { id: string } | null }[]
+const device = (who: { cookie: string }, name: string, method = 'PUT') => call(method, '/devices', { endpoint: `https://fcm.googleapis.com/fcm/send/${name}` }, who.cookie)
+const soon = async (fn: () => boolean) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 20)) }
 async function answer(who: Someone, question_id: string, memory?: string) {
   memory ??= (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, who.cookie)).body.memory.id as string
   const upload = (await call('POST', `/memories/${memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID(), question_id }, who.cookie)).body.id as string
@@ -1407,4 +1416,108 @@ test('a nearly full disk takes no new recordings, and the story waits on the dev
     services.config.minFreeBytes = 0
   }
   assert.equal((await sendPart(cookie, story.upload, 1, randomBytes(100))).status, 200)
+})
+
+test('news from close people is counted until it is seen, and what is taken back disappears', async () => {
+  const { mary, peter } = await family()
+  assert.deepEqual((await newsFor(peter)).map((n) => n.text), ['Мария: you are now close people here'])
+  await call('PATCH', '/me', { version: (await get(mary, '/me')).user.version, language: 'ru' }, mary.cookie)
+  await ask(peter, mary)
+  const [question] = await newsFor(mary)
+  assert.deepEqual([question!.kind, question!.text], ['question', 'Пётр: новый вопрос для вас'])
+  assert.doesNotMatch(JSON.stringify(await get(mary, '/news')), /прадедушка/)
+  await call('DELETE', `/asks/${(await get(peter, '/asks')).from_me[0].id}`, {}, peter.cookie)
+  assert.deepEqual(await newsFor(mary), [])
+
+  const story = await tell(mary.cookie)
+  await share(mary, story.memory, peter)
+  const opened = (await newsFor(peter)).find((n) => n.kind === 'story')!
+  assert.equal(opened.memory!.id, story.memory)
+  await share(mary, story.memory, peter, 'DELETE')
+  assert.ok(!(await newsFor(peter)).some((n) => n.kind === 'story'))
+  await share(mary, story.memory, peter)
+  for (let i = 0; i < 2; i++) await call('POST', `/memories/${story.memory}/heard`, {}, peter.cookie)
+  assert.ok(!(await newsFor(peter)).some((n) => n.kind === 'story'))
+  const heard = await newsFor(mary)
+  assert.deepEqual(heard.map((n) => n.kind), ['heard'])
+  // Nobody marks the news of another person as seen.
+  await call('POST', '/news/seen', { ids: [heard[0]!.id] }, peter.cookie)
+  assert.equal((await newsFor(mary)).length, 1)
+  assert.deepEqual((await call('POST', '/news/seen', { ids: [heard[0]!.id] }, mary.cookie)).body.items, [])
+
+  await ask(peter, mary)
+  await call('DELETE', `/people/${peter.id}`, {}, mary.cookie)
+  assert.deepEqual([await newsFor(mary), await newsFor(peter)], [[], []])
+})
+
+test('a device is knocked on only while its owner is signed in there', async () => {
+  const { mary, peter } = await family()
+  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://fcm.googleapis.com.evil.example/x', 'https://evil.example/fcm.googleapis.com', 'https://user@fcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x']) {
+    assert.equal(isPushAddress(endpoint), false, endpoint)
+    assert.equal((await call('PUT', '/devices', { endpoint }, mary.cookie)).status, 400, endpoint)
+  }
+  for (const endpoint of ['https://updates.push.services.mozilla.com/wpush/v2/a', 'https://web.push.apple.com/a', 'https://wns2-par02p.notify.windows.com/w/?token=a']) assert.ok(isPushAddress(endpoint), endpoint)
+
+  assert.equal((await device(mary, 'phone')).status, 200)
+  assert.equal((await device(mary, 'gone')).status, 200)
+  await ask(peter, mary)
+  await soon(() => knocks.length === 2)
+  assert.deepEqual(knocks.map((k) => k.split('/').at(-1)).sort(), ['gone', 'phone'])
+  assert.equal(await db.devices.countDocuments(), 1)
+
+  // The same browser now belongs to another person.
+  await device(peter, 'phone')
+  knocks = []
+  await ask(peter, mary, 'Какие песни пели дома?')
+  await new Promise((r) => setTimeout(r, 100))
+  assert.deepEqual(knocks, [])
+
+  await device(mary, 'tablet')
+  await call('DELETE', '/auth/sessions/current', {}, mary.cookie)
+  await ask(peter, mary, 'Кто научил вас читать?')
+  await new Promise((r) => setTimeout(r, 100))
+  assert.deepEqual([knocks, await db.devices.countDocuments({ user_id: mary.id })], [[], 0])
+})
+
+test('a knock is signed as browsers require and carries nothing inside', async () => {
+  let sent: [string, RequestInit] | undefined
+  let status = 201
+  const push = createPush('a secret of the server', (async (url: string, init: RequestInit) => { sent = [url, init]; return new Response(null, { status }) }) as typeof fetch)
+  assert.equal(push.key, createPush('a secret of the server').key)
+  assert.notEqual(push.key, createPush('another secret').key)
+  assert.equal(await push.knock('https://web.push.apple.com/abc'), 'sent')
+  const headers = sent![1].headers as Record<string, string>
+  const [, token, key] = headers.Authorization!.match(/^vapid t=(.+), k=(.+)$/)!
+  const [head, claims, signature] = token!.split('.') as [string, string, string]
+  const open = Buffer.from(key!, 'base64url')
+  const jwk = { kty: 'EC', crv: 'P-256', x: open.subarray(1, 33).toString('base64url'), y: open.subarray(33).toString('base64url') }
+  assert.ok(checkSignature('sha256', Buffer.from(`${head}.${claims}`), { key: createPublicKey({ format: 'jwk', key: jwk }), dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')))
+  assert.equal(JSON.parse(Buffer.from(claims, 'base64url').toString()).aud, 'https://web.push.apple.com')
+  assert.deepEqual([key, open.length, sent![1].body, sent![1].redirect], [push.key, 65, undefined, 'error'])
+  status = 410
+  assert.equal(await push.knock('https://web.push.apple.com/abc'), 'gone')
+  sent = undefined
+  assert.deepEqual([await push.knock('https://127.0.0.1/abc'), sent], ['gone', undefined])
+})
+
+test('a listener thanks with a sign, and only the storyteller sees it', async () => {
+  const { mary, peter } = await family()
+  const story = await tell(mary.cookie)
+  const sign = (who: Someone, value: unknown) => call('PUT', `/memories/${story.memory}/sign`, { sign: value }, who.cookie)
+  assert.equal((await sign(peter, 'heart')).status, 404)
+  await share(mary, story.memory, peter)
+  assert.equal((await sign(mary, 'heart')).status, 404)
+  assert.equal((await sign(peter, 'five stars')).status, 400)
+  await device(mary, 'phone')
+  await call('POST', `/memories/${story.memory}/heard`, {}, peter.cookie)
+  for (const value of ['heart', 'heart', 'flowers']) assert.deepEqual((await sign(peter, value)).body, { sign: value })
+  assert.deepEqual((await newsFor(mary)).map((n) => n.text), ['Пётр: 💐 for your story'])
+  await soon(() => knocks.length > 1)
+  assert.equal(knocks.length, 2)
+  assert.deepEqual((await get(mary, `/memories/${story.memory}`)).memory.access.signs, ['flowers'])
+  assert.equal((await get(mary, `/memories/${story.memory}/access`)).people[0].sign, 'flowers')
+  const seen = (await get(peter, `/memories/${story.memory}`)).memory
+  assert.deepEqual([seen.sign, 'access' in seen], ['flowers', false])
+  await sign(peter, null)
+  assert.deepEqual([await newsFor(mary), (await get(mary, '/memories')).items[0].access.signs], [[], []])
 })

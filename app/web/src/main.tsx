@@ -5,6 +5,7 @@ import './style.css'
 import { api, ApiFailure, type CardSecrets, type Device, type LogEntry, type Provider, type User } from './api.ts'
 import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
 import { Choice, Memories, MemoryPage } from './memories.tsx'
+import { KnockOffer, KnockSetting, NewsBar, NewsList, useKnocking, useNews } from './news.tsx'
 import { AskedYou, AskPage, InviteBanner, InviteScreen, People, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendRequests, FriendScreen, useInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
@@ -295,6 +296,8 @@ function App() {
   }
   const noteChange = () => setChanges((n) => n + 1)
 
+  const news = useNews(user?.id)
+  const knocking = useKnocking(t, user)
   const message = outcome && t.outcomes[outcome]
 
   return (
@@ -309,7 +312,7 @@ function App() {
         {user?.display_name && card && <nav><button className="link out" onClick={() => signOut()}>{t.home.signOut}</button></nav>}
         {user?.display_name && !card && (
           <nav>
-            <a className="link" href="#/" aria-current={page.name === '' ? 'page' : undefined}>{t.home.archive}</a>
+            <a className="link" href="#/" aria-current={page.name === '' ? 'page' : undefined}>{t.home.archive}{news.items.length > 0 && <span className="count" aria-label={t.news.title}>{news.items.length}</span>}</a>
             <a className="link" href="#/people" aria-current={page.name === 'people' ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
             <button className="link out" onClick={() => signOut()}>{t.home.signOut}</button>
@@ -329,6 +332,7 @@ function App() {
         {user?.display_name && !card && (
           <>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
+            {['people', 'settings', 'memory', 'ask'].includes(page.name) && <NewsBar t={t} items={news.items} />}
             {invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
               : page.name === 'people' ? <People t={t} user={user} />
@@ -341,9 +345,11 @@ function App() {
                   <>
                     <h1>{t.home.hello}, {user.display_name}!</h1>
                     <p className="lead">{t.home.lead}</p>
+                    <NewsList t={t} items={news.items} onSeen={news.seen} />
                     <FriendRequests t={t} />
                     <AskedYou t={t} />
                     <Choice t={t} />
+                    <KnockOffer t={t} knocking={knocking} />
                     <SharedWithMe t={t} language={language} />
                     <Memories t={t} language={language} />
                   </>
@@ -354,6 +360,7 @@ function App() {
               <Profile t={t} user={user} onChange={setUser} />
               <div>
                 <Ways t={t} user={user} onChange={setUser} onLog={noteChange} onCard={setCard} />
+                <KnockSetting t={t} knocking={knocking} />
                 <Devices t={t} language={language} onSignOut={() => signOut()} />
                 <Log t={t} language={language} version={`${user.version}-${changes}`} />
                 <Remove t={t} user={user} onLeave={leave} onLog={noteChange} />

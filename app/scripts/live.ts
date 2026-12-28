@@ -90,12 +90,12 @@ writeFileSync(settings, [
 // ---- The application
 
 console.log('Preparing the pages')
-await build({ root: join(root, 'web'), logLevel: 'error' })
+await build({ root: join(root, 'web'), logLevel: 'error', build: { outDir: join(live, 'web') } })
 const mongo = await startMongo(join(live, 'mongo'), 27019)
 const { RELAY_KEY: _key, RELAY_URL: _url, PHONE_ORIGIN: _phone, ...shared } = process.env
 const env = {
   ...shared, ...parseEnv(readFileSync(secrets, 'utf8')), NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(PORT), APP_ORIGIN: origin,
-  MONGO_URL: mongo.url, FILES_DIR: join(live, 'files'), TRUST_PROXY: '1', REGISTRATION: 'invited', QUOTA_GB: process.env.QUOTA_GB || '1',
+  MONGO_URL: mongo.url, FILES_DIR: join(live, 'files'), WEB_DIR: join(live, 'web'), TRUST_PROXY: '1', REGISTRATION: 'invited', QUOTA_GB: process.env.QUOTA_GB || '1',
 }
 
 let stopping = false
@@ -103,9 +103,14 @@ const running = new Map<string, ChildProcess>()
 /** Whatever stops by itself is started again, a little later each time. */
 function keep(name: string, file: string, args: string[], environment: NodeJS.ProcessEnv, output: 'inherit' | 'ignore' = 'inherit', failures = 0) {
   const started = Date.now()
-  const child = spawn(file, args, { cwd: root, env: environment, stdio: ['ignore', output, 'inherit'] })
+  const child = spawn(file, args, { cwd: root, env: environment, stdio: ['ignore', output, name === 'The tunnel' ? 'pipe' : 'inherit'] })
   running.set(name, child)
   child.once('error', (error) => console.error(`${name}: ${error.message}`))
+  // A player takes the beginning of a recording and lets the rest go. The tunnel calls it an error, and it is not.
+  child.stderr?.on('data', (piece: Buffer) => {
+    const lines = piece.toString().split('\n').filter((l) => !/canceled by remote|context canceled/.test(l)).join('\n')
+    if (lines.trim()) process.stderr.write(lines)
+  })
   child.once('close', (code) => {
     // The assistant leaves by itself when its models are not downloaded.
     if (stopping || (name === 'The assistant' && code === 0)) return

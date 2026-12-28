@@ -8,6 +8,7 @@ import { CATEGORIES, LANGUAGES, type Card, type Identity, type PendingJoin, type
 import { record, userChain } from './events.ts'
 import { ApiError, CONFIRMATION_MS, countAttempt, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { removeErasedFiles } from './memories.ts'
+import { knock, tell, untell } from './news.ts'
 import { leaveEveryone } from './people.ts'
 import { codeLetter } from './mail.ts'
 import type { Account } from './providers.ts'
@@ -303,6 +304,7 @@ async function makeCard(s: Services, tx: ClientSession, userId: string, at: Date
     { $set: { ...hashes, saved_at: null, lost_at: null, asked_at: null, created_at: at }, $setOnInsert: { _id: newId(at.getTime()) } },
     { upsert: true, session: tx },
   )
+  await untell(s, tx, { to: userId, kind: 'card' })
   return card
 }
 
@@ -361,6 +363,7 @@ async function enterWithCard(s: Guest, card: Card, user: User, secret: string) {
     else await changeCard(s, user._id, { _id: card._id, asked_at: card.asked_at! }, { secret_hash: null, hint: null }, 'CardSecretChanged')
   }
   await s.db.cards.updateOne({ _id: card._id }, { $set: { asked_at: null } })
+  await untell(s, undefined, { to: user._id, kind: 'card' })
   await cardSeen(s, card)
   await openSession(s, user)
 }
@@ -534,7 +537,11 @@ export const routes: Route[] = [
     async run(s) {
       const { card, user } = await findCard(s, cardToEnter.parse(s.req.body))
       if (!card.secret_hash || !(await hasOnlyCard(s, user))) throw new ApiError('invalid_request', 'There is another way to sign in.')
-      if (!entryAt(s, card)) await changeCard(s, user._id, { _id: card._id, asked_at: card.asked_at ?? null }, { asked_at: s.now() }, 'CardEntryAsked', false)
+      if (!entryAt(s, card)) {
+        await changeCard(s, user._id, { _id: card._id, asked_at: card.asked_at ?? null }, { asked_at: s.now() }, 'CardEntryAsked', false)
+        await tell(s, undefined, user._id, 'card', null)
+        knock(s, user._id)
+      }
       const now = await s.db.cards.findOne({ _id: card._id })
       return { entry_at: now && entryAt(s, now) }
     },
@@ -543,6 +550,7 @@ export const routes: Route[] = [
     method: 'delete', path: '/auth/card/forgot', who: 'member',
     async run(s) {
       await changeCard(s, s.auth.user._id, { asked_at: { $type: 'date' } }, { asked_at: null }, 'CardEntryStopped')
+      await untell(s, undefined, { to: s.auth.user._id, kind: 'card' })
       return (await methodsOf(s)).card
     },
   },

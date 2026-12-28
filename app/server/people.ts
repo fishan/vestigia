@@ -5,6 +5,7 @@ import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
 import { openMemory } from './memories.ts'
+import { knock, tell, untell } from './news.ts'
 import { newKey, open, openKey, seal } from './vault.ts'
 
 /**
@@ -42,6 +43,7 @@ const words = (s: Core, a: Ask) => open(openKey(s.config.masterKey, a._id, a.wra
 export async function answerAsk(s: Core, tx: ClientSession, memory: Memory, askId: string): Promise<string | null> {
   const ask = await s.db.asks.findOneAndUpdate({ _id: askId, to: memory.owner_id, answer: null }, { $set: { answer: memory._id } }, { session: tx })
   if (!ask) return null
+  await untell(s, tx, { subject: ask._id })
   const from = await s.db.users.findOne({ _id: ask.from }, { session: tx })
   return `${from ? `${from.display_name}: ` : ''}${words(s, ask)}`
 }
@@ -71,7 +73,7 @@ async function accessOf(s: Core, memory: Memory) {
   return {
     people: people.map(({ id: person, name }) => {
       const given = memory.access.people?.find((p) => p.id === person)
-      return { id: person, name, open: Boolean(given), heard_at: given?.heard_at ?? null, waiting: !given && asks.some((a) => a.from === person) }
+      return { id: person, name, open: Boolean(given), heard_at: given?.heard_at ?? null, sign: given?.sign ?? null, waiting: !given && asks.some((a) => a.from === person) }
     }),
   }
 }
@@ -89,8 +91,11 @@ async function changeAccess(s: Member, allow: boolean) {
       { returnDocument: 'after', session: tx },
     )
     if (m) await record(s.db, tx, { chain: userChain(me), type: allow ? 'MemoryShared' : 'MemoryUnshared', actor: { kind: 'user', id: me }, subject: { kind: 'memory', id: m._id }, data: { person }, at })
+    if (m && allow) await tell(s, tx, person, 'story', me, m._id)
+    if (m && !allow) await untell(s, tx, { to: person, subject: m._id })
     return m
   })
+  if (changed && allow) knock(s, person)
   return accessOf(s, changed ?? (await openMemory(s, memory._id)))
 }
 
@@ -102,6 +107,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
   for (const [owner, other] of [[a, b], [b, a]] as const) {
     await s.db.memories.updateMany({ owner_id: owner, 'access.people.id': other }, { $pull: { 'access.people': { id: other } } }, { session: tx })
     await s.db.asks.deleteMany({ from: owner, to: other }, { session: tx })
+    await untell(s, tx, { from: owner, to: other })
   }
   return deletedCount > 0
 }
@@ -112,6 +118,9 @@ export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) 
   await s.db.invites.deleteMany({ from: userId }, { session: tx })
   await s.db.friendRequests.deleteMany({ $or: [{ from: userId }, { to: userId }] }, { session: tx })
   await s.db.friendCards.deleteOne({ _id: userId }, { session: tx })
+  await untell(s, tx, { from: userId })
+  await untell(s, tx, { to: userId })
+  await s.db.devices.deleteMany({ user_id: userId }, { session: tx })
 }
 
 // ---- Meeting
@@ -125,6 +134,8 @@ async function befriend(s: Core, tx: ClientSession, me: string, other: string) {
   const at = s.now()
   await s.db.bonds.insertOne({ _id, users: _id.split(':'), created_at: at }, { session: tx })
   await s.db.friendRequests.deleteMany({ _id: { $in: [`${me}:${other}`, `${other}:${me}`] } }, { session: tx })
+  for (const [from, to] of [[me, other], [other, me]] as const) await untell(s, tx, { from, to, kind: 'friend' })
+  await tell(s, tx, other, 'friends', me)
   for (const user of [me, other]) await record(s.db, tx, { chain: userChain(user), type: 'PersonAdded', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: user === me ? other : me }, at })
 }
 
@@ -210,6 +221,7 @@ export const peopleRoutes: Route[] = [
         if (!deletedCount) throw new ApiError('invite_used', 'This invitation has already been used or has expired.')
         await befriend(s, tx, me, from._id)
       })
+      knock(s, from._id)
       return { person: { id: from._id, name: from.display_name } }
     },
   },
@@ -238,13 +250,18 @@ export const peopleRoutes: Route[] = [
       if (back) {
         await haveRoom(s, me, other)
         await s.db.transaction(async (tx) => { if (!(await areClose(s, me, other, tx))) await befriend(s, tx, me, other) })
+        knock(s, other)
         return { state: 'close' }
       }
       if ((await s.db.friendRequests.countDocuments({ to: other, refused: false })) >= MAX_REQUESTS) throw new ApiError('too_many_requests', 'This person has many requests already.')
       const at = s.now()
       // After refusing somebody a person may change their mind and ask first.
       await s.db.friendRequests.deleteOne({ _id: `${other}:${me}` })
-      await s.db.friendRequests.updateOne({ _id: `${me}:${other}` }, { $setOnInsert: { from: me, to: other, refused: false, created_at: at, expires_at: new Date(at.getTime() + REQUEST_MS) } }, { upsert: true })
+      const { upsertedCount } = await s.db.friendRequests.updateOne({ _id: `${me}:${other}` }, { $setOnInsert: { from: me, to: other, refused: false, created_at: at, expires_at: new Date(at.getTime() + REQUEST_MS) } }, { upsert: true })
+      if (upsertedCount) {
+        await tell(s, undefined, other, 'friend', me)
+        knock(s, other)
+      }
       return { state: 'asked' }
     },
   },
@@ -260,6 +277,7 @@ export const peopleRoutes: Route[] = [
         if (!deletedCount) throw missing()
         if (!(await areClose(s, me, person, tx))) await befriend(s, tx, me, person)
       })
+      knock(s, person)
       return requestsTo(s)
     },
   },
@@ -267,6 +285,7 @@ export const peopleRoutes: Route[] = [
     method: 'delete', path: '/friends/requests/:person', who: 'member',
     async run(s) {
       await s.db.friendRequests.updateOne({ _id: `${id.parse(s.req.params.person)}:${s.auth.user._id}` }, { $set: { refused: true } })
+      await untell(s, undefined, { from: id.parse(s.req.params.person), to: s.auth.user._id, kind: 'friend' })
       return requestsTo(s)
     },
   },
@@ -299,6 +318,8 @@ export const peopleRoutes: Route[] = [
       const _id = newId(s.now().getTime())
       const wrapped_key = newKey(s.config.masterKey, _id)
       await s.db.asks.insertOne({ _id, from, to: body.to, about: body.about, answer: null, wrapped_key, sealed: seal(openKey(s.config.masterKey, _id, wrapped_key), 'ask', body.text), created_at: s.now() })
+      await tell(s, undefined, body.to, 'question', from, _id)
+      knock(s, body.to)
       return asksOf(s)
     },
   },
@@ -307,7 +328,8 @@ export const peopleRoutes: Route[] = [
     method: 'delete', path: '/asks/:id', who: 'member',
     async run(s) {
       const me = s.auth.user._id
-      await s.db.asks.deleteOne({ _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] })
+      const { deletedCount } = await s.db.asks.deleteOne({ _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] })
+      if (deletedCount) await untell(s, undefined, { subject: String(s.req.params.id) })
       return asksOf(s)
     },
   },

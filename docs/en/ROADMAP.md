@@ -36,6 +36,7 @@ Status: draft v0.1.
 - [x] Account deletion
 - [ ] Passkeys
 - [x] Close people: invitations, questions to each other, sharing chosen stories
+- [x] News from close people, notifications on the device, signs of warmth
 
 ## Status of stage 2
 

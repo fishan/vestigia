@@ -46,7 +46,7 @@ export type Memory = {
   description: string
   language: Language
   /** Closed unless the owner has opened it to someone. `heard_at` is when that person first listened. */
-  access: { level: 'private'; people?: { id: string; at: Date; heard_at: Date | null }[] }
+  access: { level: 'private'; people?: { id: string; at: Date; heard_at: Date | null; sign?: Sign | null }[] }
   wrapped_key: string
   version: number
   recorded_at: Date
@@ -192,6 +192,13 @@ export type Invite = {
 export type FriendCard = { _id: string; token_hash: string; turn: number }
 /** A refused request stays until it expires, so that the same person does not ask again and again. */
 export type FriendRequest = { _id: string; from: string; to: string; refused: boolean; created_at: Date; expires_at: Date }
+/** How a listener thanks the storyteller. Only the storyteller sees it, and nobody counts. */
+export const SIGNS = ['heart', 'hug', 'smile', 'flowers', 'bravo', 'thanks'] as const
+export type Sign = (typeof SIGNS)[number]
+/** `subject` is the memory or the question it is about. */
+export type News = { _id: string; to: string; kind: 'question' | 'story' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
+/** Where to knock when there is something new; the id is the hash of the address. */
+export type Device = { _id: string; user_id: string; session_id: string; endpoint: string }
 /** A question from one person to another; the text is sealed with its own key. */
 export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; wrapped_key: string; sealed: string; created_at: Date }
 export type Event = {
@@ -227,6 +234,8 @@ export type Db = {
   bonds: Collection<Bond>
   invites: Collection<Invite>
   asks: Collection<Ask>
+  news: Collection<News>
+  devices: Collection<Device>
   friendCards: Collection<FriendCard>
   friendRequests: Collection<FriendRequest>
   /** Files whose keys are destroyed and which still have to be removed. */
@@ -259,6 +268,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     bonds: base.collection('bonds'),
     invites: base.collection('invites'),
     asks: base.collection('asks'),
+    news: base.collection('news'),
+    devices: base.collection('devices'),
     friendCards: base.collection('friend_cards'),
     friendRequests: base.collection('friend_requests'),
     erasures: base.collection('erasures'),
@@ -291,6 +302,11 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.invites.createIndex({ from: 1 }),
     db.invites.createIndex({ for: 1 }),
     db.invites.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    db.news.createIndex({ to: 1, seen: 1, _id: -1 }),
+    db.news.createIndex({ subject: 1 }),
+    db.news.createIndex({ from: 1 }),
+    db.news.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    db.devices.createIndex({ user_id: 1 }),
     db.friendCards.createIndex({ token_hash: 1 }, { unique: true }),
     db.friendRequests.createIndex({ to: 1, created_at: 1 }),
     db.friendRequests.createIndex({ from: 1 }),

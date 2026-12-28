@@ -103,6 +103,9 @@ interface Bond   { _id: string /* both ids */; users: [Id, Id]; created_at: Time
 interface Invite { _id: string /* hash of the secret in the link */; from: Id; expires_at: Time }
 interface FriendCard { _id: Id /* its owner */; token_hash: string; turn: number }
 interface FriendRequest { _id: string /* from:to */; from: Id; to: Id; refused: boolean; created_at: Time; expires_at: Time }
+interface News   { _id: Id; to: Id; kind: 'question' | 'story' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; from: Id | null; subject: Id | null; sign?: Sign; seen: boolean; expires_at: Time }
+interface Device { _id: string /* hash of the address */; user_id: Id; session_id: Id; endpoint: string }   // where to send notifications
+type Sign = 'heart' | 'hug' | 'smile' | 'flowers' | 'bravo' | 'thanks'
 interface Ask {
   _id: Id
   from: Id
@@ -130,7 +133,7 @@ interface Memory {
   event_date: DateRange | null
   access: {
     level: 'private' | 'selected' | 'public'
-    people: { id: Id; at: Time; heard_at: Time | null }[]   // works only while the bond exists
+    people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists
     parts: ('audio' | 'video' | 'transcript')[]
     published_at: Time | null
   }

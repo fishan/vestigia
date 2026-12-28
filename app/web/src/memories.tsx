@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Memory } from './api.ts'
+import { api, type Memory, type Sign } from './api.ts'
 import { AssistantPart } from './assistant.tsx'
 import { Listeners } from './people.tsx'
-import { Form, Problem, useAction } from './parts.tsx'
+import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
 import type { Language, Text } from './text.ts'
@@ -60,6 +60,7 @@ export function Memories({ t, language }: { t: Text; language: Language }) {
           <li key={m.id}><a href={`#/memory/${m.id}`}>
             <Icon kind={m.media[0]?.kind ?? 'audio'} />
             <span><b>{nameOf(t, m)}</b><small>{day(language, m.recorded_at)}{lasting(m)}</small></span>
+            {m.access && m.access.signs.length > 0 && <span className="face" role="img" aria-label={[...new Set(m.access.signs)].map((x) => t.signs[x]).join(', ')}>{m.access.signs.map((x) => FACES[x]).join(' ')}</span>}
           </a></li>
         ))}
       </ul>
@@ -93,6 +94,25 @@ function Recordings({ t, memory, onPlay }: { t: Text; memory: Memory; onPlay?: (
   })
 }
 
+/** Thanks without a word to type. Pressing the same one again takes it back. */
+function Warmth({ t, memory, name }: { t: Text; memory: Memory; name: string }) {
+  const [sign, setSign] = useState(memory.sign ?? null)
+  const { busy, error, run } = useAction(t)
+  const give = (next: Sign | null) => run(async () => setSign((await api<{ sign: Sign | null }>('PUT', `/memories/${memory.id}/sign`, { sign: next })).sign))
+  return (
+    <section className="warmth">
+      <h2>{t.signs.title}</h2>
+      <div className="faces">
+        {(Object.keys(FACES) as Sign[]).map((k) => (
+          <button key={k} className="quiet" aria-pressed={sign === k} disabled={busy} onClick={() => give(sign === k ? null : k)}><span className="face" aria-hidden="true">{FACES[k]}</span>{t.signs[k]}</button>
+        ))}
+      </div>
+      <p role="status" className="hint after">{sign ? `${t.signs.given} ${name}.` : t.signs.hint}</p>
+      <Problem>{error}</Problem>
+    </section>
+  )
+}
+
 /** A story that someone close has opened to this person. */
 function Heard({ t, language, memory, owner }: { t: Text; language: Language; memory: Memory; owner: { id: string; name: string } }) {
   const [told, setTold] = useState(Boolean(memory.heard))
@@ -103,6 +123,7 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
       <p>{t.people.tells} <b>{owner.name}</b><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
       <Recordings t={t} memory={memory} onPlay={heard} />
       <p className="hint after">{t.people.heardHint}</p>
+      <Warmth t={t} memory={memory} name={owner.name} />
       <p className="big later"><a className="main button" href={`#/ask/${owner.id}/${memory.id}`}>{t.people.askAbout}</a></p>
       <p className="links"><a className="link" href="#/">{t.memories.back}</a></p>
     </section>

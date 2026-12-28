@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, type AskState, type Listener, type Memory, type Person, type User } from './api.ts'
 import { Qr } from './card.tsx'
-import { Form, Problem, useAction } from './parts.tsx'
+import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { Tell } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 
@@ -402,7 +402,8 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
         {people.map((p) => (
           <li key={p.id}>
             <label className="tick"><input type="checkbox" checked={p.open} disabled={busy} onChange={() => change(p)} />
-              <span>{p.name}{(p.waiting || p.open) && <small>{p.waiting ? t.people.waitsForStory : p.heard_at ? t.people.heard : t.people.notHeard}</small>}</span>
+              <span>{p.name}{(p.waiting || p.open) && <small>{p.waiting ? t.people.waitsForStory : p.sign ? t.signs[p.sign] : p.heard_at ? t.people.heard : t.people.notHeard}</small>}</span>
+              {p.sign && <span className="face" aria-hidden="true">{FACES[p.sign]}</span>}
             </label>
           </li>
         ))}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { ApiFailure } from './api.ts'
+import { ApiFailure, type Sign } from './api.ts'
 import type { Text } from './text.ts'
 
 /** Runs an action, blocks the button meanwhile, and turns a failure into a clear message. */
@@ -23,6 +23,9 @@ export function useAction(t: Text) {
 }
 
 export const Problem = ({ children }: { children: string }) => (children ? <p className="problem" role="alert">{children}</p> : null)
+
+/** Signs of warmth. The words are in text.ts. */
+export const FACES: Record<Sign, string> = { heart: '❤️', hug: '🤗', smile: '😊', flowers: '💐', bravo: '👏', thanks: '🙏' }
 
 export function Form({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) {
   return <form onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit() }}>{children}</form>

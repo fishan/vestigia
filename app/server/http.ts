@@ -5,6 +5,7 @@ import { hmac, newId, sha256 } from './crypto.ts'
 import type { Db, Session, User } from './db.ts'
 import type { Mailer } from './mail.ts'
 import type { Providers } from './providers.ts'
+import type { Push } from './push.ts'
 import type { Storage } from './storage.ts'
 
 const STATUS = {
@@ -48,7 +49,7 @@ export class ApiError extends Error {
 
 /** What is enough for work that nobody is waiting for in a browser. */
 export type Core = { db: Db; storage: Storage; config: Config; now: () => Date }
-export type Services = Core & { mailer: Mailer; providers: Providers }
+export type Services = Core & { mailer: Mailer; providers: Providers; push: Push }
 export type Guest = Services & { req: Request; res: Response; auth: { user: User; session: Session } | null }
 export type Member = Guest & { auth: { user: User; session: Session } }
 

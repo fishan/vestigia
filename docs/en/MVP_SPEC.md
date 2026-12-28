@@ -61,7 +61,7 @@ An older person must be able to use the recording screen without knowing words l
 
 ## Public recordings without competition
 
-There are no scores, ratings, or "best memories of the month." The number of views, the number of saves to family archives, and a "Reply with your own memory" action can be shown. Whether a "liked this" mark is needed is undecided: [question 4](OPEN_QUESTIONS.md).
+There are no scores, ratings, or "best memories of the month." The number of views, the number of saves to family archives, and a "Reply with your own memory" action can be shown. Close people can thank with a sign of warmth that only the storyteller sees. Whether public recordings need a "liked this" mark is undecided: [question 4](OPEN_QUESTIONS.md).
 
 ## Not in the MVP
 
@@ -73,7 +73,7 @@ There are no scores, ratings, or "best memories of the month." The number of vie
 - family inheritance and ancestors' materials;
 - a federation of archives;
 - tokens, a marketplace, advertising;
-- likes, ratings, an algorithmic feed;
+- public counts of likes, ratings, an algorithmic feed;
 - [following and conversation](COMMUNITY.md);
 - groups and parallel modes (the architecture must allow for them).
 

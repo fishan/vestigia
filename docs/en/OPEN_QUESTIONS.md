@@ -15,7 +15,7 @@ Default: the original is always kept. A person can delete the entire memory.
 
 ## Needed by the relevant MVP stage
 
-**4. Should the archive show who liked a memory?** It is a sign of attention, but also a step toward competing for popularity.
+**4. Should a public memory show who liked it?** It is a sign of attention, but also a step toward competing for popularity. Among close people it is decided: a sign of warmth is seen only by the storyteller.
 Default: views and saves, no likes.
 
 **5. What does "family" mean in the MVP?** The access level exists, but the family archive is postponed.

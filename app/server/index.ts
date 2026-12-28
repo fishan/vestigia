@@ -4,11 +4,12 @@ import { openDb } from './db.ts'
 import { chooseMailer } from './mail.ts'
 import { tidyUp } from './memories.ts'
 import { createProviders } from './providers.ts'
+import { createPush } from './push.ts'
 import { localStorage } from './storage.ts'
 
 const config = readConfig(process.env)
 const db = await openDb(config)
-const services = { db, config, mailer: chooseMailer(config), providers: createProviders(config), storage: localStorage(config.filesDir), now: () => new Date() }
+const services = { db, config, mailer: chooseMailer(config), providers: createProviders(config), push: createPush(config.secret), storage: localStorage(config.filesDir), now: () => new Date() }
 const server = createApp(services).listen({ port: config.port, host: config.host }, () => {
   console.log(`Vestigia server is listening on port ${config.port}`)
 })

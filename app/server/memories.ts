@@ -5,9 +5,10 @@ import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
 import { afterRecording, answerQuestion } from './assistant.ts'
 import { newId, sha256 } from './crypto.ts'
-import { LANGUAGES, type MediaFile, type Memory, type Upload } from './db.ts'
+import { LANGUAGES, SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, type Core, type Member, type Route, type Services } from './http.ts'
+import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
+import { knock, tell, untell } from './news.ts'
 import { answerAsk, areClose } from './people.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -52,7 +53,7 @@ async function showShared(s: Member, list: Memory[]) {
   const media = await s.db.media.find({ memory_id: { $in: list.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
   return list.map((m) => {
     const { id: memoryId, title, recorded_at, language, media: files, status, version } = show(s, m, media.filter((f) => f.memory_id === m._id))
-    return { id: memoryId, status, version, title, recorded_at, language, media: files, owner: { id: m.owner_id, name: owners.find((o) => o._id === m.owner_id)?.display_name ?? '' }, heard: Boolean(m.access.people?.find((p) => p.id === s.auth.user._id)?.heard_at) }
+    return { id: memoryId, status, version, title, recorded_at, language, media: files, owner: { id: m.owner_id, name: owners.find((o) => o._id === m.owner_id)?.display_name ?? '' }, heard: Boolean(m.access.people?.find((p) => p.id === s.auth.user._id)?.heard_at), sign: m.access.people?.find((p) => p.id === s.auth.user._id)?.sign ?? null }
   })
 }
 
@@ -62,7 +63,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   title: m.title,
   description: m.description,
   language: m.language,
-  access: { level: m.access.people?.length ? 'selected' : 'private', people: m.access.people?.length ?? 0 },
+  access: { level: m.access.people?.length ? 'selected' : 'private', people: m.access.people?.length ?? 0, signs: m.access.people?.flatMap((p) => p.sign ?? []) ?? [] },
   version: m.version,
   recorded_at: m.recorded_at,
   deleted_at: m.deleted_at,
@@ -401,7 +402,30 @@ export const memoryRoutes: Route[] = [
     method: 'post', path: '/memories/:id/heard', who: 'member',
     async run(s) {
       const memory = await openToHear(s, s.req.params.id)
-      await s.db.memories.updateOne({ _id: memory._id, 'access.people': { $elemMatch: { id: s.auth.user._id, heard_at: null } } }, { $set: { 'access.people.$.heard_at': s.now() } })
+      const { modifiedCount } = await s.db.memories.updateOne({ _id: memory._id, 'access.people': { $elemMatch: { id: s.auth.user._id, heard_at: null } } }, { $set: { 'access.people.$.heard_at': s.now() } })
+      if (!modifiedCount) return
+      await untell(s, undefined, { to: s.auth.user._id, subject: memory._id })
+      await tell(s, undefined, memory.owner_id, 'heard', s.auth.user._id, memory._id)
+      knock(s, memory.owner_id)
+    },
+  },
+  {
+    // A sign of warmth from a listener. Only the storyteller sees it; there are no totals and no lists of the best.
+    method: 'put', path: '/memories/:id/sign', who: 'member',
+    async run(s) {
+      const { sign } = z.strictObject({ sign: z.enum(SIGNS).nullable() }).parse(s.req.body)
+      const memory = await openToHear(s, s.req.params.id)
+      const me = s.auth.user._id
+      if (memory.owner_id === me) throw missing()
+      await limit(s, 'sign', me, 200, 24 * 3_600_000)
+      const before = await s.db.memories.findOneAndUpdate({ _id: memory._id, 'access.people.id': me }, { $set: { 'access.people.$.sign': sign } })
+      const had = before?.access.people?.find((p) => p.id === me)
+      if (!had || (had.sign ?? null) === sign) return { sign }
+      await untell(s, undefined, { to: memory.owner_id, from: me, subject: memory._id })
+      if (sign) await tell(s, undefined, memory.owner_id, 'sign', me, memory._id, sign)
+      // Choosing another sign is not worth one more knock.
+      if (sign && !had.sign) knock(s, memory.owner_id)
+      return { sign }
     },
   },
   {

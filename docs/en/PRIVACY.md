@@ -39,6 +39,12 @@ A consent can carry conditions: non-commercial use only, only after death, or on
 - We receive an account identifier, a name, and an email address. We do not ask for access to mail, contacts, or files.
 - The service can be removed from the account at any time if there is another way to sign in.
 
+## Notifications
+
+- They come only to devices where the person has agreed, and only while they are signed in there.
+- They pass through the service of the browser (Google, Apple, Mozilla, or Microsoft). It learns that this device has something new and when, but not from whom or what.
+- The device shows a name and the kind of news, such as “a new question for you”. Questions and titles of stories are not shown.
+
 ## Deletion
 
 - Owners can delete their private recordings.

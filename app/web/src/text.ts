@@ -30,6 +30,13 @@ const en = {
     someoneWaits: 'Somebody has shown your card, does not know the secret name, and is waiting to be let in from', someoneAdvice: 'If it is not you, make a new card at once, and the old one will stop working.', notMe: 'It is not me: make a new card', itWasMe: 'It is me, no need to wait',
     lost: 'I have lost my card', name: 'Paper card', renew: 'Make a new one', states: { unsaved: 'Not written down yet', saved: 'You have one', lost: 'Lost' } as Record<string, string>,
   },
+  signs: { title: 'Thank the storyteller', hint: 'Only the storyteller will see it.', given: 'Passed on to', heart: 'With love', hug: 'A hug', smile: 'I am smiling', flowers: 'Flowers for you', bravo: 'I admire it', thanks: 'Thank you' },
+  news: {
+    title: 'News from close people', good: 'Good', look: 'Look',
+    offer: 'Shall we tell you when someone close asks a question or opens a story to you? The message will appear on this device even when Vestigia is closed.', yes: 'Yes, tell me', no: 'No, thank you', stop: 'Do not tell me here',
+    on: 'This device will tell you when something new comes, even when Vestigia is closed.', off: 'Now you will see news only when you open Vestigia.', refused: 'Notifications from this page are forbidden in the settings of the browser. To allow them, press the sign to the left of the address.',
+    home: 'On an iPhone or iPad first add Vestigia to the Home Screen: press “Share”, then “Add to Home Screen”, and open it from there.', impossible: 'This browser cannot show messages. You will see news when you open Vestigia.',
+  },
   friends: {
     card: 'Be friends with me', cardLead: 'You can show or give this card to anyone. It does not let anyone into your archive: people can only ask you to be friends, and you decide.', show: 'Show the card',
     renew: 'Make a new one', renewLead: 'The old card will stop working, also for those you have already given it to. Your friends stay with you.', renewFinal: 'Make a new card',
@@ -157,6 +164,13 @@ const ru: Text = {
     otherWay: 'Войдите по-другому: по почте или через сервис, который вы добавили. Потом в настройках можно придумать новое секретное имя.',
     someoneWaits: 'Кто-то показал вашу карточку, не знает секретного имени и ждёт, что его впустят', someoneAdvice: 'Если это не вы, сразу сделайте новую карточку: старая перестанет работать.', notMe: 'Это не я, сделать новую', itWasMe: 'Это я, ждать не нужно',
     lost: 'Карточка потерялась', name: 'Бумажная карточка', renew: 'Сделать новую', states: { unsaved: 'Ещё не сохранена', saved: 'Есть', lost: 'Потеряна' },
+  },
+  signs: { title: 'Поблагодарить за рассказ', hint: 'Это увидит только рассказчик.', given: 'Передано:', heart: 'С любовью', hug: 'Обнимаю', smile: 'Улыбаюсь', flowers: 'Дарю цветы', bravo: 'Восхищаюсь', thanks: 'Спасибо' },
+  news: {
+    title: 'Новое от близких', good: 'Хорошо', look: 'Посмотреть',
+    offer: 'Сообщать вам, когда близкие зададут вопрос или откроют рассказ? Сообщение появится на этом устройстве, даже если Vestigia закрыта.', yes: 'Да, сообщать', no: 'Нет, спасибо', stop: 'Не сообщать здесь',
+    on: 'Это устройство сообщит, когда придёт новое, даже если Vestigia закрыта.', off: 'Сейчас новое видно, только когда вы открываете Vestigia.', refused: 'Уведомления этой страницы запрещены в настройках браузера. Чтобы разрешить, нажмите на значок слева от адреса.',
+    home: 'На iPhone и iPad сначала добавьте Vestigia на экран «Домой»: нажмите «Поделиться», потом «На экран „Домой“», и открывайте её оттуда.', impossible: 'Этот браузер не умеет показывать сообщения. Новое будет видно, когда вы откроете Vestigia.',
   },
   friends: {
     card: 'Подружиться со мной', cardLead: 'Эту карточку можно показывать и дарить кому угодно. В архив по ней не войти: человек только попросит о дружбе, а решаете вы.', show: 'Показать карточку',

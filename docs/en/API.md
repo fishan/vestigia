@@ -86,6 +86,11 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /friends/requests` | U | Who asks me |
 | `POST /friends/requests/{id}` | U | Agree |
 | `DELETE /friends/requests/{id}` | U | Refuse; the one who asked is not told |
+| `GET /news` | U | What has come from close people and has not been seen yet |
+| `POST /news/seen` | U | Mark it as seen |
+| `GET /devices` | U | The public key for notifications |
+| `PUT /devices` | U | Send notifications to this device while I am signed in on it |
+| `DELETE /devices` | U | Stop sending them here |
 | `GET /asks` | U | Questions to me and from me |
 | `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
 | `DELETE /asks/{id}` | U | Take a question away; either side may do it |
@@ -115,6 +120,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `POST /uploads/{id}/complete` | O | Put the parts together, check the original, and save the memory; repeating is safe |
 | `GET /memories/{id}/media/{media_id}` | A | Listen or watch; supports partial requests |
 | `POST /memories/{id}/heard` | A | A listener pressed “play”; the owner sees it |
+| `PUT /memories/{id}/sign` | A | A listener’s sign of warmth, one of six, or `null`; only the owner sees it |
 
 ### Assistant
 
