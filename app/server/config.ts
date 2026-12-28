@@ -11,6 +11,8 @@ const schema = z.object({
   HOST: z.string().optional(),
   // `invited`: a new person needs an invitation from someone who is already here.
   REGISTRATION: z.enum(['open', 'invited']).default('open'),
+  // `on` lets people record video. It is ready but waits until the community decides what to do with it. Video recorded before stays available.
+  VIDEO: z.enum(['on', 'off']).default('off'),
   QUOTA_GB: z.coerce.number().positive().default(10),
   // New recordings are not accepted when less than this is left on the disk: a full disk would stop the database.
   MIN_FREE_GB: z.coerce.number().min(0).default(1),
@@ -66,6 +68,7 @@ export type Config = {
   port: number
   host: string | undefined
   registration: 'open' | 'invited'
+  video: boolean
   quotaBytes: number
   minFreeBytes: number
   mongoUrl: string
@@ -112,6 +115,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     port: e.PORT,
     host: e.HOST,
     registration: e.REGISTRATION,
+    video: e.VIDEO === 'on',
     quotaBytes: Math.round(e.QUOTA_GB * 1024 ** 3),
     minFreeBytes: Math.round(e.MIN_FREE_GB * 1024 ** 3),
     mongoUrl: e.MONGO_URL,

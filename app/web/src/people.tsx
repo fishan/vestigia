@@ -204,7 +204,7 @@ function useFresh<T>(path: string) {
   return [data, setData] as const
 }
 
-export function AskedYou({ t, all = false, person }: { t: Text; all?: boolean; person?: string }) {
+export function AskedYou({ t, video, all = false, person }: { t: Text; video: boolean; all?: boolean; person?: string }) {
   const [asks, setAsks] = useFresh<AskState>('/asks')
   const { busy, error, run } = useAction(t)
   // The question that has waited longest comes first.
@@ -217,7 +217,7 @@ export function AskedYou({ t, all = false, person }: { t: Text; all?: boolean; p
           <p className="question">{q.text}</p>
           <div className="big"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
           <p className="row links">
-            <a className="link" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>
+            {video && <a className="link" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>}
             <button className="link" disabled={busy} onClick={() => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${q.id}`)))}>{t.people.dropQuestion}</button>
           </p>
         </section>
@@ -338,7 +338,7 @@ export function People({ t, user }: { t: Text; user: User }) {
           </a></li>
         ))}
       </ul>
-      <AskedYou t={t} all />
+      <AskedYou t={t} video={user.features.video} all />
       <Problem>{error}</Problem>
       {asks && asks.from_me.length > 0 && (
         <section className="later">
@@ -355,7 +355,7 @@ export function People({ t, user }: { t: Text; user: User }) {
 
 const FEW = 6
 /** Everything between the two people in one place. */
-export function PersonPage({ t, language, id }: { t: Text; language: Language; id: string }) {
+export function PersonPage({ t, language, id, video }: { t: Text; language: Language; id: string; video: boolean }) {
   const [data, setData] = useState<Between | null | undefined>(undefined)
   const [leaving, setLeaving] = useState(false)
   const [every, setEvery] = useState(false)
@@ -380,7 +380,7 @@ export function PersonPage({ t, language, id }: { t: Text; language: Language; i
       <h1>{person.name}</h1>
       <div className="big first"><a className="main button" href={`#/ask/${id}`}>{t.people.ask}</a></div>
       <Problem>{error}</Problem>
-      <AskedYou t={t} all person={id} />
+      <AskedYou t={t} video={video} all person={id} />
 
       <h2 className="later">{t.people.shared}</h2>
       {stories.length === 0 ? <p>{t.people.noStories}</p> : (

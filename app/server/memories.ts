@@ -320,6 +320,7 @@ export const memoryRoutes: Route[] = [
         z.object({ kind: z.literal('audio'), mime: z.enum(TYPES.audio) }),
         z.object({ kind: z.literal('video'), mime: z.enum(TYPES.video) }),
       ]).parse(s.req.body)
+      if (media.kind === 'video' && !s.config.video) throw new ApiError('video_off', 'Video is turned off here for now.')
       // A saved memory accepts more recordings: answers and additions.
       const { client_id, question_id } = z.object({ client_id: id, question_id: id.nullable().default(null) }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id, ['draft', 'saved'])

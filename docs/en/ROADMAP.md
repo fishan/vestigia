@@ -8,7 +8,7 @@ Status: draft v0.1.
 |---|---|---|
 | 0. Groundwork | constitution, manifesto, data model, threat model | — |
 | 1. Identity | registration, profile | 1 |
-| 2. Recording | audio and video, original, SHA-256, event log | 2, 3, 19 |
+| 2. Recording | audio, original, SHA-256, event log | 2, 3, 19 |
 | 3. AI assistant | conversation, transcription, structure, human review | 4, 5, 16 |
 | 4. Personal archive | my memories, collections, access, export, deletion | 6, 7, 8, 17 |
 | 5. Public memory | publishing an individual recording, quota | 9 |
@@ -40,7 +40,8 @@ Status: draft v0.1.
 
 ## Status of stage 2
 
-- [x] Recording voice and video in the browser, with pauses
+- [x] Recording voice in the browser, with pauses
+- [x] Recording video: ready, turned off on the server until the community decides
 - [x] Parts are kept on the device and sent while the person speaks; a dead battery or a lost connection does not lose the story
 - [x] Original with SHA-256, encrypted with its own key
 - [x] My memories: listen, name, download, delete, restore

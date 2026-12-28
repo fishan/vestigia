@@ -1,4 +1,6 @@
 export type User = {
+  /** What is turned on at this server. */
+  features: { video: boolean }
   id: string
   email: string | null
   name: string | null

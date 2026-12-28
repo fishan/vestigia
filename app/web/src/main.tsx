@@ -353,12 +353,12 @@ function App() {
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
               : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
               : page.name === 'people' ? <People t={t} user={user} />
-              : page.name === 'person' ? <PersonPage key={page.detail} t={t} language={language} id={page.detail} />
+              : page.name === 'person' ? <PersonPage key={page.detail} t={t} video={user.features.video} language={language} id={page.detail} />
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} language={language} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
-              : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} language={language} id={page.detail} video={page.extra === 'video'} onDone={goTo} />
-              : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
+              : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} language={language} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
+              : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} language={language} memory={page.detail} onDone={goTo} />
               : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} onLeave={goHome} />
                 : page.name !== 'settings' ? (
@@ -367,8 +367,8 @@ function App() {
                     <p className="lead">{t.home.lead}</p>
                     <NewsList t={t} items={news.items} onSeen={news.seen} />
                     <FriendRequests t={t} />
-                    <AskedYou t={t} />
-                    <Choice t={t} />
+                    <AskedYou t={t} video={user.features.video} />
+                    <Choice t={t} video={user.features.video} />
                     <KnockOffer t={t} knocking={knocking} />
                     <SharedWithMe t={t} language={language} />
                     <Memories t={t} language={language} />

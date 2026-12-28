@@ -66,3 +66,6 @@ Default: off until the author turns it on; follower counts are not shown.
 
 **19. How can a person without a phone, tablet, or computer tell their story?** Accounts without email already work: one button and a paper card. But some people have only an ordinary telephone. Possible ways: a phone number that people call to tell a story, and helpers in libraries, clubs, and social services.
 Default: helpers with a tablet first; a phone number after the MVP, because calls cost money.
+
+**20. What should be done with video?** Recording it already works but is turned off on the server. Vestigia is about a voice and a story, not one more place for videos: there are many of those. Video takes far more space, and it is hard to edit, for example to cut out pauses. It may become a paid feature, be developed further, or be dropped.
+Default: turned off and hidden; the community decides. Videos recorded earlier stay available to their authors.

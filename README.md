@@ -6,11 +6,11 @@
 
 > Every life leaves a trace.
 
-Vestigia is an open, non-profit project. People record their memories in their own voice or on video, keep the original, and decide who can see it. AI helps them tell and organize the story but never becomes its author. Participants govern the archive through open voting.
+Vestigia is an open, non-profit project. People record their memories in their own voice, keep the original, and decide who can see it. AI helps them tell and organize the story but never becomes its author. Participants govern the archive through open voting.
 
 It is not a social network, a cloud drive, or a data collection effort for AI.
 
-**Status:** early development. Accounts, recording of voice and video, the assistant, and questions between close people work on a developer’s computer (see the [roadmap](docs/en/ROADMAP.md)). The service has not been launched.
+**Status:** early development. Accounts, recording of voice, conversations with the assistant, and questions between close people work on a developer’s computer (see the [roadmap](docs/en/ROADMAP.md)). The service has not been launched.
 
 ## Documents
 

@@ -81,7 +81,7 @@ export default {
     text: 'Two halves of one project: an archive of stories, and a community that decides how the archive should live.',
     groups: [
       ['Your archive', [
-        'Record voice or video with one big button',
+        'Record your voice with one big button',
         'Get a transcript, topics, names, places, and dates without typing',
         'Make collections: “for the children,” “family history,” “just for me”',
         'Set access for each recording: you, family, chosen people, or everyone',
@@ -116,7 +116,7 @@ export default {
   steps: {
     heading: 'How we get there',
     stages: [
-      ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'The first test version can sign people in without email and record voice and video', 'An assistant listens, writes the story down, and asks a warm question', 'A grandson can ask Grandmother about his great-grandfather and hear her answer', 'We are looking for people who share the idea']],
+      ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'The first test version can sign people in without email and record their voice', 'An assistant listens, writes the story down, and asks a warm question', 'A grandson can ask Grandmother about his great-grandfather and hear her answer', 'We are looking for people who share the idea']],
       ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'Publishing stories', 'Proposals and voting', 'Passing the archive on to loved ones', 'A “Where the money goes” page']],
       ['After that', 'Growing', ['Your own AI agent', 'Family archive: ancestors’ photos and letters', 'Access for researchers', 'Archive fund and long-term storage']],
     ],

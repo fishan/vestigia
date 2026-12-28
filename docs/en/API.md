@@ -117,7 +117,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /memories/{id}/uploads` | O | Start an upload, also an answer to a question or an addition (`client_id`, `question_id`); returns the parts already received |
+| `POST /memories/{id}/uploads` | O | Start an upload (video only where the server has `VIDEO=on`; see `features` in `GET /me`), also an answer to a question or an addition (`client_id`, `question_id`); returns the parts already received |
 | `PUT /uploads/{id}/parts/{n}` | O | Send a part of up to 8 MB with its SHA-256 in `X-Part-SHA256`; repeating is safe |
 | `POST /uploads/{id}/complete` | O | Put the parts together, check the original, and save the memory; repeating is safe |
 | `GET /memories/{id}/media/{media_id}` | A | Listen or watch; supports partial requests |

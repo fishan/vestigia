@@ -69,6 +69,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | People find each other by a personal invitation or by the card “Be friends with me”. There is no search by name, because swindlers would use it to find older people |
 | 2026-12-28 | An answer is opened to the person who asked only when the author says so |
 | 2026-12-28 | During development Google returns a phone in the home network through vestigia.men, which leads only to addresses signed by our own server. The real service will have its own Google keys without this path |
+| 2026-12-28 | Recording video is turned off on the server and hidden, but not removed. It may become a paid feature later (tentative); the community decides |
 
 ## The name
 

@@ -18,12 +18,12 @@ const Icon = ({ kind }: { kind: Kind }) => (
   </svg>
 )
 const Talk = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9.5h8M8 12.5h5" /></svg>
-export function Choice({ t }: { t: Text }) {
+export function Choice({ t, video }: { t: Text; video: boolean }) {
   return (
     <div className="choice">
       <a href="#/tell/audio"><Icon kind="audio" />{t.memories.byVoice}</a>
-      <a href="#/tell/video"><Icon kind="video" />{t.memories.onVideo}</a>
-      <a className="talk" href="#/talk"><Talk />{t.talk.title}</a>
+      {video && <a href="#/tell/video"><Icon kind="video" />{t.memories.onVideo}</a>}
+      <a className={video ? 'talk whole' : 'talk'} href="#/talk"><Talk />{t.talk.title}</a>
     </div>
   )
 }

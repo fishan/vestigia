@@ -14,7 +14,7 @@ export function clock(ms: number) {
 }
 
 /** Why a story is still on the way. The person needs to hear that it is safe, not what went wrong in the network. */
-export const delayed = (t: Text, problem: string) => (problem === 'quota_exceeded' ? t.errors.quota_exceeded! : t.tell.waiting)
+export const delayed = (t: Text, problem: string) => (['quota_exceeded', 'video_off'].includes(problem) ? t.errors[problem]! : t.tell.waiting)
 
 const reason = (t: Text, e: unknown, kind: Kind) => {
   const name = e instanceof DOMException ? e.name : ''

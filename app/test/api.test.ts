@@ -1905,3 +1905,24 @@ test('a long conversation is shortened rarely and in large pieces', () => {
   }
   assert.ok(kept > 52, String(kept))
 })
+
+test('video is off until the server turns it on, and what was recorded before stays', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const offered = async () => (await get(mary, '/me')).user.features.video
+  const begin = async () => {
+    const { id } = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, mary.cookie)).body.memory
+    return call('POST', `/memories/${id}/uploads`, { kind: 'video', mime: 'video/webm', client_id: randomUUID() }, mary.cookie)
+  }
+  assert.equal(readConfig({}).video, false)
+  assert.deepEqual([await offered(), (await begin()).body.error.code], [false, 'video_off'])
+  services.config.video = true
+  try {
+    assert.equal(await offered(), true)
+    const upload = (await begin()).body.id
+    await sendPart(mary.cookie, upload, 1, Buffer.from('moving pictures'))
+    services.config.video = false
+    const { memory } = (await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, mary.cookie)).body
+    assert.equal(memory.media[0].kind, 'video')
+    assert.equal((await listen(mary.cookie, { memory: memory.id, upload })).status, 200)
+  } finally { services.config.video = false }
+})

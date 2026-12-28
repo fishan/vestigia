@@ -39,7 +39,8 @@ const wholeCard = z.union([cardToken, cardNumber])
 const cardToEnter = z.union([cardToken, cardNumber.extend({ name: z.string().max(200).default('') })])
 const secretName = z.object({ secret: z.string().max(200).default('') })
 
-const showUser = (u: User) => ({
+const showUser = (s: Pick<Services, 'config'>, u: User) => ({
+  features: { video: s.config.video },
   id: u._id,
   email: u.email,
   name: u.name,
@@ -480,7 +481,7 @@ export const routes: Route[] = [
       if (user) {
         const joined = join?.account && join.account.label === body.email ? await linkIfFree(s, user._id, join.account) : false
         await openSession(s, user)
-        return { user: showUser(user), is_new: false, joined }
+        return { user: showUser(s, user), is_new: false, joined }
       }
       // Someone already signs in with an outside account on this mailbox. Most likely it is the same person,
       // but only that outside account can prove it, so we ask instead of making a second account.
@@ -494,7 +495,7 @@ export const routes: Route[] = [
       const created = await createByEmail(s, body.invite, body.email, body.language)
       user = created.user
       await openSession(s, user)
-      return { user: showUser(user), is_new: created.isNew, joined: false }
+      return { user: showUser(s, user), is_new: created.isNew, joined: false }
     },
   },
   {
@@ -506,7 +507,7 @@ export const routes: Route[] = [
       let card: CardSecrets | undefined
       const user = await createUser(s, body.invite, { email: null, name: null, language: body.language }, async (id, at, tx) => { card = await makeCard(s, tx, id, at) })
       await openSession(s, user)
-      return { user: showUser(user), card }
+      return { user: showUser(s, user), card }
     },
   },
   {
@@ -514,7 +515,7 @@ export const routes: Route[] = [
     async run(s) {
       const { card, user } = await findCard(s, cardToEnter.parse(s.req.body))
       await enterWithCard(s, card, user, secretName.parse(s.req.body).secret)
-      return { user: showUser(user) }
+      return { user: showUser(s, user) }
     },
   },
   {
@@ -636,7 +637,7 @@ export const routes: Route[] = [
       if (!join?.email) throw new ApiError('wrong_code', 'Too much time has passed. Please ask for a new code.')
       const { user, isNew } = await createByEmail(s, body.invite, join.email, body.language)
       await openSession(s, user)
-      return { user: showUser(user), is_new: isNew }
+      return { user: showUser(s, user), is_new: isNew }
     },
   },
   {
@@ -737,7 +738,7 @@ export const routes: Route[] = [
       await useCode(s, body.email, body.code)
       const { _id: id } = s.auth.user
       if (!(await setEmail(s, id, body.email))) throw new ApiError('email_taken', 'This address already belongs to another account.')
-      return { user: showUser((await s.db.users.findOne({ _id: id }))!) }
+      return { user: showUser(s, (await s.db.users.findOne({ _id: id }))!) }
     },
   },
   {
@@ -771,7 +772,7 @@ export const routes: Route[] = [
   {
     method: 'get', path: '/me', who: 'member',
     async run(s) {
-      return { user: showUser(s.auth.user), confirmed_until: new Date(s.auth.session.confirmed_at.getTime() + CONFIRMATION_MS) }
+      return { user: showUser(s, s.auth.user), confirmed_until: new Date(s.auth.session.confirmed_at.getTime() + CONFIRMATION_MS) }
     },
   },
   {
@@ -790,7 +791,7 @@ export const routes: Route[] = [
         await record(s.db, tx, { chain: userChain(updated._id), type: 'ProfileChanged', actor: { kind: 'user', id: updated._id }, subject: { kind: 'user', id: updated._id }, data: { fields: Object.keys(change).sort() }, at: s.now() })
         return updated
       })
-      return { user: showUser(user) }
+      return { user: showUser(s, user) }
     },
   },
   {

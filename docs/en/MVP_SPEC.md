@@ -12,7 +12,7 @@ Status: draft v0.1.
 A person can:
 
 1. register;
-2. record audio or video;
+2. record their voice (video is ready but turned off, see [question 20](OPEN_QUESTIONS.md));
 3. keep the original;
 4. get a transcript;
 5. correct the metadata;

@@ -14,6 +14,7 @@ const STATUS = {
   secret_known: 400,
   hint_tells: 400,
   no_text: 400,
+  video_off: 403,
   sign_in_required: 401,
   wrong_code: 401,
   wrong_card: 401,
