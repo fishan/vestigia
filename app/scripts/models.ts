@@ -1,8 +1,10 @@
-// Downloads the models of the assistant once, about 1.5 GB. After that they work on this computer without the internet.
+// Downloads the models of the assistant once: about 5.3 GB, or 1.6 GB for a computer with little memory (or with SMALL=1).
+// After that they work on this computer without the internet.
 // Every file is pinned by its checksum: a changed file is not used, wherever it comes from.
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { cp, mkdir, readdir, rename, rm, statfs } from 'node:fs/promises'
+import { totalmem } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readConfig } from '../server/config.ts'
 import { download } from './download.ts'
@@ -18,13 +20,16 @@ const PROGRAMS: Record<string, [file: string, size: number, sha256: string]> = {
   'linux-arm64': ['ubuntu-arm64.tar.gz', 20275957, 'c817dc92be49a9b6222a744d902caa61ff1b26160d6b35be4ee0796d76a28a5f'],
   'darwin-arm64': ['macos-arm64.tar.gz', 17926853, 'fb427cec41ab9f33b0be11c321cf532b4e469b486a2db37fcaff3ae5c09f313d'],
 }
+/** At work the better model takes about 5 GB of memory. */
+const small = Boolean(process.env.SMALL) || totalmem() < 12e9
 const program = PROGRAMS[`${process.platform}-${process.arch}`]
 
 const items: Item[] = [
   { name: 'Pauses in speech (Silero VAD, MIT)', ready: 'vad.onnx', to: 'vad.onnx', url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx', size: 643854, sha256: '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6' },
   ...(program ? [
     { name: 'The program for the text model (llama.cpp, MIT)', ready: 'llama', to: 'llama', url: `https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA}/llama-${LLAMA}-bin-${program[0]}`, size: program[1], sha256: program[2], unpack: true },
-    { name: 'The text model (Qwen3.5 2B, Apache-2.0)', ready: 'text.gguf', to: 'text.gguf', url: 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf', size: 1280835840, sha256: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223' },
+    small ? { name: 'The text model (Qwen3.5 2B, Apache-2.0)', ready: 'text.gguf', to: 'text.gguf', url: 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf', size: 1280835840, sha256: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223' }
+      : { name: 'The text model (Gemma 4 E4B, Apache-2.0)', ready: 'gemma-4-e4b.gguf', to: 'gemma-4-e4b.gguf', url: 'https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf', size: 4977171584, sha256: '85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87' },
   ] : []),
   // The encoder is what the server looks for, so it comes last.
   ...([

@@ -8,11 +8,14 @@ import type { AiConfig } from '../config.ts'
 export type Mind = { name: string; version: string; answer(task: string, text: string, form: object, maxTokens: number): Promise<unknown>; rest(): void }
 
 const IDLE_MS = 3 * 60_000
-const PATIENCE_MS = 10 * 60_000
+/** A long story takes minutes on a home computer. Nobody waits for it in front of the screen. */
+const PATIENCE_MS = 20 * 60_000
 const program = (c: AiConfig) => join(c.folder, 'llama', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server')
-const model = (c: AiConfig) => join(c.folder, 'text.gguf')
+/** The better one first; the small one is for computers with little memory. See scripts/models.ts. */
+const MODELS = [['gemma-4-e4b.gguf', 'Gemma-4-E4B-Q4_K_M'], ['text.gguf', 'Qwen3.5-2B-Q4_K_M']] as const
+const found = (c: AiConfig) => MODELS.find(([file]) => existsSync(join(c.folder, file)))
 
-export const hasMind = (c: AiConfig) => Boolean(c.textUrl) || (existsSync(program(c)) && existsSync(model(c)))
+export const hasMind = (c: AiConfig) => Boolean(c.textUrl) || (existsSync(program(c)) && Boolean(found(c)))
 
 /** Two assistants on one computer, for trying and for real use, must not meet. */
 const freePort = () => new Promise<number>((done, fail) => {
@@ -27,6 +30,8 @@ export function localMind(c: AiConfig): Mind {
   let server: ChildProcess | undefined
   let idle: NodeJS.Timeout | undefined
   let base = c.textUrl ?? ''
+  const [file, name] = found(c) ?? MODELS[1]
+  const version = c.textUrl ? c.textModel : name
 
   function rest() {
     clearTimeout(idle)
@@ -38,7 +43,7 @@ export function localMind(c: AiConfig): Mind {
     if (c.textUrl || server) return
     const port = await freePort()
     base = `http://127.0.0.1:${port}`
-    const started = spawn(program(c), ['-m', model(c), '--host', '127.0.0.1', '--port', String(port), '-c', '8192', '-np', '1', '-t', String(c.threads), '--jinja', '--no-webui'], { stdio: 'ignore', windowsHide: true })
+    const started = spawn(program(c), ['-m', join(c.folder, file), '--host', '127.0.0.1', '--port', String(port), '-c', '8192', '-np', '1', '-t', String(c.threads), '--jinja', '--no-webui', '--reasoning-budget', '0'], { stdio: 'ignore', windowsHide: true })
     server = started
     let gone = false
     started.once('error', () => { gone = true })
@@ -54,7 +59,7 @@ export function localMind(c: AiConfig): Mind {
 
   return {
     name: c.textUrl ? 'server' : 'llama.cpp',
-    version: c.textModel,
+    version,
     rest,
     async answer(task, text, form, maxTokens) {
       await wake()
@@ -64,7 +69,7 @@ export function localMind(c: AiConfig): Mind {
           headers: { 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(PATIENCE_MS),
           body: JSON.stringify({
-            model: c.textModel, temperature: 0.2, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false },
+            model: version, temperature: 0.2, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false },
             messages: [{ role: 'system', content: task }, { role: 'user', content: text }],
             response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: form } },
           }),

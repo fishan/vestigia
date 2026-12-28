@@ -29,12 +29,12 @@ const schema = z.object({
   FILES_DIR: z.string().default(join(import.meta.dirname, '../.data/files')),
   // Ready pages. The live application has its own, so that work on the code does not show there by accident.
   WEB_DIR: z.string().default(join(import.meta.dirname, '../web/dist')),
-  // The assistant. TEXT_MODEL_URL is for a stronger server of ours; without it a small model works on this computer.
+  // The assistant. TEXT_MODEL_URL is for a stronger server of ours; without it a model works on this computer. TEXT_MODEL is its name there.
   AI_DIR: z.string().default(join(import.meta.dirname, '../.data/ai')),
   AI_THREADS: z.coerce.number().int().min(1).default(2),
   FFMPEG: z.string().optional(),
   TEXT_MODEL_URL: z.url().optional(),
-  TEXT_MODEL: z.string().default('Qwen3.5-2B-Q4_K_M'),
+  TEXT_MODEL: z.string().default('default'),
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().default('Vestigia <signin@vestigia.men>'),
   GOOGLE_CLIENT_ID: z.string().optional(),

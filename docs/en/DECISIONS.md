@@ -56,6 +56,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | A listener can thank for a story with a sign of warmth. Only the storyteller sees it, with the name of the giver; there are no totals, ratings, or lists of the best |
 | 2026-12-28 | News from close people is counted in the application and, if a person agrees, appears on the device even when the application is closed. The service of the browser gets an empty knock and does not learn who wrote to whom |
 | 2026-12-28 | A person’s own AI reads only the text of the stories opened to it and may leave up to three questions. The page of consent names the company by the address the person returns to, because a name can be made up |
+| 2026-12-28 | The built-in assistant uses Gemma 4 E4B: on the same stories it found people and places that Qwen3.5 2B missed. It is two to three times slower and takes about 5 GB of memory at work, so weak computers keep Qwen |
 | 2026-12-28 | One application for all systems, running in the browser. WebAssembly is used where heavy work is done on the device (tentative) |
 | 2026-12-28 | Sign-in with Apple is postponed until the project grows |
 | 2026-12-28 | Deleting a memory asks for no confirmation, because it can be restored for 14 days. Deleting the account does |
