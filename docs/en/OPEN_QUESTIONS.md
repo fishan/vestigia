@@ -8,7 +8,7 @@ These points are still undecided. Each question states the current default.
 Default: yes.
 
 **2. Which AI works by default?** It has been decided that AI is a replaceable module. An external service is easier to launch, but private memories go to another company. The project's own server keeps everything inside but needs computing power.
-Default: open models on the project's own server (Parakeet v3 for speech, Gemma 4 E4B for text), and nothing is sent outside without separate consent. Speech is recognized in 25 European languages. For the others, such as Kazakh, Georgian, or Armenian, Gemma itself may listen; this has not been tried yet.
+Default: open models on the project's own server (Parakeet v3 for speech, Gemma 4 E4B for text), and nothing is sent outside without separate consent. Speech is recognized in 25 European languages. For the others, such as Kazakh, Georgian, or Armenian, Gemma itself may listen: on small samples of read speech it got about 19 words in 100 wrong in Kazakh and 40 in Georgian, and on a developer's computer it needs 3 to 4 times as long as the speech itself.
 
 **3. Can a person choose not to keep the original recording?** Under principle P3, a processed version does not replace it, but nothing says whether a person can opt out of keeping the original.
 Default: the original is always kept. A person can delete the entire memory.
