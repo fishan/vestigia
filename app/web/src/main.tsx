@@ -7,7 +7,7 @@ import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.
 import { Choice, Memories, MemoryPage } from './memories.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
-import { Tell } from './tell.tsx'
+import { Answer, Tell } from './tell.tsx'
 import { texts, type Language, type Text } from './text.ts'
 import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 
@@ -30,6 +30,7 @@ function usePage() {
   return { name, detail }
 }
 const goHome = () => { location.hash = '#/' }
+const goTo = (memory?: string) => { location.hash = memory ? `#/memory/${memory}` : '#/' }
 
 function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: Language; joining: boolean; onDone: (u: User, outcome?: string) => void; onCard: (card: CardSecrets) => void }) {
   const [email, setEmail] = useState('')
@@ -138,7 +139,7 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
   const save = () => run(async () => {
     try {
       const reply = await api<{ user: User }>('PATCH', '/me', {
-        version: user.version, display_name: draft.display_name, name: draft.name || null, language: draft.language, governance_preferences: draft.governance_preferences,
+        version: user.version, display_name: draft.display_name, name: draft.name || null, language: draft.language, governance_preferences: draft.governance_preferences, archive_preferences: draft.archive_preferences,
       })
       onChange(reply.user)
       setSaved(true)
@@ -157,6 +158,11 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
         <label>{t.profile.language}
           <select value={draft.language} onChange={(e) => edit({ language: e.target.value as Language })}>
             {Object.entries(texts).map(([k, v]) => <option key={k} value={k}>{v.languageName}</option>)}
+          </select>
+        </label>
+        <label>{t.assistant.setting}
+          <select value={draft.archive_preferences.assistant} onChange={(e) => edit({ archive_preferences: { ...draft.archive_preferences, assistant: e.target.value as 'ask' } })}>
+            {(['ask', 'always', 'never'] as const).map((k) => <option key={k} value={k}>{t.assistant.settings[k]}</option>)}
           </select>
         </label>
         <label>{t.profile.letters}
@@ -307,8 +313,9 @@ function App() {
         {user?.display_name && !card && (
           <>
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
-            {page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goHome} />
-              : page.name === 'memory' ? <MemoryPage t={t} language={language} id={page.detail} onLeave={goHome} />
+            {page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} language={language} kind={page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
+              : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} language={language} memory={page.detail} onDone={goTo} />
+              : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} onLeave={goHome} />
                 : page.name !== 'settings' ? (
                   <>
                     <h1>{t.home.hello}, {user.display_name}!</h1>

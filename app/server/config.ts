@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { z } from 'zod'
 
@@ -15,6 +17,12 @@ const schema = z.object({
   // Opens the keys of all memories: 32 random bytes in base64. If it is lost, every recording is lost.
   MASTER_KEY: z.base64().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes in base64').optional(),
   FILES_DIR: z.string().default(join(import.meta.dirname, '../.data/files')),
+  // The assistant. TEXT_MODEL_URL is for a stronger server of ours; without it a small model works on this computer.
+  AI_DIR: z.string().default(join(import.meta.dirname, '../.data/ai')),
+  AI_THREADS: z.coerce.number().int().min(1).default(2),
+  FFMPEG: z.string().optional(),
+  TEXT_MODEL_URL: z.url().optional(),
+  TEXT_MODEL: z.string().default('Qwen3.5-2B-Q4_K_M'),
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().default('Vestigia <signin@vestigia.men>'),
   GOOGLE_CLIENT_ID: z.string().optional(),
@@ -35,7 +43,12 @@ const ISSUERS: Record<ProviderName, string> = {
   microsoft: 'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0',
 }
 
+export type AiConfig = { folder: string; threads: number; ffmpeg: string | null; textUrl: string | null; textModel: string }
+
 export type Config = {
+  ai: AiConfig
+  /** Whether people are offered the assistant. */
+  assistant: boolean
   providers: Partial<Record<ProviderName, ProviderSettings>>
   production: boolean
   port: number
@@ -69,7 +82,13 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     if (e.PHONE_ORIGIN) throw new Error('PHONE_ORIGIN is only for development')
     if (!e.APP_ORIGIN.startsWith('https://')) throw new Error('APP_ORIGIN must use https in production')
   }
+  const ai: AiConfig = {
+    folder: e.AI_DIR, threads: e.AI_THREADS, textUrl: e.TEXT_MODEL_URL?.replace(/\/$/, '') ?? null, textModel: e.TEXT_MODEL,
+    ffmpeg: e.FFMPEG ?? (createRequire(import.meta.url)('ffmpeg-static') as string | null),
+  }
   return {
+    ai,
+    assistant: existsSync(join(ai.folder, 'speech/encoder.int8.onnx')),
     providers,
     production,
     port: e.PORT,

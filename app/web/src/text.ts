@@ -39,6 +39,17 @@ const en = {
     busyDevice: 'Another program is using the microphone or camera. Please close it and try again.', cannotRecord: 'This browser cannot record. Please open the page in a recent version of Chrome, Edge, Firefox, or Safari.',
     ideas: ['What is the very first thing you remember?', 'What were your parents like when you were small?', 'Describe the home where you grew up. What did it smell like, and what could you see from the window?', 'What was nature like where you lived as a child?', 'Tell about a meeting that you still remember warmly.', 'What did you dream of when you were young?', 'Which day would you gladly live through once more?', 'What would you like to say to those who come after you?'],
   },
+  assistant: {
+    inviteTitle: 'Shall the assistant listen?', invite: 'It will write your story down in words, ask a warm question, and help you find people and places later. It is a program, not a person, and it works on our own side: the recording is not sent anywhere and is not used to teach anyone.',
+    yes: 'Yes, listen to this story', always: 'Yes, and to all my next ones', no: 'No, thank you', call: 'Call the assistant', stop: 'Let the assistant go',
+    listening: 'The assistant is listening to your story. You may close the page: nothing will be lost.', thinking: 'The assistant is thinking about your story.', failed: 'The assistant could not make out the story. The recording itself is safe.', retry: 'Try again',
+    answer: 'Answer with your voice', other: 'Another question', enough: 'That is all for today', more: 'Add to the story', addition: 'Added later', toStory: 'Back to the story',
+    name: 'Shall we call this story so?', rightTitle: 'Is this right?', rightLead: 'This is how the assistant understood you. Please correct it if something is wrong.', known: 'In this story', right: 'Everything is right',
+    kinds: { person: 'People', place: 'Places', date: 'Dates' }, fields: { person: 'Name', place: 'Place', date: 'Date or year' }, add: { person: 'Add a person', place: 'Add a place', date: 'Add a date' },
+    relation: 'Who is it to you?', relationExample: 'father', fix: 'Correct', drop: 'Remove', addMore: 'Add something',
+    words: 'The story in words', wordsHint: 'Written down by a program, so there may be mistakes. The recording always remains as it was.', fixWords: 'Correct the text', passage: 'Passage', noWords: 'No words were heard here.',
+    setting: 'The assistant listens to new stories', settings: { ask: 'Ask me every time', always: 'Yes, to all of them', never: 'No' },
+  },
   profile: {
     title: 'Profile', displayName: 'Name others will see', name: 'Your full name', nameHint: 'Only you can see it. You may leave it empty.',
     language: 'Language', letters: 'Letters about community decisions', off: 'Never', important: 'Only important ones', weekly: 'Once a week', save: 'Save', saved: 'Saved',
@@ -46,7 +57,7 @@ const en = {
   devices: { title: 'Where you are signed in', current: 'this device', end: 'Sign out', since: 'since', signOut: 'Sign out here' },
   log: {
     title: 'What happened in your account', lead: 'Only you can see this list.', more: 'Show earlier',
-    types: { UserJoined: 'You joined Vestigia', SignedIn: 'Signed in', SignedOut: 'Signed out on a device', ProfileChanged: 'Profile changed', SignInMethodAdded: 'A way to sign in was added', SignInMethodRemoved: 'A way to sign in was removed', EmailChanged: 'Email changed', MemoryCreated: 'A story was saved', MemoryUpdated: 'A story was changed', MemoryDeleted: 'A story was deleted', MemoryRestored: 'A story was restored', MemoryErased: 'A story was erased for good', CardMade: 'A card was made', CardLost: 'The card was reported lost', CardFound: 'The card was found' } as Record<string, string>,
+    types: { UserJoined: 'You joined Vestigia', SignedIn: 'Signed in', SignedOut: 'Signed out on a device', ProfileChanged: 'Profile changed', SignInMethodAdded: 'A way to sign in was added', SignInMethodRemoved: 'A way to sign in was removed', EmailChanged: 'Email changed', MemoryCreated: 'A story was saved', MemoryUpdated: 'A story was changed', MemoryDeleted: 'A story was deleted', MemoryRestored: 'A story was restored', MemoryExtended: 'A story was added to', ConsentChanged: 'Your answer about the assistant', FactsConfirmed: 'People, places, and dates confirmed', TranscriptCorrected: 'The text of a story was corrected', MemoryErased: 'A story was erased for good', CardMade: 'A card was made', CardLost: 'The card was reported lost', CardFound: 'The card was found' } as Record<string, string>,
   },
   ways: {
     title: 'Ways to sign in', lead: 'Have at least two, so that you never lose access.', email: 'Code by email', none: 'No address', on: 'Added', off: 'Not added',
@@ -120,6 +131,17 @@ const ru: Text = {
     busyDevice: 'Микрофон или камеру занимает другая программа. Закройте её и попробуйте снова.', cannotRecord: 'Этот браузер не умеет записывать. Откройте страницу в свежей версии Chrome, Edge, Firefox или Safari.',
     ideas: ['Что вы помните самым первым?', 'Какими были ваши родители, когда вы были маленькими?', 'Опишите дом, где вы росли. Чем в нём пахло и что было видно из окна?', 'Какой была природа там, где прошло ваше детство?', 'Расскажите о встрече, которую до сих пор вспоминаете с теплом.', 'О чём вы мечтали в молодости?', 'Какой день вы с радостью прожили бы ещё раз?', 'Что вы хотели бы сказать тем, кто будет жить после вас?'],
   },
+  assistant: {
+    inviteTitle: 'Пусть помощник послушает?', invite: 'Он запишет рассказ словами, задаст тёплый вопрос и поможет потом находить людей и места. Это программа, а не человек, и работает она у нас: запись никуда не уходит и никого не обучает.',
+    yes: 'Да, послушать этот рассказ', always: 'Да, и все следующие тоже', no: 'Нет, спасибо', call: 'Позвать помощника', stop: 'Отпустить помощника',
+    listening: 'Помощник слушает ваш рассказ. Страницу можно закрыть: ничего не пропадёт.', thinking: 'Помощник думает над вашим рассказом.', failed: 'Помощнику не удалось разобрать рассказ. Сама запись цела.', retry: 'Попробовать ещё раз',
+    answer: 'Ответить голосом', other: 'Другой вопрос', enough: 'На сегодня всё', more: 'Дополнить рассказ', addition: 'Добавлено позже', toStory: 'Вернуться к рассказу',
+    name: 'Назовём рассказ так?', rightTitle: 'Всё верно?', rightLead: 'Так вас понял помощник. Поправьте, если что-то не так.', known: 'В этом рассказе', right: 'Всё верно',
+    kinds: { person: 'Люди', place: 'Места', date: 'Даты' }, fields: { person: 'Имя', place: 'Место', date: 'Дата или год' }, add: { person: 'Добавить человека', place: 'Добавить место', date: 'Добавить дату' },
+    relation: 'Кем вам приходится?', relationExample: 'отец', fix: 'Исправить', drop: 'Убрать', addMore: 'Добавить что-нибудь',
+    words: 'Рассказ словами', wordsHint: 'Записано программой, поэтому возможны ошибки. Сама запись всегда остаётся такой, какой была.', fixWords: 'Исправить текст', passage: 'Отрывок', noWords: 'Слов здесь не слышно.',
+    setting: 'Помощник слушает новые рассказы', settings: { ask: 'Спрашивать каждый раз', always: 'Да, все', never: 'Нет' },
+  },
   profile: {
     title: 'Профиль', displayName: 'Имя, которое видят другие', name: 'Полное имя', nameHint: 'Его видите только вы. Можно не заполнять.',
     language: 'Язык', letters: 'Письма о решениях сообщества', off: 'Не присылать', important: 'Только важные', weekly: 'Раз в неделю', save: 'Сохранить', saved: 'Сохранено',
@@ -127,7 +149,7 @@ const ru: Text = {
   devices: { title: 'Где вы вошли', current: 'это устройство', end: 'Завершить', since: 'с', signOut: 'Выйти здесь' },
   log: {
     title: 'Что происходило в вашем аккаунте', lead: 'Этот список видите только вы.', more: 'Показать раньше',
-    types: { UserJoined: 'Вы присоединились к Vestigia', SignedIn: 'Вход', SignedOut: 'Выход на одном из устройств', ProfileChanged: 'Профиль изменён', SignInMethodAdded: 'Добавлен способ входа', SignInMethodRemoved: 'Убран способ входа', EmailChanged: 'Почта изменена', MemoryCreated: 'Рассказ сохранён', MemoryUpdated: 'Рассказ изменён', MemoryDeleted: 'Рассказ удалён', MemoryRestored: 'Рассказ возвращён', MemoryErased: 'Рассказ стёрт окончательно', CardMade: 'Сделана карточка', CardLost: 'Сообщено о потере карточки', CardFound: 'Карточка нашлась' },
+    types: { UserJoined: 'Вы присоединились к Vestigia', SignedIn: 'Вход', SignedOut: 'Выход на одном из устройств', ProfileChanged: 'Профиль изменён', SignInMethodAdded: 'Добавлен способ входа', SignInMethodRemoved: 'Убран способ входа', EmailChanged: 'Почта изменена', MemoryCreated: 'Рассказ сохранён', MemoryUpdated: 'Рассказ изменён', MemoryDeleted: 'Рассказ удалён', MemoryRestored: 'Рассказ возвращён', MemoryExtended: 'Рассказ дополнен', ConsentChanged: 'Ваш ответ о помощнике', FactsConfirmed: 'Подтверждены люди, места и даты', TranscriptCorrected: 'Исправлен текст рассказа', MemoryErased: 'Рассказ стёрт окончательно', CardMade: 'Сделана карточка', CardLost: 'Сообщено о потере карточки', CardFound: 'Карточка нашлась' },
   },
   ways: {
     title: 'Способы входа', lead: 'Лучше иметь хотя бы два, чтобы никогда не потерять доступ.', email: 'Код по почте', none: 'Адрес не указан', on: 'Добавлен', off: 'Не добавлен',

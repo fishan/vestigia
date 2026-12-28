@@ -20,6 +20,19 @@ export function openKey(master: Buffer, memoryId: string, wrapped: string) {
   return Buffer.concat([decipher.update(all.subarray(12, -TAG)), decipher.final()])
 }
 
+/** Encrypts a small piece of data, such as a transcript, with the key of its memory. `purpose` ties it to its place. */
+export function seal(key: Buffer, purpose: string, value: unknown) {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', Buffer.from(hkdfSync('sha256', key, '', 'sealed', 32)), iv).setAAD(Buffer.from(purpose))
+  return Buffer.concat([iv, cipher.update(JSON.stringify(value)), cipher.final(), cipher.getAuthTag()]).toString('base64')
+}
+
+export function open(key: Buffer, purpose: string, sealed: string): unknown {
+  const all = Buffer.from(sealed, 'base64')
+  const decipher = createDecipheriv('aes-256-gcm', Buffer.from(hkdfSync('sha256', key, '', 'sealed', 32)), all.subarray(0, 12)).setAAD(Buffer.from(purpose)).setAuthTag(all.subarray(-TAG))
+  return JSON.parse(Buffer.concat([decipher.update(all.subarray(12, -TAG)), decipher.final()]).toString())
+}
+
 const fileKey = (key: Buffer, salt: Buffer, path: string) => Buffer.from(hkdfSync('sha256', key, salt, path, 32))
 function nonce(index: number) {
   const n = Buffer.alloc(12)

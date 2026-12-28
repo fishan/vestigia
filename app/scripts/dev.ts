@@ -1,4 +1,4 @@
-// Starts everything for development: a separate database, the API, and the web interface.
+// Starts everything for development: a separate database, the API, the assistant, and the web interface.
 // It also opens a protected address for phones in the same network: without https they give no microphone or camera.
 import { spawn } from 'node:child_process'
 import { networkInterfaces } from 'node:os'
@@ -18,10 +18,13 @@ const address = homeAddress()
 const phoneOrigin = address && `https://${address}:5174`
 
 const mongo = await startMongo(join(root, '.data/mongo'), 27018)
-const api = spawn(process.execPath, ['--env-file-if-exists=.env', '--watch', 'server/index.ts'], {
+const run = (file: string) => spawn(process.execPath, ['--env-file-if-exists=.env', '--watch', file], {
   cwd: root, stdio: 'inherit', env: { ...process.env, MONGO_URL: mongo.url, ...(phoneOrigin ? { PHONE_ORIGIN: phoneOrigin } : {}) },
 })
+const api = run('server/index.ts')
 while (!(await fetch('http://127.0.0.1:3000/api/v1/me').catch(() => null))) await new Promise((r) => setTimeout(r, 200))
+// The assistant is started after the server, which prepares the database.
+const worker = run('server/worker.ts')
 const servers = [await createServer({ root: join(root, 'web') })]
 if (phoneOrigin) {
   servers.push(await createServer({
@@ -34,6 +37,7 @@ if (phoneOrigin) console.log(`On a phone in the same Wi-Fi network open ${phoneO
 
 async function stop() {
   api.kill()
+  worker.kill()
   await Promise.all(servers.map((s) => s.close()))
   await mongo.stop()
   process.exit(0)

@@ -6,8 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
 import { createApp } from '../server/app.ts'
+import { fitting, QUESTIONS } from '../server/ai/questions.ts'
+import { assistantRoutes, checkFacts, workOnce } from '../server/assistant.ts'
 import { readConfig } from '../server/config.ts'
-import { openDb, type Db } from '../server/db.ts'
+import { newId } from '../server/crypto.ts'
+import { openDb, type Db, type Segment } from '../server/db.ts'
 import { findDamage, record, userChain } from '../server/events.ts'
 import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
@@ -19,7 +22,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -35,7 +38,8 @@ let clock = Date.now()
 before(async () => {
   provider = await startProvider()
   mongo = await startMongo(folder, 27100 + Math.floor(Math.random() * 800))
-  const config = readConfig({ NODE_ENV: 'test', MONGO_URL: mongo.url, MONGO_DB: 'test' })
+  const config = readConfig({ NODE_ENV: 'test', MONGO_URL: mongo.url, MONGO_DB: 'test', AI_DIR: 'nowhere' })
+  config.assistant = true
   for (const name of ['google', 'microsoft'] as const) config.providers[name] = { issuer: `${provider.url}/${name}`, clientId: 'client', clientSecret: 'secret' }
   db = await openDb(config)
   const mailer = async (m: Mail) => { if (!mailWorks) throw new Error('down'); letters.push(m) }
@@ -58,7 +62,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures].map((c) => (c as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs].map((c) => (c as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -211,6 +215,14 @@ test('the event log is private, paged, and contains no personal data', async () 
   const rest = await call('GET', `/me/events?limit=2&cursor=${page.body.next_cursor}`, undefined, anna.cookie)
   assert.deepEqual([rest.body.items.map((e: any) => e.type), rest.body.next_cursor], [['UserJoined'], null])
   assert.doesNotMatch(JSON.stringify(await db.events.find().toArray()), /Secret Name|example\.com/)
+})
+
+test('identifiers keep the order in which they were made', () => {
+  const at = Date.now()
+  const ids = Array.from({ length: 2000 }, () => newId(at))
+  assert.deepEqual([...ids].sort(), ids)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.match(ids[0]!, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
 })
 
 test('a changed or missing event is noticed', async () => {
@@ -576,7 +588,7 @@ async function sendPart(cookie: string, upload: string, n: number, body: Buffer,
 }
 async function startStory(cookie: string, kind: 'audio' | 'video' = 'audio') {
   const { memory } = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, cookie)).body
-  const upload = await call('POST', `/memories/${memory.id}/uploads`, { kind, mime: `${kind}/webm` }, cookie)
+  const upload = await call('POST', `/memories/${memory.id}/uploads`, { kind, mime: `${kind}/webm`, client_id: randomUUID() }, cookie)
   assert.equal(upload.status, 200, JSON.stringify(upload.body))
   return { memory: memory.id as string, upload: upload.body.id as string }
 }
@@ -633,7 +645,9 @@ test('nobody else can see, change, play, or finish a memory', async () => {
   const memory = `/memories/${story.memory}`
   for (const [method, path, body] of [
     ['GET', memory], ['PATCH', memory, { version: 1, title: 'x' }], ['DELETE', memory, {}], ['POST', `${memory}/restore`, {}],
-    ['POST', `/memories/${open.memory}/uploads`, { kind: 'audio', mime: 'audio/webm' }], ['POST', `/uploads/${open.upload}/complete`, { parts: 1, duration_ms: 1 }],
+    ['POST', `/memories/${open.memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }], ['GET', `${memory}/assistant`],
+    ['PUT', `${memory}/consents`, { assistant: true }], ['POST', `${memory}/confirm`, { facts: [] }], ['POST', `${memory}/assistant/skip`, { question_id: randomUUID() }],
+    ['PUT', `${memory}/transcript`, { media_id: story.upload, version: 1, texts: [] }], ['POST', `/uploads/${open.upload}/complete`, { parts: 1, duration_ms: 1 }],
     ['POST', `/uploads/${story.upload}/complete`, { parts: 3, duration_ms: 1 }],
   ] as const) assert.equal((await call(method, path, body, ivan.cookie)).status, 404, `${method} ${path}`)
   assert.equal((await listen(ivan.cookie, story)).status, 404)
@@ -648,7 +662,7 @@ test('repeated and simultaneous requests do no harm', async () => {
   const create = () => call('POST', '/memories', { client_id, language: 'en', recorded_at: new Date(clock) }, cookie)
   const [a, b] = await Promise.all([create(), create()])
   assert.equal(a!.body.memory.id, b!.body.memory.id)
-  const begin = () => call('POST', `/memories/${a!.body.memory.id}/uploads`, { kind: 'audio', mime: 'audio/webm' }, cookie)
+  const begin = () => call('POST', `/memories/${a!.body.memory.id}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id }, cookie)
   const [x, y] = await Promise.all([begin(), begin()])
   assert.equal(x!.body.id, y!.body.id)
   const part = randomBytes(100_000)
@@ -675,7 +689,7 @@ test('damaged, missing, huge, and strange parts are refused', async () => {
   assert.equal((await call('POST', `/uploads/${story.upload}/complete`, { parts: 2, duration_ms: 1 }, cookie)).status, 200)
   assert.equal((await listen(cookie, story)).bytes.toString(), 'ab')
   const other = await startStory(cookie)
-  assert.equal((await call('POST', `/memories/${other.memory}/uploads`, { kind: 'audio', mime: 'text/html' }, cookie)).status, 400)
+  assert.equal((await call('POST', `/memories/${other.memory}/uploads`, { kind: 'audio', mime: 'text/html', client_id: randomUUID() }, cookie)).status, 400)
 })
 
 test('the space of a person has a limit', async () => {
@@ -763,4 +777,221 @@ test('four digits confirm the owner, with few attempts and only in their own acc
   for (let i = 0; i < 4; i++) await confirm(wrong)
   assert.equal((await confirm(last)).status, 429)
   assert.equal((await call('POST', '/auth/confirm', { token }, cookie)).status, 200)
+})
+
+const SAID = ['Меня зовут Мария, я родилась в 1948 году в деревне Сосновка.', 'Мой отец Иван Петрович работал плотником.', 'Самое первое, что я помню, это бабушкин сад.']
+const spoken = (texts = SAID): Segment[] => texts.map((text, i) => ({ start_ms: i * 5000, end_ms: i * 5000 + 4000, text }))
+const GARDEN = 'Что ещё росло в саду? Кто за ним ухаживал?'
+/** Stand-ins for the models: they say what the test tells them and remember what they were given. */
+function helpers(options: { said?: string[]; question?: string; facts?: object; during?: () => Promise<unknown>; fail?: boolean } = {}) {
+  const got = { sound: [] as Buffer[], texts: [] as string[], tasks: [] as string[] }
+  return {
+    got,
+    ears: { name: 'test', version: '1', async listen(audio: AsyncIterable<Buffer>) {
+      const pieces: Buffer[] = []
+      for await (const p of audio) pieces.push(p)
+      got.sound.push(Buffer.concat(pieces))
+      await options.during?.()
+      if (options.fail) throw new Error('no luck')
+      return spoken(options.said)
+    } },
+    mind: { name: 'test', version: '1', rest() {}, async answer(task: string, text: string, form: any) {
+      got.tasks.push(task)
+      got.texts.push(text)
+      if (form.properties.question) return { question: options.question ?? GARDEN }
+      return options.facts ?? {
+        title: '«Бабушкин сад»', places: [{ name: 'Сосновка', quote: 'в деревне Сосновка' }], dates: [{ when: '1948', quote: 'я родилась в 1948 году' }],
+        people: [{ name: 'Иван Петрович', relation: 'отец', quote: 'Мой отец Иван Петрович' }, { name: 'Пётр', relation: 'брат', quote: 'мой брат Пётр' }],
+      }
+    } },
+  }
+}
+async function work(h = helpers()) { while (await workOnce(services, h)); return h }
+const assistant = async (cookie: string, memory: string) => (await call('GET', `/memories/${memory}/assistant`, undefined, cookie)).body
+const allow = (cookie: string, memory: string, yes = true, remember = false) => call('PUT', `/memories/${memory}/consents`, { assistant: yes, remember }, cookie)
+
+test('the assistant hears nothing until it is allowed to', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  const h = await work()
+  assert.deepEqual([h.got.sound.length, (await assistant(cookie, story.memory)).asked_before], [0, false])
+  await allow(cookie, story.memory, false)
+  await work(h)
+  assert.deepEqual([h.got.sound.length, (await assistant(cookie, story.memory)).asked_before], [0, true])
+  assert.equal((await allow(cookie, story.memory)).body.state, 'listening')
+  await work(h)
+  assert.ok(h.got.sound[0]!.equals(story.whole))
+  const state = await assistant(cookie, story.memory)
+  assert.deepEqual([state.state, state.title, state.question.text, state.transcript[0].segments.length], ['idle', 'Бабушкин сад', GARDEN, 3])
+  assert.deepEqual(state.facts.map((f: any) => [f.kind, f.value, f.note, f.source, f.confirmed_by_author]), [['person', 'Иван Петрович', 'отец', 'ai', false], ['place', 'Сосновка', '', 'ai', false], ['date', '1948', '', 'ai', false]])
+  assert.equal(state.facts[0].quote.start_ms, 5000)
+})
+
+test('what the assistant knows is unreadable in the database and its logs', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  await allow(cookie, story.memory)
+  await work()
+  const everything = JSON.stringify(await Promise.all([db.transcripts, db.insights, db.jobs, db.events, db.consents, db.media].map((c) => (c as unknown as Db['users']).find().toArray())))
+  assert.doesNotMatch(everything, /Сосновк|Петрович|саду/)
+})
+
+test('things that were not said are thrown away', () => {
+  const story = [{ media_id: 'm', transcript_id: 't', version: 1, kind: 'machine' as const, segments: spoken([...SAID, 'В 66 году мы переехали.']) }]
+  const facts = checkFacts({
+    title: '',
+    people: [{ name: 'Иван Петрович', relation: 'дед', quote: 'мой отец иван петрович работал' }, { name: 'Алексей', relation: 'муж', quote: 'Мой отец Иван Петрович' }, { name: 'Мария', relation: '', quote: 'меня зовут Мария' }, { name: 'мария', relation: '', quote: 'зовут Мария' }],
+    places: [{ name: 'Вологда', quote: 'под Вологдой' }, { name: 'Сосновка', quote: '' }],
+    dates: [{ when: '1947 год', quote: 'я родилась в 1948 году' }, { when: '1947', quote: 'я родилась в 1948 году' }, { when: '1948 год', quote: 'в 1948 году' }, { when: '1966', quote: 'в 66 году мы переехали' }],
+  }, story)
+  assert.deepEqual(facts.map((f) => [f.value, f.note]), [['Иван Петрович', ''], ['Мария', ''], ['1948 год', ''], ['1966', '']])
+})
+
+test('an answer is recorded into the same memory, and there are three questions at most', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  await allow(cookie, story.memory)
+  await work(helpers({ question: 'Каким человеком был ваш отец?' }))
+  const { question } = await assistant(cookie, story.memory)
+  const client_id = randomUUID()
+  const begin = () => call('POST', `/memories/${story.memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id, question_id: question.id }, cookie)
+  const upload = (await begin()).body.id
+  await sendPart(cookie, upload, 1, Buffer.from('answer'))
+  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, cookie)
+  assert.deepEqual(done.body.memory.media.map((m: any) => m.question), [null, 'Каким человеком был ваш отец?'])
+  assert.deepEqual([(await begin()).body.done, (await begin()).body.id], [true, upload])
+  assert.equal((await assistant(cookie, story.memory)).question, null)
+
+  const h = await work()
+  assert.equal(h.got.sound.length, 1)
+  assert.doesNotMatch(h.got.texts[0]!, /был ваш отец/)
+  const heard = [question.text]
+  for (let q; (q = (await assistant(cookie, story.memory)).question); await work()) {
+    heard.push(q.text)
+    await call('POST', `/memories/${story.memory}/assistant/skip`, { question_id: q.id }, cookie)
+  }
+  assert.deepEqual([heard.length, new Set(heard).size], [3, 3])
+})
+
+test('"that is all" ends the questions', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  await allow(cookie, story.memory)
+  await work()
+  const q = (await assistant(cookie, story.memory)).question
+  await call('POST', `/memories/${story.memory}/assistant/skip`, { question_id: q.id, enough: true }, cookie)
+  await allow(cookie, story.memory)
+  await work()
+  assert.equal((await assistant(cookie, story.memory)).question, null)
+})
+
+test('only questions written by people are asked, and only about what was said', async () => {
+  const { cookie } = await signIn()
+  for (const h of [helpers({ question: 'Выдуманный вопрос?' }), { ...helpers(), mind: null }]) {
+    const story = await tell(cookie)
+    await allow(cookie, story.memory)
+    await work(h as ReturnType<typeof helpers>)
+    const state = await assistant(cookie, story.memory)
+    assert.deepEqual([state.question.text, state.state], [GARDEN, 'idle'])
+  }
+  assert.deepEqual(fitting('ru', 'Мы писали друг другу. Он садился у лесопилки.', []), QUESTIONS.ru.filter(([clues]) => !clues).map(([, ask]) => ask))
+  assert.deepEqual(fitting('ru', 'Мой отец любил море, а ёлку мы ставили сами.', ['Каким вам запомнилось море?']), ['Как в вашей семье готовились к праздникам?', 'Каким человеком был ваш отец?'])
+  assert.deepEqual(fitting('en', 'My sister and I flew over the seaweed on New Year\'s Eve.', []), ['How did your family get ready for celebrations?', 'What did you like to do together with your sister?'])
+  for (const list of Object.values(QUESTIONS)) for (const [clues, ask] of list) {
+    assert.match(ask, /\?$/)
+    if (clues) assert.equal(fitting(list === QUESTIONS.ru ? 'ru' : 'en', clues.replaceAll('*', '').replaceAll('_', ' '), []).includes(ask), true, ask)
+  }
+})
+
+test('facts become the words of the author only after they are confirmed', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  await allow(cookie, story.memory)
+  await work()
+  const [father, village] = (await assistant(cookie, story.memory)).facts
+  const facts = [{ id: father.id, kind: 'person', value: father.value, note: father.note }, { id: village.id, kind: 'place', value: 'Сосновка под Вологдой' }, { kind: 'date', value: 'осень' }]
+  const state = (await call('POST', `/memories/${story.memory}/confirm`, { facts }, cookie)).body
+  assert.deepEqual(state.facts.map((f: any) => [f.value, f.source, f.confirmed_by_author]), [['Иван Петрович', 'ai', true], ['Сосновка под Вологдой', 'author', true], ['осень', 'author', true]])
+  assert.ok(state.confirmed_at)
+  await allow(cookie, story.memory)
+  await work()
+  const after = (await assistant(cookie, story.memory)).facts
+  assert.deepEqual(after.filter((f: any) => f.confirmed_by_author).length, 3)
+  assert.equal(after.filter((f: any) => f.value === 'Иван Петрович').length, 1)
+})
+
+test('a corrected text is used instead of the machine one, which is kept', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  await allow(cookie, story.memory)
+  await work()
+  const put = (version: number, texts: string[]) => call('PUT', `/memories/${story.memory}/transcript`, { media_id: story.upload, version, texts }, cookie)
+  const fixed = [SAID[0]!, 'Мой отец Иван Петрович был столяром.', SAID[2]!]
+  assert.equal((await put(1, ['one'])).status, 400)
+  assert.equal((await put(1, fixed)).body.transcript[0].segments[1].text, fixed[1])
+  assert.equal((await put(1, fixed)).status, 409)
+  await allow(cookie, story.memory)
+  const h = await work()
+  assert.match(h.got.texts[0]!, /столяром/)
+  assert.deepEqual((await db.transcripts.find().sort({ version: 1 }).toArray()).map((t) => t.kind), ['machine', 'corrected'])
+})
+
+test('failures are repeated a few times and never harm the recording', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  await allow(cookie, story.memory)
+  const h = helpers({ fail: true })
+  for (let i = 0; i < 5; i++) { await work(h); clock += 10 * 60_000 }
+  assert.equal(h.got.sound.length, 3)
+  assert.equal((await assistant(cookie, story.memory)).state, 'failed')
+  assert.ok((await listen(cookie, story)).bytes.equals(story.whole))
+  await allow(cookie, story.memory)
+  await work()
+  assert.equal((await assistant(cookie, story.memory)).transcript.length, 1)
+})
+
+test('the last answer counts even if the clock goes back', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  await allow(cookie, story.memory)
+  clock -= 60 * 60_000
+  assert.equal((await allow(cookie, story.memory, false)).body.allowed, false)
+  assert.equal((await allow(cookie, story.memory)).body.allowed, true)
+})
+
+test('changing your mind or deleting the story while the assistant listens leaves no text behind', async () => {
+  const { cookie } = await signIn()
+  for (const during of [(m: string) => allow(cookie, m, false), (m: string) => call('DELETE', `/memories/${m}`, {}, cookie)]) {
+    const story = await tell(cookie)
+    await allow(cookie, story.memory)
+    await work(helpers({ during: () => during(story.memory) }))
+    assert.deepEqual([await db.transcripts.countDocuments(), await db.insights.countDocuments()], [0, 0])
+  }
+})
+
+test('"always" covers new stories, and erasing takes the texts away', async () => {
+  const { cookie } = await signIn()
+  const first = await tell(cookie)
+  await allow(cookie, first.memory, true, true)
+  const second = await tell(cookie)
+  await work()
+  assert.equal((await assistant(cookie, second.memory)).transcript.length, 1)
+  await call('DELETE', `/memories/${first.memory}`, {}, cookie)
+  clock += 15 * DAY
+  await tidyUp(services)
+  assert.deepEqual([await db.transcripts.countDocuments(), await db.insights.countDocuments(), await db.consents.countDocuments()], [1, 1, 2])
+  const again = await signIn()
+  assert.equal((await call('DELETE', '/me', {}, again.cookie)).status, 200)
+  assert.deepEqual([await db.transcripts.countDocuments(), await db.insights.countDocuments(), await db.consents.countDocuments(), await db.jobs.countDocuments()], [0, 0, 0, 0])
+})
+
+test('an answer that never arrived does not take the story with it', async () => {
+  const { cookie } = await signIn()
+  const story = await tell(cookie)
+  const upload = (await call('POST', `/memories/${story.memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, cookie)).body.id
+  await sendPart(cookie, upload, 2, randomBytes(50))
+  clock += 2 * DAY
+  await tidyUp(services)
+  assert.ok((await listen(cookie, story)).bytes.equals(story.whole))
+  assert.deepEqual([await usedBytes(cookie), await db.uploads.countDocuments()], [story.whole.length, 0])
 })

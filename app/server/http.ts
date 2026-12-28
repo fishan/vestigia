@@ -36,7 +36,9 @@ export class ApiError extends Error {
   }
 }
 
-export type Services = { db: Db; mailer: Mailer; providers: Providers; storage: Storage; config: Config; now: () => Date }
+/** What is enough for work that nobody is waiting for in a browser. */
+export type Core = { db: Db; storage: Storage; config: Config; now: () => Date }
+export type Services = Core & { mailer: Mailer; providers: Providers }
 export type Guest = Services & { req: Request; res: Response; auth: { user: User; session: Session } | null }
 export type Member = Guest & { auth: { user: User; session: Session } }
 

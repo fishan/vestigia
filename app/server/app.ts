@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import express from 'express'
 import { createApi, type Services } from './http.ts'
+import { assistantRoutes } from './assistant.ts'
 import { memoryRoutes } from './memories.ts'
 import { routes } from './routes.ts'
 
@@ -19,7 +20,7 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes]))
 
   const web = join(import.meta.dirname, '../web/dist')
   if (existsSync(web)) {

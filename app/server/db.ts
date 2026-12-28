@@ -14,7 +14,7 @@ export type User = {
   role: 'participant' | 'moderator' | 'admin'
   identity_status: 'unverified' | 'verified'
   death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
-  archive_preferences: { default_access: 'private'; external_ai: boolean }
+  archive_preferences: { default_access: 'private'; external_ai: boolean; assistant?: 'ask' | 'always' | 'never' }
   governance_preferences: {
     mode: 'observer' | 'participant' | 'active'
     categories: (typeof CATEGORIES)[number][]
@@ -55,6 +55,10 @@ export type Memory = {
 }
 export type MediaFile = {
   _id: string
+  /** Made on the device, so that a repeated request does not add the same recording twice. */
+  client_id?: string
+  /** The question of the assistant that this recording answers, encrypted with the key of the memory. */
+  question_sealed?: string | null
   memory_id: string
   owner_id: string
   role: 'original'
@@ -70,8 +74,56 @@ export type MediaFile = {
   storage_version: number
   created_at: Date
 }
+/** What was heard. `sealed` holds Segment[], encrypted with the key of the memory. */
+export type Segment = { start_ms: number; end_ms: number; text: string }
+export type Transcript = {
+  _id: string
+  memory_id: string
+  owner_id: string
+  media_id: string
+  kind: 'machine' | 'corrected'
+  language: Language
+  engine: { name: string; version: string } | null
+  sealed: string
+  version: number
+  created_at: Date
+}
+export type Fact = {
+  id: string
+  kind: 'person' | 'place' | 'date'
+  value: string
+  /** For a person: who they are to the storyteller. */
+  note: string
+  source: 'author' | 'ai'
+  confirmed_by_author: boolean
+  quote: { media_id: string; start_ms: number; end_ms: number } | null
+}
+/** What the assistant understood and asked. `sealed` holds Thoughts from assistant.ts. */
+export type Insight = { _id: string; owner_id: string; sealed: string; engine: { name: string; version: string } | null; confirmed_at: Date | null; updated_at: Date }
+export type Consent = {
+  _id: string
+  user_id: string
+  memory_id: string
+  purpose: 'ai_transcription' | 'ai_structuring'
+  granted: boolean
+  text_version: string
+  created_at: Date
+}
+export type Job = {
+  _id: string
+  memory_id: string
+  owner_id: string
+  kind: 'listen' | 'think'
+  media_id: string | null
+  ticket: string
+  attempts: number
+  run_at: Date
+  locked_until: Date | null
+}
 export type Upload = {
   _id: string
+  client_id: string
+  question_id: string | null
   memory_id: string
   owner_id: string
   kind: 'audio' | 'video'
@@ -129,6 +181,10 @@ export type Db = {
   memories: Collection<Memory>
   media: Collection<MediaFile>
   uploads: Collection<Upload>
+  transcripts: Collection<Transcript>
+  insights: Collection<Insight>
+  consents: Collection<Consent>
+  jobs: Collection<Job>
   /** Files whose keys are destroyed and which still have to be removed. */
   erasures: Collection<{ _id: string }>
   events: Collection<Event>
@@ -152,6 +208,10 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     memories: base.collection('memories'),
     media: base.collection('media_files'),
     uploads: base.collection('uploads'),
+    transcripts: base.collection('transcripts'),
+    insights: base.collection('insights'),
+    consents: base.collection('consents'),
+    jobs: base.collection('jobs'),
     erasures: base.collection('erasures'),
     events: base.collection('events'),
     chains: base.collection('chains'),
@@ -159,6 +219,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     transaction: (work) => client.withSession((s) => s.withTransaction(() => work(s))),
     close: () => client.close(),
   }
+  // Before answers to questions there was only one recording in a memory.
+  await db.uploads.dropIndex('memory_id_1').catch(() => {})
   await Promise.all([
     // Several people may have no email at all.
     db.users.createIndex({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } }),
@@ -169,7 +231,12 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.memories.createIndex({ owner_id: 1, status: 1, _id: -1 }),
     db.memories.createIndex({ status: 1, deleted_at: 1 }),
     db.media.createIndex({ memory_id: 1 }),
-    db.uploads.createIndex({ memory_id: 1 }, { unique: true }),
+    db.uploads.createIndex({ memory_id: 1, client_id: 1 }, { unique: true }),
+    db.transcripts.createIndex({ media_id: 1, version: 1 }, { unique: true }),
+    db.transcripts.createIndex({ memory_id: 1 }),
+    db.consents.createIndex({ memory_id: 1, purpose: 1, _id: -1 }),
+    db.jobs.createIndex({ memory_id: 1, kind: 1, media_id: 1 }, { unique: true }),
+    db.jobs.createIndex({ run_at: 1 }),
     db.uploads.createIndex({ updated_at: 1 }),
     db.cards.createIndex({ user_id: 1 }, { unique: true }),
     db.cards.createIndex({ number_hash: 1 }, { unique: true }),

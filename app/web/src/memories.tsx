@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Memory } from './api.ts'
+import { AssistantPart } from './assistant.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
@@ -7,6 +8,8 @@ import type { Language, Text } from './text.ts'
 
 const day = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
 const nameOf = (t: Text, m: { title: string }) => m.title || t.memories.untitled
+
+const lasting = (m: Memory) => { const ms = m.media.reduce((sum, f) => sum + (f.duration_ms ?? 0), 0); return ms ? ` · ${clock(ms)}` : '' }
 
 const Icon = ({ kind }: { kind: Kind }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -55,7 +58,7 @@ export function Memories({ t, language }: { t: Text; language: Language }) {
         {items?.map((m) => (
           <li key={m.id}><a href={`#/memory/${m.id}`}>
             <Icon kind={m.media[0]?.kind ?? 'audio'} />
-            <span><b>{nameOf(t, m)}</b><small>{day(language, m.recorded_at)}{m.media[0]?.duration_ms ? ` · ${clock(m.media[0].duration_ms)}` : ''}</small></span>
+            <span><b>{nameOf(t, m)}</b><small>{day(language, m.recorded_at)}{lasting(m)}</small></span>
           </a></li>
         ))}
       </ul>
@@ -82,26 +85,40 @@ export function MemoryPage({ t, language, id, onLeave }: { t: Text; language: La
   const [title, setTitle] = useState('')
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useAction(t)
+  const { stories, problem, arrived } = useStories()
   const put = (m: Memory) => { setMemory(m); setTitle(m.title) }
   useEffect(() => { run(async () => put((await api<{ memory: Memory }>('GET', `/memories/${id}`)).memory)) }, [id])
+  // An answer has arrived: a name the person is typing at the moment stays as it is.
+  const latest = Object.values(arrived).findLast((m) => m.id === id)
+  useEffect(() => { if (latest) setMemory(latest) }, [latest])
   const back = <p className="links"><a className="link" href="#/">{t.memories.back}</a></p>
   const file = memory?.media[0]
   if (!memory || !file) return <section className="card"><Problem>{error}</Problem>{back}</section>
 
-  const source = `/api/v1/memories/${memory.id}/media/${file.id}`
-  const save = () => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title })).memory); setSaved(true) })
+  const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name })).memory); setSaved(true) })
+  const waiting = stories.some((s) => s.memory === id)
   return (
     <section className="card wide">
       <h1>{nameOf(t, memory)}</h1>
-      <p>{day(language, memory.recorded_at)}{file.duration_ms ? ` · ${clock(file.duration_ms)}` : ''}<br />{t.memories.onlyYou}</p>
-      {file.kind === 'video' ? <video className="player" controls playsInline preload="metadata" src={source} /> : <audio className="player" controls preload="metadata" src={source} />}
-      <Form onSubmit={save}>
+      <p>{day(language, memory.recorded_at)}{lasting(memory)}<br />{t.memories.onlyYou}</p>
+      {memory.media.map((f, i) => {
+        const source = `/api/v1/memories/${memory.id}/media/${f.id}`
+        return (
+          <div key={f.id}>
+            {i > 0 && <h3>{f.question ?? t.assistant.addition}</h3>}
+            {f.kind === 'video' ? <video className="player" controls playsInline preload="metadata" src={source} /> : <audio className="player" controls preload="metadata" src={source} />}
+          </div>
+        )
+      })}
+      {waiting && <p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p>}
+      <AssistantPart t={t} memory={memory} news={latest} onName={save} />
+      <Form onSubmit={() => save()}>
         <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
         <Problem>{error}</Problem>
         <p className="row"><button className="main" disabled={busy || title.trim() === memory.title}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
       </Form>
       <p className="row">
-        <a className="quiet button" href={`${source}?download`} download>{t.memories.download}</a>
+        {memory.media.map((f, i) => <a key={f.id} className="quiet button" href={`/api/v1/memories/${memory.id}/media/${f.id}?download`} download>{t.memories.download}{i > 0 && ` ${i + 1}`}</a>)}
         <button className="quiet" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/memories/${id}`); onLeave() })}>{t.memories.remove}</button>
       </p>
       <p className="hint after">{t.memories.removeHint}</p>

@@ -3,11 +3,12 @@ import { pipeline } from 'node:stream/promises'
 import type { Request } from 'express'
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
+import { afterRecording, answerQuestion } from './assistant.ts'
 import { newId, sha256 } from './crypto.ts'
 import { LANGUAGES, type MediaFile, type Memory, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, type Member, type Route, type Services } from './http.ts'
-import { getFile, newKey, openKey, putFile } from './vault.ts'
+import { ApiError, type Core, type Member, type Route, type Services } from './http.ts'
+import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
 const HOUR = 3_600_000
 export const RESTORE_MS = 14 * 24 * HOUR
@@ -23,19 +24,19 @@ const EXTENSIONS: Record<string, string> = { webm: 'webm', mp4: 'mp4', ogg: 'ogg
 const id = z.uuid()
 const title = z.string().trim().max(200)
 const missing = () => new ApiError('not_found', 'Not found.')
-const originalPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/original/${m._id}`
+export const originalPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/original/${m._id}`
 const partPath = (u: Upload, n: number, hash: string) => `uploads/${u._id}/${n}-${hash}`
 const uniqueViolation = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
 /** The only place that decides who may open a memory. For now that is the owner. */
-async function openMemory(s: Member, memoryId: unknown, statuses: Memory['status'][] = ['saved']) {
+export async function openMemory(s: Member, memoryId: unknown, statuses: Memory['status'][] = ['saved']) {
   const parsed = id.safeParse(memoryId)
   const memory = parsed.success && (await s.db.memories.findOne({ _id: parsed.data, owner_id: s.auth.user._id, status: { $in: statuses } }))
   if (!memory) throw missing()
   return memory
 }
 
-const show = (m: Memory, media: MediaFile[]) => ({
+const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   id: m._id,
   status: m.status,
   title: m.title,
@@ -46,11 +47,11 @@ const show = (m: Memory, media: MediaFile[]) => ({
   recorded_at: m.recorded_at,
   deleted_at: m.deleted_at,
   erased_after: m.deleted_at && new Date(m.deleted_at.getTime() + RESTORE_MS),
-  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256 })),
+  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: f.question_sealed ? open(keyOf(s, m), f._id, f.question_sealed) as string : null })),
 })
-const showOne = async (s: Services, m: Memory) => show(m, await s.db.media.find({ memory_id: m._id }).sort({ _id: 1 }).toArray())
+const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
 
-const key = (s: Services, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
+export const keyOf = (s: Core, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
 
 async function readBody(req: Request, max: number) {
   const pieces: Buffer[] = []
@@ -95,9 +96,9 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
       throw new ApiError('parts_missing', 'Not all parts have arrived yet.')
     }
     const memory = (await s.db.memories.findOne({ _id: upload.memory_id }))!
-    const secret = key(s, memory)
+    const secret = keyOf(s, memory)
     const media: MediaFile = {
-      _id: upload._id, memory_id: memory._id, owner_id: upload.owner_id, role: 'original', part: 1, kind: upload.kind, mime: upload.mime,
+      _id: upload._id, client_id: upload.client_id, question_sealed: null, memory_id: memory._id, owner_id: upload.owner_id, role: 'original', part: 1, kind: upload.kind, mime: upload.mime,
       size: 0, duration_ms: expected?.duration_ms ?? null, sha256: '', derived_from: null, copies: [], storage_version: 1, created_at: now,
     }
     const path = originalPath(media)
@@ -113,12 +114,17 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
     const saved = await s.db.transaction(async (tx) => {
       const { deletedCount } = await s.db.uploads.deleteOne({ _id: uploadId, closing_at: now }, { session: tx })
       if (!deletedCount) throw new Error('Another process is finishing this recording')
+      const others = await s.db.media.countDocuments({ memory_id: memory._id }, { session: tx })
+      media.part = others + 1
+      const question = upload.question_id && (await answerQuestion(s, tx, memory, upload.question_id))
+      if (question) media.question_sealed = seal(secret, media._id, question)
       await s.db.media.insertOne(media, { session: tx })
+      await afterRecording(s, tx, memory, media)
       // Parts that arrived after a gap are not used, so they do not take up the person's space.
       const unused = parts.reduce((sum, p) => sum + p.size, 0) - media.size
       if (unused) await s.db.users.updateOne({ _id: upload.owner_id }, { $inc: { used_bytes: -unused } }, { session: tx })
-      await record(s.db, tx, { chain: userChain(upload.owner_id), type: 'MemoryCreated', actor: { kind: expected ? 'user' : 'system', id: expected ? upload.owner_id : null }, subject: { kind: 'memory', id: memory._id }, data: { kind: media.kind, sha256: media.sha256 }, at: s.now() })
-      return s.db.memories.findOneAndUpdate({ _id: memory._id }, { $set: { status: 'saved', updated_at: s.now() } }, { returnDocument: 'after', session: tx })
+      await record(s.db, tx, { chain: userChain(upload.owner_id), type: others ? 'MemoryExtended' : 'MemoryCreated', actor: { kind: expected ? 'user' : 'system', id: expected ? upload.owner_id : null }, subject: { kind: 'memory', id: memory._id }, data: { kind: media.kind, sha256: media.sha256 }, at: s.now() })
+      return s.db.memories.findOneAndUpdate({ _id: memory._id, status: { $ne: 'deleted' } }, { $set: { status: 'saved', updated_at: s.now() } }, { returnDocument: 'after', session: tx })
     })
     await s.storage.remove(`uploads/${uploadId}`).catch((e) => console.error('Leftover parts were not removed:', e instanceof Error ? e.message : ''))
     return saved
@@ -140,10 +146,24 @@ export async function eraseMemory(s: Services, memory: Memory) {
     if (!deletedCount) return
     await s.db.media.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.uploads.deleteMany({ memory_id: memory._id }, { session: tx })
+    await s.db.transcripts.deleteMany({ memory_id: memory._id }, { session: tx })
+    await s.db.consents.deleteMany({ memory_id: memory._id }, { session: tx })
+    await s.db.jobs.deleteMany({ memory_id: memory._id }, { session: tx })
+    await s.db.insights.deleteOne({ _id: memory._id }, { session: tx })
     await s.db.users.updateOne({ _id: memory.owner_id }, { $inc: { used_bytes: -size } }, { session: tx })
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
     for (const u of uploads) await s.db.erasures.insertOne({ _id: `uploads/${u._id}` }, { session: tx })
     await s.db.erasures.insertOne({ _id: `memories/${memory._id}` }, { session: tx })
+  })
+}
+
+/** An answer of which nothing usable has arrived. The memory itself stays. */
+async function dropUpload(s: Services, upload: Upload) {
+  await s.db.transaction(async (tx) => {
+    const { deletedCount } = await s.db.uploads.deleteOne({ _id: upload._id }, { session: tx })
+    if (!deletedCount) return
+    await s.db.users.updateOne({ _id: upload.owner_id }, { $inc: { used_bytes: -upload.parts.reduce((sum, p) => sum + p.size, 0) } }, { session: tx })
+    await s.db.erasures.insertOne({ _id: `uploads/${upload._id}` }, { session: tx })
   })
 }
 
@@ -166,7 +186,8 @@ export async function tidyUp(s: Services) {
     const memory = await s.db.memories.findOne({ _id: u.memory_id })
     try {
       if (u.parts.some((p) => p.n === 1)) await finishUpload(s, u._id)
-      else if (memory) await eraseMemory(s, memory)
+      else if (memory?.status === 'draft') await eraseMemory(s, memory)
+      else await dropUpload(s, u)
     } catch (error) {
       console.error('An unfinished recording could not be saved:', error instanceof Error ? error.message : 'unknown error')
     }
@@ -214,7 +235,7 @@ export const memoryRoutes: Route[] = [
         if (!same) throw error
         return { memory: await showOne(s, same) }
       }
-      return { memory: show(memory, []) }
+      return { memory: show(s, memory, []) }
     },
   },
   {
@@ -225,8 +246,8 @@ export const memoryRoutes: Route[] = [
         .find({ owner_id: s.auth.user._id, status: q.deleted ? 'deleted' : 'saved', ...(q.cursor ? { _id: { $lt: q.cursor } } : {}) })
         .sort({ _id: -1 }).limit(q.limit + 1).toArray()
       const items = list.slice(0, q.limit)
-      const media = await s.db.media.find({ memory_id: { $in: items.map((m) => m._id) } }).sort({ _id: 1 }).toArray()
-      return { items: items.map((m) => show(m, media.filter((f) => f.memory_id === m._id))), next_cursor: list.length > q.limit ? items.at(-1)!._id : null }
+      const media = await s.db.media.find({ memory_id: { $in: items.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
+      return { items: items.map((m) => show(s, m, media.filter((f) => f.memory_id === m._id))), next_cursor: list.length > q.limit ? items.at(-1)!._id : null }
     },
   },
   {
@@ -266,20 +287,24 @@ export const memoryRoutes: Route[] = [
   {
     method: 'post', path: '/memories/:id/uploads', who: 'member',
     async run(s) {
-      const body = z.discriminatedUnion('kind', [
+      const media = z.discriminatedUnion('kind', [
         z.object({ kind: z.literal('audio'), mime: z.enum(TYPES.audio) }),
         z.object({ kind: z.literal('video'), mime: z.enum(TYPES.video) }),
       ]).parse(s.req.body)
-      const memory = await openMemory(s, s.req.params.id, ['draft'])
+      // A saved memory accepts more recordings: answers and additions.
+      const { client_id, question_id } = z.object({ client_id: id, question_id: id.nullable().default(null) }).parse(s.req.body)
+      const memory = await openMemory(s, s.req.params.id, ['draft', 'saved'])
+      const known = await s.db.media.findOne({ memory_id: memory._id, client_id })
+      if (known) return { id: known._id, received: [], done: true, max_part: MAX_PART }
       const at = s.now()
-      const upload: Upload = { _id: newId(at.getTime()), memory_id: memory._id, owner_id: memory.owner_id, ...body, parts: [], closing_at: null, created_at: at, updated_at: at }
+      const upload: Upload = { _id: newId(at.getTime()), client_id, question_id, memory_id: memory._id, owner_id: memory.owner_id, ...media, parts: [], closing_at: null, created_at: at, updated_at: at }
       try {
         await s.db.uploads.insertOne(upload)
-        return { id: upload._id, received: [], max_part: MAX_PART }
+        return { id: upload._id, received: [], done: false, max_part: MAX_PART }
       } catch (error) {
-        const same = uniqueViolation(error) && (await s.db.uploads.findOne({ memory_id: memory._id }))
+        const same = uniqueViolation(error) && (await s.db.uploads.findOne({ memory_id: memory._id, client_id }))
         if (!same) throw error
-        return { id: same._id, received: same.parts.map((p) => p.n), max_part: MAX_PART }
+        return { id: same._id, received: same.parts.map((p) => p.n), done: false, max_part: MAX_PART }
       }
     },
   },
@@ -299,12 +324,12 @@ export const memoryRoutes: Route[] = [
         if (known.sha256 !== hash) throw new ApiError('part_differs', 'A different part with this number is already here.')
         return
       }
-      const memory = await openMemory(s, upload.memory_id, ['draft'])
+      const memory = await openMemory(s, upload.memory_id, ['draft', 'saved'])
       const path = partPath(upload, n, hash)
       async function* once() { yield body }
       const space = { _id: upload.owner_id, $expr: { $lte: [{ $add: ['$used_bytes', body.length] }, '$quota_bytes'] } }
       if (!(await s.db.users.countDocuments(space))) throw new ApiError('quota_exceeded', 'There is no space left.')
-      await putFile(s.storage, key(s, memory), path, once())
+      await putFile(s.storage, keyOf(s, memory), path, once())
       const accepted = await s.db.transaction(async (tx) => {
         const { matchedCount } = await s.db.uploads.updateOne(
           { _id: upload._id, closing_at: null, 'parts.n': { $ne: n } },
@@ -366,7 +391,7 @@ export const memoryRoutes: Route[] = [
       if (one) res.status(206).set('Content-Range', `bytes ${start}-${end}/${file.size}`)
       res.set('Content-Length', String(end - start + 1))
       try {
-        await pipeline(getFile(s.storage, key(s, memory), originalPath(file), file.size, start, end), res)
+        await pipeline(getFile(s.storage, keyOf(s, memory), originalPath(file), file.size, start, end), res)
       } catch (error) {
         // People close the player all the time; anything else is worth knowing about.
         if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('A recording could not be read:', error instanceof Error ? error.message : 'unknown error')

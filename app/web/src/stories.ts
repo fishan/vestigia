@@ -18,6 +18,9 @@ export type Story = {
   parts: number
   finished: boolean
   title: string
+  /** For an answer or an addition: the memory it belongs to, and the question. */
+  memory?: string
+  question?: string | null
 }
 type Part = { story: string; n: number; data: ArrayBuffer }
 
@@ -114,14 +117,33 @@ async function send(story: Story) {
   if (!story.parts) return
   let upload = open.get(story.client_id)
   let saved: Memory | null = null
+  let there = 0
   let size = 0
   if (!upload) {
-    const { memory } = await api<{ memory: Memory }>('POST', '/memories', { client_id: story.client_id, language: story.language, recorded_at: story.recorded_at })
-    if (memory.status === 'draft') {
-      const begun = await api<{ id: string; received: number[] }>('POST', `/memories/${memory.id}/uploads`, { kind: story.kind, mime: story.mime })
-      upload = { id: begun.id, received: new Set(begun.received) }
-      open.set(story.client_id, upload)
-    } else saved = memory
+    const memory = story.memory ? null : (await api<{ memory: Memory }>('POST', '/memories', { client_id: story.client_id, language: story.language, recorded_at: story.recorded_at })).memory
+    if (memory && memory.status !== 'draft') {
+      saved = memory
+      there = memory.media[0]?.size ?? 0
+    } else {
+      const to = memory?.id ?? story.memory!
+      const begun = await api<{ id: string; received: number[]; done: boolean }>('POST', `/memories/${to}/uploads`, { kind: story.kind, mime: story.mime, client_id: story.client_id, question_id: story.question ?? null }).catch((e) => {
+        if (!story.memory || !(e instanceof ApiFailure) || e.code !== 'not_found') throw e
+        return null
+      })
+      if (!begun) {
+        // The memory was deleted meanwhile. The words are not lost: they become a story of their own.
+        await update(story.id, { memory: undefined, question: null })
+        again = true
+        return
+      }
+      if (begun.done) {
+        saved = (await api<{ memory: Memory }>('GET', `/memories/${to}`)).memory
+        there = saved.media.find((m) => m.id === begun.id)?.size ?? 0
+      } else {
+        upload = { id: begun.id, received: new Set(begun.received) }
+        open.set(story.client_id, upload)
+      }
+    }
   }
   if (upload) {
     // If anything goes wrong, the next attempt first asks the server what it has.
@@ -138,7 +160,7 @@ async function send(story: Story) {
   } else {
     // The server may have finished the story by itself from fewer parts than we have here. Then the whole story is sent anew.
     for (let n = 1; n <= story.parts; n++) size += (await readPart(story.id, n))?.data.byteLength ?? 0
-    if (size !== saved!.media[0]?.size) {
+    if (size !== there) {
       await update(story.id, { client_id: crypto.randomUUID() })
       again = true
       return

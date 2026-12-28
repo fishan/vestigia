@@ -10,11 +10,16 @@ export function sameHash(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y)
 }
 
-/** UUIDv7: sortable by time and independent of the database. */
+let lastTime = 0
+let order = 0
+/** UUIDv7: sortable by time and independent of the database. Within one millisecond the order of creation is kept too. */
 export function newId(at = Date.now()) {
+  order = at === lastTime ? order + 1 : randomInt(1024)
+  lastTime = at
+  if (order > 0xfff) throw new Error('Too many identifiers in one millisecond')
   const bytes = randomBytes(16)
   bytes.writeUIntBE(at, 0, 6)
-  bytes[6] = (bytes[6]! & 0x0f) | 0x70
+  bytes.writeUInt16BE(0x7000 | order, 6)
   bytes[8] = (bytes[8]! & 0x3f) | 0x80
   const hex = bytes.toString('hex')
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')

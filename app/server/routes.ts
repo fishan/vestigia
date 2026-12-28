@@ -33,7 +33,7 @@ const showUser = (u: User) => ({
   display_name: u.display_name,
   language: u.language,
   identity_status: u.identity_status,
-  archive_preferences: u.archive_preferences,
+  archive_preferences: { assistant: 'ask' as const, ...u.archive_preferences },
   governance_preferences: u.governance_preferences,
   quota_bytes: u.quota_bytes,
   used_bytes: u.used_bytes,
@@ -70,7 +70,7 @@ async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'lan
     role: 'participant',
     identity_status: 'unverified',
     death_status: 'ALIVE',
-    archive_preferences: { default_access: 'private', external_ai: false },
+    archive_preferences: { default_access: 'private', external_ai: false, assistant: 'ask' },
     governance_preferences: { mode: 'participant', categories: ['important'], email: 'off' },
     quota_bytes: BASE_QUOTA,
     used_bytes: 0,
@@ -331,7 +331,7 @@ const profileChange = z
     display_name: z.string().trim().min(1).max(80),
     name: z.string().trim().max(120).nullable().transform((v) => v || null),
     language,
-    archive_preferences: z.strictObject({ default_access: z.literal('private'), external_ai: z.boolean() }),
+    archive_preferences: z.strictObject({ default_access: z.literal('private'), external_ai: z.boolean(), assistant: z.enum(['ask', 'always', 'never']) }),
     governance_preferences: z.strictObject({
       mode: z.enum(['observer', 'participant', 'active']),
       categories: z.array(z.enum(CATEGORIES)).transform((v) => [...new Set(v)]),
@@ -648,7 +648,8 @@ export const routes: Route[] = [
         const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
         const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`)]
         if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
-        for (const c of [s.db.memories, s.db.media, s.db.uploads] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
+        for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
+        await s.db.consents.deleteMany({ user_id: id }, { session: tx })
         await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
         if (s.auth.user.email) {
           await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })

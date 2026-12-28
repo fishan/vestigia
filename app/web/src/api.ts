@@ -4,6 +4,7 @@ export type User = {
   name: string | null
   display_name: string
   language: 'en' | 'ru'
+  archive_preferences: { default_access: 'private'; external_ai: boolean; assistant: 'ask' | 'always' | 'never' }
   governance_preferences: { mode: string; categories: string[]; email: 'off' | 'important' | 'weekly' }
   version: number
 }
@@ -14,7 +15,19 @@ export type Memory = {
   version: number
   recorded_at: string
   erased_after: string | null
-  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null }[]
+  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null }[]
+}
+export type Fact = { id: string; kind: 'person' | 'place' | 'date'; value: string; note: string; confirmed_by_author: boolean }
+export type Assistant = {
+  available: boolean
+  asked_before: boolean
+  allowed: boolean
+  state: 'listening' | 'thinking' | 'failed' | 'idle'
+  question: { id: string; text: string } | null
+  title: string
+  facts: Fact[]
+  confirmed_at: string | null
+  transcript: { media_id: string; version: number; corrected: boolean; segments: { start_ms: number; end_ms: number; text: string }[] }[]
 }
 export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; fields?: string[] }; at: string }
 export type Device = { id: string; device: string; created_at: string; current: boolean }
