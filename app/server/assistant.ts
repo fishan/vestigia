@@ -51,7 +51,7 @@ async function plan(s: Core, tx: ClientSession | undefined, memory: Pick<Memory,
 export async function afterRecording(s: Core, tx: ClientSession, memory: Memory, media: MediaFile) {
   if (!s.config.assistant) return
   // What was going to be heard during the recording is now heard together with its end.
-  await s.db.jobs.deleteOne({ memory_id: memory._id, kind: 'follow', media_id: media._id }, { session: tx })
+  await s.db.jobs.deleteMany({ memory_id: memory._id, kind: { $in: ['follow', 'read'] }, media_id: media._id }, { session: tx })
   const owner = await s.db.users.findOne({ _id: memory.owner_id }, { session: tx })
   const answered = await s.db.consents.countDocuments({ memory_id: memory._id }, { session: tx })
   // "Always" is a standing answer, written down for every memory separately.
@@ -73,26 +73,30 @@ export async function followRecording(s: Core, memory: Memory, upload: Upload) {
   if (s.config.assistant && (await agreed(s, memory._id, 'ai_transcription'))) await plan(s, undefined, memory, 'follow', upload._id, Boolean(upload.talk) || (await inTalk(s, memory)))
 }
 
-async function takeJob(s: Core) {
+async function takeJob(s: Core, kinds?: Job['kind'][]) {
   const now = s.now()
   return s.db.jobs.findOneAndUpdate(
-    { run_at: { $lte: now }, attempts: { $lt: MAX_ATTEMPTS }, $or: [{ locked_until: null }, { locked_until: { $lt: now } }] },
+    { ...(kinds ? { kind: { $in: kinds } } : {}), run_at: { $lte: now }, attempts: { $lt: MAX_ATTEMPTS }, $or: [{ locked_until: null }, { locked_until: { $lt: now } }] },
     { $set: { locked_until: new Date(now.getTime() + LOCK_MS) }, $inc: { attempts: 1 } },
     { sort: { urgent: -1, run_at: 1 }, returnDocument: 'after' },
   )
 }
 
+/** Listening does not wait for thinking: while one model is still waking up, the other already writes down the words. */
+export const LINES: Job['kind'][][] = [['follow', 'listen'], ['wake', 'topic', 'read', 'think']]
+
 /** Does one piece of work. Returns false if there is nothing to do. */
-export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }): Promise<boolean> {
-  const job = await takeJob(s)
+export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, kinds?: Job['kind'][]): Promise<boolean> {
+  const job = await takeJob(s, kinds)
   if (!job) return false
   const mine = { _id: job._id, ticket: job.ticket }
   try {
     // One that is awake may already have read half of an answer, and must not be distracted from it.
     if (job.kind === 'wake' && ai.mind && !ai.mind.stayAwake()) await warmUp(ai.mind, job.media_id as Language)
     if (job.kind === 'topic') await openTopic(s, ai.mind, job.memory_id)
-    if (job.kind === 'follow') await follow(s, ai, job)
-    const memory = job.kind !== 'follow' && (await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' }))
+    if (job.kind === 'follow') await follow(s, ai.ears, job)
+    if (job.kind === 'read' && ai.mind) await readWhile(s, ai.mind, job)
+    const memory = (job.kind === 'listen' || job.kind === 'think') && (await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' }))
     if (memory && (await agreed(s, memory._id, job.kind === 'listen' ? 'ai_transcription' : 'ai_structuring'))) {
       if (job.kind === 'listen') await listen(s, ai.ears, memory, job.media_id!)
       else await think(s, ai.mind, memory)
@@ -116,32 +120,41 @@ async function heardSoFar(s: Core, ears: Ears, memory: Memory, uploadId: string)
   return { parts: hearing?.parts ?? 0, ...(hearing ? (open(keyOf(s, memory), `hearing:${uploadId}`, hearing.sealed) as SoFar) : { upto_ms: 0, segments: [] }) }
 }
 
-async function follow(s: Core, ai: { ears: Ears; mind: Mind | null }, job: Job) {
+async function follow(s: Core, ears: Ears, job: Job) {
   const memory = await s.db.memories.findOne({ _id: job.memory_id, status: { $ne: 'deleted' } })
   const upload = await s.db.uploads.findOne({ _id: job.media_id!, memory_id: job.memory_id, closing_at: null })
   if (!memory || !upload || !(await agreed(s, memory._id, 'ai_transcription'))) return
   const parts = [...upload.parts].sort((a, b) => a.n - b.n).filter((p, i) => p.n === i + 1)
-  const before = await heardSoFar(s, ai.ears, memory, upload._id)
+  const before = await heardSoFar(s, ears, memory, upload._id)
   // A long recording is read from its beginning every time, so the longer it is, the more rarely this is done.
   if (parts.length - before.parts < Math.max(1, before.parts / 20)) return
   const key = keyOf(s, memory)
   async function* sound() { for (const p of parts) yield* getFile(s.storage, key, partPath(upload!, p.n, p.sha256), p.size) }
-  const news = await ai.ears.listen(sound(), { from_ms: before.upto_ms, more: true })
+  const news = await ears.listen(sound(), { from_ms: before.upto_ms, more: true })
   const now: SoFar = { upto_ms: news.upto_ms, segments: [...before.segments, ...news.segments] }
-  const kept = await s.db.transaction(async (tx) => {
+  await s.db.transaction(async (tx) => {
     // Touching the recording makes sure that it has not ended or been deleted at this very moment.
     const { matchedCount } = await s.db.uploads.updateOne({ _id: upload._id, closing_at: null }, { $set: { updated_at: s.now() } }, { session: tx })
-    if (!matchedCount || !(await agreed(s, memory._id, 'ai_transcription', tx))) return false
-    await s.db.hearings.updateOne({ _id: upload._id }, { $set: { memory_id: memory._id, owner_id: memory.owner_id, parts: parts.length, engine: engineOf(ai.ears), sealed: seal(key, `hearing:${upload._id}`, now), updated_at: s.now() } }, { upsert: true, session: tx })
-    return true
+    if (!matchedCount || !(await agreed(s, memory._id, 'ai_transcription', tx))) return
+    await s.db.hearings.updateOne({ _id: upload._id }, { $set: { memory_id: memory._id, owner_id: memory.owner_id, parts: parts.length, engine: engineOf(ears), sealed: seal(key, `hearing:${upload._id}`, now), updated_at: s.now() } }, { upsert: true, session: tx })
+    // Not urgent: it gives way to anyone who is waiting.
+    if (news.segments.length && (await agreed(s, memory._id, 'ai_structuring', tx))) await plan(s, tx, memory, 'read', upload._id)
   })
-  // While the person goes on speaking, the text model reads what they have said. It gives way to anyone who is waiting.
-  if (!kept || !ai.mind || !news.segments.length || !(await agreed(s, memory._id, 'ai_structuring'))) return
+}
+
+/** While the person goes on speaking, the text model reads what they have already said. */
+async function readWhile(s: Core, mind: Mind, job: Job) {
+  const memory = await s.db.memories.findOne({ _id: job.memory_id, status: { $ne: 'deleted' } })
+  const upload = await s.db.uploads.findOne({ _id: job.media_id!, memory_id: job.memory_id, closing_at: null })
+  const hearing = await s.db.hearings.findOne({ _id: job.media_id! })
+  if (!memory || !upload || !hearing || !(await agreed(s, memory._id, 'ai_structuring'))) return
+  const key = keyOf(s, memory)
+  const { segments } = open(key, `hearing:${upload._id}`, hearing.sealed) as SoFar
   const talk = upload.talk ? (open(key, `talk:${upload._id}`, upload.talk) as Opening) : null
   const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }))
-  if (!(talk || thoughts.talk) || (await s.db.jobs.countDocuments({ urgent: true, _id: { $ne: job._id }, attempts: { $lt: MAX_ATTEMPTS } }))) return
+  if (!talk && !thoughts.talk) return
   const question = thoughts.question?.id === upload.question_id ? thoughts.question?.text : talk?.opening
-  await readAhead(ai.mind, memory.language, [...(await toldIn(s, memory)), { question: question ?? null, text: now.segments.map((x) => x.text).join(' ') }], memory.title || talk?.title).catch(() => {})
+  await readAhead(mind, memory.language, [...(await toldIn(s, memory)), { question: question ?? null, text: segments.map((x) => x.text).join(' ') }], memory.title || talk?.title).catch(() => {})
 }
 
 /** The conversation so far, as the text model reads it. */
@@ -359,7 +372,7 @@ async function toldBefore(s: Core, userId: string) {
 
 async function stateOf(s: Member, memory: Memory) {
   const [allowed, insight, jobs, parts, media] = await Promise.all([
-    agreed(s, memory._id, 'ai_transcription'), s.db.insights.findOne({ _id: memory._id }), s.db.jobs.find({ memory_id: memory._id }).toArray(), heard(s, memory),
+    agreed(s, memory._id, 'ai_transcription'), s.db.insights.findOne({ _id: memory._id }), s.db.jobs.find({ memory_id: memory._id, kind: { $in: ['listen', 'think'] } }).toArray(), heard(s, memory),
     s.db.media.countDocuments({ memory_id: memory._id }),
   ])
   const thoughts = thoughtsOf(s, memory, insight)

@@ -1,7 +1,7 @@
 // The assistant works apart from the server: a long story never slows down the page, and a failure here cannot stop recording.
 import { hasEars, localEars } from './ai/ears.ts'
 import { hasMind, localMind } from './ai/mind.ts'
-import { workOnce } from './assistant.ts'
+import { LINES, workOnce } from './assistant.ts'
 import { readConfig } from './config.ts'
 import { openDb } from './db.ts'
 import { localStorage } from './storage.ts'
@@ -19,10 +19,12 @@ console.log(`The assistant is ready${mind ? '' : ', but only turns speech into t
 let working = true
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { working = false; mind?.rest(); setTimeout(() => process.exit(0), 500) })
 process.once('exit', () => mind?.rest())
-while (working) {
-  const busy = await workOnce({ db, config, storage: localStorage(config.filesDir), now: () => new Date() }, { ears, mind }).catch((error) => {
-    console.error('The assistant stumbled:', error instanceof Error ? error.message : 'unknown error')
-    return false
-  })
-  if (!busy) await new Promise((r) => setTimeout(r, 500))
-}
+await Promise.all(LINES.map(async (kinds) => {
+  while (working) {
+    const busy = await workOnce({ db, config, storage: localStorage(config.filesDir), now: () => new Date() }, { ears, mind }, kinds).catch((error) => {
+      console.error('The assistant stumbled:', error instanceof Error ? error.message : 'unknown error')
+      return false
+    })
+    if (!busy) await new Promise((r) => setTimeout(r, 500))
+  }
+}))

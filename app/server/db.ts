@@ -115,7 +115,7 @@ export type Job = {
   memory_id: string
   owner_id: string
   /** `wake` belongs to no story: someone has come to talk, so the models get ready. Its `media_id` is the language. */
-  kind: 'follow' | 'listen' | 'think' | 'wake' | 'topic'
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'wake' | 'topic'
   media_id: string | null
   /** Someone is waiting for it in front of the screen. */
   urgent?: boolean
