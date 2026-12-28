@@ -33,6 +33,11 @@ It is not a social network, a cloud drive, or a data collection effort for AI.
 
 The documents are maintained in English and Russian. If they differ, the English version prevails.
 
+## Contact
+
+- Website: [vestigia.men](https://vestigia.men)
+- Email: [vestigia.men@gmail.com](mailto:vestigia.men@gmail.com)
+
 ## License
 
 [GNU AGPL-3.0](LICENSE). The license covers the code and documents in this repository. It does not cover people's memories, which belong to their authors.

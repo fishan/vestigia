@@ -34,6 +34,8 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | Public repository on GitHub |
 | 2026-12-28 | Documentation in English and Russian, other languages later |
 | 2026-12-28 | The code license is AGPL-3.0 |
+| 2026-12-28 | The project email is vestigia.men@gmail.com |
+| 2026-12-28 | The git repository uses the SHA-256 object format |
 
 ## The name
 
