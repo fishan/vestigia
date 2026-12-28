@@ -6,6 +6,8 @@ const TYPES: Record<Kind, string[]> = {
   video: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'],
 }
 const PART_MS = 5000
+/** For one voice this is hard to tell from the double, and takes half the space: about 0.5 MB a minute. */
+const VOICE_BITS = 64_000
 
 export type Recording = {
   story: Story
@@ -23,14 +25,14 @@ export type Recording = {
 export async function record(kind: Kind, user: string, language: Language, answer: Pick<Story, 'memory' | 'question' | 'talk'>, onEnd: (story: Story, deviceFull: boolean) => void): Promise<Recording> {
   // The voice is kept as it is: no noise removal that could swallow a sigh or a laugh. Only the volume is evened out.
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+    audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true },
     video: kind === 'video' ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
   })
   const release = () => { for (const track of stream.getTracks()) track.stop() }
   try {
     const mimeType = TYPES[kind].find((t) => MediaRecorder.isTypeSupported(t))
     if (!mimeType) throw new DOMException('', 'NotSupportedError')
-    const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 128_000, ...(kind === 'video' ? { videoBitsPerSecond: 2_500_000 } : {}) })
+    const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: VOICE_BITS, ...(kind === 'video' ? { videoBitsPerSecond: 2_500_000 } : {}) })
     let story: Story = {
       id: crypto.randomUUID(), client_id: crypto.randomUUID(), user, kind, mime: mimeType.split(';')[0]!, language,
       recorded_at: new Date().toISOString(), duration_ms: 0, parts: 0, finished: false, title: '', ...answer,

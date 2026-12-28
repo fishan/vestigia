@@ -1,0 +1,188 @@
+export default {
+  code: 'pt',
+  name: 'Português',
+  path: '/pt/',
+  title: 'Vestigia: um arquivo vivo de histórias humanas',
+  description:
+    'Memórias, pensamentos, sonhos e boas palavras para o caminho, contados com a própria voz. A Vestigia será um arquivo aberto e sem fins lucrativos, conduzido pelas pessoas que nele participam.',
+  skip: 'Ir para o conteúdo',
+  nav: { plan: 'O que construímos', manifesto: 'Manifesto', constitution: 'Constituição', contact: 'Participar' },
+  languageLabel: 'Língua',
+  motion: { stop: 'Parar o movimento', start: 'Iniciar o movimento' },
+
+  hero: {
+    heading: 'Cada vida deixa um rasto',
+    lead: 'As primeiras memórias, histórias dos pais, os lugares de onde vimos, a natureza tal como era, encontros que não se esquecem. Estamos a construir um lugar onde poderá contar tudo isto com a sua própria voz, partilhar pensamentos e sonhos e deixar boas palavras para o caminho. Para os netos, para os amigos ou para o mundo inteiro.',
+    primary: 'Quero participar',
+    secondary: 'O que construímos',
+    voices: [
+      ['João, 82', 'A floresta começava logo atrás de casa. Na primavera abríamos as janelas para ouvir os rouxinóis.'],
+      ['Ana, 67', 'A minha mãe ensinou-me a reconhecer as ervas do campo. Ainda me lembro do cheiro de cada uma.'],
+      ['Marco, 58', 'O que quero dizer aos meus filhos: sonhem com coragem e cuidem uns dos outros.'],
+    ],
+    note: 'As histórias desta página são exemplos inventados.',
+  },
+
+  ask: {
+    heading: 'Por onde começar',
+    text: 'Às vezes basta uma boa pergunta, e a partir daí a memória encontra o caminho.',
+    button: 'Outra pergunta',
+    questions: [
+      'Qual é a sua primeira memória?',
+      'Como se lembra dos seus pais?',
+      'Como era a natureza no lugar onde cresceu?',
+      'Que encontro mudou a sua vida?',
+      'Que lugar gostaria de mostrar aos seus netos?',
+      'Com que sonhava aos vinte anos?',
+      'Qual foi a coisa mais espantosa que já viu?',
+      'O que lhe ensinou a vida?',
+      'Com que sonha agora?',
+      'Que palavras deixaria a quem vier depois de nós?',
+    ],
+  },
+
+  demo: {
+    heading: 'Conte a sua história, o assistente escreve',
+    text: 'Sem formulários. O assistente ouve, não interrompe e só faz uma pergunta quando há uma pausa. Depois mostra o que percebeu, e pode corrigir.',
+    chat: [
+      ['you', 'Todos os verões íamos para casa da minha avó, numa aldeia junto ao rio. A água era tão clara que víamos os peixes no fundo.'],
+      ['ai', 'Lembra-se mais ou menos em que ano foi?'],
+      ['you', 'Em oitenta e cinco ou oitenta e seis. A avó levantava-se antes do amanhecer para fazer pão, e eu e o meu irmão acordávamos com aquele cheiro.'],
+      ['ai', 'Já anotei. Gostaria de me contar mais sobre a sua avó?'],
+    ],
+    you: 'Quem conta',
+    ai: 'Assistente',
+    card: 'O que se obtém',
+    fields: [
+      ['Título', 'O verão em casa da avó', 'sugerido pelo assistente'],
+      ['Quando', '1985 ou 1986', 'das suas palavras, aproximado'],
+      ['Onde', 'Uma aldeia junto ao rio', 'das suas palavras'],
+      ['Quem', 'A avó, o irmão', 'das suas palavras'],
+    ],
+    original: 'A gravação original é guardada à parte. Nada a substitui.',
+  },
+
+  life: {
+    heading: 'Cada idade tem a sua história',
+    text: 'Pode começar a qualquer momento e falar de qualquer época da sua vida.',
+    ages: [
+      [7, 'O meu primeiro dia de escola'],
+      [17, 'Com que sonho'],
+      [25, 'Como nos conhecemos'],
+      [35, 'Nasceu a nossa filha'],
+      [47, 'Uma viagem que recordo ao pormenor'],
+      [63, 'Como era antigamente a nossa cidade'],
+      [82, 'O que quero dizer aos meus bisnetos'],
+    ],
+  },
+
+  plan: {
+    heading: 'O que construímos',
+    text: 'Duas metades de um só projeto: um arquivo de histórias e uma comunidade que decide como o arquivo deve viver.',
+    groups: [
+      ['O seu arquivo', [
+        'Gravar a voz com um único botão grande',
+        'Obter o texto, os temas, os nomes, os lugares e as datas sem escrever',
+        'Criar coleções: «para os filhos», «história da família», «só para mim»',
+        'Escolher quem ouve cada gravação: só a própria pessoa, a família, pessoas escolhidas ou todos',
+        'Descarregar o arquivo inteiro num formato aberto',
+      ]],
+      ['Memória partilhada', [
+        'Abrir uma história a todos e guardar as outras em privado',
+        'Responder a uma história com uma memória própria em vez de um «gosto»',
+        'Versões diferentes do mesmo acontecimento ficam lado a lado, e ninguém escolhe a única certa',
+        'As gerações futuras poderão ouvir como vivíamos, o que víamos e com que sonhávamos',
+      ]],
+      ['Decidir em conjunto', [
+        'Qualquer participante pode propor uma ideia ou apontar um risco',
+        'As votações são abertas: vê-se quem escolheu o quê, e porquê',
+        'Um grupo pequeno não pode decidir por todos, porque as votações exigem quórum',
+        'Quando as pessoas preferem coisas diferentes, construímos ambas',
+      ]],
+      ['Uma IA do seu lado', [
+        'Ajuda a recordar, mas nunca inventa por si',
+        'Mais tarde poderá ligar o seu próprio agente de IA, sem custos da nossa parte',
+        'As gravações só servem para treinar IA com a sua autorização separada',
+      ]],
+      ['Para as gerações futuras', [
+        'Várias cópias em lugares diferentes e verificações de que nada mudou',
+        'Passagem para novos suportes quando os antigos ficarem ultrapassados',
+        'Despesas abertas: vê-se para onde foi o dinheiro',
+        'Cada pessoa decide quem recebe o seu arquivo',
+      ]],
+    ],
+  },
+
+  steps: {
+    heading: 'Como lá chegamos',
+    stages: [
+      ['Agora', 'Começamos a construir', ['O manifesto, um rascunho da constituição e um plano estão prontos', 'A primeira versão de teste reconhece as pessoas mesmo sem e-mail e grava a sua voz', 'Um assistente ouve, passa a história a escrito e faz uma pergunta calorosa', 'Um neto pode perguntar à avó pelo bisavô e ouvir a resposta dela', 'Procuramos pessoas que partilhem esta ideia']],
+      ['Primeira versão', 'Já se pode contar', ['A gravação e o assistente', 'O arquivo pessoal e a sua transferência', 'A publicação de histórias', 'As propostas e as votações', 'A passagem do arquivo aos entes queridos', 'Uma página «Para onde vai o dinheiro»']],
+      ['Depois', 'Crescemos', ['O seu próprio agente de IA', 'O arquivo de família: fotografias e cartas dos antepassados', 'Acesso para investigadores', 'Um fundo para o arquivo e conservação a longo prazo']],
+    ],
+    link: 'Plano detalhado no GitHub (em inglês)',
+  },
+
+  faq: {
+    heading: 'Perguntas frequentes',
+    items: [
+      ['Já posso gravar uma história?', 'Ainda não: acabámos de começar a escrever o programa. Por favor, não nos envie gravações por e-mail; ainda não as sabemos proteger devidamente.'],
+      ['Preciso de e-mail?', 'Não. Poderá começar com um único botão e voltar com um cartão de papel que tem um número. Qualquer pessoa pode ajudar: a família, um vizinho, a biblioteca.'],
+      ['Vai custar dinheiro?', 'O projeto não tem fins lucrativos e viverá de donativos. Todos terão um espaço básico, e nos arquivos pessoais muito grandes o espaço adicional será pago. Neste momento não recolhemos dinheiro de forma nenhuma.'],
+      ['Isto é uma rede social?', 'Não. Não haverá anúncios, classificações nem um feed que decida o que deve ver. Mais tarde talvez possa seguir as novas histórias de uma pessoa e escrever-lhe, se ela assim quiser.'],
+      ['A minha vida é comum. A quem interessa?', 'Aos seus netos e bisnetos, e um dia a quem quiser compreender o nosso tempo. As histórias sobre a casa, a natureza, o trabalho e as pessoas formam uma história que não vem nos manuais.'],
+      ['E se o projeto acabar?', 'Poderá descarregar o seu arquivo a qualquer momento. Segundo a constituição, tudo o resto passa para outra organização sem fins lucrativos e não para um dono privado. Não prometemos guardar para sempre: ninguém o pode fazer.'],
+      ['Quem manda aqui?', 'Por agora, o fundador está a pôr o projeto em marcha. O objetivo é que os participantes façam as regras e que ninguém tenha o controlo sozinho, nem o fundador.'],
+    ],
+  },
+
+  join: {
+    heading: 'Quem gostaríamos de convidar',
+    items: [
+      ['Contadores de histórias', 'O que ajudaria a começar? Que pergunta gostaria de ouvir primeiro?'],
+      ['Programadores', 'O código é aberto e desenhamos a arquitetura em conjunto.'],
+      ['Juristas', 'Proteção de dados, herança digital, estatutos da organização.'],
+      ['Arquivistas e historiadores', 'Sabem o que ajuda uma história a atravessar um século.'],
+      ['Tradutores', 'Ajudem o projeto a falar novas línguas.'],
+      ['Leitores atentos', 'Leiam o manifesto e a constituição e digam-nos o que pode melhorar.'],
+    ],
+  },
+
+  contact: {
+    heading: 'Escreva-nos',
+    text: 'Partilhe uma ideia, faça uma pergunta ou ofereça ajuda. Pode escrever em qualquer língua.',
+    subject: 'Vestigia',
+    githubText: 'Conversar no GitHub',
+    form: {
+      topic: 'Qual é o assunto?',
+      topics: { suggestion: 'Uma sugestão', application: 'Quero participar', support: 'Ajuda' },
+      name: 'O seu nome',
+      email: 'E-mail para a resposta',
+      country: 'País',
+      languages: 'Línguas que fala',
+      role: 'Como gostaria de ajudar?',
+      roles: { storyteller: 'Contar histórias', developer: 'Programar', lawyer: 'Direito', archivist: 'Arquivos e história', translator: 'Traduzir', reader: 'Ler e aconselhar', tester: 'Experimentar' },
+      time: 'Quanto tempo tem?',
+      choose: 'Escolha',
+      times: { sometimes: 'De vez em quando', hour: 'Cerca de uma hora por semana', hours: 'Algumas horas por semana', day: 'Um dia por semana ou mais' },
+      link: 'Ligação para os seus trabalhos, se quiser',
+      messages: { suggestion: 'A sua sugestão', application: 'Algumas palavras sobre si e a sua experiência', support: 'O que aconteceu, ou o que quer perguntar?' },
+      send: 'Enviar',
+      sending: 'A enviar…',
+      sent: 'Obrigado! A sua mensagem já vem a caminho.',
+      failed: 'Não foi possível enviar a mensagem. Escreva-nos para o endereço acima; o seu texto continua aqui.',
+      invalid: 'Verifique o endereço de e-mail e escreva pelo menos algumas palavras.',
+      noroles: 'Escolha pelo menos uma forma de ajudar.',
+      privacy: 'A mensagem chega à caixa do projeto através do serviço Resend. Usamos o seu endereço apenas para responder.',
+      keep: 'Guardamos as candidaturas numa tabela para encontrar pessoas para cada tarefa, e apagamos a sua assim que o pedir.',
+    },
+    note: 'Por favor, não envie documentos pessoais nem informações sobre outras pessoas.',
+  },
+
+  doc: { back: 'Página inicial', source: 'Fonte e histórico deste texto no GitHub', feedback: 'Não concorda com alguma coisa? Escreva-nos' },
+  footer: {
+    license: 'O código e os documentos são abertos, sob a licença AGPL-3.0. As memórias pertencerão sempre aos seus autores.',
+    privacy: 'Este site não usa cookies nem rastreadores.',
+    source: 'O projeto no GitHub',
+  },
+}

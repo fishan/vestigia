@@ -10,13 +10,17 @@ import de from './content/de.mjs'
 import fr from './content/fr.mjs'
 import es from './content/es.mjs'
 import it from './content/it.mjs'
+import pt from './content/pt.mjs'
+import nl from './content/nl.mjs'
+import pl from './content/pl.mjs'
+import ro from './content/ro.mjs'
 import sv from './content/sv.mjs'
 import da from './content/da.mjs'
 import nb from './content/nb.mjs'
 import fi from './content/fi.mjs'
 import { ROLES, TIMES, TOPICS } from './questionnaire.mjs'
 
-const languages = [en, de, fr, es, it, sv, da, nb, fi, ru]
+const languages = [en, de, fr, es, it, pt, nl, pl, ro, sv, da, nb, fi, ru]
 /** The manifesto and the constitution exist in the languages of `docs`. Other visitors get the English text. */
 const documents = [en, ru]
 const documentsOf = (t) => (documents.includes(t) ? t : en)
@@ -227,7 +231,7 @@ rmSync(dist, { recursive: true, force: true })
 cpSync(join(root, 'static'), dist, { recursive: true })
 for (const font of ['rubik', 'shantell-sans']) {
   const from = join(root, 'node_modules/@fontsource-variable', font)
-  for (const set of ['latin', 'cyrillic']) {
+  for (const set of ['latin', 'latin-ext', 'cyrillic']) {
     cpSync(join(from, 'files', `${font}-${set}-wght-normal.woff2`), join(dist, 'fonts', `${font}-${set}.woff2`))
   }
   cpSync(join(from, 'LICENSE'), join(dist, 'fonts', `LICENSE-${font}.txt`))
