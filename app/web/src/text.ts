@@ -1,7 +1,7 @@
 const en = {
   languageName: 'English',
   signIn: {
-    title: 'Welcome', lead: 'Enter your email and we will send you a code. No password is needed.',
+    title: 'Welcome', lead: 'Enter your email and we will send you a code. No password is needed.', with: 'Sign in with', or: 'or by email',
     email: 'Your email', send: 'Send me a code', codeTitle: 'Check your email',
     codeLead: 'We sent a six-digit code to', code: 'Code from the letter', enter: 'Sign in',
     again: 'Send another code', other: 'Use a different address', sentAgain: 'A new code is on its way.',
@@ -15,16 +15,31 @@ const en = {
   devices: { title: 'Where you are signed in', current: 'this device', end: 'Sign out', since: 'since', signOut: 'Sign out here' },
   log: {
     title: 'What happened in your account', lead: 'Only you can see this list.', more: 'Show earlier',
-    types: { UserJoined: 'You joined Vestigia', SignedIn: 'Signed in', SignedOut: 'Signed out on a device', ProfileChanged: 'Profile changed' } as Record<string, string>,
+    types: { UserJoined: 'You joined Vestigia', SignedIn: 'Signed in', SignedOut: 'Signed out on a device', ProfileChanged: 'Profile changed', SignInMethodAdded: 'A way to sign in was added', SignInMethodRemoved: 'A way to sign in was removed', EmailChanged: 'Email changed' } as Record<string, string>,
   },
+  ways: {
+    title: 'Ways to sign in', lead: 'Have at least two, so that you never lose access.', email: 'Code by email', none: 'No address', on: 'Added', off: 'Not added',
+    add: 'Add', change: 'Change', remove: 'Remove', newEmail: 'New email address',
+  },
+  confirm: {
+    title: 'Please confirm that it is you', with: 'Confirm with', byEmail: 'Send a code by email', sent: 'Enter the code we sent to', check: 'Confirm', cancel: 'Cancel',
+  },
+  outcomes: {
+    cancelled: 'You did not finish signing in. You can try again or choose another way.', failed: 'It did not work this time. Please try again.',
+    email_taken: 'There is already an account with this email address. Sign in with a code from a letter, then add this service under “Ways to sign in”.',
+    linked: 'Done. You can now sign in this way too.', linked_elsewhere: 'It could not be added: it already belongs to another account, or you have already added a different one.',
+    confirmed: 'Thank you, we are sure it is you. You can now repeat the action.', other_account: 'That is a different account. Please choose the one you use to sign in here.',
+  } as Record<string, string>,
   remove: {
     title: 'Delete the account', lead: 'Your account, settings, and event log will be erased. This cannot be undone.', start: 'Delete my account',
-    confirm: 'To be sure it is you, enter the code we sent to', final: 'Delete forever', cancel: 'Keep the account',
+    final: 'Delete forever', cancel: 'Keep the account',
   },
   errors: {
     offline: 'There is no connection to the server. Check your internet and try again.', wrong_code: 'The code is wrong or has expired. Check it or ask for another one.',
     too_many_requests: 'Too many attempts. Please wait a little and try again.', letter_not_sent: 'We could not send the letter. Please try again a little later.',
     invalid_request: 'Please check what you entered.', version_conflict: 'The profile was changed on another device. We have loaded the latest version; please make your change again.',
+    provider_unavailable: 'This service does not answer. Please try later or sign in another way.', email_taken: 'This address already belongs to another account.',
+    last_method: 'This is your only way to sign in. Please add another one first.',
     internal: 'Something went wrong on our side. Please try again.',
   } as Record<string, string>,
 }
@@ -33,7 +48,7 @@ export type Text = typeof en
 const ru: Text = {
   languageName: 'Русский',
   signIn: {
-    title: 'Добро пожаловать', lead: 'Укажите свою почту, и мы пришлём код для входа. Пароль не нужен.',
+    title: 'Добро пожаловать', lead: 'Укажите свою почту, и мы пришлём код для входа. Пароль не нужен.', with: 'Войти через', or: 'или по почте',
     email: 'Ваша почта', send: 'Прислать код', codeTitle: 'Проверьте почту',
     codeLead: 'Мы отправили код из шести цифр на адрес', code: 'Код из письма', enter: 'Войти',
     again: 'Прислать новый код', other: 'Указать другой адрес', sentAgain: 'Новый код уже в пути.',
@@ -47,16 +62,31 @@ const ru: Text = {
   devices: { title: 'Где вы вошли', current: 'это устройство', end: 'Завершить', since: 'с', signOut: 'Выйти здесь' },
   log: {
     title: 'Что происходило в вашем аккаунте', lead: 'Этот список видите только вы.', more: 'Показать раньше',
-    types: { UserJoined: 'Вы присоединились к Vestigia', SignedIn: 'Вход', SignedOut: 'Выход на одном из устройств', ProfileChanged: 'Профиль изменён' },
+    types: { UserJoined: 'Вы присоединились к Vestigia', SignedIn: 'Вход', SignedOut: 'Выход на одном из устройств', ProfileChanged: 'Профиль изменён', SignInMethodAdded: 'Добавлен способ входа', SignInMethodRemoved: 'Убран способ входа', EmailChanged: 'Почта изменена' },
+  },
+  ways: {
+    title: 'Способы входа', lead: 'Лучше иметь хотя бы два, чтобы никогда не потерять доступ.', email: 'Код по почте', none: 'Адрес не указан', on: 'Добавлен', off: 'Не добавлен',
+    add: 'Добавить', change: 'Изменить', remove: 'Убрать', newEmail: 'Новый адрес почты',
+  },
+  confirm: {
+    title: 'Подтвердите, что это вы', with: 'Подтвердить через', byEmail: 'Прислать код на почту', sent: 'Введите код, который мы отправили на', check: 'Подтвердить', cancel: 'Отмена',
+  },
+  outcomes: {
+    cancelled: 'Вы не завершили вход. Можно попробовать ещё раз или выбрать другой способ.', failed: 'В этот раз не получилось. Попробуйте ещё раз.',
+    email_taken: 'Аккаунт с этой почтой уже есть. Войдите по коду из письма, а затем добавьте этот сервис в разделе «Способы входа».',
+    linked: 'Готово. Теперь можно входить и так.', linked_elsewhere: 'Добавить не получилось: этот вход уже принадлежит другому аккаунту или у вас уже добавлен другой.',
+    confirmed: 'Спасибо, мы убедились, что это вы. Теперь повторите действие.', other_account: 'Это другой аккаунт. Выберите тот, с которым вы входите сюда.',
   },
   remove: {
     title: 'Удалить аккаунт', lead: 'Аккаунт, настройки и журнал событий будут стёрты. Вернуть их не получится.', start: 'Удалить мой аккаунт',
-    confirm: 'Чтобы убедиться, что это вы, введите код, который мы отправили на', final: 'Удалить навсегда', cancel: 'Оставить аккаунт',
+    final: 'Удалить навсегда', cancel: 'Оставить аккаунт',
   },
   errors: {
     offline: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.', wrong_code: 'Код неверный или устарел. Проверьте его или запросите новый.',
     too_many_requests: 'Слишком много попыток. Немного подождите и попробуйте снова.', letter_not_sent: 'Не удалось отправить письмо. Попробуйте чуть позже.',
     invalid_request: 'Проверьте, что вы ввели.', version_conflict: 'Профиль изменили на другом устройстве. Мы загрузили последнюю версию, внесите правку ещё раз.',
+    provider_unavailable: 'Этот сервис не отвечает. Попробуйте позже или войдите другим способом.', email_taken: 'Этот адрес уже принадлежит другому аккаунту.',
+    last_method: 'Это единственный способ войти. Сначала добавьте другой.',
     internal: 'Что-то пошло не так на нашей стороне. Попробуйте ещё раз.',
   },
 }

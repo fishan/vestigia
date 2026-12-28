@@ -6,6 +6,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 
 - The base address is `/api/v1`. Requests and responses are JSON in UTF-8, and times are in UTC.
 - A session is kept in a protected cookie that scripts cannot read. Requests that change something are accepted only from our own site.
+- A session ends 180 days after the last visit. Dangerous actions still need a fresh confirmation.
 - Lists are returned in pages: `?limit=` and `?cursor=`.
 - Changes include the `version` the person saw. If it is outdated, the answer is `409`, and nobody’s edit is lost silently.
 - Creation accepts an `Idempotency-Key`, so a repeated request does not create a duplicate.
@@ -34,7 +35,15 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /auth/verify` | — | Exchange the code for a session; a new person registers here |
 | `POST /auth/passkey/options` | — | Start sign-in or registration with a passkey |
 | `POST /auth/passkey/verify` | — | Finish it |
-| `POST /auth/confirm` | U | Confirm identity again for dangerous actions |
+| `GET /auth/providers` | — | Which outside services are switched on |
+| `POST /auth/providers/{provider}` | — | Start sign-in with Google or Microsoft; the answer is the address to open |
+| `GET /auth/{provider}/callback` | — | The browser returns here from the service; opens the main page with `?sign_in=` and the result |
+| `POST /auth/confirm` | U | Confirm identity again for dangerous actions, with an emailed code |
+| `POST /auth/confirm/{provider}` | U | The same through an added service |
+| `GET /auth/methods` | U | My ways to sign in |
+| `POST /auth/methods/{provider}` | C | Add a service |
+| `DELETE /auth/methods/{provider}` | C | Remove a service; the last way to sign in cannot be removed |
+| `POST /auth/email` | C | Add or change email with a code sent to the new address |
 | `GET /auth/sessions` | U | List devices |
 | `DELETE /auth/sessions/{id}` | U | Sign a device out; `current` means this one |
 
@@ -187,6 +196,8 @@ GET /api/v1/initiatives/{id}
 | 403 | `confirmation_required` | Identity must be confirmed again |
 | 404 | `not_found` | It does not exist or is not open to you |
 | 409 | `version_conflict` | The object has changed in the meantime |
+| 409 | `email_taken` | The address belongs to another account |
+| 409 | `last_method` | This is the only way to sign in |
 | 409 | `wrong_stage` | Not allowed at this stage of the initiative |
 | 413 | `quota_exceeded` | Not enough space |
 | 422 | `hash_mismatch` | The file was damaged in transfer |

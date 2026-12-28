@@ -4,6 +4,7 @@ import type { Config } from './config.ts'
 import { hmac, newId, sha256 } from './crypto.ts'
 import type { Db, Session, User } from './db.ts'
 import type { Mailer } from './mail.ts'
+import type { Providers } from './providers.ts'
 
 const STATUS = {
   invalid_request: 400,
@@ -13,8 +14,11 @@ const STATUS = {
   wrong_origin: 403,
   not_found: 404,
   version_conflict: 409,
+  email_taken: 409,
+  last_method: 409,
   too_many_requests: 429,
   letter_not_sent: 502,
+  provider_unavailable: 502,
 } as const
 
 export class ApiError extends Error {
@@ -25,11 +29,14 @@ export class ApiError extends Error {
   }
 }
 
-export type Services = { db: Db; mailer: Mailer; config: Config; now: () => Date }
+export type Services = { db: Db; mailer: Mailer; providers: Providers; config: Config; now: () => Date }
 export type Guest = Services & { req: Request; res: Response; auth: { user: User; session: Session } | null }
 export type Member = Guest & { auth: { user: User; session: Session } }
 
 export const CONFIRMATION_MS = 10 * 60_000
+const DAY_MS = 24 * 3_600_000
+/** Counted from the last visit. */
+export const SESSION_MS = 180 * DAY_MS
 
 /** Every route must say who may call it. There is no default that lets a request through. */
 export type Route =
@@ -38,7 +45,11 @@ export type Route =
 
 export const sessionCookie = (c: Config) => (c.production ? '__Host-session' : 'session')
 
-function readCookie(req: Request, name: string) {
+export function setCookie(s: Pick<Services, 'config'>, res: Response, name: string, value: string, maxAge: number) {
+  res.cookie(name, value, { httpOnly: true, secure: s.config.production, sameSite: 'lax', path: '/', maxAge })
+}
+
+export function readCookie(req: Request, name: string) {
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const at = part.indexOf('=')
     if (part.slice(0, at).trim() === name) return part.slice(at + 1).trim()
@@ -46,12 +57,19 @@ function readCookie(req: Request, name: string) {
   return null
 }
 
-async function whoIs(s: Services, req: Request): Promise<Guest['auth']> {
+async function whoIs(s: Services, req: Request, res: Response): Promise<Guest['auth']> {
   const token = readCookie(req, sessionCookie(s.config))
   if (!token) return null
   const session = await s.db.sessions.findOne({ token_hash: sha256(token), expires_at: { $gt: s.now() } })
   const user = session && (await s.db.users.findOne({ _id: session.user_id }))
-  return user ? { user, session } : null
+  if (!user) return null
+  // A device in regular use stays signed in, so that people rarely have to look for a code.
+  const expires = new Date(s.now().getTime() + SESSION_MS)
+  if (expires.getTime() - session.expires_at.getTime() > DAY_MS) {
+    await s.db.sessions.updateOne({ _id: session._id }, { $set: { expires_at: expires } })
+    setCookie(s, res, sessionCookie(s.config), token, SESSION_MS)
+  }
+  return { user, session }
 }
 
 /** Counts attempts in a fixed window. Keys are hashed so that addresses are not stored. */
@@ -90,7 +108,7 @@ export function createApi(services: Services, routes: Route[]) {
 
   for (const route of routes) {
     api[route.method](route.path, async (req, res) => {
-      const auth = await whoIs(services, req)
+      const auth = await whoIs(services, req, res)
       const context = { ...services, req, res, auth }
       let result: unknown
       if (route.who === 'anyone') {
@@ -103,7 +121,7 @@ export function createApi(services: Services, routes: Route[]) {
         }
         result = await route.run({ ...context, auth })
       }
-      res.json(result ?? { ok: true })
+      if (!res.headersSent) res.json(result ?? { ok: true })
     })
   }
 

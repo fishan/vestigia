@@ -1,5 +1,5 @@
 import { MongoClient, type ClientSession, type Collection } from 'mongodb'
-import type { Config } from './config.ts'
+import type { Config, ProviderName } from './config.ts'
 
 export const LANGUAGES = ['en', 'ru'] as const
 export type Language = (typeof LANGUAGES)[number]
@@ -7,12 +7,12 @@ export const CATEGORIES = ['important', 'technical', 'policy', 'finance', 'archi
 
 export type User = {
   _id: string
-  email: string
+  email: string | null
   name: string | null
   display_name: string
   language: Language
   role: 'participant' | 'moderator' | 'admin'
-  identity_status: 'email' | 'verified'
+  identity_status: 'unverified' | 'verified'
   death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
   archive_preferences: { default_access: 'private'; external_ai: boolean }
   governance_preferences: {
@@ -35,6 +35,17 @@ export type Session = {
   expires_at: Date
 }
 export type SignInCode = { _id: string; email: string; code_hash: string; attempts: number; expires_at: Date }
+export type Identity = { _id: string; provider: ProviderName; subject: string; user_id: string; label: string | null; created_at: Date }
+export type ProviderRequest = {
+  _id: string
+  provider: ProviderName
+  purpose: 'sign_in' | 'link' | 'confirm'
+  user_id: string | null
+  verifier: string
+  nonce: string
+  language: Language
+  expires_at: Date
+}
 export type Event = {
   _id: string
   chain: string
@@ -54,6 +65,8 @@ export type Db = {
   users: Collection<User>
   sessions: Collection<Session>
   codes: Collection<SignInCode>
+  identities: Collection<Identity>
+  providerRequests: Collection<ProviderRequest>
   events: Collection<Event>
   chains: Collection<Chain>
   limits: Collection<Limit>
@@ -68,6 +81,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     users: base.collection('users'),
     sessions: base.collection('sessions'),
     codes: base.collection('sign_in_codes'),
+    identities: base.collection('identities'),
+    providerRequests: base.collection('provider_requests'),
     events: base.collection('events'),
     chains: base.collection('chains'),
     limits: base.collection('limits'),
@@ -75,7 +90,11 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     close: () => client.close(),
   }
   await Promise.all([
-    db.users.createIndex({ email: 1 }, { unique: true }),
+    // Several people may have no email at all.
+    db.users.createIndex({ email: 1 }, { name: 'email_if_set', unique: true, partialFilterExpression: { email: { $type: 'string' } } }),
+    db.identities.createIndex({ provider: 1, subject: 1 }, { unique: true }),
+    db.identities.createIndex({ user_id: 1, provider: 1 }, { unique: true }),
+    db.providerRequests.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.sessions.createIndex({ token_hash: 1 }, { unique: true }),
     db.sessions.createIndex({ user_id: 1 }),
     db.sessions.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),

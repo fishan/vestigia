@@ -9,12 +9,15 @@ import { readConfig } from '../server/config.ts'
 import { openDb, type Db } from '../server/db.ts'
 import { findDamage, record, userChain } from '../server/events.ts'
 import type { Mail } from '../server/mail.ts'
+import { createProviders } from '../server/providers.ts'
 import { routes } from '../server/routes.ts'
 import { startMongo } from '../scripts/mongo.ts'
+import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 let mongo: Awaited<ReturnType<typeof startMongo>>
+let provider: Awaited<ReturnType<typeof startProvider>>
 let db: Db
 let base: string
 let server: ReturnType<ReturnType<typeof createApp>['listen']>
@@ -23,16 +26,19 @@ let mailWorks = true
 let clock = Date.now()
 
 before(async () => {
+  provider = await startProvider()
   mongo = await startMongo(folder, 27100 + Math.floor(Math.random() * 800))
   const config = readConfig({ NODE_ENV: 'test', MONGO_URL: mongo.url, MONGO_DB: 'test' })
+  for (const name of ['google', 'microsoft'] as const) config.providers[name] = { issuer: `${provider.url}/${name}`, clientId: 'client', clientSecret: 'secret' }
   db = await openDb(config)
   const mailer = async (m: Mail) => { if (!mailWorks) throw new Error('down'); letters.push(m) }
-  server = createApp({ db, config, mailer, now: () => new Date(clock) }).listen(0, '127.0.0.1')
+  server = createApp({ db, config, mailer, providers: createProviders(config), now: () => new Date(clock) }).listen(0, '127.0.0.1')
   await new Promise((r) => server.once('listening', r))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`
 })
 after(async () => {
   server?.close()
+  await provider?.stop()
   await db?.close()
   await mongo?.stop()
   rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
@@ -40,8 +46,9 @@ after(async () => {
 beforeEach(async () => {
   letters = []
   mailWorks = true
+  provider.setWorks(true)
   clock = Date.now()
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits].map((c) => (c as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests].map((c) => (c as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -64,10 +71,10 @@ const wrongFor = (code: string) => (code === '000000' ? '111111' : '000000')
 
 test('every protected route refuses a visitor without a session', async () => {
   const open = routes.filter((r) => r.who === 'anyone').map((r) => r.path)
-  assert.deepEqual(open, ['/auth/code', '/auth/verify'])
+  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback'])
   for (const r of routes.filter((r) => r.who !== 'anyone')) {
     for (const cookie of ['', 'session=made-up']) {
-      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x'), r.method === 'get' ? undefined : {}, cookie)
+      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google'), r.method === 'get' ? undefined : {}, cookie)
       assert.deepEqual([reply.status, reply.body.error.code], [401, 'sign_in_required'], `${r.method} ${r.path}`)
     }
   }
@@ -172,9 +179,16 @@ test('people see and end only their own sessions', async () => {
   assert.equal((await call('GET', '/me', undefined, ivan.cookie)).status, 401)
 })
 
-test('a session expires', async () => {
+test('a device in use stays signed in, a forgotten one does not', async () => {
   const { cookie } = await signIn()
-  clock += 30 * 24 * 3_600_000 + 1
+  const day = 24 * 3_600_000
+  for (let i = 0; i < 3; i++) {
+    clock += 170 * day
+    const reply = await call('GET', '/me', undefined, cookie)
+    assert.deepEqual([reply.status, reply.cookie], [200, cookie])
+  }
+  assert.equal((await call('GET', '/me', undefined, cookie)).headers.get('set-cookie'), null)
+  clock += 180 * day + 1
   assert.equal((await call('GET', '/me', undefined, cookie)).status, 401)
 })
 
@@ -234,4 +248,147 @@ test('production refuses to start without its secrets', () => {
   const good = { NODE_ENV: 'production', APP_SECRET: 'x'.repeat(32), RESEND_API_KEY: 'key', APP_ORIGIN: 'https://app.example' }
   assert.equal(readConfig(good).production, true)
   for (const broken of [{ APP_SECRET: undefined }, { RESEND_API_KEY: undefined }, { APP_ORIGIN: 'http://app.example' }]) assert.throws(() => readConfig({ ...good, ...broken }))
+})
+
+const GMAIL: Person = { sub: 'g-1', email: 'Anna@gmail.com', email_verified: true, name: 'Anna Petrova' }
+const OUTLOOK: Person = { sub: 'm-1', email: 'anna@outlook.com', name: 'Anna' }
+type Trip = { outcome: string | null; cookie: string; query: string; asked: string }
+async function comeBack(name: string, query: string, cookies: string): Promise<Pick<Trip, 'outcome' | 'cookie'>> {
+  const r = await fetch(`${base}/auth/${name}/callback${query}`, { redirect: 'manual', headers: { Cookie: cookies } })
+  assert.equal(r.status, 303)
+  const target = new URL(r.headers.get('location')!)
+  assert.equal(target.origin, ORIGIN)
+  const session = r.headers.getSetCookie().map((c) => c.split(';')[0]!).find((c) => /^session=./.test(c))
+  return { outcome: target.searchParams.get('sign_in'), cookie: session ?? '' }
+}
+async function through(name: 'google' | 'microsoft', person: Person, cookie = '', path = '/auth/providers/'): Promise<Trip> {
+  const start = await call('POST', path + name, { language: 'ru' }, cookie)
+  assert.equal(start.status, 200, JSON.stringify(start.body))
+  const query = provider.agree(start.body.url, person)
+  return { ...(await comeBack(name, query, `${cookie}; ${start.cookie}`)), query, asked: start.cookie }
+}
+
+test('a person signs in with Google without any letters', async () => {
+  const first = await through('google', GMAIL)
+  assert.equal(first.outcome, 'done')
+  const { user } = (await call('GET', '/me', undefined, first.cookie)).body
+  assert.deepEqual([user.email, user.name, user.language, user.display_name], ['anna@gmail.com', 'Anna Petrova', 'ru', ''])
+  const again = await through('google', { ...GMAIL, email: 'renamed@gmail.com' })
+  assert.equal((await call('GET', '/me', undefined, again.cookie)).body.user.id, user.id)
+  assert.deepEqual([letters.length, await db.users.countDocuments()], [0, 1])
+})
+
+test('Google joins the account that already has the same mailbox', async () => {
+  const byMail = await signIn('anna@gmail.com')
+  const byGoogle = await through('google', GMAIL)
+  assert.equal((await call('GET', '/me', undefined, byGoogle.cookie)).body.user.id, byMail.body.user.id)
+  assert.deepEqual((await call('GET', '/auth/methods', undefined, byMail.cookie)).body.providers, [
+    { name: 'google', available: true, linked: true, label: 'Anna@gmail.com' },
+    { name: 'microsoft', available: true, linked: false, label: null },
+  ])
+})
+
+test('an address that is not beyond doubt never opens an existing account', async () => {
+  await signIn('anna@example.com')
+  for (const [name, person] of [
+    ['google', { sub: 'x1', email: 'anna@example.com', email_verified: true }],
+    ['google', { sub: 'x2', email: 'anna@example.com', email_verified: false, hd: 'example.com' }],
+    ['microsoft', { sub: 'x3', email: 'Anna@Example.com', email_verified: true }],
+  ] as const) {
+    const trip = await through(name, person)
+    assert.deepEqual([trip.outcome, trip.cookie], ['email_taken', ''])
+  }
+  assert.deepEqual([await db.users.countDocuments(), await db.identities.countDocuments()], [1, 0])
+})
+
+test('several people can have accounts without email', async () => {
+  const one = await through('microsoft', OUTLOOK)
+  const two = await through('microsoft', { sub: 'm-2' })
+  assert.deepEqual([one.outcome, two.outcome], ['done', 'done'])
+  assert.equal((await call('GET', '/me', undefined, one.cookie)).body.user.email, null)
+  assert.equal((await call('POST', '/auth/confirm', { code: '123456' }, two.cookie)).body.error.code, 'wrong_code')
+})
+
+test('the answer of a provider works once, in the same browser, and for ten minutes', async () => {
+  const start = await call('POST', '/auth/providers/google', { language: 'en' })
+  const query = provider.agree(start.body.url, GMAIL)
+  assert.equal((await comeBack('google', query, '')).outcome, 'failed')
+  assert.equal((await comeBack('google', query, 'provider=someone-else')).outcome, 'failed')
+  assert.equal((await comeBack('microsoft', query, start.cookie)).outcome, 'failed')
+  assert.equal((await comeBack('google', query, start.cookie)).outcome, 'done')
+  assert.equal((await comeBack('google', query, start.cookie)).outcome, 'failed')
+
+  const late = await call('POST', '/auth/providers/google', { language: 'en' })
+  clock += 10 * 60_000 + 1
+  assert.equal((await comeBack('google', provider.agree(late.body.url, GMAIL), late.cookie)).outcome, 'failed')
+})
+
+test('forged answers are refused', async () => {
+  for (const change of [{ nonce: 'other' }, { aud: 'another-site' }, { iss: 'https://evil.example' }, { exp: 1 }]) {
+    const trip = await through('google', { ...GMAIL, ...change })
+    assert.deepEqual([trip.outcome, trip.cookie], ['failed', ''], JSON.stringify(change))
+  }
+  assert.equal(await db.users.countDocuments(), 0)
+})
+
+test('changing your mind or a silent provider is not a disaster', async () => {
+  const start = await call('POST', '/auth/providers/google', { language: 'en' })
+  const state = new URL(start.body.url).searchParams.get('state')
+  assert.equal((await comeBack('google', `?error=access_denied&state=${state}`, start.cookie)).outcome, 'cancelled')
+  const next = await call('POST', '/auth/providers/google', { language: 'en' })
+  provider.setWorks(false)
+  assert.equal((await comeBack('google', provider.agree(next.body.url, GMAIL), next.cookie)).outcome, 'failed')
+  assert.equal((await call('POST', '/auth/providers/unknown', { language: 'en' })).status, 400)
+})
+
+test('a sign-in service is added only by the owner, after confirmation, and to one account', async () => {
+  const anna = await signIn()
+  const ivan = await signIn('ivan@example.com')
+  const add = '/auth/methods/'
+  assert.equal((await through('microsoft', OUTLOOK, anna.cookie, add)).outcome, 'linked')
+  assert.equal((await through('microsoft', OUTLOOK, ivan.cookie, add)).outcome, 'linked_elsewhere')
+  assert.equal((await through('microsoft', { sub: 'm-9' }, anna.cookie, add)).outcome, 'linked_elsewhere')
+
+  const start = await call('POST', `${add}google`, {}, anna.cookie)
+  const query = provider.agree(start.body.url, GMAIL)
+  assert.equal((await comeBack('google', query, `${ivan.cookie}; ${start.cookie}`)).outcome, 'failed')
+  assert.equal(await db.identities.countDocuments(), 1)
+  clock += 11 * 60_000
+  assert.equal((await call('POST', `${add}google`, {}, anna.cookie)).body.error.code, 'confirmation_required')
+})
+
+test('confirmation through a provider needs the same account', async () => {
+  const { cookie } = await through('microsoft', OUTLOOK)
+  clock += 11 * 60_000
+  const confirm = '/auth/confirm/'
+  assert.equal((await call('POST', `${confirm}google`, {}, cookie)).status, 404)
+  assert.equal((await through('microsoft', { sub: 'm-2' }, cookie, confirm)).outcome, 'other_account')
+  assert.equal((await call('DELETE', '/me', {}, cookie)).status, 403)
+  assert.equal((await through('microsoft', OUTLOOK, cookie, confirm)).outcome, 'confirmed')
+  assert.equal((await call('DELETE', '/me', {}, cookie)).status, 200)
+  assert.deepEqual([await db.users.countDocuments(), await db.identities.countDocuments(), await db.events.countDocuments()], [0, 0, 0])
+})
+
+test('the last way to sign in cannot be removed, even by two requests at once', async () => {
+  const { cookie } = await through('microsoft', OUTLOOK)
+  assert.equal((await call('DELETE', '/auth/methods/microsoft', {}, cookie)).body.error.code, 'last_method')
+  assert.equal((await through('google', { sub: 'g-2' }, cookie, '/auth/methods/')).outcome, 'linked')
+  const both = await Promise.all(['google', 'microsoft'].map((p) => call('DELETE', `/auth/methods/${p}`, {}, cookie)))
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409])
+  assert.equal(await db.identities.countDocuments(), 1)
+})
+
+test('email can be added or changed with a code sent to the new address', async () => {
+  await signIn('ivan@example.com')
+  const { cookie } = await through('microsoft', OUTLOOK)
+  await call('POST', '/auth/code', { email: 'new@example.com', language: 'en' })
+  assert.equal((await call('POST', '/auth/email', { email: 'new@example.com', code: wrongFor(lastCode()) }, cookie)).status, 401)
+  assert.equal((await call('POST', '/auth/email', { email: 'new@example.com', code: lastCode() }, cookie)).body.user.email, 'new@example.com')
+  clock += 60_000
+  await call('POST', '/auth/code', { email: 'ivan@example.com', language: 'en' })
+  assert.equal((await call('POST', '/auth/email', { email: 'ivan@example.com', code: lastCode() }, cookie)).body.error.code, 'email_taken')
+  assert.equal((await call('DELETE', '/auth/methods/microsoft', {}, cookie)).status, 200)
+  const log = (await call('GET', '/me/events', undefined, cookie)).body.items.map((e: any) => e.type)
+  assert.deepEqual(log, ['SignInMethodRemoved', 'EmailChanged', 'SignedIn', 'UserJoined'])
+  assert.doesNotMatch(JSON.stringify(await db.events.find().toArray()), /example\.com|outlook/)
 })

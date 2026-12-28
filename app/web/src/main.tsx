@@ -1,42 +1,15 @@
-import { StrictMode, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/rubik/index.css'
 import './style.css'
 import { api, ApiFailure, type Device, type LogEntry, type User } from './api.ts'
+import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { texts, type Language, type Text } from './text.ts'
+import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 
-/** Runs an action, blocks the button meanwhile, and turns a failure into a clear message. */
-function useAction(t: Text) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true)
-    setError('')
-    try {
-      await work()
-    } catch (e) {
-      setError(t.errors[e instanceof ApiFailure ? e.code : 'internal'] ?? t.errors.internal!)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, error, run }
-}
-
-const Problem = ({ children }: { children: string }) => (children ? <p className="problem" role="alert">{children}</p> : null)
-
-function Form({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) {
-  return <form onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit() }}>{children}</form>
-}
-
-function CodeField({ t, value, onChange }: { t: Text; value: string; onChange: (v: string) => void }) {
-  return (
-    <label>{t.signIn.code}
-      <input className="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="\d{6}" required autoFocus
-        value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))} />
-    </label>
-  )
-}
+// What came back from Google or Microsoft. The address is cleaned so that a reload does not repeat the message.
+const outcome = new URLSearchParams(location.search).get('sign_in')
+if (outcome) history.replaceState(null, '', location.pathname)
 
 function SignIn({ t, language, onDone }: { t: Text; language: Language; onDone: (u: User) => void }) {
   const [email, setEmail] = useState('')
@@ -70,6 +43,7 @@ function SignIn({ t, language, onDone }: { t: Text; language: Language; onDone: 
   ) : (
     <section className="card">
       <h1>{t.signIn.title}</h1>
+      <ProviderButtons t={t} language={language} />
       <p>{t.signIn.lead}</p>
       <Form onSubmit={send}>
         <label>{t.signIn.email}<input name="email" type="email" autoComplete="email" required maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
@@ -81,7 +55,7 @@ function SignIn({ t, language, onDone }: { t: Text; language: Language; onDone: 
 }
 
 function Welcome({ t, user, onChange }: { t: Text; user: User; onChange: (u: User) => void }) {
-  const [name, setName] = useState('')
+  const [name, setName] = useState(user.name?.slice(0, 80) ?? '')
   const { busy, error, run } = useAction(t)
   const save = () => run(async () => onChange((await api<{ user: User }>('PATCH', '/me', { version: user.version, display_name: name })).user))
   return (
@@ -167,7 +141,7 @@ function Devices({ t, language, onLeave }: { t: Text; language: Language; onLeav
   )
 }
 
-function Log({ t, language, version }: { t: Text; language: Language; version: number }) {
+function Log({ t, language, version }: { t: Text; language: Language; version: string }) {
   const [items, setItems] = useState<LogEntry[]>([])
   const [cursor, setCursor] = useState<number | null>(null)
   const { busy, error, run } = useAction(t)
@@ -197,22 +171,16 @@ function Log({ t, language, version }: { t: Text; language: Language; version: n
 
 function Remove({ t, user, onLeave }: { t: Text; user: User; onLeave: () => void }) {
   const [asked, setAsked] = useState(false)
-  const [code, setCode] = useState('')
-  const { busy, error, run } = useAction(t)
-  const ask = () => run(async () => { await api('POST', '/auth/code', { email: user.email, language: user.language }); setAsked(true) })
-  const remove = () => run(async () => { await api('POST', '/auth/confirm', { code }); await api('DELETE', '/me'); onLeave() })
+  const { busy, error, run, pending, forget } = useGuarded(t)
+  const remove = () => run(async () => { await api('DELETE', '/me'); onLeave() })
   return (
     <section>
       <h2>{t.remove.title}</h2>
       <p>{t.remove.lead}</p>
-      {asked ? (
-        <Form onSubmit={remove}>
-          <p>{t.remove.confirm} <b>{user.email}</b></p>
-          <CodeField t={t} value={code} onChange={setCode} />
-          <Problem>{error}</Problem>
-          <p className="row"><button className="danger" disabled={busy}>{t.remove.final}</button> <button type="button" className="quiet" onClick={() => { setAsked(false); setCode('') }}>{t.remove.cancel}</button></p>
-        </Form>
-      ) : (<><Problem>{error}</Problem><button className="quiet" disabled={busy} onClick={ask}>{t.remove.start}</button></>)}
+      {pending ? <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={() => { forget(); setAsked(false) }} />
+        : asked ? <p className="row"><button className="danger" disabled={busy} onClick={remove}>{t.remove.final}</button> <button className="quiet" onClick={() => setAsked(false)}>{t.remove.cancel}</button></p>
+          : <button className="quiet" onClick={() => setAsked(true)}>{t.remove.start}</button>}
+      <Problem>{error}</Problem>
     </section>
   )
 }
@@ -221,6 +189,7 @@ function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [guestLanguage, setGuestLanguage] = useState<Language>(navigator.language.startsWith('ru') ? 'ru' : 'en')
   const [offline, setOffline] = useState(false)
+  const [changes, setChanges] = useState(0)
   const language = user?.display_name ? user.language : guestLanguage
   const t = texts[language]
   useEffect(() => { document.documentElement.lang = language }, [language])
@@ -231,6 +200,8 @@ function App() {
     })
   }, [])
   const leave = () => { setGuestLanguage(language); setUser(null) }
+
+  const message = outcome && t.outcomes[outcome]
 
   return (
     <>
@@ -243,6 +214,7 @@ function App() {
         )}
       </header>
       <main>
+        {message && user !== undefined && <p className={['linked', 'confirmed'].includes(outcome) ? 'good' : 'problem'} role="status">{message}</p>}
         {offline && user === null && <Problem>{t.errors.offline!}</Problem>}
         {user === null && <SignIn t={t} language={language} onDone={(u) => { setOffline(false); setUser(u) }} />}
         {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} />}
@@ -253,8 +225,9 @@ function App() {
             <div className="columns">
               <Profile t={t} user={user} onChange={setUser} />
               <div>
+                <Ways t={t} user={user} onChange={setUser} onLog={() => setChanges((n) => n + 1)} />
                 <Devices t={t} language={language} onLeave={leave} />
-                <Log t={t} language={language} version={user.version} />
+                <Log t={t} language={language} version={`${user.version}-${changes}`} />
                 <Remove t={t} user={user} onLeave={leave} />
               </div>
             </div>

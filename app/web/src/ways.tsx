@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api, ApiFailure, go, type Methods, type Provider, type User } from './api.ts'
+import { CodeField, Form, Problem, useAction } from './parts.tsx'
+import type { Language, Text } from './text.ts'
+
+export const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', microsoft: 'Microsoft' }
+
+function Logo({ name }: { name: Provider }) {
+  return name === 'google' ? (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 21 21" aria-hidden="true">
+      <path fill="#f25022" d="M0 0h10v10H0z" /><path fill="#7fba00" d="M11 0h10v10H11z" /><path fill="#00a4ef" d="M0 11h10v10H0z" /><path fill="#ffb900" d="M11 11h10v10H11z" />
+    </svg>
+  )
+}
+
+/** Only the services that this server is set up for are offered. */
+export function ProviderButtons({ t, language }: { t: Text; language: Language }) {
+  const [names, setNames] = useState<Provider[]>([])
+  const { busy, error, run } = useAction(t)
+  useEffect(() => { api<{ items: Provider[] }>('GET', '/auth/providers').then((r) => setNames(r.items)).catch(() => {}) }, [])
+  if (!names.length) return null
+  return (
+    <div className="providers">
+      {names.map((name) => (
+        <button key={name} className="provider" disabled={busy} onClick={() => run(() => go(`/auth/providers/${name}`, { language }))}>
+          <Logo name={name} />{t.signIn.with} {PROVIDER_NAMES[name]}
+        </button>
+      ))}
+      <Problem>{error}</Problem>
+      <p className="or">{t.signIn.or}</p>
+    </div>
+  )
+}
+
+/** Runs an action; if the server first wants to be sure who is there, remembers it until the person confirms. */
+export function useGuarded(t: Text) {
+  const { busy, error, run: act } = useAction(t)
+  const [pending, setPending] = useState<{ work: () => Promise<void> } | null>(null)
+  const run = (work: () => Promise<void>) => act(async () => {
+    setPending(null)
+    try {
+      await work()
+    } catch (e) {
+      if (!(e instanceof ApiFailure) || e.code !== 'confirmation_required') throw e
+      setPending({ work })
+    }
+  })
+  return { busy, error, run, pending, forget: () => setPending(null) }
+}
+
+export function Confirm({ t, user, onDone, onCancel }: { t: Text; user: User; onDone: () => void; onCancel: () => void }) {
+  const [linked, setLinked] = useState<Provider[]>([])
+  const [sent, setSent] = useState(false)
+  const [code, setCode] = useState('')
+  const { busy, error, run } = useAction(t)
+  useEffect(() => {
+    api<Methods>('GET', '/auth/methods').then((m) => setLinked(m.providers.filter((p) => p.linked && p.available).map((p) => p.name))).catch(() => {})
+  }, [])
+  const send = () => run(async () => { await api('POST', '/auth/code', { email: user.email, language: user.language }); setSent(true) })
+  const check = () => run(async () => { await api('POST', '/auth/confirm', { code }); onDone() })
+  return (
+    <div className="panel">
+      <h3>{t.confirm.title}</h3>
+      {sent ? (
+        <Form onSubmit={check}>
+          <p>{t.confirm.sent} <b>{user.email}</b></p>
+          <CodeField t={t} value={code} onChange={setCode} />
+          <button className="main" disabled={busy}>{t.confirm.check}</button>
+        </Form>
+      ) : (
+        <p className="row">
+          {linked.map((name) => <button key={name} className="provider" disabled={busy} onClick={() => run(() => go(`/auth/confirm/${name}`))}><Logo name={name} />{t.confirm.with} {PROVIDER_NAMES[name]}</button>)}
+          {user.email && <button className="provider" disabled={busy} onClick={send}>{t.confirm.byEmail}</button>}
+        </p>
+      )}
+      <Problem>{error}</Problem>
+      <p className="links"><button className="link" onClick={onCancel}>{t.confirm.cancel}</button></p>
+    </div>
+  )
+}
+
+export function Ways({ t, user, onChange, onLog }: { t: Text; user: User; onChange: (u: User) => void; onLog: () => void }) {
+  const [methods, setMethods] = useState<Methods | null>(null)
+  const [step, setStep] = useState<'closed' | 'address' | 'code'>('closed')
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const { busy, error, run, pending, forget } = useGuarded(t)
+  const load = useCallback(async () => setMethods(await api<Methods>('GET', '/auth/methods')), [])
+  useEffect(() => { load().catch(() => {}) }, [load, user.email])
+
+  const close = () => { setStep('closed'); setEmail(''); setCode('') }
+  // Asked in advance, so that nobody has to look for two codes at once.
+  const open = () => run(async () => {
+    const me = await api<{ confirmed_until: string }>('GET', '/me')
+    if (Date.parse(me.confirmed_until) < Date.now() + 3 * 60_000) throw new ApiFailure('confirmation_required')
+    setStep('address')
+  })
+  const send = () => run(async () => { await api('POST', '/auth/code', { email, language: user.language }); setStep('code') })
+  const save = () => run(async () => { onChange((await api<{ user: User }>('POST', '/auth/email', { email, code })).user); close() })
+  const toggle = (name: Provider, linked: boolean) => run(async () => {
+    if (!linked) return go(`/auth/methods/${name}`)
+    await api('DELETE', `/auth/methods/${name}`)
+    await load()
+    onLog()
+  })
+
+  return (
+    <section>
+      <h2>{t.ways.title}</h2>
+      <p>{t.ways.lead}</p>
+      <ul className="list">
+        <li>
+          <span><b>{t.ways.email}</b><small>{user.email ?? t.ways.none}</small></span>
+          {step === 'closed' && <button className="quiet" disabled={busy} onClick={open}>{user.email ? t.ways.change : t.ways.add}</button>}
+        </li>
+        {methods?.providers.map((p) => (
+          <li key={p.name}>
+            <span><b>{PROVIDER_NAMES[p.name]}</b><small>{p.linked ? (p.label ?? t.ways.on) : t.ways.off}</small></span>
+            <button className="quiet" disabled={busy} onClick={() => toggle(p.name, p.linked)}>{p.linked ? t.ways.remove : t.ways.add}</button>
+          </li>
+        ))}
+      </ul>
+      {pending ? <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} /> : step !== 'closed' && (
+        <Form onSubmit={step === 'address' ? send : save}>
+          {step === 'address'
+            ? <label>{t.ways.newEmail}<input name="new_email" type="email" autoComplete="email" required autoFocus maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            : <><p>{t.signIn.codeLead} <b>{email}</b></p><CodeField t={t} value={code} onChange={setCode} /></>}
+          <p className="row"><button className="main" disabled={busy}>{step === 'address' ? t.signIn.send : t.profile.save}</button> <button type="button" className="quiet" onClick={close}>{t.confirm.cancel}</button></p>
+        </Form>
+      )}
+      <Problem>{error}</Problem>
+    </section>
+  )
+}

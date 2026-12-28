@@ -10,11 +10,26 @@ const schema = z.object({
   APP_SECRET: z.string().min(32).optional(),
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().default('Vestigia <signin@vestigia.men>'),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_CLIENT_ID: z.string().optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().optional(),
   // How many proxies in front of the server may be trusted to report the visitor's address.
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 })
 
+export const PROVIDERS = ['google', 'microsoft'] as const
+export type ProviderName = (typeof PROVIDERS)[number]
+export type ProviderSettings = { issuer: string; clientId: string; clientSecret: string }
+
+const ISSUERS: Record<ProviderName, string> = {
+  google: 'https://accounts.google.com',
+  // Personal accounts (Outlook, Hotmail, Live), not company ones.
+  microsoft: 'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0',
+}
+
 export type Config = {
+  providers: Partial<Record<ProviderName, ProviderSettings>>
   production: boolean
   port: number
   mongoUrl: string
@@ -27,7 +42,15 @@ export type Config = {
 }
 
 export function readConfig(env: Record<string, string | undefined>): Config {
-  const e = schema.parse(env)
+  // An empty line in .env means "not set".
+  const e = schema.parse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== '')))
+  const providers: Config['providers'] = {}
+  for (const [name, clientId, clientSecret] of [
+    ['google', e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET],
+    ['microsoft', e.MICROSOFT_CLIENT_ID, e.MICROSOFT_CLIENT_SECRET],
+  ] as const) {
+    if (clientId && clientSecret) providers[name] = { issuer: ISSUERS[name], clientId, clientSecret }
+  }
   const production = e.NODE_ENV === 'production'
   if (production) {
     if (!e.APP_SECRET) throw new Error('APP_SECRET is required in production')
@@ -35,6 +58,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     if (!e.APP_ORIGIN.startsWith('https://')) throw new Error('APP_ORIGIN must use https in production')
   }
   return {
+    providers,
     production,
     port: e.PORT,
     mongoUrl: e.MONGO_URL,

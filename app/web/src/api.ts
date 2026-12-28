@@ -1,6 +1,6 @@
 export type User = {
   id: string
-  email: string
+  email: string | null
   name: string | null
   display_name: string
   language: 'en' | 'ru'
@@ -9,6 +9,9 @@ export type User = {
 }
 export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; fields?: string[] }; at: string }
 export type Device = { id: string; device: string; created_at: string; current: boolean }
+
+export type Provider = 'google' | 'microsoft'
+export type Methods = { email: string | null; providers: { name: Provider; available: boolean; linked: boolean; label: string | null }[] }
 
 export class ApiFailure extends Error {
   code: string
@@ -31,4 +34,9 @@ export async function api<T = { ok: true }>(method: 'GET' | 'POST' | 'PATCH' | '
   const data = await reply.json().catch(() => null)
   if (!reply.ok) throw new ApiFailure(data?.error?.code ?? 'internal')
   return data as T
+}
+
+/** Leaves for the page of Google or Microsoft. The person comes back to `/?sign_in=...`. */
+export async function go(path: string, body?: object) {
+  location.assign((await api<{ url: string }>('POST', path, body)).url)
 }

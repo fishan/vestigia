@@ -1,21 +1,23 @@
-import type { Response } from 'express'
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
+import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
-import { CATEGORIES, LANGUAGES, type Session, type User } from './db.ts'
+import { CATEGORIES, LANGUAGES, type Identity, type ProviderRequest, type Session, type User } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, CONFIRMATION_MS, limit, sessionCookie, type Route, type Services } from './http.ts'
+import { ApiError, CONFIRMATION_MS, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { codeLetter } from './mail.ts'
+import type { Account } from './providers.ts'
 
 const MINUTE = 60_000
 const CODE_MS = 10 * MINUTE
-const SESSION_MS = 30 * 24 * 60 * MINUTE
+const PROVIDER_MS = 10 * MINUTE
 const MAX_ATTEMPTS = 5
 const BASE_QUOTA = 10 * 1024 ** 3
 
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
 const code = z.string().trim().regex(/^\d{6}$/)
 const language = z.enum(LANGUAGES)
+const providerName = z.enum(PROVIDERS)
 
 const showUser = (u: User) => ({
   id: u._id,
@@ -38,10 +40,6 @@ function deviceName(agent = '') {
   return [browser, system].filter(Boolean).join(', ') || 'unknown'
 }
 
-function setCookie(s: Services, res: Response, token: string, maxAge: number) {
-  res.cookie(sessionCookie(s.config), token, { httpOnly: true, secure: s.config.production, sameSite: 'lax', path: '/', maxAge })
-}
-
 /** Checks a code and uses it up. Wrong, expired, and exhausted codes are indistinguishable. */
 async function useCode(s: Services, address: string, value: string) {
   const wrong = new ApiError('wrong_code', 'The code is wrong or has expired.')
@@ -54,18 +52,16 @@ async function useCode(s: Services, address: string, value: string) {
   if (deletedCount !== 1) throw wrong
 }
 
-async function findOrCreateUser(s: Services, address: string, lang: User['language']) {
-  const existing = await s.db.users.findOne({ email: address })
-  if (existing) return { user: existing, isNew: false }
+const isDuplicate = (error: unknown) => error instanceof MongoServerError && error.code === 11000
+
+async function createUser(s: Services, start: Pick<User, 'email' | 'name' | 'language'>, account?: { provider: ProviderName } & Account) {
   const at = s.now()
   const user: User = {
     _id: newId(at.getTime()),
-    email: address,
-    name: null,
+    ...start,
     display_name: '',
-    language: lang,
     role: 'participant',
-    identity_status: 'email',
+    identity_status: 'unverified',
     death_status: 'ALIVE',
     archive_preferences: { default_access: 'private', external_ai: false },
     governance_preferences: { mode: 'participant', categories: ['important'], email: 'off' },
@@ -74,17 +70,153 @@ async function findOrCreateUser(s: Services, address: string, lang: User['langua
     version: 1,
     created_at: at,
   }
+  await s.db.transaction(async (tx) => {
+    await s.db.users.insertOne(user, { session: tx })
+    if (account) await s.db.identities.insertOne(newIdentity(user._id, account, at), { session: tx })
+    await record(s.db, tx, { chain: userChain(user._id), type: 'UserJoined', actor: { kind: 'user', id: user._id }, subject: { kind: 'user', id: user._id }, at })
+  })
+  return user
+}
+
+const newIdentity = (user_id: string, a: { provider: ProviderName } & Account, at: Date): Identity => ({
+  _id: newId(at.getTime()), provider: a.provider, subject: a.subject, user_id, label: a.label, created_at: at,
+})
+
+async function findOrCreateUser(s: Services, address: string, lang: User['language']) {
+  const existing = await s.db.users.findOne({ email: address })
+  if (existing) return { user: existing, isNew: false }
   try {
-    await s.db.transaction(async (tx) => {
-      await s.db.users.insertOne(user, { session: tx })
-      await record(s.db, tx, { chain: userChain(user._id), type: 'UserJoined', actor: { kind: 'user', id: user._id }, subject: { kind: 'user', id: user._id }, at })
-    })
-    return { user, isNew: true }
+    return { user: await createUser(s, { email: address, name: null, language: lang }), isNew: true }
   } catch (error) {
     // The same person signed in on two devices at the same moment.
-    const other = error instanceof MongoServerError && error.code === 11000 && (await s.db.users.findOne({ email: address }))
+    const other = isDuplicate(error) && (await s.db.users.findOne({ email: address }))
     if (!other) throw error
     return { user: other, isNew: false }
+  }
+}
+
+async function openSession(s: Guest, user: User) {
+  const token = newToken()
+  const at = s.now()
+  const session: Session = {
+    _id: newId(at.getTime()),
+    token_hash: sha256(token),
+    user_id: user._id,
+    device: deviceName(s.req.headers['user-agent']),
+    confirmed_at: at,
+    created_at: at,
+    expires_at: new Date(at.getTime() + SESSION_MS),
+  }
+  await s.db.transaction(async (tx) => {
+    await s.db.sessions.insertOne(session, { session: tx })
+    await record(s.db, tx, { chain: userChain(user._id), type: 'SignedIn', actor: { kind: 'user', id: user._id }, subject: { kind: 'session', id: session._id }, data: { device: session.device }, at })
+  })
+  setCookie(s, s.res, sessionCookie(s.config), token, SESSION_MS)
+}
+
+async function linkAccount(s: Services, userId: string, account: { provider: ProviderName } & Account) {
+  const at = s.now()
+  await s.db.transaction(async (tx) => {
+    const identity = newIdentity(userId, account, at)
+    await s.db.identities.insertOne(identity, { session: tx })
+    await record(s.db, tx, { chain: userChain(userId), type: 'SignInMethodAdded', actor: { kind: 'user', id: userId }, subject: { kind: 'identity', id: identity._id }, data: { provider: account.provider }, at })
+  })
+}
+
+const requestCookie = (s: Services) => (s.config.production ? '__Host-provider' : 'provider')
+
+/** Prepares a trip to Google or Microsoft. The cookie ties the answer to the browser that asked. */
+async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userId: string | null, lang: User['language']) {
+  const name = providerName.parse(s.req.params.provider)
+  if (!s.providers.names.includes(name)) throw new ApiError('not_found', 'Not found.')
+  await limit(s, 'provider-address', s.req.ip ?? '', 60, 60 * MINUTE)
+  let trip: Awaited<ReturnType<Services['providers']['start']>>
+  try {
+    trip = await s.providers.start(name, purpose)
+  } catch (error) {
+    console.error(`${name} did not answer:`, error instanceof Error ? error.message : 'unknown error')
+    throw new ApiError('provider_unavailable', 'This service does not answer. Please try again later or sign in another way.')
+  }
+  await s.db.providerRequests.insertOne({
+    _id: sha256(trip.state), provider: name, purpose, user_id: userId, verifier: trip.verifier, nonce: trip.nonce, language: lang,
+    expires_at: new Date(s.now().getTime() + PROVIDER_MS),
+  })
+  setCookie(s, s.res, requestCookie(s), trip.state, PROVIDER_MS)
+  return { url: trip.url }
+}
+
+type Outcome = 'done' | 'cancelled' | 'failed' | 'email_taken' | 'linked' | 'linked_elsewhere' | 'confirmed' | 'other_account'
+
+async function returnFromProvider(s: Guest): Promise<Outcome> {
+  const provider = providerName.safeParse(s.req.params.provider).data
+  const state = readCookie(s.req, requestCookie(s))
+  setCookie(s, s.res, requestCookie(s), '', 0)
+  if (!provider || !state || s.req.query.state !== state) return 'failed'
+  const request = await s.db.providerRequests.findOneAndDelete({ _id: sha256(state), provider, expires_at: { $gt: s.now() } })
+  if (!request) return 'failed'
+  if (s.req.query.error === 'access_denied') return 'cancelled'
+
+  let account: { provider: ProviderName } & Account
+  try {
+    const query = s.req.originalUrl.slice(s.req.originalUrl.indexOf('?'))
+    account = { provider, ...(await s.providers.finish(provider, query, { state, verifier: request.verifier, nonce: request.nonce })) }
+  } catch (error) {
+    console.error(`Sign-in with ${provider} failed:`, error instanceof Error ? error.message : 'unknown error')
+    return 'failed'
+  }
+  const identity = await s.db.identities.findOne({ provider, subject: account.subject })
+  if (request.purpose === 'sign_in') return signInWith(s, account, identity, request.language)
+
+  // The rest changes an account, so it must be the same person who asked for it.
+  if (!s.auth || s.auth.user._id !== request.user_id) return 'failed'
+  if (request.purpose === 'confirm') {
+    if (identity?.user_id !== s.auth.user._id) return 'other_account'
+    await s.db.sessions.updateOne({ _id: s.auth.session._id }, { $set: { confirmed_at: s.now() } })
+    return 'confirmed'
+  }
+  if (identity) return identity.user_id === s.auth.user._id ? 'linked' : 'linked_elsewhere'
+  try {
+    await linkAccount(s, s.auth.user._id, account)
+    return 'linked'
+  } catch (error) {
+    if (isDuplicate(error)) return 'linked_elsewhere'
+    throw error
+  }
+}
+
+async function signInWith(s: Guest, account: { provider: ProviderName } & Account, identity: Identity | null, lang: User['language']): Promise<Outcome> {
+  const { provider, subject, trustedEmail, label } = account
+  let user = identity && (await s.db.users.findOne({ _id: identity.user_id }))
+  if (!user && trustedEmail) {
+    user = await s.db.users.findOne({ email: trustedEmail })
+    if (user && !(await s.db.identities.findOne({ user_id: user._id, provider }))) {
+      await linkAccount(s, user._id, account).catch((error) => { if (!isDuplicate(error)) throw error })
+    }
+  }
+  // We cannot be sure that this mailbox is theirs, so the person first signs in by email and then adds this service.
+  if (!user && label && (await s.db.users.findOne({ email: label.toLowerCase() }))) return 'email_taken'
+  if (!user) {
+    try {
+      user = await createUser(s, { email: trustedEmail, name: account.name?.slice(0, 120) ?? null, language: lang }, account)
+    } catch (error) {
+      // The answer arrived twice at the same moment.
+      const other = isDuplicate(error) && (await s.db.identities.findOne({ provider, subject }))
+      user = other ? await s.db.users.findOne({ _id: other.user_id }) : null
+      if (!user) throw error
+    }
+  }
+  await openSession(s, user)
+  return 'done'
+}
+
+async function methodsOf(s: Member) {
+  const identities = await s.db.identities.find({ user_id: s.auth.user._id }).toArray()
+  return {
+    email: s.auth.user.email,
+    providers: PROVIDERS.filter((p) => s.providers.names.includes(p) || identities.some((i) => i.provider === p)).map((name) => {
+      const found = identities.find((i) => i.provider === name)
+      return { name, available: s.providers.names.includes(name), linked: Boolean(found), label: found?.label ?? null }
+    }),
   }
 }
 
@@ -134,22 +266,7 @@ export const routes: Route[] = [
       await limit(s, 'verify-address', s.req.ip ?? '', 60, 60 * MINUTE)
       await useCode(s, body.email, body.code)
       const { user, isNew } = await findOrCreateUser(s, body.email, body.language)
-      const token = newToken()
-      const at = s.now()
-      const session: Session = {
-        _id: newId(at.getTime()),
-        token_hash: sha256(token),
-        user_id: user._id,
-        device: deviceName(s.req.headers['user-agent']),
-        confirmed_at: at,
-        created_at: at,
-        expires_at: new Date(at.getTime() + SESSION_MS),
-      }
-      await s.db.transaction(async (tx) => {
-        await s.db.sessions.insertOne(session, { session: tx })
-        await record(s.db, tx, { chain: userChain(user._id), type: 'SignedIn', actor: { kind: 'user', id: user._id }, subject: { kind: 'session', id: session._id }, data: { device: session.device }, at })
-      })
-      setCookie(s, s.res, token, SESSION_MS)
+      await openSession(s, user)
       return { user: showUser(user), is_new: isNew }
     },
   },
@@ -157,10 +274,91 @@ export const routes: Route[] = [
     method: 'post', path: '/auth/confirm', who: 'member',
     async run(s) {
       const body = z.object({ code }).parse(s.req.body)
+      if (!s.auth.user.email) throw new ApiError('wrong_code', 'This account has no email address.')
       await useCode(s, s.auth.user.email, body.code)
       const at = s.now()
       await s.db.sessions.updateOne({ _id: s.auth.session._id }, { $set: { confirmed_at: at } })
       return { confirmed_until: new Date(at.getTime() + CONFIRMATION_MS) }
+    },
+  },
+  {
+    method: 'get', path: '/auth/providers', who: 'anyone',
+    async run(s) {
+      return { items: s.providers.names }
+    },
+  },
+  {
+    method: 'post', path: '/auth/providers/:provider', who: 'anyone',
+    async run(s) {
+      return goToProvider(s, 'sign_in', null, z.object({ language }).parse(s.req.body).language)
+    },
+  },
+  {
+    // The browser comes here from Google or Microsoft, so the answer is a page, not data.
+    method: 'get', path: '/auth/:provider/callback', who: 'anyone',
+    async run(s) {
+      let outcome: Outcome = 'failed'
+      try {
+        outcome = await returnFromProvider(s)
+      } catch (error) {
+        console.error(s.res.locals.requestId, error instanceof Error ? (error.stack ?? error.message) : 'unknown error')
+      }
+      s.res.redirect(303, `${s.config.origin}/?sign_in=${outcome}`)
+    },
+  },
+  {
+    method: 'post', path: '/auth/confirm/:provider', who: 'member',
+    async run(s) {
+      const linked = await s.db.identities.findOne({ user_id: s.auth.user._id, provider: providerName.parse(s.req.params.provider) })
+      if (!linked) throw new ApiError('not_found', 'Not found.')
+      return goToProvider(s, 'confirm', s.auth.user._id, s.auth.user.language)
+    },
+  },
+  {
+    method: 'get', path: '/auth/methods', who: 'member',
+    run: methodsOf,
+  },
+  {
+    method: 'post', path: '/auth/methods/:provider', who: 'confirmed',
+    async run(s) {
+      return goToProvider(s, 'link', s.auth.user._id, s.auth.user.language)
+    },
+  },
+  {
+    method: 'delete', path: '/auth/methods/:provider', who: 'confirmed',
+    async run(s) {
+      const provider = providerName.parse(s.req.params.provider)
+      const { _id: id } = s.auth.user
+      await s.db.transaction(async (tx) => {
+        const removed = await s.db.identities.findOneAndDelete({ user_id: id, provider }, { session: tx })
+        if (!removed) throw new ApiError('not_found', 'Not found.')
+        const user = await s.db.users.findOne({ _id: id }, { session: tx })
+        if (!user?.email && !(await s.db.identities.countDocuments({ user_id: id }, { session: tx }))) {
+          throw new ApiError('last_method', 'This is the only way to sign in. Please add another one first.')
+        }
+        // Writing to the same chain also stops two removals from running side by side.
+        await record(s.db, tx, { chain: userChain(id), type: 'SignInMethodRemoved', actor: { kind: 'user', id }, subject: { kind: 'identity', id: removed._id }, data: { provider }, at: s.now() })
+      })
+    },
+  },
+  {
+    // The code is sent to the new address with POST /auth/code.
+    method: 'post', path: '/auth/email', who: 'confirmed',
+    async run(s) {
+      const body = z.object({ email, code }).parse(s.req.body)
+      await limit(s, 'verify-address', s.req.ip ?? '', 60, 60 * MINUTE)
+      await useCode(s, body.email, body.code)
+      const { _id: id } = s.auth.user
+      try {
+        await s.db.transaction(async (tx) => {
+          await s.db.users.updateOne({ _id: id }, { $set: { email: body.email }, $inc: { version: 1 } }, { session: tx })
+          await record(s.db, tx, { chain: userChain(id), type: 'EmailChanged', actor: { kind: 'user', id }, subject: { kind: 'user', id }, at: s.now() })
+        })
+      } catch (error) {
+        if (isDuplicate(error)) throw new ApiError('email_taken', 'This address already belongs to another account.')
+        throw error
+      }
+      return { user: showUser((await s.db.users.findOne({ _id: id }))!) }
     },
   },
   {
@@ -179,7 +377,7 @@ export const routes: Route[] = [
         if (!deletedCount) throw new ApiError('not_found', 'Not found.')
         await record(s.db, tx, { chain: userChain(s.auth.user._id), type: 'SignedOut', actor: { kind: 'user', id: s.auth.user._id }, subject: { kind: 'session', id }, at: s.now() })
       })
-      if (id === s.auth.session._id) setCookie(s, s.res, '', 0)
+      if (id === s.auth.session._id) setCookie(s, s.res, sessionCookie(s.config), '', 0)
     },
   },
   {
@@ -230,11 +428,13 @@ export const routes: Route[] = [
       await s.db.transaction(async (tx) => {
         await s.db.users.deleteOne({ _id: id }, { session: tx })
         await s.db.sessions.deleteMany({ user_id: id }, { session: tx })
-        await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
+        await s.db.identities.deleteMany({ user_id: id }, { session: tx })
+        await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
+        if (s.auth.user.email) await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })
         await s.db.events.deleteMany({ chain: userChain(id) }, { session: tx })
         await s.db.chains.deleteOne({ _id: userChain(id) }, { session: tx })
       })
-      setCookie(s, s.res, '', 0)
+      setCookie(s, s.res, sessionCookie(s.config), '', 0)
     },
   },
 ]

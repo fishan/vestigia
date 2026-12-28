@@ -42,6 +42,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | The project may later run its own AI model (tentative) |
 | 2026-12-28 | Following storytellers and talking with them will be an optional module, not the foundation (tentative) |
 | 2026-12-28 | The website contact form sends messages through Resend |
+| 2026-12-28 | Sign-in with Google and other services in addition to email; email is not required |
 
 ## The name
 

@@ -29,6 +29,7 @@ Status: draft v0.1.
 ## Status of stage 1
 
 - [x] Sign-in with an emailed code, sessions, repeated confirmation
+- [x] Sign-in with Google and Microsoft (the keys are not connected yet); accounts without email
 - [x] Profile, language, notification settings
 - [x] Private event log linked by hashes
 - [x] Account deletion

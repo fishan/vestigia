@@ -31,6 +31,12 @@ A consent can carry conditions: non-commercial use only, only after death, or on
 - Votes and comments in governance are open ([GOVERNANCE.md](GOVERNANCE.md)).
 - Taking part in governance does not reveal personal memories.
 
+## Signing in with Google or Microsoft
+
+- The service learns that a person signs in to Vestigia and when. It does not learn what they record.
+- We receive an account identifier, a name, and an email address. We do not ask for access to mail, contacts, or files.
+- The service can be removed from the account at any time if there is another way to sign in.
+
 ## Deletion
 
 - Owners can delete their private recordings.

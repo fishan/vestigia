@@ -49,7 +49,7 @@ npm test         # server tests with a temporary database
 npm run check    # types
 ```
 
-The development database is kept in `.vestigia` in your home folder. The website is in `site/`, the application in `app/`.
+The development database is kept in `app/.data`. To turn on sign-in with Google or Microsoft, copy `app/.env.example` to `app/.env` and fill it in. The website is in `site/`, the application in `app/`.
 
 ## Contact
 

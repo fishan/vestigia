@@ -2,10 +2,11 @@ import { createApp } from './app.ts'
 import { readConfig } from './config.ts'
 import { openDb } from './db.ts'
 import { chooseMailer } from './mail.ts'
+import { createProviders } from './providers.ts'
 
 const config = readConfig(process.env)
 const db = await openDb(config)
-const server = createApp({ db, config, mailer: chooseMailer(config), now: () => new Date() }).listen(config.port, () => {
+const server = createApp({ db, config, mailer: chooseMailer(config), providers: createProviders(config), now: () => new Date() }).listen(config.port, () => {
   console.log(`Vestigia server is listening on port ${config.port}`)
 })
 

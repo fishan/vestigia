@@ -21,17 +21,17 @@ type DateRange = {
 
 ## Люди и вход
 
-Паролей нет: человек входит по коду из письма или по ключу доступа.
+Паролей нет: человек входит по коду из письма, через аккаунт Google или Microsoft либо по ключу доступа. Почта необязательна, но хотя бы один способ входа есть всегда.
 
 ```ts
 interface User {
   _id: Id
-  email: string                 // unique, lowercase, never shown to others
+  email: string | null          // unique, lowercase, never shown to others
   name: string | null           // private
   display_name: string          // real name or pseudonym
   language: string              // BCP 47: "en", "ru"
   role: 'participant' | 'moderator' | 'admin'
-  identity_status: 'email' | 'verified'
+  identity_status: 'unverified' | 'verified'
   death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
   archive_preferences: { default_access: 'private'; external_ai: boolean }
   governance_preferences: {
@@ -58,6 +58,17 @@ type Executor = { name: string; email: string; user_id: Id | null; accepted_at: 
 
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
+interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; created_at: Time }
+interface ProviderRequest {
+  _id: string                   // hash of a one-time value kept in the browser
+  provider: 'google' | 'microsoft'
+  purpose: 'sign_in' | 'link' | 'confirm'
+  user_id: Id | null
+  verifier: string
+  nonce: string
+  language: string
+  expires_at: Time              // ten minutes
+}
 interface Session  { _id: Id; token_hash: string; user_id: Id; device: string; confirmed_at: Time; created_at: Time; expires_at: Time }
 interface Limit    { _id: string /* keyed hash of who and when */; count: number; expires_at: Time }
 ```
@@ -329,8 +340,10 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 
 | Коллекция | Поля | Назначение |
 |---|---|---|
-| `users` | `email` | уникальный |
-| `sessions, sign_in_codes, uploads` | `expires_at` | удаляются сами по истечении срока |
+| `users` | `email` | уникальный, если указан |
+| `identities` | `provider, subject` | один внешний аккаунт открывает один аккаунт Vestigia |
+| `identities` | `user_id, provider` | у человека по одному аккаунту каждого вида |
+| `sessions, sign_in_codes, provider_requests, uploads` | `expires_at` | удаляются сами по истечении срока |
 | `memories` | `owner_id, status, recorded_at` | личный архив |
 | `memories` | `access.level, access.published_at` | открытые воспоминания |
 | `memories` | `access.circle_ids` | доступные кругу |
