@@ -1,0 +1,347 @@
+# Data Model
+
+Status: draft v0.1. It refines the entity list in [ARCHITECTURE.md](ARCHITECTURE.md); if they differ, this document prevails. The database is MongoDB ([question 1](OPEN_QUESTIONS.md)); types are written in TypeScript.
+
+## General rules
+
+- Identifiers do not depend on the database, so the archive can move to another one.
+- Files are stored outside the database.
+- Originals, votes, consents, and events are only added, never changed.
+- Whatever the person has not confirmed is stored as an AI suggestion.
+
+```ts
+type Id = string      // UUIDv7
+type Time = string    // UTC, ISO 8601 in the API; Date in MongoDB
+type DateRange = {
+  from: string        // "1985", "1985-07", or "1985-07-14"
+  to: string | null
+  precision: 'exact' | 'approximate' | 'unknown'
+}
+```
+
+## People and sign-in
+
+There are no passwords: a person signs in with an emailed code or a passkey.
+
+```ts
+interface User {
+  _id: Id
+  email: string                 // unique, lowercase, never shown to others
+  name: string | null           // private
+  display_name: string          // real name or pseudonym
+  language: string              // BCP 47: "en", "ru"
+  role: 'participant' | 'moderator' | 'admin'
+  identity_status: 'email' | 'verified'
+  death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
+  archive_preferences: { default_access: 'private'; external_ai: boolean }
+  governance_preferences: {
+    mode: 'observer' | 'participant' | 'active'
+    categories: Category[]
+    email: 'off' | 'important' | 'weekly'
+  }
+  posthumous_policy: {
+    designated_executor: Executor | null
+    backup_executor: Executor | null
+    mode: 'archive_all' | 'selected_collections' | 'public_only'
+        | 'transfer_to_heir' | 'delete_after_transfer' | null
+    collection_ids: Id[]
+    message: string | null
+    updated_at: Time
+  }
+  quota_bytes: number
+  used_bytes: number
+  created_at: Time
+  deleted_at: Time | null
+}
+type Executor = { name: string; email: string; user_id: Id | null; accepted_at: Time | null }
+
+interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
+interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
+interface Session  { _id: string /* token hash */; user_id: Id; device: string; confirmed_at: Time; created_at: Time; expires_at: Time }
+```
+
+## Family and chosen people
+
+“Family” in the MVP is a list that the person makes. An invitation starts working after it is accepted.
+
+```ts
+interface Circle {
+  _id: Id
+  owner_id: Id
+  kind: 'family' | 'people'
+  title: string
+  members: { email: string; name: string; user_id: Id | null; accepted_at: Time | null }[]
+}
+```
+
+## Memories
+
+```ts
+interface Memory {
+  _id: Id
+  owner_id: Id
+  status: 'draft' | 'processing' | 'review' | 'saved' | 'deleted'
+  title: string
+  description: string
+  language: string
+  type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
+  event_date: DateRange | null
+  facts: Fact[]                 // people, places, dates, topics
+  access: {
+    level: 'private' | 'family' | 'selected' | 'public'
+    circle_ids: Id[]
+    parts: ('audio' | 'video' | 'transcript')[]
+    published_at: Time | null
+  }
+  reply_to: Id | null           // a memory told in reply to another
+  keep: { conversation: boolean; summary: boolean; analysis: boolean }
+  hidden_by_report: Id | null
+  wrapped_key: string | null    // null after deletion: files become unreadable
+  version: number
+  recorded_at: Time
+  created_at: Time
+  updated_at: Time
+  deleted_at: Time | null
+}
+
+interface Fact {
+  id: Id
+  kind: 'title' | 'person' | 'place' | 'date' | 'topic' | 'other'
+  value: string
+  date: DateRange | null
+  source: 'author' | 'ai'
+  precision: 'exact' | 'approximate' | 'unknown'
+  confirmed_by_author: boolean
+  quote: { transcript_id: Id; start_ms: number; end_ms: number } | null
+  person_id: Id | null
+}
+
+interface Collection { _id: Id; owner_id: Id; title: string; memory_ids: Id[]; created_at: Time }
+interface Person     { _id: Id; owner_id: Id; name: string; relation: string | null }
+interface Mention    { _id: Id; memory_id: Id; person_id: Id; linked_user_id: Id | null; link_confirmed_by: 'author' | 'person' | 'heir' | null }
+```
+
+`access.parts` lets a person publish the text without the voice. `Mention.linked_user_id` is never filled in automatically.
+
+## Files and transcripts
+
+```ts
+interface MediaFile {
+  _id: Id
+  memory_id: Id
+  owner_id: Id
+  role: 'original' | 'cleaned'
+  part: number                  // a story can be recorded in several parts
+  kind: 'audio' | 'video'
+  mime: string
+  size: number
+  duration_ms: number | null
+  sha256: string                // of the file before encryption
+  derived_from: Id | null       // null for originals
+  copies: { provider: string; path: string; checked_at: Time; ok: boolean }[]
+  storage_version: number
+  created_at: Time
+}
+
+interface Upload { _id: Id; memory_id: Id; owner_id: Id; size: number; received: number[]; expires_at: Time }
+
+interface Transcript {
+  _id: Id
+  memory_id: Id
+  media_id: Id
+  kind: 'machine' | 'corrected' | 'translation'
+  language: string
+  engine: { name: string; version: string } | null
+  segments: { start_ms: number; end_ms: number; speaker: 'author' | 'other'; text: string }[]
+  version: number
+  created_at: Time
+}
+
+interface Conversation { _id: Id; memory_id: Id; turns: { role: 'author' | 'assistant'; text: string; at: Time }[]; expires_at: Time | null }
+```
+
+A correction creates a new transcript version; the machine version remains. A conversation with the assistant is erased after processing unless the author chose to keep it.
+
+## Consents
+
+The latest record for a purpose applies. If there is none, there is no consent.
+
+```ts
+interface Consent {
+  _id: Id
+  user_id: Id
+  memory_id: Id
+  purpose: 'ai_transcription' | 'ai_structuring' | 'external_ai'
+         | 'research' | 'ai_training' | 'research_transfer'
+  granted: boolean
+  recipient: string | null      // the company, for external_ai
+  conditions: { non_commercial: boolean; after_death: boolean; anonymized_text_only: boolean }
+  text_version: string          // which wording the person agreed to
+  created_at: Time
+}
+```
+
+## Governance
+
+```ts
+type Category = 'important' | 'technical' | 'policy' | 'finance' | 'archive' | 'features'
+type RuleType = 'interface' | 'feature' | 'ordinary_rule' | 'protected_rule'
+
+interface Initiative {
+  _id: Id
+  author_id: Id
+  title: string
+  description: string
+  rationale: string
+  costs: string
+  risks: string
+  alternatives: string
+  category: Category
+  rule_type: RuleType
+  status: 'IDEA' | 'SUPPORT' | 'DISCUSSION' | 'FINAL_DRAFT'
+        | 'REFLECTION' | 'VOTE' | 'DECIDED' | 'WITHDRAWN'
+  support_count: number
+  final_version: { text: string; sha256: string; frozen_at: Time } | null
+  voting_params: {
+    quorum: number              // 0.15 = 15% of eligible voters
+    threshold: number           // share of "for" among "for" and "against"
+    mode: 'UNIVERSAL' | 'DEFAULT' | 'OPTIONAL' | 'PARALLEL'
+    advisory: boolean
+    starts_at: Time
+    ends_at: Time
+    eligible_count: number
+  } | null
+  created_at: Time
+}
+
+interface Support { initiative_id: Id; user_id: Id; created_at: Time }
+
+interface Comment {
+  _id: Id
+  initiative_id: Id
+  author_id: Id
+  kind: 'for' | 'against' | 'risk' | 'question' | 'answer'
+  area: 'technical' | 'legal' | 'financial' | 'security' | 'other'
+  risk_status: 'OPEN' | 'UNDER_REVIEW' | 'CONFIRMED' | 'MITIGATED' | 'REJECTED' | null
+  text: string
+  reply_to: Id | null
+  created_at: Time
+}
+
+interface Vote {
+  _id: Id
+  initiative_id: Id
+  participant_id: Id
+  choice: 'for' | 'against' | 'abstain'
+  reason: string | null
+  revision: number              // 1, 2, 3...; earlier revisions are kept
+  created_at: Time
+}
+
+interface Decision {
+  _id: Id
+  initiative_id: Id
+  eligible: number
+  for: number
+  against: number
+  abstain: number
+  did_not_vote: number
+  quorum_reached: boolean
+  result: 'accepted' | 'rejected' | 'no_quorum'
+  mode: 'UNIVERSAL' | 'DEFAULT' | 'OPTIONAL' | 'PARALLEL' | 'REJECTED'
+  implementation: string | null
+  review_date: string | null
+  created_at: Time
+}
+
+interface Parameter { _id: string; value: number; level: 'ordinary' | 'protected'; decision_id: Id | null; updated_at: Time }
+```
+
+`Parameter` stores quorums, thresholds, and periods separately from the code. A vote uses a copy frozen in `voting_params`.
+
+## Safety and trust
+
+```ts
+interface ContentReport {
+  _id: Id
+  memory_id: Id
+  reporter_id: Id | null
+  reason: 'private_data' | 'intimate' | 'medical' | 'child' | 'threat' | 'other'
+  text: string
+  status: 'open' | 'hidden' | 'dismissed' | 'removed'
+  decided_by: Id | null
+  explanation: string | null
+  created_at: Time
+}
+
+interface DeathReport {
+  _id: Id
+  user_id: Id
+  reporter_id: Id
+  level: 0 | 1 | 2 | 3
+  status: 'OPEN' | 'FALSE_DEATH_REPORT' | 'VERIFIED' | 'CLOSED'
+  reviewed_by: Id[]             // two different people are required
+  created_at: Time
+}
+```
+
+## Events
+
+```ts
+interface Event {
+  _id: Id
+  chain: string                 // "public" or "user:<id>"
+  seq: number
+  type: string                  // MemoryCreated, VoteCast, AdminAccessed...
+  actor: { kind: 'user' | 'system' | 'admin' | 'agent'; id: Id | null }
+  subject: { kind: string; id: Id }
+  data: object                  // no titles, names, or transcripts
+  at: Time
+  prev_hash: string
+  hash: string                  // SHA-256 of prev_hash and this event
+}
+```
+
+The public chain holds governance events. Each person’s chain is visible only to them. `prev_hash` links the records, so a missing or altered event is noticeable.
+
+## Service collections
+
+```ts
+interface Job {
+  _id: Id
+  kind: 'transcribe' | 'clean_audio' | 'extract' | 'export' | 'erase' | 'verify_copy'
+  subject_id: Id
+  status: 'waiting' | 'running' | 'done' | 'failed'
+  attempts: number
+  error_code: string | null
+  run_after: Time
+}
+
+interface Export { _id: Id; owner_id: Id; status: 'waiting' | 'ready' | 'expired'; size: number | null; expires_at: Time | null }
+interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; amount_cents: number; currency: string; month: string }
+```
+
+## Indexes
+
+| Collection | Fields | Purpose |
+|---|---|---|
+| `users` | `email` | unique |
+| `sessions, sign_in_codes, uploads` | `expires_at` | removed automatically when they expire |
+| `memories` | `owner_id, status, recorded_at` | personal archive |
+| `memories` | `access.level, access.published_at` | public memories |
+| `memories` | `access.circle_ids` | shared with a circle |
+| `media_files` | `memory_id, role, part` | unique |
+| `consents` | `memory_id, purpose, created_at` | the latest record applies |
+| `supports` | `initiative_id, user_id` | unique |
+| `votes` | `initiative_id, participant_id, revision` | unique |
+| `events` | `chain, seq` | unique |
+| `jobs` | `status, run_after` | queue |
+
+## Encryption and deletion
+
+1. Each memory has its own key. The key is stored encrypted with a master key that is kept outside the database.
+2. A deleted memory disappears for everyone at once and can be restored for 14 days.
+3. Then its files, transcripts, facts, and key are destroyed. Old backups become unreadable without the key; the keys’ own backups are kept for no more than 30 days.
+4. If an account is deleted, its votes and comments remain without a name ([question 6](OPEN_QUESTIONS.md)).
+
+The periods are provisional parameters.

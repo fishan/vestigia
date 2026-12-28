@@ -25,7 +25,7 @@ Default: a list of people compiled by the owner of the recording.
 Default: the recording is deleted completely; the votes and comments of a participant who has left remain without a name. Legal review is needed.
 
 **7. How can "one person, one vote" be ensured?** Pseudonyms are allowed, but one person must not be able to hold hundreds of accounts.
-Default: in the MVP, email confirmation and an `identity_status` field, without strong identity verification.
+Default: in the MVP, email confirmation and an `identity_status` field, without strong identity verification. Until it exists, votes on protected rules are advisory.
 
 **8. Who enforces the red line, and does it apply to people's own stories?** Publishing medical information and children's data is forbidden, but people have the right to describe their own illness or childhood.
 Default: the ban covers information about other people; a publication is hidden until an administrator reviews it, and the action is logged.
@@ -57,3 +57,9 @@ Default: adults only.
 
 **16. Which mention model comes first: A, B, or C?** They are described in [PRIVACY.md](PRIVACY.md).
 Default: A.
+
+**17. Should there be recordings that even the project cannot read?** Such recordings would be safer, but the assistant could not transcribe them on the server, and a lost key would mean a lost memory.
+Default: not in the MVP. We say openly that the project technically can read recordings.
+
+**18. How should [following and conversation](COMMUNITY.md) work?**
+Default: off until the author turns it on; follower counts are not shown.

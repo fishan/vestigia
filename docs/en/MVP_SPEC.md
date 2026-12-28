@@ -73,7 +73,8 @@ There are no scores, ratings, or "best memories of the month." The number of vie
 - family inheritance and ancestors' materials;
 - a federation of archives;
 - tokens, a marketplace, advertising;
-- likes, ratings, followers, an algorithmic feed;
+- likes, ratings, an algorithmic feed;
+- [following and conversation](COMMUNITY.md);
 - groups and parallel modes (the architecture must allow for them).
 
 ## Borderline items
@@ -81,6 +82,6 @@ There are no scores, ratings, or "best memories of the month." The number of vie
 - **Finances.** The expenses page is the last stage of the plan and is not among the readiness criteria.
 - **Ancestors' materials.** Postponed. This will be decided by a vote or become a companion service.
 
-## What is not here yet
+## Details
 
-The API and database schemas have not been designed. That is the next step. Undecided points are collected in the [open questions](OPEN_QUESTIONS.md).
+The requests are in [API.md](API.md), the database schemas in [DATA_MODEL.md](DATA_MODEL.md). Undecided points are collected in the [open questions](OPEN_QUESTIONS.md).

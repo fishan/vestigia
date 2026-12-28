@@ -64,6 +64,8 @@ Original → Conversation → Transcript → Extracted facts → Uncertain facts
 
 ## Сущности
 
+Это обзор. Точные поля — в [DATA_MODEL.md](DATA_MODEL.md), запросы — в [API.md](API.md).
+
 ```text
 User
   id, name, display_name, created_at
@@ -113,21 +115,12 @@ InitiativeCreated  CommentAdded  VoteCast  VoteChanged
 InitiativeApproved  InitiativeRejected
 MemoryDeleted  ConsentChanged
 DeathReported  DeathReportRefuted  DeathVerified
+SignedInOnNewDevice  AdminAccessed  ExportCreated
+ContentReported  ContentHidden  ParameterChanged
 ```
 
 Журнал нужен в двух частях. События управления публичны. События личных записей видит только владелец, иначе сам журнал раскроет закрытую память.
 
 ## Модель угроз
 
-Отдельный документ ещё не написан. Известные угрозы:
-
-- захват проекта компанией, донором или администрацией;
-- решение небольшой группы за всех;
-- один человек с сотнями аккаунтов;
-- оператор с доступом к ключам многих архивов;
-- ложное сообщение о смерти;
-- ошибочная связь имени с чужим профилем;
-- публикация опасных сведений о других людях;
-- потеря данных или закрытие организации;
-- вывод ИИ, принятый за слова автора;
-- расход общих средств на чужое облачное хранилище.
+Угрозы, защита и проверки до запуска описаны в [THREAT_MODEL.md](THREAT_MODEL.md).

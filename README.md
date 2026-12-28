@@ -21,6 +21,9 @@ It is not a social network, a cloud drive, or a data collection effort for AI.
 | [MVP](docs/en/MVP_SPEC.md) | scope of the first version, main flow, screens |
 | [Roadmap](docs/en/ROADMAP.md) | stages and their status |
 | [Architecture](docs/en/ARCHITECTURE.md) | modules, entities, events, threats |
+| [Data model](docs/en/DATA_MODEL.md) | database schemas, encryption, deletion |
+| [API](docs/en/API.md) | requests, access rules, errors |
+| [Threat model](docs/en/THREAT_MODEL.md) | what can go wrong and how we protect against it |
 | [Governance](docs/en/GOVERNANCE.md) | initiatives, voting, quorum, decision modes |
 | [Access and mentions](docs/en/PRIVACY.md) | access levels, consents, other people in stories |
 | [Testimony](docs/en/EVIDENCE.md) | reliability and contradictions |
@@ -28,6 +31,7 @@ It is not a social network, a cloud drive, or a data collection effort for AI.
 | [Preservation](docs/en/PRESERVATION.md) | originals, copies, quotas, export |
 | [Death and legacy](docs/en/DEATH_AND_LEGACY.md) | verifying a death, executors |
 | [Organization and funding](docs/en/FUNDING.md) | foundation, donations, reporting |
+| [Following and conversation](docs/en/COMMUNITY.md) | an optional module for later |
 | [Decision log](docs/en/DECISIONS.md) | what has been decided |
 | [Open questions](docs/en/OPEN_QUESTIONS.md) | what is undecided, and the current defaults |
 

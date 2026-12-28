@@ -1,0 +1,98 @@
+# Threat Model
+
+Status: draft v0.1. It describes the planned system and needs review by an independent security specialist before launch.
+
+## What we protect
+
+1. Private recordings, transcripts, and the information extracted from them.
+2. Originals: they must not be lost or changed.
+3. The person’s will: access, consents, posthumous wishes.
+4. Honest decisions: votes, their rules, and their history.
+5. The project itself: the domain, code, keys, and accounts.
+
+## Who may cause harm
+
+Strangers and swindlers; acquaintances and relatives; an administrator or host; a company or donor seeking control; an organized group of voters; and ordinary mistakes, which are more frequent than attacks.
+
+## Trust boundaries
+
+```text
+device → API → database
+             → encrypted file storage
+             → isolated media and AI processing
+             → key service (separate from storage)
+```
+
+The API trusts neither the device nor the content of files. Processing receives only one file and has no access to the internet or the rest of the archive.
+
+## Threats
+
+### Already relevant
+
+| No. | Threat | Protection | What remains |
+|---|---|---|---|
+| T20 | Someone takes over the project’s domain, email, GitHub, or Cloudflare account | Two-factor protection everywhere; recovery codes kept offline; protection of the main branch | Today everything depends on one person. A second trusted person is needed |
+
+### Before the first real recording
+
+| No. | Threat | Protection | What remains |
+|---|---|---|---|
+| T1 | Someone takes over an account, for example through the owner’s email | Sign-in by one-time code or passkey, no passwords; alerts about new devices; a repeated check before export, publication, deletion, and changing executors | Whoever controls the mailbox can still sign in unless a passkey is required |
+| T2 | A programming error shows a private recording to a stranger | One access module for every request; denied by default; files are served only through the API; an automated test for each route and each access level | Errors are still possible, so external review is needed |
+| T3 | An administrator or host reads private recordings | Files are encrypted, keys are kept apart from storage; every administrative access is written to the owner’s log | Someone who controls both the server and the keys can read the data. We must say so openly |
+| T4 | A database, disk, or backup is stolen | A separate key for each memory; encrypted backups; the master key is never stored in backups | Metadata in the database is protected less strongly than files |
+| T5 | A recording is lost before or after upload | The device keeps its copy until the server confirms the hash; upload in parts; 3–2–1 copies; regular restore tests | A lost or broken device before the upload finishes |
+| T6 | The original is changed unnoticed | Originals are write-once; SHA-256; scheduled checks; a linked event log | Public proof appears only with the Merkle root, after the MVP |
+| T7 | A malicious file attacks the media processor or a listener | Type and size checks; processing in an isolated container without network access; files are never served as web pages | Unknown flaws in media libraries, so they need prompt updates |
+| T8 | Private text leaks through logs, error reports, or emails | No names, titles, or transcripts in technical logs; emails contain only a link | — |
+| T9 | An AI guess is taken for the author’s words | Every fact stores its source, precision, and the place in the transcript; it counts as the author’s only after confirmation | The author may confirm without reading carefully |
+| T10 | Text inside a story gives commands to the AI | The story is passed as data; the model has no access to actions; its answer is checked against a strict format | The model may still suggest a wrong fact |
+| T11 | A recording goes to an outside AI company without permission | Outside processing is off by default and needs separate consent naming the company | We cannot check what happens on the company’s side |
+| T12 | Deleted data survives in copies | Deleting a memory destroys its key; backups expire on schedule | People who had access may have kept their own copies |
+| T19 | The storage is used as a free cloud drive | Quotas, upload limits, and only audio and video formats | — |
+
+### Before public recordings
+
+| No. | Threat | Protection | What remains |
+|---|---|---|---|
+| T13 | Dangerous information about another person is published | A reminder before publication; anyone can report it; it is hidden until reviewed; the decision is logged and can be appealed | People may see it before it is hidden; reports can be abused |
+| T14 | A public voice is copied to create a fake one | A clear warning; the option to publish only the text; limits on bulk downloading | This cannot be prevented for a public recording |
+| T15 | A relative or carer uses an older person’s account against their will | Alerts about important actions; deletion and publication can be undone for a limited time | Hard to detect by technical means |
+
+### Before voting
+
+| No. | Threat | Protection | What remains |
+|---|---|---|---|
+| T16 | One person votes from many accounts | Rate limits and a check for suspicious patterns; votes are open, so anyone can study them | Email does not prove that a person is unique. Until reliable verification exists, votes on protected rules are advisory |
+| T17 | The text or the rules of a vote are changed along the way | The final text, its hash, the dates, and the thresholds are frozen before voting | — |
+
+### Before posthumous wishes take effect
+
+| No. | Threat | Protection | What remains |
+|---|---|---|---|
+| T18 | A living person is reported dead | A report changes nothing by itself; the person is notified and can answer “I am alive”; verification needs a document and two reviewers; a waiting period | Forged documents |
+
+### With later modules
+
+| No. | Threat | Protection | What remains |
+|---|---|---|---|
+| T21 | Swindlers or harassers contact storytellers through following and letters | The module is off until the author turns it on; the rules are in [COMMUNITY.md](COMMUNITY.md) | Older people are a frequent target of fraud |
+| T22 | A person’s own AI agent does more than it was allowed to | Separate limited access that can be revoked; no publishing, deleting, or voting ([AI_POLICY.md](AI_POLICY.md)) | The text goes to the company that runs the agent |
+
+## What we do not promise
+
+- The project’s server processes recordings, so in the MVP the project technically can read them. Recordings that even the project cannot read are [question 17](OPEN_QUESTIONS.md).
+- Anyone who is allowed to listen can make a copy. Revoking access does not erase that copy.
+- An open recording is open to everyone, including those who will use it badly.
+
+## Checks before launch
+
+- [ ] Access tests cover every route and every level
+- [ ] A backup has been restored on a clean server
+- [ ] Originals match their hashes after restoration
+- [ ] Deletion has been checked in the database, storage, and keys
+- [ ] Technical logs contain no private text
+- [ ] Two-factor protection is on for all project accounts
+- [ ] A second trusted person can restore the project
+- [ ] There is a plan for a leak: who acts, whom we notify, and when
+- [ ] An independent security review and a legal review have been done

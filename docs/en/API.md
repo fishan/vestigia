@@ -1,0 +1,197 @@
+# API
+
+Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), protection in [THREAT_MODEL.md](THREAT_MODEL.md).
+
+## General rules
+
+- The base address is `/api/v1`. Requests and responses are JSON in UTF-8, and times are in UTC.
+- A session is kept in a protected cookie that scripts cannot read. Requests that change something are accepted only from our own site.
+- Lists are returned in pages: `?limit=` and `?cursor=`.
+- Changes include the `version` the person saw. If it is outdated, the answer is `409`, and nobody’s edit is lost silently.
+- Creation accepts an `Idempotency-Key`, so a repeated request does not create a duplicate.
+- If access is denied, the answer is `404`, the same as for something that does not exist. This way the API does not reveal that a private memory exists.
+- Private responses are not cached.
+
+## Who can call
+
+| Mark | Meaning |
+|---|---|
+| — | anyone, without signing in |
+| U | a signed-in person |
+| O | only the owner or author |
+| A | anyone the owner has given access to; for a public memory, everyone |
+| C | identity must have been confirmed within the last 10 minutes |
+| C* | confirmation is needed only for publication |
+| M | a moderator; every action is logged |
+
+## Requests
+
+### Sign-in
+
+| Request | Who | What it does |
+|---|---|---|
+| `POST /auth/code` | — | Send a one-time code to an email address |
+| `POST /auth/verify` | — | Exchange the code for a session; a new person registers here |
+| `POST /auth/passkey/options` | — | Start sign-in or registration with a passkey |
+| `POST /auth/passkey/verify` | — | Finish it |
+| `POST /auth/confirm` | U | Confirm identity again for dangerous actions |
+| `GET /auth/sessions` | U | List devices |
+| `DELETE /auth/sessions/{id}` | U | Sign a device out |
+
+### My profile
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /me` | U | Profile, settings, used storage |
+| `PATCH /me` | U | Change the name, language, or preferences |
+| `PUT /me/posthumous-policy` | C | Name executors and record wishes |
+| `POST /me/alive` | U | Answer “I am alive” to a report of death |
+| `GET /me/events` | U | My event log |
+| `DELETE /me` | C | Delete the account |
+
+### Family and chosen people
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /circles` | U | My lists and those I belong to |
+| `POST /circles` | U | Create a list |
+| `PATCH /circles/{id}` | O | Rename it or change its members |
+| `POST /circles/{id}/accept` | U | Accept an invitation |
+| `DELETE /circles/{id}/members/me` | U | Leave |
+
+### Memories
+
+| Request | Who | What it does |
+|---|---|---|
+| `POST /memories` | U | Create a draft |
+| `GET /memories` | U | My archive; `?shared=true` shows what others opened to me |
+| `GET /memories/{id}` | A | One memory with its facts |
+| `PATCH /memories/{id}` | O | Correct the title, description, date, or facts |
+| `POST /memories/{id}/confirm` | O | “All correct”: confirm the facts and save |
+| `PUT /memories/{id}/access` | O, C* | Set the access level; publication needs confirmation |
+| `PUT /memories/{id}/consents` | O | Give or withdraw consents |
+| `DELETE /memories/{id}` | C, O | Delete; it can be restored for 14 days |
+| `POST /memories/{id}/restore` | O | Restore |
+
+### Recording
+
+| Request | Who | What it does |
+|---|---|---|
+| `POST /memories/{id}/uploads` | O | Start an upload; returns the part size |
+| `PUT /uploads/{id}/parts/{n}` | O | Send a part; repeating it is safe |
+| `POST /uploads/{id}/complete` | O | Finish and compare SHA-256 |
+| `GET /memories/{id}/media/{media_id}` | A | Listen or watch; supports partial requests |
+| `GET /memories/{id}/transcript` | A | Transcript |
+| `PUT /memories/{id}/transcript` | O | Save a corrected version |
+
+### Assistant
+
+| Request | Who | What it does |
+|---|---|---|
+| `POST /memories/{id}/assistant/next` | O | Get one question, or none, about what has been told |
+| `POST /memories/{id}/assistant/structure` | O | Suggest a title, people, places, dates, and topics |
+| `PUT /memories/{id}/keep` | O | Choose what to keep from the conversation |
+
+### Collections and export
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /collections` | U | My collections |
+| `POST /collections` | U | Create a collection |
+| `PATCH /collections/{id}` | O | Change it |
+| `DELETE /collections/{id}` | O | Delete it; the memories remain |
+| `POST /exports` | C | Prepare the entire archive for download |
+| `GET /exports/{id}` | O | Status and a temporary link |
+
+### Public memories
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /public/memories` | — | List, newest first; filters by topic, place, and period |
+| `GET /public/memories/{id}` | — | One memory and the memories told in reply |
+| `POST /public/memories/{id}/reports` | — | Report dangerous information |
+
+### Governance
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /initiatives` | — | List with filters by status and category |
+| `POST /initiatives` | U | Propose an idea |
+| `GET /initiatives/{id}` | — | Text, risks, dates, result |
+| `PATCH /initiatives/{id}` | O | Edit before the final draft |
+| `PUT /initiatives/{id}/support` | U | Support |
+| `DELETE /initiatives/{id}/support` | U | Withdraw support |
+| `GET /initiatives/{id}/comments` | — | Discussion |
+| `POST /initiatives/{id}/comments` | U | Add an argument, risk, question, or answer |
+| `POST /initiatives/{id}/finalize` | O | Freeze the text and voting rules |
+| `PUT /initiatives/{id}/vote` | U | Vote or change the vote, with a reason if desired |
+| `GET /initiatives/{id}/votes` | — | Who voted, how, and why |
+| `GET /decisions` | — | History of decisions |
+| `GET /chronicle` | — | Public event log |
+| `GET /parameters` | — | Current quorums, thresholds, and periods |
+
+### Safety and money
+
+| Request | Who | What it does |
+|---|---|---|
+| `POST /death-reports` | U | Report a death; changes nothing by itself |
+| `GET /moderation/reports` | M | Queue of reports |
+| `POST /moderation/reports/{id}/decision` | M | Hide, dismiss, or remove, with an explanation |
+| `GET /moderation/death-reports` | M | Queue of death reports |
+| `POST /moderation/death-reports/{id}/review` | M | Record one reviewer’s conclusion |
+| `GET /funding` | — | Where the money goes |
+
+## Recording a memory, step by step
+
+1. `POST /memories` creates a draft.
+2. The device records and stores the parts locally while sending them.
+3. `complete` compares hashes. Only after a match may the device erase its copy.
+4. If there is consent, transcription starts. The assistant asks at most one question at a time.
+5. `structure` suggests facts marked `source: "ai"`.
+6. The person corrects them and calls `confirm`.
+7. Access stays `private` until the person changes it.
+
+If the AI is unavailable, steps 1–3 and 6–7 still work.
+
+## Voting
+
+- Dates, quorum, threshold, and text are frozen by `finalize`.
+- “Abstain” counts toward the quorum but not toward the threshold.
+- A vote can be changed until voting ends; earlier revisions remain visible.
+- The result always contains `did_not_vote`.
+
+```json
+PUT /api/v1/initiatives/{id}/vote
+{ "choice": "against", "reason": "The system would depend on a single supplier." }
+
+GET /api/v1/initiatives/{id}
+{
+  "status": "DECIDED",
+  "result": {
+    "eligible": 100000, "for": 15000, "against": 5000, "abstain": 0,
+    "did_not_vote": 80000, "quorum_reached": true, "result": "accepted"
+  }
+}
+```
+
+## Errors
+
+```json
+{ "error": { "code": "not_found", "message": "...", "request_id": "..." } }
+```
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `invalid_request` | The request is malformed |
+| 401 | `sign_in_required` | Sign-in is needed |
+| 403 | `confirmation_required` | Identity must be confirmed again |
+| 404 | `not_found` | It does not exist or is not open to you |
+| 409 | `version_conflict` | The object has changed in the meantime |
+| 409 | `wrong_stage` | Not allowed at this stage of the initiative |
+| 413 | `quota_exceeded` | Not enough space |
+| 422 | `hash_mismatch` | The file was damaged in transfer |
+| 429 | `too_many_requests` | Try again later |
+
+## Not in this version
+
+Access for a person’s own AI agent (MCP), following and letters ([COMMUNITY.md](COMMUNITY.md)), the family archive, and research access. They will be separate modules and will use the same access checks.

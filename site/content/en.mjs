@@ -128,7 +128,7 @@ export default {
     items: [
       ['Can I record a story already?', 'Not yet; the software has not been written. Please do not email us recordings: we cannot protect them properly yet.'],
       ['Will it cost money?', 'The project is non-profit and will live on donations. Everyone will have basic storage, and people with very large personal archives will need to pay for the extra space. Right now we are not collecting money in any form.'],
-      ['Is this a social network?', 'No. There will be no ads, followers, ratings, or feed that decides what you should watch.'],
+      ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Later you may be able to follow a storyteller’s new stories and write to them, if they want that.'],
       ['My life is ordinary. Who would care?', 'Your grandchildren and great-grandchildren, and one day anyone who wants to understand our time. Stories about home, nature, work, and people add up to a history that is not in the textbooks.'],
       ['What if the project closes?', 'You will be able to download your own archive at any time. Under the constitution, everything else passes to another non-profit, not to a private owner. We do not promise eternal storage; no one can.'],
       ['Who is in charge?', 'For now, the founder is getting the project started. The goal is for participants to make the rules, and for no one to have sole control, including the founder.'],
@@ -152,6 +152,17 @@ export default {
     text: 'Share a thought, ask a question, or offer to help. Any language is fine.',
     subject: 'Vestigia',
     githubText: 'Discuss on GitHub',
+    form: {
+      name: 'Your name',
+      email: 'Email for a reply',
+      message: 'Message',
+      send: 'Send',
+      sending: 'Sending…',
+      sent: 'Thank you! Your message is on its way to us.',
+      failed: 'The message could not be sent. Please write to us at the address above; your text is still here.',
+      invalid: 'Please check the email address and write at least a few words.',
+      privacy: 'The message goes to the project’s mailbox through the Resend service. We use your address only to reply.',
+    },
     note: 'Please do not send personal documents or information about other people.',
   },
 

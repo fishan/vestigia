@@ -161,6 +161,15 @@ details p { padding: 0 1.3rem 1.2rem; margin: 0; }
 .contact a { color: var(--ink); }
 .contact .address { font-size: clamp(1.35rem, 5vw, 3.2rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .contact .note { font-size: 0.95rem; }
+.letter { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; max-width: 46rem; margin: 2rem 0; padding: clamp(1.2rem, 3vw, 2rem); background: var(--paper); border-radius: 1.5rem; }
+.letter[hidden] { display: none; }
+.letter label { font-weight: 600; }
+.letter .wide { grid-column: 1 / -1; margin: 0; }
+.letter input, .letter textarea { display: block; width: 100%; margin-top: 0.35rem; padding: 0.75rem 0.9rem; border: 2px solid #8d8ab0; border-radius: 0.8rem; background: var(--paper); color: var(--ink); font: inherit; font-weight: 400; }
+.letter textarea { resize: vertical; }
+.letter button:disabled { opacity: 0.6; cursor: default; }
+.form-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; }
+.trap { position: absolute; left: -100vw; }
 
 /* Manifesto and constitution */
 .page-doc main { padding: 0 var(--gutter); }
@@ -206,6 +215,7 @@ footer a:hover { color: var(--paper); }
   .groups { grid-template-columns: minmax(0, 1fr); }
   .group, .group:nth-child(1), .group:nth-child(2), .group:nth-child(5) { grid-column: auto; }
   .chat li { max-width: 94%; }
+  .letter { grid-template-columns: minmax(0, 1fr); }
 }
 .still *, .still *::before { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {

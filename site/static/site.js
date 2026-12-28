@@ -40,3 +40,31 @@ if (motion) {
   })
   show()
 }
+
+// The form appears only when the server is ready to deliver messages.
+const form = document.querySelector('.letter')
+if (form) {
+  const status = form.querySelector('.form-status')
+  const button = form.querySelector('button')
+  fetch('/api/contact')
+    .then((r) => r.json())
+    .then((r) => { form.hidden = !r.ready })
+    .catch(() => {})
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    button.disabled = true
+    status.textContent = form.dataset.sending
+    let result = 'failed'
+    try {
+      const r = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), language: root.lang }),
+      })
+      result = r.ok ? 'sent' : r.status === 422 ? 'invalid' : 'failed'
+    } catch {}
+    if (result === 'sent') form.reset()
+    status.textContent = form.dataset[result]
+    button.disabled = false
+  })
+}

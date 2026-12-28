@@ -22,8 +22,8 @@ Status: draft v0.1.
 - [x] Constitution, draft
 - [x] Entities and events, draft
 - [ ] Decisions on [questions 1–3](OPEN_QUESTIONS.md)
-- [ ] Threat model (a list of threats is in [ARCHITECTURE.md](ARCHITECTURE.md))
-- [ ] API and database schemas
+- [x] [Threat model](THREAT_MODEL.md), draft
+- [x] [Database schemas](DATA_MODEL.md) and [API](API.md), draft
 - [ ] Legal review before public launch
 
 ## After the MVP
@@ -35,6 +35,7 @@ The order has not been set:
 - family archive and ancestors' materials;
 - inheritance and carrying out posthumous wishes;
 - connecting the user's own AI agent;
+- [following and conversation](COMMUNITY.md);
 - testimony module;
 - councils, auditors, vote delegation;
 - archive fund;

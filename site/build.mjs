@@ -168,6 +168,14 @@ ${waveform()}
 <h2>${t.contact.heading}</h2>
 <p>${t.contact.text}</p>
 <p class="address">${mail(t, EMAIL)}</p>
+<form class="letter" hidden ${['sending', 'sent', 'failed', 'invalid'].map((k) => `data-${k}="${esc(t.contact.form[k])}"`).join(' ')}>
+<label>${t.contact.form.name}<input name="name" autocomplete="name" maxlength="100"></label>
+<label>${t.contact.form.email}<input name="email" type="email" autocomplete="email" maxlength="200" required></label>
+<label class="wide">${t.contact.form.message}<textarea name="message" rows="6" minlength="5" maxlength="5000" required></textarea></label>
+<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<p class="wide form-end"><button class="button">${t.contact.form.send}</button> <span class="form-status" role="status"></span></p>
+<p class="wide note">${t.contact.form.privacy}</p>
+</form>
 <p><a href="${REPO}/issues/new">${t.contact.githubText}</a></p>
 <p class="note">${t.contact.note}</p>
 </section>`
@@ -231,7 +239,7 @@ ${urls.map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}
 `)
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`)
 write('_headers', `/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()

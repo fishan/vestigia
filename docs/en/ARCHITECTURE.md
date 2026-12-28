@@ -64,6 +64,8 @@ The original is saved and hashed before any processing. An AI failure must not c
 
 ## Entities
 
+This is an overview. The exact fields are in [DATA_MODEL.md](DATA_MODEL.md), the requests in [API.md](API.md).
+
 ```text
 User
   id, name, display_name, created_at
@@ -113,21 +115,12 @@ InitiativeCreated  CommentAdded  VoteCast  VoteChanged
 InitiativeApproved  InitiativeRejected
 MemoryDeleted  ConsentChanged
 DeathReported  DeathReportRefuted  DeathVerified
+SignedInOnNewDevice  AdminAccessed  ExportCreated
+ContentReported  ContentHidden  ParameterChanged
 ```
 
 The log needs two parts. Governance events are public. Events about personal recordings are visible only to their owner; otherwise the log itself would expose private memory.
 
 ## Threat model
 
-A separate document has not been written yet. Known threats:
-
-- capture of the project by a company, a donor, or the administration;
-- a small group deciding for everyone;
-- one person with hundreds of accounts;
-- an operator with access to the keys of many archives;
-- a false report of death;
-- a name wrongly linked to someone else's profile;
-- publication of dangerous information about other people;
-- data loss or closure of the organization;
-- an AI inference taken for the author's words;
-- shared funds spent on someone's private cloud storage.
+Threats, protection, and checks before launch are described in [THREAT_MODEL.md](THREAT_MODEL.md).
