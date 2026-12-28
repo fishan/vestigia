@@ -11,6 +11,14 @@ export function createApp(services: Services) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', services.config.trustProxy)
+  const { phoneOrigin } = services.config
+  if (phoneOrigin) {
+    // In development a phone often opens this port first. Without https it would get no microphone, camera, or sign-in.
+    app.use((req, res, next) => {
+      if (req.hostname !== new URL(phoneOrigin).hostname || req.path.startsWith('/api/')) return next()
+      res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
+    })
+  }
   app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes]))
 
   const web = join(import.meta.dirname, '../web/dist')

@@ -1,5 +1,5 @@
 // Starts everything for development: a separate database, the API, and the web interface.
-// With --phone it also opens a protected address for phones in the same network: without https they give no microphone or camera.
+// It also opens a protected address for phones in the same network: without https they give no microphone or camera.
 import { spawn } from 'node:child_process'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
@@ -14,8 +14,7 @@ function homeAddress() {
 }
 
 const root = join(import.meta.dirname, '..')
-const address = process.argv.includes('--phone') ? homeAddress() : undefined
-if (process.argv.includes('--phone') && !address) console.log('This computer is not connected to a network, so a phone cannot reach it.')
+const address = homeAddress()
 const phoneOrigin = address && `https://${address}:5174`
 
 const mongo = await startMongo(join(root, '.data/mongo'), 27018)

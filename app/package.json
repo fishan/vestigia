@@ -9,7 +9,6 @@
   },
   "scripts": {
     "dev": "node scripts/dev.ts",
-    "phone": "node scripts/dev.ts --phone",
     "build": "vite build web",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "check": "tsc --noEmit",

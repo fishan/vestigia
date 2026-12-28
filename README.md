@@ -45,7 +45,7 @@ You need Node.js 24 or later and MongoDB 8. If `mongod` is not found automatical
 cd app
 npm install
 npm run dev      # opens http://localhost:5173; sign-in codes are printed in the terminal
-npm run phone    # the same, plus an https address for a phone in the same network
+                 # it also prints an https address for a phone in the same network
 npm test         # server tests with a temporary database
 npm run check    # types
 ```
