@@ -7,12 +7,12 @@ Status: draft v0.1.
 | Stage | Result | Criteria from [MVP_SPEC.md](MVP_SPEC.md) |
 |---|---|---|
 | 0. Groundwork | constitution, manifesto, data model, threat model | — |
-| 1. Identity | registration, profile, notification settings | 1, 13 |
-| 2. Recording | audio, original, SHA-256, event log | 2, 3, 14 |
-| 3. AI assistant | conversation, transcription, structure, human review | 4, 5, 11 |
-| 4. Personal archive | my memories, collections, access, full export, deletion | 6, 7, 8, 12 |
-| 5. Public memory and consents | publishing an individual recording, 1 GB quota, "for science" and "for AI" checkboxes | 9 |
-| 6. Posthumous wishes | executors, wishes, basic statuses | 10 |
+| 1. Identity | registration, profile, close people, notification settings | 1, 12 |
+| 2. Recording | audio, original, SHA-256, event log | 2, 3, 13 |
+| 3. AI assistant | conversation, transcription, structure, human review | 4, 5, 10 |
+| 4. Personal archive | my memories, collections, access for close people, full export, deletion | 6, 7, 8, 11 |
+| 5. Consents and quota | 1 GB quota, per-story "for science" and "for AI" checkboxes, Data Contribution Agreement | 6 |
+| 6. Posthumous wishes | executors, wishes, basic statuses | 9 |
 | 7. Sustainability and finances | pay-for-work and storage-based billing, prepaying ahead, preservation horizon calculator, optional solidarity slider, fair-use AI protection, "Where the money goes" page | outside the criteria |
 
 ## Status of stage 0
@@ -68,7 +68,6 @@ Status: draft v0.1.
 - [x] A keeper of the archive and a second one, with their consent
 - [x] Wishes: what to keep, what to pass on, a letter to the keeper
 - [ ] A report of death, “I am alive”, checking documents
-- [ ] The mode “keep only what is open to everyone” (together with publishing)
 
 ## After the MVP
 

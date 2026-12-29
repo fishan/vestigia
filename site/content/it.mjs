@@ -4,7 +4,7 @@ export default {
   path: '/it/',
   title: 'Vestigia: un archivio vivo di storie umane',
   description:
-    'Ricordi, pensieri, sogni e parole da lasciare, raccontati con la propria voce. Vestigia è un archivio aperto in cui i ricordi appartengono a chi li racconta.',
+    'Ricordi, pensieri, sogni e parole da lasciare, raccontati con la propria voce. Vestigia è un archivio di famiglia privato in cui i ricordi appartengono a chi li racconta.',
   skip: 'Vai al contenuto',
   nav: { plan: 'Che cosa costruiamo', manifesto: 'Manifesto', constitution: 'Costituzione', contact: 'Partecipa' },
   languageLabel: 'Lingua',
@@ -12,7 +12,7 @@ export default {
 
   hero: {
     heading: 'Ogni vita lascia una traccia',
-    lead: 'I primi ricordi, le storie dei genitori, i luoghi da cui veniamo, la natura com’era una volta, gli incontri che restano. Stiamo costruendo un luogo dove raccontare tutto questo con la propria voce, condividere pensieri e sogni e lasciare parole per chi verrà. Per i nipoti, per gli amici o per il mondo intero.',
+    lead: 'I primi ricordi, le storie dei genitori, i luoghi da cui veniamo, la natura com’era una volta, gli incontri che restano. Stiamo costruendo un luogo dove raccontare tutto questo con la propria voce, condividere pensieri e sogni e lasciare parole per chi verrà. Per i figli, per i nipoti e per le persone care.',
     primary: 'Voglio partecipare',
     secondary: 'Che cosa costruiamo',
     voices: [
@@ -84,11 +84,11 @@ export default {
         'Registrare la voce con un solo grande pulsante',
         'Ottenere testo, temi, nomi, luoghi e date senza scrivere',
         'Creare raccolte: «per i figli», «storia di famiglia», «solo per me»',
-        'Decidere chi ascolta ogni registrazione: solo lei, la famiglia, persone scelte o tutti',
+        'Decidere chi ascolta ogni registrazione: solo lei o le persone care che sceglie',
         'Scaricare l’intero archivio in un formato aperto',
       ]],
-      ['Memoria condivisa', [
-        'Aprire una storia a tutti e tenere private le altre',
+      ['La memoria della famiglia', [
+        'Una storia la ascoltano solo le persone care a cui lei la apre',
         'Rispondere a una storia con un proprio ricordo invece che con un «mi piace»',
         'Versioni diverse dello stesso evento stanno una accanto all’altra, e nessuno sceglie l’unica giusta',
         'Le generazioni future potranno sentire come vivevamo, che cosa vedevamo e che cosa sognavamo',
@@ -117,7 +117,7 @@ export default {
     heading: 'Come ci arriveremo',
     stages: [
       ['Adesso', 'Cominciamo a costruire', ['Il manifesto, una bozza di costituzione e un piano sono pronti', 'La prima versione di prova riconosce le persone anche senza e-mail e registra la loro voce', 'Un assistente ascolta, mette per iscritto la storia e fa una domanda gentile', 'Un nipote può chiedere alla nonna del bisnonno e ascoltare la sua risposta', 'Cerchiamo persone che condividano l’idea']],
-      ['Prima versione', 'Si può raccontare', ['La registrazione e l’assistente', 'L’archivio personale e il download', 'La pubblicazione delle storie', '1 GB gratuito, circa 33 ore di voce', 'Il passaggio dell’archivio ai propri cari', 'Una pagina «Dove va il denaro»']],
+      ['Prima versione', 'Si può raccontare', ['La registrazione e l’assistente', 'L’archivio personale e il download', 'La linea della vita e le raccolte per le persone care', '1 GB gratuito, circa 33 ore di voce', 'Il passaggio dell’archivio ai propri cari', 'Una pagina «Dove va il denaro»']],
       ['Poi', 'Cresciamo', ['Il proprio agente IA', 'L’archivio di famiglia: foto e lettere degli antenati', 'L’accesso per i ricercatori', 'Un fondo per l’archivio e la conservazione a lungo termine', 'Le proposte e le votazioni sull’archivio']],
     ],
     link: 'Il piano dettagliato su GitHub (in inglese)',
@@ -129,8 +129,8 @@ export default {
       ['Si può già registrare una storia?', 'Non ancora: abbiamo appena cominciato a scrivere il programma. Per favore non ci mandi registrazioni per e-mail, non sappiamo ancora proteggerle a dovere.'],
       ['Serve un indirizzo e-mail?', 'No. Si potrà cominciare con un solo pulsante e tornare con una tessera di carta che porta un numero. Chiunque può aiutare: la famiglia, un vicino, la biblioteca.'],
       ['Sarà a pagamento?', 'Ognuno avrà 1 GB gratuito, circa 33 ore di voce. Lo spazio in più e altre comodità saranno a pagamento: così l’azienda che gestisce il servizio paga i server e il lavoro. L’archivio resta senza scopo di lucro, e scaricare le proprie storie è sempre gratuito. Al momento non raccogliamo denaro in nessuna forma.'],
-      ['È un social network?', 'No. Non ci saranno pubblicità, classifiche né un flusso che decide che cosa guardare. Forse più avanti si potranno seguire le nuove storie di una persona e scriverle, se lo desidera.'],
-      ['La mia vita è normale. A chi può interessare?', 'Ai suoi nipoti e pronipoti, e un giorno a chiunque voglia capire il nostro tempo. I racconti sulla casa, la natura, il lavoro e le persone formano una storia che nei libri di scuola non c’è.'],
+      ['È un social network?', 'No. Non ci saranno pubblicità, classifiche né un flusso che decide che cosa guardare. Le storie le ascoltano solo le persone care a cui lei le apre. Qui non ci sono pagine pubbliche.'],
+      ['La mia vita è normale. A chi può interessare?', 'Ai suoi figli, nipoti e pronipoti. I racconti sulla casa, la natura, il lavoro e le persone formano la storia della sua famiglia, che non si trova in nessun libro di scuola.'],
       ['E se il progetto chiude?', 'Potrà scaricare tutto il suo archivio in qualsiasi momento. Il codice e il formato sono aperti, quindi altri possono continuare il lavoro. Secondo la costituzione, l’archivio e il suo fondo di conservazione passano a un’organizzazione senza scopo di lucro e non a un acquirente privato. Non promettiamo una conservazione eterna: nessuno può farlo.'],
       ['Chi comanda qui?', 'Per ora il fondatore sta avviando il progetto. I ricordi appartengono a chi li racconta, non all’azienda che gestisce il servizio. Dopo la prima versione i partecipanti decideranno insieme sull’archivio, anche su chi lo gestisce. Nessuno deve avere il controllo da solo, nemmeno il fondatore.'],
     ],

@@ -4,7 +4,7 @@ export default {
   path: '/pt/',
   title: 'Vestigia: um arquivo vivo de histórias humanas',
   description:
-    'Memórias, pensamentos, sonhos e boas palavras para o caminho, contados com a própria voz. A Vestigia é um arquivo aberto em que as memórias pertencem a quem as conta.',
+    'Memórias, pensamentos, sonhos e boas palavras para o caminho, contados com a própria voz. A Vestigia é um arquivo de família privado em que as memórias pertencem a quem as conta.',
   skip: 'Ir para o conteúdo',
   nav: { plan: 'O que construímos', manifesto: 'Manifesto', constitution: 'Constituição', contact: 'Participar' },
   languageLabel: 'Língua',
@@ -12,7 +12,7 @@ export default {
 
   hero: {
     heading: 'Cada vida deixa um rasto',
-    lead: 'As primeiras memórias, histórias dos pais, os lugares de onde vimos, a natureza tal como era, encontros que não se esquecem. Estamos a construir um lugar onde poderá contar tudo isto com a sua própria voz, partilhar pensamentos e sonhos e deixar boas palavras para o caminho. Para os netos, para os amigos ou para o mundo inteiro.',
+    lead: 'As primeiras memórias, histórias dos pais, os lugares de onde vimos, a natureza tal como era, encontros que não se esquecem. Estamos a construir um lugar onde poderá contar tudo isto com a sua própria voz, partilhar pensamentos e sonhos e deixar boas palavras para o caminho. Para os filhos, para os netos e para quem lhe é querido.',
     primary: 'Quero participar',
     secondary: 'O que construímos',
     voices: [
@@ -84,11 +84,11 @@ export default {
         'Gravar a voz com um único botão grande',
         'Obter o texto, os temas, os nomes, os lugares e as datas sem escrever',
         'Criar coleções: «para os filhos», «história da família», «só para mim»',
-        'Escolher quem ouve cada gravação: só a própria pessoa, a família, pessoas escolhidas ou todos',
+        'Escolher quem ouve cada gravação: só a própria pessoa ou os entes queridos que escolher',
         'Descarregar o arquivo inteiro num formato aberto',
       ]],
-      ['Memória partilhada', [
-        'Abrir uma história a todos e guardar as outras em privado',
+      ['A memória da família', [
+        'Uma história é ouvida apenas pelos entes queridos a quem a abre',
         'Responder a uma história com uma memória própria em vez de um «gosto»',
         'Versões diferentes do mesmo acontecimento ficam lado a lado, e ninguém escolhe a única certa',
         'As gerações futuras poderão ouvir como vivíamos, o que víamos e com que sonhávamos',
@@ -117,7 +117,7 @@ export default {
     heading: 'Como lá chegamos',
     stages: [
       ['Agora', 'Começamos a construir', ['O manifesto, um rascunho da constituição e um plano estão prontos', 'A primeira versão de teste reconhece as pessoas mesmo sem e-mail e grava a sua voz', 'Um assistente ouve, passa a história a escrito e faz uma pergunta calorosa', 'Um neto pode perguntar à avó pelo bisavô e ouvir a resposta dela', 'Procuramos pessoas que partilhem esta ideia']],
-      ['Primeira versão', 'Já se pode contar', ['A gravação e o assistente', 'O arquivo pessoal e a sua transferência', 'A publicação de histórias', '1 GB gratuito, cerca de 33 horas de voz', 'A passagem do arquivo aos entes queridos', 'Uma página «Para onde vai o dinheiro»']],
+      ['Primeira versão', 'Já se pode contar', ['A gravação e o assistente', 'O arquivo pessoal e a sua transferência', 'A linha da vida e as coleções para os entes queridos', '1 GB gratuito, cerca de 33 horas de voz', 'A passagem do arquivo aos entes queridos', 'Uma página «Para onde vai o dinheiro»']],
       ['Depois', 'Crescemos', ['O seu próprio agente de IA', 'O arquivo de família: fotografias e cartas dos antepassados', 'Acesso para investigadores', 'Um fundo para o arquivo e conservação a longo prazo', 'As propostas e as votações sobre o arquivo']],
     ],
     link: 'Plano detalhado no GitHub (em inglês)',
@@ -129,8 +129,8 @@ export default {
       ['Já posso gravar uma história?', 'Ainda não: acabámos de começar a escrever o programa. Por favor, não nos envie gravações por e-mail; ainda não as sabemos proteger devidamente.'],
       ['Preciso de e-mail?', 'Não. Poderá começar com um único botão e voltar com um cartão de papel que tem um número. Qualquer pessoa pode ajudar: a família, um vizinho, a biblioteca.'],
       ['Vai custar dinheiro?', 'Cada pessoa terá 1 GB gratuito, cerca de 33 horas de voz. O espaço adicional e outras comodidades serão pagos: é assim que a empresa que mantém o serviço paga os servidores e o trabalho. O arquivo em si continua sem fins lucrativos, e descarregar as suas histórias é sempre gratuito. Neste momento não recolhemos dinheiro de forma nenhuma.'],
-      ['Isto é uma rede social?', 'Não. Não haverá anúncios, classificações nem um feed que decida o que deve ver. Mais tarde talvez possa seguir as novas histórias de uma pessoa e escrever-lhe, se ela assim quiser.'],
-      ['A minha vida é comum. A quem interessa?', 'Aos seus netos e bisnetos, e um dia a quem quiser compreender o nosso tempo. As histórias sobre a casa, a natureza, o trabalho e as pessoas formam uma história que não vem nos manuais.'],
+      ['Isto é uma rede social?', 'Não. Não haverá anúncios, classificações nem um feed que decida o que deve ver. As histórias são ouvidas apenas pelos entes queridos a quem as abre. Aqui não há páginas públicas.'],
+      ['A minha vida é comum. A quem interessa?', 'Aos seus filhos, netos e bisnetos. As histórias sobre a casa, a natureza, o trabalho e as pessoas formam a história da sua família, que não vem em nenhum manual.'],
       ['E se o projeto acabar?', 'Poderá descarregar todo o seu arquivo a qualquer momento. O código e o formato são abertos, por isso outros podem continuar o trabalho. Segundo a constituição, o arquivo e o seu fundo de conservação passam para uma organização sem fins lucrativos e não para um comprador privado. Não prometemos guardar para sempre: ninguém o pode fazer.'],
       ['Quem manda aqui?', 'Por agora, o fundador está a pôr o projeto em marcha. As memórias pertencem a quem as conta, não à empresa que mantém o serviço. Depois da primeira versão, os participantes decidirão em conjunto sobre o arquivo, incluindo quem o mantém. Ninguém deve ter o controlo sozinho, nem o fundador.'],
     ],

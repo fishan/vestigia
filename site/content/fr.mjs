@@ -4,7 +4,7 @@ export default {
   path: '/fr/',
   title: 'Vestigia : une archive vivante des histoires humaines',
   description:
-    'Souvenirs, pensées, rêves et paroles à transmettre, racontés de votre propre voix. Vestigia est une archive ouverte où les souvenirs appartiennent à celles et ceux qui les racontent.',
+    'Souvenirs, pensées, rêves et paroles à transmettre, racontés de votre propre voix. Vestigia est une archive familiale privée où les souvenirs appartiennent à celles et ceux qui les racontent.',
   skip: 'Aller au contenu',
   nav: { plan: 'Ce que nous construisons', manifesto: 'Manifeste', constitution: 'Constitution', contact: 'Participer' },
   languageLabel: 'Langue',
@@ -12,7 +12,7 @@ export default {
 
   hero: {
     heading: 'Chaque vie laisse une trace',
-    lead: 'Les premiers souvenirs, les histoires de vos parents, les lieux d’où vous venez, la nature telle qu’elle était, les rencontres qui ont compté. Nous construisons un endroit où vous pourrez raconter tout cela de votre propre voix, partager vos pensées et vos rêves, et laisser des paroles à transmettre. Pour vos petits-enfants, pour vos amis ou pour le monde entier.',
+    lead: 'Les premiers souvenirs, les histoires de vos parents, les lieux d’où vous venez, la nature telle qu’elle était, les rencontres qui ont compté. Nous construisons un endroit où vous pourrez raconter tout cela de votre propre voix, partager vos pensées et vos rêves, et laisser des paroles à transmettre. Pour vos enfants, vos petits-enfants et ceux qui vous sont chers.',
     primary: 'Je veux participer',
     secondary: 'Ce que nous construisons',
     voices: [
@@ -84,11 +84,11 @@ export default {
         'Enregistrer sa voix avec un seul grand bouton',
         'Obtenir le texte, les thèmes, les noms, les lieux et les dates sans rien taper',
         'Créer des recueils : « pour les enfants », « histoire de la famille », « rien que pour moi »',
-        'Choisir pour chaque enregistrement qui peut l’écouter : vous, la famille, des proches choisis ou tout le monde',
+        'Choisir pour chaque enregistrement qui peut l’écouter : vous seul ou les proches de votre choix',
         'Télécharger toute l’archive en une fois, dans un format ouvert',
       ]],
-      ['Une mémoire partagée', [
-        'Ouvrir une histoire à tous et garder les autres pour soi',
+      ['La mémoire de la famille', [
+        'Une histoire n’est entendue que par les proches à qui vous l’ouvrez',
         'Répondre à une histoire par un souvenir plutôt que par un « j’aime »',
         'Les différentes versions d’un même événement se côtoient, et personne ne désigne la seule vraie',
         'Les générations futures pourront entendre comment nous vivions, ce que nous voyions et ce dont nous rêvions',
@@ -117,7 +117,7 @@ export default {
     heading: 'Comment nous y arriverons',
     stages: [
       ['Maintenant', 'Nous commençons à construire', ['Le manifeste, un projet de constitution et un plan sont prêts', 'La première version d’essai reconnaît les gens même sans e-mail et enregistre leur voix', 'Un assistant écoute, met l’histoire par écrit et pose une question bienveillante', 'Un petit-fils peut interroger sa grand-mère sur l’arrière-grand-père et entendre sa réponse', 'Nous cherchons des personnes qui partagent cette idée']],
-      ['Première version', 'On peut raconter', ['L’enregistrement et l’assistant', 'L’archive personnelle et son téléchargement', 'La publication des histoires', '1 Go gratuit, soit environ 33 heures de voix', 'La transmission de l’archive aux proches', 'Une page « Où va l’argent »']],
+      ['Première version', 'On peut raconter', ['L’enregistrement et l’assistant', 'L’archive personnelle et son téléchargement', 'La ligne de vie et les collections pour les proches', '1 Go gratuit, soit environ 33 heures de voix', 'La transmission de l’archive aux proches', 'Une page « Où va l’argent »']],
       ['Ensuite', 'Nous grandissons', ['Votre propre agent IA', 'L’archive familiale : photos et lettres des ancêtres', 'L’accès pour les chercheurs', 'Un fonds d’archives et la conservation à long terme', 'Les propositions et les votes sur l’archive']],
     ],
     link: 'Le plan détaillé sur GitHub (en anglais)',
@@ -129,8 +129,8 @@ export default {
       ['Peut-on déjà enregistrer une histoire ?', 'Pas encore : nous venons à peine de commencer le logiciel. Merci de ne pas nous envoyer d’enregistrements par e-mail, nous ne savons pas encore bien les protéger.'],
       ['Faut-il une adresse e-mail ?', 'Non. Vous pourrez commencer avec un seul bouton et revenir grâce à une carte en papier portant un numéro. Tout le monde peut aider : la famille, un voisin, une bibliothécaire.'],
       ['Est-ce que ce sera payant ?', 'Chacun reçoit 1 Go gratuitement, soit environ 33 heures de voix. L’espace supplémentaire et certains services en plus seront payants : c’est ainsi que l’entreprise qui gère le service paie les serveurs et le travail. L’archive elle-même reste sans but lucratif, et télécharger vos histoires est toujours gratuit. Pour l’instant, nous ne collectons aucun argent.'],
-      ['Est-ce un réseau social ?', 'Non. Il n’y aura ni publicité, ni classement, ni fil qui décide de ce que vous devez regarder. Plus tard, vous pourrez peut-être suivre les nouvelles histoires d’une personne et lui écrire, si elle le souhaite.'],
-      ['Ma vie est ordinaire. Qui cela peut-il intéresser ?', 'Vos petits-enfants et arrière-petits-enfants, et un jour tous ceux qui voudront comprendre notre époque. Les récits sur la maison, la nature, le travail et les gens forment une histoire qu’on ne trouve pas dans les manuels.'],
+      ['Est-ce un réseau social ?', 'Non. Il n’y aura ni publicité, ni classement, ni fil qui décide de ce que vous devez regarder. Les histoires ne sont entendues que par les proches à qui vous les ouvrez. Il n’y a pas de pages publiques ici.'],
+      ['Ma vie est ordinaire. Qui cela peut-il intéresser ?', 'Vos enfants, petits-enfants et arrière-petits-enfants. Les récits sur la maison, la nature, le travail et les gens forment l’histoire de votre famille, qu’on ne trouve dans aucun manuel.'],
       ['Et si le projet s’arrête ?', 'Vous pourrez télécharger toute votre archive à tout moment. Le code et le format sont ouverts, d’autres peuvent donc poursuivre le travail. Selon la constitution, l’archive et son fonds de conservation passent à une organisation sans but lucratif et non à un acheteur privé. Nous ne promettons pas une conservation éternelle : personne ne le peut.'],
       ['Qui dirige ?', 'Pour l’instant, le fondateur lance le projet. Les souvenirs appartiennent à celles et ceux qui les racontent, et l’entreprise qui gère le service n’en est pas propriétaire. Après la première version, les participants décideront ensemble de l’archive, y compris de qui la gère. Personne ne doit avoir seul le contrôle, pas même le fondateur.'],
     ],

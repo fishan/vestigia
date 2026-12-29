@@ -55,13 +55,11 @@ The API trusts neither the device nor the content of files. Processing receives 
 | T28 | Dishonest users generate AI or spam stories and pollute the archive or licensed corpora | Voice-first original requirement, daily rate limits, no quota bonuses for volume, speech-authenticity screening (detecting synthetic TTS and repetitive spam), and cleaning before any inclusion in public or licensed corpora | Advanced voice synthesis is hard to distinguish in real time; layered screening before corpus release is required |
 | T29 | The operating company abuses its position, overcharges, or locks users in | Open code (AGPL-3.0), open format, unconditional full export, ring-fenced non-profit archive fund, and the community's right to switch to another operator | Migrating a large archive to a new operator still requires coordination and fund resources |
 
-### Before public recordings
+### Within the family
 
 | No. | Threat | Protection | What remains |
 |---|---|---|---|
-| T13 | Dangerous information about another person is published | A reminder before publication; anyone can report it; it is hidden until reviewed; the decision is logged and can be appealed | People may see it before it is hidden; reports can be abused |
-| T14 | A public voice is copied to create a fake one | A clear warning; the option to publish only the text; limits on bulk downloading | This cannot be prevented for a public recording |
-| T15 | A relative or carer uses an older person’s account against their will | Alerts about important actions; deletion and publication can be undone for a limited time | Hard to detect by technical means. A helper does not get access: the account is created on the person’s own device, and only the card opens it elsewhere |
+| T15 | A relative or carer uses an older person’s account against their will | Alerts about important actions; deletion can be undone for 14 days | Hard to detect by technical means. A helper does not get access: the account is created on the person’s own device, and only the card opens it elsewhere |
 
 ### Before voting
 
@@ -91,7 +89,6 @@ The API trusts neither the device nor the content of files. Processing receives 
 
 - The project’s server processes recordings, so in the MVP the project technically can read them. Recordings that even the project cannot read are [question 17](OPEN_QUESTIONS.md).
 - Anyone who is allowed to listen can make a copy. Revoking access does not erase that copy.
-- An open recording is open to everyone, including those who will use it badly.
 
 ## Checks before launch
 

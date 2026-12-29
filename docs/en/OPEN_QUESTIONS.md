@@ -15,20 +15,24 @@ Default: the original is always kept. A person can delete the entire memory.
 
 ## Needed by the relevant MVP stage
 
-**4. Should a public memory show who liked it?** It is a sign of attention, but also a step toward competing for popularity. Among close people it is decided: a sign of warmth is seen only by the storyteller.
-Default: views and saves, no likes.
-
 **5. What does "family" mean in the MVP?** The access level exists, but the family archive is postponed.
 Default: people who have accepted each other's invitation; for each memory its owner chooses who of them may listen.
 
-**6. What remains after deletion?** The history of decisions is not destroyed, but people have a right to have their data erased.
-Default: the recording is deleted completely; the votes and comments of a participant who has left remain without a name. Legal review is needed.
+**7. How can "one person, one vote" be ensured?** (Relevant after the MVP, when archive governance voting is enabled.) Pseudonyms are allowed, but one person must not be able to hold hundreds of accounts.
+Default: email confirmation and an `identity_status` field, without strong identity verification. Until it exists, votes on protected rules are advisory.
 
-**7. How can "one person, one vote" be ensured?** Pseudonyms are allowed, but one person must not be able to hold hundreds of accounts.
-Default: in the MVP, email confirmation and an `identity_status` field, without strong identity verification. Until it exists, votes on protected rules are advisory.
+## Kept for possible future discussion (if the community ever revisits public recordings)
+
+The public section has been removed from the plan: Vestigia is a private service for family and legacy. These questions are kept only in case the community ever wants to discuss public recordings later.
+
+**4. Should a public memory show who liked it?** Among close people it is decided: a sign of warmth is seen only by the storyteller.
+Default: views and saves, no likes.
+
+**6. What remains after deletion?** The history of decisions is not destroyed, but people have a right to have their data erased.
+Default: a private recording is deleted completely; the votes and comments of a participant who has left remain without a name. Legal review is needed.
 
 **8. Who enforces the red line, and does it apply to people's own stories?** Publishing medical information and children's data is forbidden, but people have the right to describe their own illness or childhood.
-Default: the ban covers information about other people; a publication is hidden until an administrator reviews it, and the action is logged.
+Default: the ban covers information about other people; if a public section existed, a publication would be hidden until an administrator reviews it, and the action would be logged.
 
 ## Needed before the constitution is adopted
 

@@ -142,14 +142,11 @@ interface Memory {
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
   when_sealed?: string | null   // когда это было, словами автора; зашифровано ключом воспоминания
   access: {
-    level: 'private' | 'selected' | 'public'
+    level: 'private' | 'selected'
     people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists
-    parts: ('audio' | 'video' | 'transcript')[]
-    published_at: Time | null
   }
   reply_to: Id | null           // a memory told in reply to another
   keep: { conversation: boolean; summary: boolean; analysis: boolean }
-  hidden_by_report: Id | null
   wrapped_key: string | null    // null after deletion: files become unreadable
   version: number
   recorded_at: Time
@@ -173,7 +170,7 @@ interface Person     { _id: Id; owner_id: Id; name: string; relation: string | n
 interface Mention    { _id: Id; memory_id: Id; person_id: Id; linked_user_id: Id | null; link_confirmed_by: 'author' | 'person' | 'heir' | null }
 ```
 
-`access.parts` позволяет опубликовать текст без голоса. `Mention.linked_user_id` никогда не заполняется автоматически.
+`Mention.linked_user_id` никогда не заполняется автоматически.
 
 ## Файлы и расшифровки
 
@@ -354,18 +351,6 @@ interface Parameter { _id: string; value: number; level: 'ordinary' | 'protected
 ## Безопасность и доверие
 
 ```ts
-interface ContentReport {
-  _id: Id
-  memory_id: Id
-  reporter_id: Id | null
-  reason: 'private_data' | 'intimate' | 'medical' | 'child' | 'threat' | 'other'
-  text: string
-  status: 'open' | 'hidden' | 'dismissed' | 'removed'
-  decided_by: Id | null
-  explanation: string | null
-  created_at: Time
-}
-
 interface DeathReport {
   _id: Id
   user_id: Id
@@ -428,8 +413,6 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 | `memories` | `owner_id, client_id` | одна запись — одно воспоминание |
 | `uploads` | `memory_id` | уникальный |
 | `memories` | `owner_id, status, recorded_at` | личный архив |
-| `memories` | `access.level, access.published_at` | открытые воспоминания |
-| `memories` | `access.circle_ids` | доступные кругу |
 | `media_files` | `memory_id, role, part` | уникальный |
 | `consents` | `memory_id, purpose, created_at` | действует последняя запись |
 | `supports` | `initiative_id, user_id` | уникальный |

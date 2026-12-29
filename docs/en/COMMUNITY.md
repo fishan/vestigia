@@ -1,6 +1,6 @@
 # Following and Conversation
 
-Status: an idea for an optional module after the MVP. The rules below are proposals.
+Status: kept only for possible future discussion. The module relies on memories open to everyone, and the public section has been removed from the plan (2026-12-29): Vestigia is a private service for family and legacy.
 
 Some people tell their stories with such warmth that others will want to hear more, and perhaps talk with them. Conversation matters, but it is not the foundation of the project: the archive must work fully without this module.
 

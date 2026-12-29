@@ -142,14 +142,11 @@ interface Memory {
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
   when_sealed?: string | null   // when it happened, in the words of the author; encrypted with the key of the memory
   access: {
-    level: 'private' | 'selected' | 'public'
+    level: 'private' | 'selected'
     people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists
-    parts: ('audio' | 'video' | 'transcript')[]
-    published_at: Time | null
   }
   reply_to: Id | null           // a memory told in reply to another
   keep: { conversation: boolean; summary: boolean; analysis: boolean }
-  hidden_by_report: Id | null
   wrapped_key: string | null    // null after deletion: files become unreadable
   version: number
   recorded_at: Time
@@ -173,7 +170,7 @@ interface Person     { _id: Id; owner_id: Id; name: string; relation: string | n
 interface Mention    { _id: Id; memory_id: Id; person_id: Id; linked_user_id: Id | null; link_confirmed_by: 'author' | 'person' | 'heir' | null }
 ```
 
-`access.parts` lets a person publish the text without the voice. `Mention.linked_user_id` is never filled in automatically.
+`Mention.linked_user_id` is never filled in automatically.
 
 ## Files and transcripts
 
@@ -354,18 +351,6 @@ interface Parameter { _id: string; value: number; level: 'ordinary' | 'protected
 ## Safety and trust
 
 ```ts
-interface ContentReport {
-  _id: Id
-  memory_id: Id
-  reporter_id: Id | null
-  reason: 'private_data' | 'intimate' | 'medical' | 'child' | 'threat' | 'other'
-  text: string
-  status: 'open' | 'hidden' | 'dismissed' | 'removed'
-  decided_by: Id | null
-  explanation: string | null
-  created_at: Time
-}
-
 interface DeathReport {
   _id: Id
   user_id: Id
@@ -428,8 +413,6 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 | `memories` | `owner_id, client_id` | one recording is one memory |
 | `uploads` | `memory_id` | unique |
 | `memories` | `owner_id, status, recorded_at` | personal archive |
-| `memories` | `access.level, access.published_at` | public memories |
-| `memories` | `access.circle_ids` | shared with a circle |
 | `media_files` | `memory_id, role, part` | unique |
 | `consents` | `memory_id, purpose, created_at` | the latest record applies |
 | `supports` | `initiative_id, user_id` | unique |

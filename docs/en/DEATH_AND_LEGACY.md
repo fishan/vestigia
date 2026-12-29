@@ -45,7 +45,7 @@ Storage mode after death:
 |---|---|
 | A | archive everything |
 | B | keep selected collections |
-| C | keep public memories |
+| C | keep public memories (put aside together with the public section) |
 | D | pass the archive to an heir |
 | E | delete personal data after the transfer |
 
@@ -53,4 +53,4 @@ Storage mode after death:
 
 ## MVP boundary
 
-In the MVP, a person names executors and records their posthumous wishes. Transferring the archive to heirs and carrying out the scenario automatically come later. This is done: on the page “The archive in the future” the executor is called a keeper, a close person has to agree to become one, and changing the wishes needs a confirmation of identity. If the keeper is no longer a close person, the place becomes free and the owner learns about it. Mode C will come together with publishing.
+In the MVP, a person names executors and records their posthumous wishes. Transferring the archive to heirs and carrying out the scenario automatically come later. This is done: on the page “The archive in the future” the executor is called a keeper, a close person has to agree to become one, and changing the wishes needs a confirmation of identity. If the keeper is no longer a close person, the place becomes free and the owner learns about it. The program has no mode C: the public section has been removed from the plan.

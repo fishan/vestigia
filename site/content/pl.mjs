@@ -4,7 +4,7 @@ export default {
   path: '/pl/',
   title: 'Vestigia: żywe archiwum ludzkich opowieści',
   description:
-    'Wspomnienia, myśli, marzenia i dobre słowa na drogę, opowiedziane własnym głosem. Vestigia to otwarte archiwum, w którym wspomnienia należą do tych, którzy je opowiadają.',
+    'Wspomnienia, myśli, marzenia i dobre słowa na drogę, opowiedziane własnym głosem. Vestigia to prywatne archiwum rodzinne, w którym wspomnienia należą do tych, którzy je opowiadają.',
   skip: 'Przejdź do treści',
   nav: { plan: 'Co budujemy', manifesto: 'Manifest', constitution: 'Konstytucja', contact: 'Dołącz' },
   languageLabel: 'Język',
@@ -12,7 +12,7 @@ export default {
 
   hero: {
     heading: 'Każde życie zostawia ślad',
-    lead: 'Pierwsze wspomnienia, opowieści o rodzicach, rodzinne strony, przyroda, jaka była dawniej, spotkania, których się nie zapomina. Budujemy miejsce, w którym można opowiedzieć o tym wszystkim własnym głosem, podzielić się myślami i marzeniami i zostawić dobre słowa na drogę. Dla wnuków, dla przyjaciół albo dla całego świata.',
+    lead: 'Pierwsze wspomnienia, opowieści o rodzicach, rodzinne strony, przyroda, jaka była dawniej, spotkania, których się nie zapomina. Budujemy miejsce, w którym można opowiedzieć o tym wszystkim własnym głosem, podzielić się myślami i marzeniami i zostawić dobre słowa na drogę. Dla dzieci, dla wnuków, dla najbliższych.',
     primary: 'Chcę wziąć udział',
     secondary: 'Co budujemy',
     voices: [
@@ -84,11 +84,11 @@ export default {
         'Nagrywanie głosu jednym dużym przyciskiem',
         'Tekst, tematy, imiona, miejsca i daty bez pisania',
         'Zbiory: „dla dzieci”, „historia rodziny”, „tylko dla mnie”',
-        'Dostęp osobno do każdego nagrania: tylko autor, rodzina, wybrane osoby albo wszyscy',
+        'Dostęp osobno do każdego nagrania: tylko autor albo wybrani bliscy',
         'Pobranie całego archiwum w otwartym formacie',
       ]],
-      ['Wspólna pamięć', [
-        'Jedną opowieść można otworzyć dla wszystkich, a resztę zachować dla siebie',
+      ['Pamięć rodziny', [
+        'Opowieści słuchają tylko bliscy, którym ją otworzysz',
         'Na opowieść odpowiada się własnym wspomnieniem zamiast polubienia',
         'Różne wersje tego samego wydarzenia stoją obok siebie i nikt nie wskazuje jedynej słusznej',
         'Przyszłe pokolenia usłyszą, jak żyliśmy, co widzieliśmy i o czym marzyliśmy',
@@ -117,7 +117,7 @@ export default {
     heading: 'Jak tam dojdziemy',
     stages: [
       ['Teraz', 'Zaczynamy budować', ['Manifest, projekt konstytucji i plan są gotowe', 'Pierwsza wersja próbna rozpoznaje ludzi nawet bez e-maila i nagrywa ich głos', 'Asystent słucha, zapisuje opowieść i zadaje ciepłe pytanie', 'Wnuk może zapytać babcię o pradziadka i usłyszeć jej odpowiedź', 'Szukamy ludzi, którym ta myśl jest bliska']],
-      ['Pierwsza wersja', 'Można opowiadać', ['Nagrywanie i asystent', 'Osobiste archiwum i jego pobieranie', 'Publikowanie opowieści', '1 GB za darmo, czyli około 33 godzin głosu', 'Przekazanie archiwum bliskim', 'Strona „Na co idą pieniądze”']],
+      ['Pierwsza wersja', 'Można opowiadać', ['Nagrywanie i asystent', 'Osobiste archiwum i jego pobieranie', 'Linia życia i kolekcje dla bliskich', '1 GB za darmo, czyli około 33 godzin głosu', 'Przekazanie archiwum bliskim', 'Strona „Na co idą pieniądze”']],
       ['Potem', 'Rośniemy', ['Własny agent AI', 'Archiwum rodzinne: zdjęcia i listy przodków', 'Dostęp dla badaczy', 'Fundusz archiwum i długie przechowywanie', 'Propozycje i głosowania w sprawie archiwum']],
     ],
     link: 'Szczegółowy plan na GitHubie (po angielsku)',
@@ -129,8 +129,8 @@ export default {
       ['Czy można już nagrać opowieść?', 'Jeszcze nie, dopiero zaczęliśmy pisać program. Prosimy nie wysyłać nam nagrań e-mailem: nie umiemy ich jeszcze należycie chronić.'],
       ['Czy potrzebny jest e-mail?', 'Nie. Będzie można zacząć jednym przyciskiem i wrócić dzięki papierowej karcie z numerem. Pomóc może każdy: rodzina, sąsiad, biblioteka.'],
       ['Czy to będzie płatne?', 'Każdy dostanie 1 GB za darmo, czyli około 33 godzin głosu. Dodatkowe miejsce i udogodnienia będą płatne: tak firma, która prowadzi serwis, opłaca serwery i pracę. Samo archiwum pozostaje non profit, a swoje opowieści zawsze można pobrać za darmo. Teraz nie zbieramy pieniędzy w żadnej formie.'],
-      ['Czy to serwis społecznościowy?', 'Nie. Nie będzie reklam, rankingów ani strumienia, który decyduje, co oglądać. Być może później będzie można śledzić nowe opowieści danej osoby i do niej napisać, jeśli sama tego zechce.'],
-      ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Wnuki i prawnuki, a kiedyś każdego, kto zechce zrozumieć nasze czasy. Z opowieści o domu, przyrodzie, pracy i ludziach powstaje historia, której nie ma w podręcznikach.'],
+      ['Czy to serwis społecznościowy?', 'Nie. Nie będzie reklam, rankingów ani strumienia, który decyduje, co oglądać. Opowieści słuchają tylko bliscy, którym autor je otworzył. Publicznych stron tu nie ma.'],
+      ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Dzieci, wnuki i prawnuki. Z opowieści o domu, przyrodzie, pracy i ludziach powstaje historia rodziny, której nie ma w żadnym podręczniku.'],
       ['A jeśli projekt się skończy?', 'Całe swoje archiwum będzie można pobrać w każdej chwili. Kod i format są otwarte, więc ktoś inny może kontynuować tę pracę. Zgodnie z konstytucją archiwum i fundusz jego zachowania przejdą do organizacji non profit, a nie do prywatnego nabywcy. Nie obiecujemy przechowywania na zawsze, bo tego nie może nikt.'],
       ['Kto tu rządzi?', 'Na razie projekt uruchamia jego założyciel. Wspomnienia należą do tych, którzy je opowiadają, a nie do firmy, która prowadzi serwis. Po pierwszej wersji uczestnicy będą wspólnie decydować o archiwum, także o tym, kto je prowadzi. Nikt nie powinien rządzić sam, także założyciel.'],
     ],

@@ -4,7 +4,7 @@ export default {
   path: '/nl/',
   title: 'Vestigia: een levend archief van menselijke verhalen',
   description:
-    'Herinneringen, gedachten, dromen en goede woorden voor onderweg, verteld met de eigen stem. Vestigia is een open archief waarin herinneringen toebehoren aan wie ze vertelt.',
+    'Herinneringen, gedachten, dromen en goede woorden voor onderweg, verteld met de eigen stem. Vestigia is een privéarchief voor de familie waarin herinneringen toebehoren aan wie ze vertelt.',
   skip: 'Naar de inhoud',
   nav: { plan: 'Wat we bouwen', manifesto: 'Manifest', constitution: 'Grondwet', contact: 'Doe mee' },
   languageLabel: 'Taal',
@@ -12,7 +12,7 @@ export default {
 
   hero: {
     heading: 'Elk leven laat een spoor na',
-    lead: 'De eerste herinneringen, verhalen over uw ouders, de plek waar u vandaan komt, de natuur zoals die vroeger was, ontmoetingen die u bijbleven. We bouwen een plek waar u dit alles met uw eigen stem kunt vertellen, gedachten en dromen kunt delen en goede woorden voor onderweg kunt achterlaten. Voor uw kleinkinderen, voor vrienden of voor de hele wereld.',
+    lead: 'De eerste herinneringen, verhalen over uw ouders, de plek waar u vandaan komt, de natuur zoals die vroeger was, ontmoetingen die u bijbleven. We bouwen een plek waar u dit alles met uw eigen stem kunt vertellen, gedachten en dromen kunt delen en goede woorden voor onderweg kunt achterlaten. Voor uw kinderen, uw kleinkinderen en wie u dierbaar is.',
     primary: 'Ik wil meedoen',
     secondary: 'Wat we bouwen',
     voices: [
@@ -84,11 +84,11 @@ export default {
         'Uw stem opnemen met één grote knop',
         'Tekst, onderwerpen, namen, plaatsen en data krijgen zonder te typen',
         'Verzamelingen maken: ‘voor de kinderen’, ‘familiegeschiedenis’, ‘alleen voor mij’',
-        'Per opname kiezen wie luistert: u, de familie, gekozen mensen of iedereen',
+        'Per opname kiezen wie luistert: alleen u, of de dierbaren die u kiest',
         'Het hele archief downloaden in een open formaat',
       ]],
-      ['Gedeeld geheugen', [
-        'Eén verhaal voor iedereen openen en de rest voor uzelf houden',
+      ['Het geheugen van de familie', [
+        'Een verhaal horen alleen de dierbaren voor wie u het opent',
         'Op een verhaal antwoorden met een eigen herinnering in plaats van een like',
         'Verschillende versies van één gebeurtenis staan naast elkaar, en niemand kiest de enige juiste',
         'Latere generaties kunnen horen hoe we leefden, wat we zagen en waarvan we droomden',
@@ -117,7 +117,7 @@ export default {
     heading: 'Hoe we daar komen',
     stages: [
       ['Nu', 'We beginnen te bouwen', ['Het manifest, een ontwerp van de grondwet en een plan zijn klaar', 'De eerste proefversie herkent mensen ook zonder e-mail en neemt hun stem op', 'Een assistent luistert, schrijft het verhaal op en stelt een warme vraag', 'Een kleinkind kan oma naar overgrootvader vragen en haar antwoord horen', 'We zoeken mensen die dit idee delen']],
-      ['Eerste versie', 'U kunt vertellen', ['Opname en assistent', 'Eigen archief en downloaden', 'Verhalen publiceren', '1 GB gratis, ongeveer 33 uur stem', 'Het archief doorgeven aan dierbaren', 'Een pagina ‘Waar het geld naartoe gaat’']],
+      ['Eerste versie', 'U kunt vertellen', ['Opname en assistent', 'Eigen archief en downloaden', 'Levenslijn en verzamelingen voor dierbaren', '1 GB gratis, ongeveer 33 uur stem', 'Het archief doorgeven aan dierbaren', 'Een pagina ‘Waar het geld naartoe gaat’']],
       ['Daarna', 'We groeien', ['Uw eigen AI-agent', 'Familiearchief: foto’s en brieven van voorouders', 'Toegang voor onderzoekers', 'Een archieffonds en bewaring op lange termijn', 'Voorstellen en stemmingen over het archief']],
     ],
     link: 'Uitgebreid plan op GitHub (in het Engels)',
@@ -129,8 +129,8 @@ export default {
       ['Kan ik al een verhaal opnemen?', 'Nog niet, we zijn nog maar net begonnen met het programma. Stuur ons alstublieft geen opnamen per e-mail: we kunnen ze nog niet goed beschermen.'],
       ['Heb ik e-mail nodig?', 'Nee. U kunt straks met één knop beginnen en terugkomen met een papieren kaart waarop een nummer staat. Iedereen kan helpen: familie, een buur, de bibliotheek.'],
       ['Gaat het geld kosten?', 'Iedereen krijgt 1 GB gratis, ongeveer 33 uur stem. Extra ruimte en extra gemak gaan geld kosten: zo betaalt het bedrijf dat de dienst onderhoudt de servers en het werk. Het archief zelf blijft zonder winstoogmerk, en uw verhalen downloaden is altijd gratis. Op dit moment zamelen we op geen enkele manier geld in.'],
-      ['Is dit een sociaal netwerk?', 'Nee. Er komen geen advertenties, ranglijsten of tijdlijn die bepaalt wat u moet bekijken. Later kunt u misschien nieuwe verhalen van een verteller volgen en die persoon schrijven, als die dat wil.'],
-      ['Mijn leven is heel gewoon. Wie zit daarop te wachten?', 'Uw kleinkinderen en achterkleinkinderen, en ooit iedereen die onze tijd wil begrijpen. Verhalen over thuis, de natuur, het werk en mensen vormen samen een geschiedenis die niet in de schoolboeken staat.'],
+      ['Is dit een sociaal netwerk?', 'Nee. Er komen geen advertenties, ranglijsten of tijdlijn die bepaalt wat u moet bekijken. Verhalen horen alleen de dierbaren voor wie u ze opent. Openbare pagina’s zijn er niet.'],
+      ['Mijn leven is heel gewoon. Wie zit daarop te wachten?', 'Uw kinderen, kleinkinderen en achterkleinkinderen. Verhalen over thuis, de natuur, het werk en mensen vormen samen de geschiedenis van uw familie, die in geen enkel schoolboek staat.'],
       ['Wat als het project stopt?', 'U kunt uw hele archief altijd downloaden. De code en het formaat zijn open, zodat anderen het werk kunnen voortzetten. Volgens de grondwet gaan het archief en het bewaarfonds naar een organisatie zonder winstoogmerk en niet naar een particuliere koper. Eeuwige bewaring beloven we niet; dat kan niemand.'],
       ['Wie is hier de baas?', 'Voorlopig zet de oprichter het project op. Herinneringen zijn van wie ze vertelt, niet van het bedrijf dat de dienst onderhoudt. Na de eerste versie beslissen de deelnemers samen over het archief, ook over wie het onderhoudt. Niemand mag alleen de macht hebben, ook de oprichter niet.'],
     ],

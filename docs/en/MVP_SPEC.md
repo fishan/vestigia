@@ -16,15 +16,14 @@ A person can:
 3. keep the original;
 4. get a transcript;
 5. correct the metadata;
-6. choose an access level and optionally tick "for science" and/or "for AI" for an individual story;
+6. choose an access level (only me or chosen close people) and optionally tick "for science" and/or "for AI" for an individual story;
 7. have their own archive;
 8. download the entire archive;
-9. publish an individual memory;
-10. record their posthumous wishes;
-11. tell a memory to an assistant that fills in the fields itself;
-12. delete their own recording;
-13. set up notifications;
-14. see their private event log.
+9. record their posthumous wishes;
+10. tell a memory to an assistant that fills in the fields itself;
+11. delete their own recording;
+12. set up notifications;
+13. see their private event log.
 
 ## Main flow
 
@@ -46,17 +45,18 @@ The form exists for checking the result, not for initial input.
 | My memory | recordings and collections, period, duration, access |
 | Memory | original, transcript, information with its source, access, download, delete |
 | Export | download the entire archive |
-| Public memories | published recordings |
 | Notifications | categories |
 | Posthumous wishes | executors, storage mode |
 
 An older person must be able to use the recording screen without knowing words like "metadata" or "tags."
 
-## Public recordings without competition
+## Privacy without competition
 
-There are no scores, ratings, or "best memories of the month." The number of views, the number of saves to family archives, and a "Reply with your own memory" action can be shown. Close people can thank with a sign of warmth that only the storyteller sees. Whether public recordings need a "liked this" mark is undecided: [question 4](OPEN_QUESTIONS.md).
+Vestigia is a private space for family and legacy, not a public broadcasting platform. There is no public feed, no scores, no ratings, and no "best memories of the month." Close people can thank for a shared story with a sign of warmth that only the storyteller sees.
 
 ## Not in the MVP
+
+- a public section and publishing stories "for everyone" (removed from the plan; the service is about privacy and family, and questions about public sharing are kept only for possible future discussion);
 
 - parliament and voting on archive rules ([GOVERNANCE.md](GOVERNANCE.md) — postponed until after the MVP, once a real community exists);
 - premium convenience modules (daily journal mode, annual highlights reel, printed books);

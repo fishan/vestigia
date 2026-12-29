@@ -20,9 +20,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | — | anyone, without signing in |
 | U | a signed-in person |
 | O | only the owner or author |
-| A | anyone the owner has given access to; for a public memory, everyone |
+| A | close people to whom the owner has given access |
 | C | identity must have been confirmed within the last 10 minutes |
-| C* | confirmation is needed only for publication |
 | M | a moderator; every action is logged |
 
 ## Requests
@@ -118,7 +117,6 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `PATCH /memories/{id}` | O | Correct the title, description, `when` (when it happened, in one’s own words: “1956”, “the 50s”, “I was 8”), or facts |
 | `GET /memories/{id}/access` | O | Who may listen, who has listened, and who is waiting for this answer |
 | `PUT`, `DELETE /memories/{id}/access/{person}` | O | Open the memory to someone close, or close it |
-| `PUT /memories/{id}/publication` | C | Publish; stage 5 |
 | `DELETE /memories/{id}` | O | Delete; it can be restored for 14 days, so no confirmation is asked for |
 | `POST /memories/{id}/restore` | O | Restore |
 
@@ -161,14 +159,6 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `DELETE /collections/{id}` | O | Take it apart; the stories stay with their author |
 | `GET /me/export` | C | The entire archive as one ZIP file: recordings, texts, questions, a page that opens without the internet, and `archive.json` with SHA-256 checksums |
 
-### Public memories
-
-| Request | Who | What it does |
-|---|---|---|
-| `GET /public/memories` | — | List, newest first; filters by topic, place, and period |
-| `GET /public/memories/{id}` | — | One memory and the memories told in reply |
-| `POST /public/memories/{id}/reports` | — | Report dangerous information |
-
 ### Governance
 
 | Request | Who | What it does |
@@ -193,8 +183,6 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | Request | Who | What it does |
 |---|---|---|
 | `POST /death-reports` | U | Report a death; changes nothing by itself |
-| `GET /moderation/reports` | M | Queue of reports |
-| `POST /moderation/reports/{id}/decision` | M | Hide, dismiss, or remove, with an explanation |
 | `GET /moderation/death-reports` | M | Queue of death reports |
 | `POST /moderation/death-reports/{id}/review` | M | Record one reviewer’s conclusion |
 | `GET /funding` | — | Where the money goes |

@@ -6,9 +6,9 @@
 
 > Every life leaves a trace.
 
-Vestigia is an open project for preserving human memory. People record their memories in their own voice, keep the original, and decide who can see it and whether an individual story may be shared for science or AI training. AI helps them tell and organize the story but never becomes its author. The archive and data are non-profit and always exportable, while operations and optional convenience features are funded sustainably through transparent paid plans.
+Vestigia is an open, private project for preserving human memory — built for family and legacy. People record their memories in their own voice, keep the original, share chosen stories only with close people, and decide whether an individual story may be contributed to science or AI training. AI helps them tell and organize the story but never becomes its author. The archive and data are non-profit and always exportable, while operations and optional convenience features are funded sustainably through transparent paid plans.
 
-It is not a social network, a cloud drive, or a mandatory data collection effort for AI.
+It is not a social network, a public broadcasting platform, a cloud drive, or a mandatory data collection effort for AI.
 
 **Status:** early development. Accounts, recording of voice, conversations with the assistant, and questions between close people work on a developer’s computer (see the [roadmap](docs/en/ROADMAP.md)). The service has not been launched.
 
