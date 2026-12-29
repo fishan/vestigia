@@ -2,6 +2,7 @@ import { createApp } from './app.ts'
 import { readConfig } from './config.ts'
 import { openDb } from './db.ts'
 import { chooseMailer } from './mail.ts'
+import { askAgain } from './farewell.ts'
 import { tidyUp } from './memories.ts'
 import { createProviders } from './providers.ts'
 import { createPush } from './push.ts'
@@ -14,7 +15,7 @@ const server = createApp(services).listen({ port: config.port, host: config.host
   console.log(`Vestigia server is listening on port ${config.port}`)
 })
 
-const tidy = () => tidyUp(services).catch((error) => console.error('Regular work failed:', error instanceof Error ? error.message : 'unknown error'))
+const tidy = () => tidyUp(services).then(() => askAgain(services)).catch((error) => console.error('Regular work failed:', error instanceof Error ? error.message : 'unknown error'))
 tidy()
 setInterval(tidy, 15 * 60_000).unref()
 

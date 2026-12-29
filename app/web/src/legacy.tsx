@@ -99,7 +99,7 @@ export function LegacyPage({ t, user }: { t: Text; user: User }) {
 
 /** Somebody close trusts this person with their archive. `all`: also those to whom they have already agreed. */
 export function Keeping({ t, all = false }: { t: Text; all?: boolean }) {
-  type Entrusted = { items: { id: string; name: string; agreed: boolean }[] }
+  type Entrusted = { items: { id: string; name: string; agreed: boolean; reported: boolean }[] }
   const [data, setData] = useFresh<Entrusted>('/keeping')
   const { busy, error, run } = useAction(t)
   const reply = (person: string, yes: boolean) => run(async () => setData(await api<Entrusted>(yes ? 'POST' : 'DELETE', `/keeping/${person}`)))
@@ -119,7 +119,7 @@ export function Keeping({ t, all = false }: { t: Text; all?: boolean }) {
       {all && agreed.length > 0 && (
         <section className="later">
           <h2>{t.legacy.entrusted}</h2>
-          <ul className="list">{agreed.map((p) => <li key={p.id}><b>{p.name}</b><button className="link" disabled={busy} onClick={() => reply(p.id, false)}>{t.legacy.stepBack}</button></li>)}</ul>
+          <ul className="list">{agreed.map((p) => <li key={p.id} className="wraps"><b>{p.name}</b><span className="row"><a className="link" href={`#/farewell/${p.id}`}>{p.reported ? t.farewell.open : t.farewell.begin}</a><button className="link" disabled={busy} onClick={() => reply(p.id, false)}>{t.legacy.stepBack}</button></span></li>)}</ul>
         </section>
       )}
       <Problem>{error}</Problem>

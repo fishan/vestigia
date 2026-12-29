@@ -1,6 +1,6 @@
 export type User = {
   /** What is turned on at this server. */
-  features: { video: boolean; speech: string[] }
+  features: { video: boolean; /** This person looks at the documents that keepers send. */ checks: boolean; speech: string[] }
   id: string
   email: string | null
   name: string | null
@@ -72,7 +72,7 @@ export type Assistant = {
 export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; agent?: string; fields?: string[] }; at: string }
 export type Device = { id: string; device: string; created_at: string; current: boolean }
 
-export type Provider = 'google' | 'microsoft'
+export type Provider = 'google' | 'microsoft' | 'facebook' | 'telegram' | 'yahoo'
 export type CardSecrets = { token: string; number: string }
 export type CardState = { state: 'none' | 'unsaved' | 'saved' | 'lost'; ready_at: string | null; only: boolean; secret: boolean; entry_at: string | null }
 export type Methods = { email: string | null; card: CardState; providers: { name: Provider; available: boolean; linked: boolean; label: string | null }[] }

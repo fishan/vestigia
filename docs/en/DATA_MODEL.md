@@ -16,7 +16,7 @@ type Time = string    // UTC, ISO 8601 in the API; Date in MongoDB
 
 ## People and sign-in
 
-There are no passwords: a person signs in with a code sent by email, with a Google or Microsoft account, or with a paper card. Passkeys will come after the MVP. Email is optional, but there is always at least one way to sign in.
+There are no passwords: a person signs in with a code sent by email, with an account of Google, Microsoft, Facebook, Telegram, or Yahoo, or with a paper card. Passkeys will come after the MVP. Email is optional, but there is always at least one way to sign in.
 
 One mailbox means one account. If an outside account shows an address that Google itself does not vouch for, two proofs are needed: a code from the letter and a sign-in to that outside account, both in the same browser within 15 minutes. Addresses must match exactly, apart from letter case: `anna.petrova@` and `annapetrova@` are different people.
 
@@ -30,6 +30,7 @@ interface User {
   speech_language?: string      // of the stories, if it is another one: "pl", "uk"
   role: 'participant' | 'moderator' | 'admin'
   identity_status: 'unverified' | 'verified'
+  terms: { version: string; at: Time }   // docs/TERMS.md
   death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
   archive_preferences: { default_access: 'private'; external_ai: boolean }
   governance_preferences: {
@@ -47,7 +48,8 @@ interface User {
 // After the MVP
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
-interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; created_at: Time }
+type Provider = 'google' | 'microsoft' | 'facebook' | 'telegram' | 'yahoo'
+interface Identity { _id: Id; provider: Provider; subject: string; user_id: Id; label: string | null; created_at: Time }
 interface Card {
   _id: Id
   user_id: Id
@@ -64,12 +66,12 @@ interface Card {
 interface PendingJoin {
   _id: string                   // hash of a one-time value kept in the browser
   email: string | null          // proven with a code
-  account: { provider: 'google' | 'microsoft'; subject: string; label: string | null } | null   // proven by signing in there
+  account: { provider: Provider; subject: string; label: string | null } | null   // proven by signing in there
   expires_at: Time
 }
 interface ProviderRequest {
   _id: string                   // hash of a one-time value kept in the browser
-  provider: 'google' | 'microsoft'
+  provider: Provider
   purpose: 'sign_in' | 'link' | 'confirm'
   user_id: Id | null
   verifier: string
@@ -116,6 +118,18 @@ interface Legacy {              // wishes for the archive in the future; only wr
   sealed: string                // the mode, the letter, the ticks for science and AI, names and contacts of those outside Vestigia
   updated_at: Time
 }
+interface Death {               // the word of a keeper that a person has died
+  _id: Id
+  user_id: Id
+  by: Id
+  status: 'open' | 'false' | 'withdrawn' | 'verified'
+  at: Time
+  told_at: Time
+  closed_at: Time | null
+  document: { id: Id; mime: string; size: number; sha256: string; wrapped_key: string; at: Time } | null   // destroyed when the report ends
+  checks: Id[]
+}
+interface Use { _id: string; user_id: Id; sent: number; dropped: number; expires_at: Time }   // how much was sent in a day, and how much was deleted soon after it had become text; kept for a week
 interface Ask {
   _id: Id
   from: Id

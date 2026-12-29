@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Częste pytania',
     items: [
-      ['Czy można już nagrać opowieść?', 'Jeszcze nie, dopiero zaczęliśmy pisać program. Prosimy nie wysyłać nam nagrań e-mailem: nie umiemy ich jeszcze należycie chronić.'],
+      ['Czy można już nagrać opowieść?', 'Tak, trwają próby, a nowe osoby przychodzą z zaproszeniem. Jeśli chcą Państwo spróbować, <a href="#contact">prosimy o wiadomość</a>. Prosimy nie wysyłać nagrań e-mailem: opowiada się w samej Vestigii, tam wszystko jest szyfrowane.'],
       ['Czy potrzebny jest e-mail?', 'Nie. Będzie można zacząć jednym przyciskiem i wrócić dzięki papierowej karcie z numerem. Pomóc może każdy: rodzina, sąsiad, biblioteka.'],
       ['Czy jest aplikacja na telefon?', 'Nie trzeba jej szukać w App Store ani w Google Play. Vestigia otwiera się w przeglądarce i stamtąd można umieścić jej ikonę na ekranie telefonu: na iPhonie przez „Udostępnij” i „Do ekranu początkowego”, na Androidzie jednym przyciskiem. Potem otwiera się jak każda inna aplikacja i jest zawsze aktualna.'],
-      ['Czy to będzie płatne?', 'Każdy dostanie 1 GB za darmo, czyli około 33 godzin głosu. Dodatkowe miejsce i udogodnienia będą płatne: tak firma, która prowadzi serwis, opłaca serwery i pracę. Samo archiwum pozostaje non profit, a swoje opowieści zawsze można pobrać za darmo. Teraz nie zbieramy pieniędzy w żadnej formie. <a href="/pl/money/">Na co idą pieniądze</a>'],
+      ['Czy to będzie płatne?', 'Każdy dostanie 1 GB za darmo, czyli około 33 godzin głosu. Dodatkowe miejsce i udogodnienia będą płatne: tak firma, która prowadzi serwis, opłaca serwery i pracę. Samo archiwum pozostaje non profit, a swoje opowieści zawsze można pobrać za darmo. Płatnych planów jeszcze nie ma: serwis jest na etapie wczesnych prób. Kto chce, może wesprzeć projekt dobrowolną darowizną. Nie daje ona praw do cudzych nagrań ani władzy nad archiwum. <a href="/pl/money/">Na co idą pieniądze</a>'],
       ['Czy to serwis społecznościowy?', 'Nie. Nie będzie reklam, rankingów ani strumienia, który decyduje, co oglądać. Opowieści słuchają tylko bliscy, którym autor je otworzył. Publicznych stron tu nie ma.'],
       ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Dzieci, wnuki i prawnuki. Z opowieści o domu, przyrodzie, pracy i ludziach powstaje historia rodziny, której nie ma w żadnym podręczniku.'],
       ['A jeśli projekt się skończy?', 'Całe swoje archiwum będzie można pobrać w każdej chwili. Kod i format są otwarte, więc ktoś inny może kontynuować tę pracę. Zgodnie z konstytucją archiwum i fundusz jego zachowania przejdą do organizacji non profit, a nie do prywatnego nabywcy. Nie obiecujemy przechowywania na zawsze, bo tego nie może nikt.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Na co idą pieniądze',
     description: 'Jak będzie finansowana Vestigia: dwa osobne portfele, osobista rezerwa na przechowanie i otwarte obliczenia.',
-    note: 'Teraz nie zbieramy pieniędzy w żadnej formie. Firma i fundusz, o których tu mowa, jeszcze nie istnieją. Ale z góry i otwarcie pokazujemy, jak wszystko będzie urządzone, kiedy serwis ruszy.',
+    note: 'Płatnych planów jeszcze nie ma: serwis jest na etapie wczesnych prób. Kto chce, może wesprzeć projekt dobrowolną darowizną. Nie daje ona praw do cudzych nagrań ani władzy nad archiwum. Firma i fundusz, o których tu mowa, jeszcze nie istnieją. Ale z góry i otwarcie pokazujemy, jak wszystko będzie urządzone, kiedy serwis ruszy.',
     idea: [
       'Za co się płaci',
       'Za dzisiejszą pracę i za długie przechowanie własnego archiwum. Nie za niekończący się wynajem chmury i nie za obcych ludzi.',
@@ -289,6 +289,9 @@ export default {
   footer: {
     license: 'Kod i dokumenty są otwarte na licencji AGPL-3.0. Wspomnienia zawsze będą należeć do ich autorów.',
     privacy: 'Ta strona nie używa plików cookie ani narzędzi śledzących.',
+    terms: 'Warunki korzystania',
+    agreement: 'Umowa o opowieściach dla nauki i SI',
+    rules: 'Prywatność',
     source: 'Projekt na GitHubie',
   },
 }

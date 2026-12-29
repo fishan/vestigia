@@ -203,7 +203,7 @@ export async function sendStories() {
     await refresh()
     show({ problem: code })
     if (code !== 'sign_in_required') {
-      timer = window.setTimeout(sendStories, code === 'quota_exceeded' ? 60_000 : delay)
+      timer = window.setTimeout(sendStories, code === 'quota_exceeded' || code === 'enough_today' ? 60_000 : delay)
       delay = Math.min(delay * 2, 30_000)
     }
   } finally {

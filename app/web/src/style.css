@@ -245,8 +245,21 @@ label textarea { margin-top: 0.35rem; font-weight: 400; min-height: 6.5rem; }
   .menu nav > :first-child { border-top: 0; }
   .menu .theme span { position: static; width: auto; height: auto; clip-path: none; }
 }
-@media (max-width: 34rem) { header nav.few { gap: 0 0.9rem; } .mark img { height: 2.1rem; } }
+@media (max-width: 34rem) { header { column-gap: 0.6rem; } .count { margin-left: 0.25rem; } header nav.few { gap: 0 0.9rem; } .mark img { height: 2.1rem; } }
 @media (max-width: 52rem) { html { font-size: 112.5%; } .columns { grid-template-columns: minmax(0, 1fr); } }
 /* The word says more than the drawing, so on the smallest screens the word stays. */
-@media (max-width: 22rem) { .menu-button { padding-inline: 0.9rem; } .menu-button svg { display: none; } header { column-gap: 0.6rem; } .mark img { height: 1.9rem; } }
+@media (max-width: 23rem) { .menu-button { padding-inline: 0.9rem; } .menu-button svg { display: none; } header { column-gap: 0.6rem; } .mark img { height: 1.9rem; } }
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.6rem; padding: 1.4rem var(--gutter) 2rem; border-top: 2px solid var(--sky); font-size: 0.85rem; }
+footer a, .paper-text a, .hint a { color: inherit; }
+footer a { padding: 0.4rem 0; }
+.paper-text h2, .paper-text h3 { margin: 1.6rem 0 0.6rem; }
+.paper-text li { margin-bottom: 0.5rem; }
+.paper-text.whole { max-height: 22rem; overflow: auto; background: var(--paper); border-radius: 0.8rem; padding: 0.4rem 1.1rem; margin: 1rem 0; font-size: 0.92rem; }
+.paper-text.whole h3 { font-size: 1.15rem; } .paper-text.whole h4 { font-size: 1rem; margin: 1.2rem 0 0.4rem; }
+.alive { background: var(--mint); }
+.file { position: relative; display: inline-block; cursor: pointer; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.file:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
+.list .wraps { flex-wrap: wrap; gap: 0.2rem 1.5rem; } .wraps .row { margin: 0; gap: 0.2rem 1.5rem; }
+.list .check { display: block; } .check .row button { flex: 0 1 auto; } .check img { display: block; max-width: 100%; border-radius: 0.6rem; margin: 0.8rem 0; }
 @media print { body * { visibility: hidden; } .paper, .paper * { visibility: visible; } .paper { position: absolute; top: 0; left: 0; width: 16cm; } .qr { width: 4.5cm; } }

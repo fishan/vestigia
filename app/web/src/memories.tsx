@@ -175,7 +175,7 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
       <AssistantPart t={t} memory={memory} news={latest} onName={save} />
       <Listeners key={gathered} t={t} memory={memory.id} onChange={setShared} />
       <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />
-      <Donate t={t} memory={memory.id} />
+      <Donate t={t} language={language} memory={memory.id} />
       <p className="big"><a className="quiet button center" href={`#/talk/${memory.id}`}>{t.talk.aboutStory}</a></p>
       <Form onSubmit={() => save()}>
         <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>

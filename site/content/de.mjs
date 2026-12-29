@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Häufige Fragen',
     items: [
-      ['Kann ich schon eine Geschichte aufnehmen?', 'Noch nicht, wir haben gerade erst mit dem Programm begonnen. Bitte schicken Sie uns keine Aufnahmen per E-Mail: Wir können sie noch nicht richtig schützen.'],
+      ['Kann ich schon eine Geschichte aufnehmen?', 'Ja, die Erprobung läuft, und neue Menschen kommen auf Einladung dazu. Wenn Sie es ausprobieren möchten, <a href="#contact">schreiben Sie uns</a>. Bitte schicken Sie uns keine Aufnahmen per E-Mail: Erzählt wird in Vestigia selbst, dort ist alles verschlüsselt.'],
       ['Brauche ich eine E-Mail-Adresse?', 'Nein. Sie werden mit einem Knopfdruck beginnen und mit einer Papierkarte zurückkehren können, auf der eine Nummer steht. Helfen kann jeder: Familie, Nachbarn, die Bibliothek.'],
       ['Gibt es eine App für mein Telefon?', 'Sie müssen sie nicht im App Store oder bei Google Play suchen. Vestigia öffnet sich im Browser, und von dort legen Sie das Symbol auf den Bildschirm Ihres Telefons: auf dem iPhone über „Teilen“ und „Zum Home-Bildschirm“, auf Android mit einer Taste. Danach öffnet sie sich wie jede andere App und ist immer aktuell.'],
-      ['Wird es etwas kosten?', 'Alle bekommen 1 GB kostenlos, das sind etwa 33 Stunden Stimme. Mehr Platz und zusätzliche Annehmlichkeiten werden etwas kosten: So bezahlt das Unternehmen, das den Dienst betreibt, die Server und die Arbeit. Das Archiv selbst bleibt gemeinnützig, und das Herunterladen Ihrer Geschichten ist immer kostenlos. Zurzeit sammeln wir keinerlei Geld. <a href="/de/money/">Wohin das Geld fließt</a>'],
+      ['Wird es etwas kosten?', 'Alle bekommen 1 GB kostenlos, das sind etwa 33 Stunden Stimme. Mehr Platz und zusätzliche Annehmlichkeiten werden etwas kosten: So bezahlt das Unternehmen, das den Dienst betreibt, die Server und die Arbeit. Das Archiv selbst bleibt gemeinnützig, und das Herunterladen Ihrer Geschichten ist immer kostenlos. Bezahlte Tarife gibt es noch nicht, der Dienst wird gerade erst erprobt. Wer möchte, kann das Projekt mit einer freiwilligen Spende unterstützen. Sie gibt keine Rechte an fremden Aufnahmen und keine Macht über das Archiv. <a href="/de/money/">Wohin das Geld fließt</a>'],
       ['Ist das ein soziales Netzwerk?', 'Nein. Es gibt keine Werbung, keine Ranglisten und keinen Feed, der entscheidet, was Sie sehen sollen. Geschichten hören nur die vertrauten Menschen, für die Sie sie öffnen. Öffentliche Seiten gibt es hier nicht.'],
       ['Mein Leben ist ganz gewöhnlich. Wen interessiert das?', 'Ihre Kinder, Enkel und Urenkel. Aus Erzählungen über Zuhause, Natur, Arbeit und Menschen entsteht die Geschichte Ihrer Familie, die in keinem Schulbuch steht.'],
       ['Was passiert, wenn das Projekt endet?', 'Ihr ganzes Archiv können Sie jederzeit herunterladen. Code und Format sind offen, sodass andere die Arbeit fortführen können. Laut Verfassung gehen das Archiv und sein Erhaltungsfonds an eine gemeinnützige Organisation und nicht an einen privaten Käufer. Ewige Aufbewahrung versprechen wir nicht, das kann niemand.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Wohin das Geld fließt',
     description: 'Wie Vestigia finanziert werden soll: zwei getrennte Kassen, eine persönliche Rücklage für die Bewahrung und eine offene Rechnung.',
-    note: 'Zurzeit sammeln wir in keiner Form Geld. Die Firma und der Fonds, von denen hier die Rede ist, gibt es noch nicht. Wir zeigen aber schon jetzt offen, wie alles geregelt sein wird, wenn der Dienst öffnet.',
+    note: 'Bezahlte Tarife gibt es noch nicht, der Dienst wird gerade erst erprobt. Wer möchte, kann das Projekt mit einer freiwilligen Spende unterstützen. Sie gibt keine Rechte an fremden Aufnahmen und keine Macht über das Archiv. Die Firma und der Fonds, von denen hier die Rede ist, gibt es noch nicht. Wir zeigen aber schon jetzt offen, wie alles geregelt sein wird, wenn der Dienst öffnet.',
     idea: [
       'Wofür man bezahlt',
       'Für die Arbeit von heute und dafür, dass das eigene Archiv lange erhalten bleibt. Nicht für eine endlose Cloud-Miete und nicht für Fremde.',
@@ -292,6 +292,9 @@ export default {
   footer: {
     license: 'Code und Dokumente sind offen unter AGPL-3.0. Erinnerungen gehören immer denen, die sie erzählt haben.',
     privacy: 'Diese Seite setzt keine Cookies und verfolgt niemanden.',
+    terms: 'Nutzungsbedingungen',
+    agreement: 'Vereinbarung über Geschichten für Wissenschaft und KI',
+    rules: 'Datenschutz',
     source: 'Projekt auf GitHub',
   },
 }

@@ -13,5 +13,5 @@ export default defineConfig({
     },
   }],
   build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0 },
-  server: { port: 5173, strictPort: true, proxy: { '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false, xfwd: true }, '/SKILL.md': 'http://127.0.0.1:3000' } },
+  server: { port: 5173, strictPort: true, fs: { allow: ['.', '../node_modules', '../../docs'] }, proxy: { '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false, xfwd: true }, '/SKILL.md': 'http://127.0.0.1:3000' } },
 })

@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Common questions',
     items: [
-      ['Can I record a story already?', 'Not yet; we have only just begun to write the software. Please do not email us recordings: we cannot protect them properly yet.'],
+      ['Can I record a story already?', 'Yes, a trial is going on, and new people come by invitation. If you would like to try it, <a href="#contact">write to us</a>. Please do not email us recordings: stories are told in Vestigia itself, where they are encrypted.'],
       ['Do I need email?', 'No. You will be able to start with one button and return with a paper card that has a number on it. Anyone can help: family, a neighbour, a librarian.'],
       ['Is there an app for my phone?', 'You do not need to look for one in the App Store or Google Play. Vestigia opens in the browser, and from there you can put its icon on the screen of your phone: on an iPhone through “Share” and “Add to Home Screen”, on Android with one button. After that it opens like any other app and is always up to date.'],
-      ['Will it cost money?', 'Everyone gets 1 GB for free, which is about 33 hours of voice. More space and extra conveniences will be paid for: this is how the company that runs the service covers the servers and the work. The archive itself stays non-profit, and downloading your stories is always free. Right now we are not collecting money in any form. <a href="/money/">Where the money goes</a>'],
+      ['Will it cost money?', 'Everyone gets 1 GB for free, which is about 33 hours of voice. More space and extra conveniences will be paid for: this is how the company that runs the service covers the servers and the work. The archive itself stays non-profit, and downloading your stories is always free. There are no paid plans yet: the service is in an early trial. If you wish, you can support the project with a voluntary donation. It gives no rights to other people’s recordings and no power over the archive. <a href="/money/">Where the money goes</a>'],
       ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Stories are heard only by the close people you open them to. There are no public pages here.'],
       ['My life is ordinary. Who would care?', 'Your children, grandchildren, and great-grandchildren. Stories about home, nature, work, and people add up to the history of your family, which is in no textbook.'],
       ['What if the project closes?', 'You will be able to download your whole archive at any time. The code and the format are open, so someone else can carry the work on. Under the constitution, the archive and its preservation fund pass to a non-profit, not to a private buyer. We do not promise eternal storage; no one can.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Where the money goes',
     description: 'How Vestigia will be funded: two separate wallets, a personal preservation reserve, and an open calculation.',
-    note: 'We are not collecting money in any form right now. The company and the fund described here do not exist yet. But we are showing openly and in advance how everything will work once the service opens.',
+    note: 'There are no paid plans yet: the service is in an early trial. If you wish, you can support the project with a voluntary donation. It gives no rights to other people’s recordings and no power over the archive. The company and the fund described here do not exist yet. But we are showing openly and in advance how everything will work once the service opens.',
     idea: [
       'What a person pays for',
       'For the work done today and for keeping their own archive safe for a long time. Not for renting a cloud forever, and not for strangers.',
@@ -296,6 +296,9 @@ export default {
   footer: {
     license: 'The code and documents are open under AGPL-3.0. Memories will always belong to their authors.',
     privacy: 'This site sets no cookies and has no trackers.',
+    terms: 'Terms of use',
+    agreement: 'Agreement on stories for science and AI',
+    rules: 'Privacy',
     source: 'Project on GitHub',
   },
 }

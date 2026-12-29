@@ -5,9 +5,12 @@ import { keptInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
-export const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', microsoft: 'Microsoft' }
+export const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', microsoft: 'Microsoft', facebook: 'Facebook', telegram: 'Telegram', yahoo: 'Yahoo' }
 
 function Logo({ name }: { name: Provider }) {
+  if (name === 'facebook') return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#0866ff" /><path fill="#fff" d="M13.4 24v-8.9h3l.6-3.5h-3.6V9.4c0-1 .5-1.9 2-1.9H17v-3s-1.4-.2-2.7-.2c-2.8 0-4.6 1.7-4.6 4.7v2.6h-3v3.5h3V24a12 12 0 0 0 3.7 0z" /></svg>
+  if (name === 'telegram') return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#229ed9" /><path fill="#fff" d="M5.4 11.9c3.5-1.5 5.8-2.5 7-3 3.300-1.400 4-1.600 4.500-1.600.1 0 .3 0 .5.200.1.1.2.2.2.4v.5c-.2 1.900-1 6.500-1.400 8.600-.2.9-.5 1.200-.8 1.200-.7.1-1.200-.500-1.900-.900l-2.600-1.800c-1.200-.8-.4-1.200.3-1.900.200-.200 3.100-2.900 3.200-3.100 0 0 0-.1-.1-.2h-.2c-.1 0-1.700 1.100-4.700 3.100-.4.300-.8.400-1.200.400-.4 0-1.200-.200-1.700-.400-.7-.200-1.200-.300-1.200-.7.1-.2.4-.5 1.100-.8z" /></svg>
+  if (name === 'yahoo') return <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#6001d2" /><path fill="#fff" d="M3.500 8.500h3.400l2 5 2-5h3.300L9.200 20.500H5.900l1.400-3.200zM17.200 4h3.600l-3.200 7.800H14zM15 13a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" /></svg>
   return name === 'google' ? (
     <svg viewBox="0 0 48 48" aria-hidden="true">
       <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />

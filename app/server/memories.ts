@@ -8,6 +8,8 @@ import { newId, sha256 } from './crypto.ts'
 import { SPEECH } from './ai/speech.ts'
 import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
+import { countDropped, countUse, sentToday } from './fair.ts'
+import { mustBeHere } from './farewell.ts'
 import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
 import { knock, tell, untell } from './news.ts'
 import { answerAsk, areClose, dropAnswered } from './people.ts'
@@ -251,8 +253,8 @@ export async function removeErasedFiles(s: Services) {
   for await (const { _id: path } of s.db.erasures.find({ here: { $ne: true } })) {
     try {
       await s.storage.remove(path)
-      // The second copy goes next; server/copies.ts takes care of it. Parts of unfinished recordings are only here.
-      if (s.config.secondCopy && !path.startsWith('uploads/')) await s.db.erasures.updateOne({ _id: path }, { $set: { here: true } })
+      // The second copy goes next; server/copies.ts takes care of it. Parts of unfinished recordings and documents of keepers are only here.
+      if (s.config.secondCopy && path.startsWith('memories/')) await s.db.erasures.updateOne({ _id: path }, { $set: { here: true } })
       else await s.db.erasures.deleteOne({ _id: path })
     } catch (error) {
       console.error('An erased file was not removed yet:', error instanceof Error ? error.message : 'unknown error')
@@ -288,6 +290,7 @@ async function changeStatus(s: Member, memory: Memory, to: 'saved' | 'deleted') 
       { $set: { status: to, deleted_at: to === 'deleted' ? at : null, updated_at: at }, $inc: { version: 1 } },
       { returnDocument: 'after', session: tx },
     )
+    if (m) await countDropped(s, tx, m, to === 'deleted' ? at : memory.deleted_at ?? at, to === 'saved')
     if (m) await record(s.db, tx, { chain: userChain(userId), type: to === 'deleted' ? 'MemoryDeleted' : 'MemoryRestored', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, at })
     return m
   })
@@ -360,6 +363,7 @@ export const memoryRoutes: Route[] = [
     // No confirmation is asked for: everything can be brought back for two weeks.
     method: 'delete', path: '/memories/:id', who: 'member',
     async run(s) {
+      await mustBeHere(s)
       return { memory: await changeStatus(s, await openMemory(s, s.req.params.id), 'deleted') }
     },
   },
@@ -421,6 +425,8 @@ export const memoryRoutes: Route[] = [
       async function* once() { yield body }
       const space = { _id: upload.owner_id, $expr: { $lte: [{ $add: ['$used_bytes', body.length] }, '$quota_bytes'] } }
       if (!(await s.db.users.countDocuments(space))) throw new ApiError('quota_exceeded', 'There is no space left.')
+      // More than a whole day of speech. The rest waits on the device until tomorrow.
+      if ((await sentToday(s, upload.owner_id)) + body.length > s.config.dayBytes) throw new ApiError('enough_today', 'The rest will be sent tomorrow.')
       // The story stays on the device and is sent when there is space again.
       if ((await s.storage.free()) - body.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
       await putFile(s.storage, keyOf(s, memory), path, once())
@@ -439,6 +445,7 @@ export const memoryRoutes: Route[] = [
         }
         const { matchedCount: fits } = await s.db.users.updateOne(space, { $inc: { used_bytes: body.length } }, { session: tx })
         if (!fits) throw new ApiError('quota_exceeded', 'There is no space left.')
+        await countUse(s, tx, upload.owner_id, { sent: body.length })
         return true
       })
       if (!accepted) {

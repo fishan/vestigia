@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api, ApiFailure, type About, type AboutLine, type User } from './api.ts'
+import { PaperText, usePaper, versionOf } from './papers.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
-import type { Text } from './text.ts'
+import type { Language, Text } from './text.ts'
 import { Confirm, useGuarded } from './ways.tsx'
 
 // ---- About oneself
@@ -72,24 +73,36 @@ export function AboutPage({ t }: { t: Text }) {
 
 type Donated = { science: boolean; ai_training: boolean }
 /** Two separate answers for every story. Both are "no" until the person says otherwise, and nothing depends on them. */
-export function Donate({ t, memory }: { t: Text; memory: string }) {
+export function Donate({ t, language, memory }: { t: Text; language: Language; memory: string }) {
   const [given, setGiven] = useState<Donated | null>(null)
+  const [asked, setAsked] = useState<keyof Donated | null>(null)
   const { busy, error, run } = useAction(t)
+  const agreement = usePaper('agreement', language)
   useEffect(() => { api<Donated>('GET', `/memories/${memory}/donations`).then(setGiven, () => {}) }, [memory])
   if (!given) return null
-  const flip = (what: keyof Donated) => run(async () => setGiven(await api<Donated>('PUT', `/memories/${memory}/donations`, { ...given, [what]: !given[what] })))
+  // The version is taken from the very text that is on the screen.
+  const put = (what: keyof Donated) => run(async () => { setGiven(await api<Donated>('PUT', `/memories/${memory}/donations`, { ...given, [what]: !given[what], version: versionOf(agreement) })); setAsked(null) })
+  // Taking a tick off needs no reading.
+  const flip = (what: keyof Donated) => (given[what] ? put(what) : setAsked(asked === what ? null : what))
   return (
     <details className="donate" open={given.science || given.ai_training || undefined}>
       <summary>{t.donate.title}</summary>
       <p>{t.donate.lead}</p>
       <ul className="list">
         {(['science', 'ai_training'] as const).map((k) => (
-          <li key={k}><label className="tick"><input type="checkbox" name={k} checked={given[k]} disabled={busy} onChange={() => flip(k)} /><span>{t.donate[k]}<small>{t.donate.what[k]}</small></span></label></li>
+          <li key={k}><label className="tick"><input type="checkbox" name={k} checked={given[k] || asked === k} disabled={busy} onChange={() => flip(k)} /><span>{t.donate[k]}<small>{t.donate.what[k]}</small></span></label></li>
         ))}
       </ul>
+      {asked && (
+        <div className="panel">
+          <h3>{t.donate.terms} «{t.donate[asked]}»</h3>
+          <ul>{t.donate.points.map((x) => <li key={x}>{x}</li>)}</ul>
+          <div className="paper-text whole" tabIndex={0}><PaperText text={agreement} language={language} below={2} /></div>
+          <p className="row"><button className="main" disabled={busy || !agreement} onClick={() => put(asked)}>{t.donate.agree}</button><button className="link" onClick={() => setAsked(null)}>{t.confirm.cancel}</button></p>
+        </div>
+      )}
       <Problem>{error}</Problem>
-      <h3>{t.donate.terms}</h3>
-      <ul>{t.donate.points.map((x) => <li key={x}>{x}</li>)}</ul>
+      {!asked && <p><a className="link" href="#/agreement">{t.donate.read}</a></p>}
     </details>
   )
 }

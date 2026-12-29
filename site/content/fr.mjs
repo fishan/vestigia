@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Questions fréquentes',
     items: [
-      ['Peut-on déjà enregistrer une histoire ?', 'Pas encore : nous venons à peine de commencer le logiciel. Merci de ne pas nous envoyer d’enregistrements par e-mail, nous ne savons pas encore bien les protéger.'],
+      ['Peut-on déjà enregistrer une histoire ?', 'Oui, un essai est en cours, et l’on y entre sur invitation. Si vous souhaitez essayer, <a href="#contact">écrivez-nous</a>. Merci de ne pas envoyer d’enregistrements par e-mail : on raconte dans Vestigia même, où tout est chiffré.'],
       ['Faut-il une adresse e-mail ?', 'Non. Vous pourrez commencer avec un seul bouton et revenir grâce à une carte en papier portant un numéro. Tout le monde peut aider : la famille, un voisin, une bibliothécaire.'],
       ['Existe-t-il une application pour mon téléphone ?', 'Inutile de la chercher dans l’App Store ou sur Google Play. Vestigia s’ouvre dans le navigateur, et de là vous pouvez placer son icône sur l’écran du téléphone : sur iPhone avec « Partager » puis « Sur l’écran d’accueil », sur Android avec un seul bouton. Ensuite, elle s’ouvre comme n’importe quelle application et reste toujours à jour.'],
-      ['Est-ce que ce sera payant ?', 'Chacun reçoit 1 Go gratuitement, soit environ 33 heures de voix. L’espace supplémentaire et certains services en plus seront payants : c’est ainsi que l’entreprise qui gère le service paie les serveurs et le travail. L’archive elle-même reste sans but lucratif, et télécharger vos histoires est toujours gratuit. Pour l’instant, nous ne collectons aucun argent. <a href="/fr/money/">Où va l’argent</a>'],
+      ['Est-ce que ce sera payant ?', 'Chacun reçoit 1 Go gratuitement, soit environ 33 heures de voix. L’espace supplémentaire et certains services en plus seront payants : c’est ainsi que l’entreprise qui gère le service paie les serveurs et le travail. L’archive elle-même reste sans but lucratif, et télécharger vos histoires est toujours gratuit. Il n’y a pas encore de formules payantes : le service en est à ses premiers essais. Si vous le souhaitez, vous pouvez soutenir le projet par un don volontaire. Il ne donne aucun droit sur les enregistrements des autres ni aucun pouvoir sur l’archive. <a href="/fr/money/">Où va l’argent</a>'],
       ['Est-ce un réseau social ?', 'Non. Il n’y aura ni publicité, ni classement, ni fil qui décide de ce que vous devez regarder. Les histoires ne sont entendues que par les proches à qui vous les ouvrez. Il n’y a pas de pages publiques ici.'],
       ['Ma vie est ordinaire. Qui cela peut-il intéresser ?', 'Vos enfants, petits-enfants et arrière-petits-enfants. Les récits sur la maison, la nature, le travail et les gens forment l’histoire de votre famille, qu’on ne trouve dans aucun manuel.'],
       ['Et si le projet s’arrête ?', 'Vous pourrez télécharger toute votre archive à tout moment. Le code et le format sont ouverts, d’autres peuvent donc poursuivre le travail. Selon la constitution, l’archive et son fonds de conservation passent à une organisation sans but lucratif et non à un acheteur privé. Nous ne promettons pas une conservation éternelle : personne ne le peut.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Où va l’argent',
     description: 'Comment Vestigia sera financée : deux caisses séparées, une réserve personnelle de conservation et un calcul ouvert.',
-    note: 'Pour l’instant, nous ne collectons d’argent sous aucune forme. La société et le fonds dont il est question ici n’existent pas encore. Mais nous montrons ouvertement, dès maintenant, comment tout sera organisé à l’ouverture du service.',
+    note: 'Il n’y a pas encore de formules payantes : le service en est à ses premiers essais. Si vous le souhaitez, vous pouvez soutenir le projet par un don volontaire. Il ne donne aucun droit sur les enregistrements des autres ni aucun pouvoir sur l’archive. La société et le fonds dont il est question ici n’existent pas encore. Mais nous montrons ouvertement, dès maintenant, comment tout sera organisé à l’ouverture du service.',
     idea: [
       'Ce que l’on paie',
       'Le travail d’aujourd’hui et la longue conservation de sa propre archive. Pas la location sans fin d’un nuage, ni l’archive d’inconnus.',
@@ -292,6 +292,9 @@ export default {
   footer: {
     license: 'Le code et les documents sont ouverts sous licence AGPL-3.0. Les souvenirs appartiendront toujours à leurs auteurs.',
     privacy: 'Ce site n’utilise ni cookies ni traceurs.',
+    terms: 'Conditions d’utilisation',
+    agreement: 'Accord sur les histoires pour la science et l’IA',
+    rules: 'Confidentialité',
     source: 'Le projet sur GitHub',
   },
 }

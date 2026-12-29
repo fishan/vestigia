@@ -1,0 +1,43 @@
+import type { ClientSession } from 'mongodb'
+import type { Core } from './http.ts'
+
+/**
+ * Nobody sees a counter of minutes here, and an ordinary person never meets these limits. They stop those who would use the service
+ * as a free factory of transcripts: upload, take the text, delete, repeat. A story is never refused for it: its words only come later.
+ */
+const DAY = 24 * 3_600_000
+const MB = 1024 ** 2
+/** About eight hours of voice. From then on the words of others come first. */
+const MUCH_TODAY = 230 * MB
+/** About five hours in a week, deleted soon after their words had been written down. */
+const MUCH_DROPPED = 150 * MB
+/** Whoever deletes an old story is not taking a text and running away. */
+const SOON_MS = 3 * DAY
+export const PAUSE_MS = DAY
+
+const dayOf = (at: Date) => at.toISOString().slice(0, 10)
+
+export async function countUse(s: Core, tx: ClientSession | undefined, userId: string, what: { sent?: number; dropped?: number }) {
+  const at = s.now()
+  await s.db.uses.updateOne(
+    { _id: `${userId}:${dayOf(at)}` },
+    { $inc: { sent: what.sent ?? 0, dropped: what.dropped ?? 0 }, $setOnInsert: { user_id: userId, expires_at: new Date(at.getTime() + 7 * DAY) } },
+    { upsert: true, session: tx },
+  )
+}
+
+export const sentToday = async (s: Core, userId: string) => (await s.db.uses.findOne({ _id: `${userId}:${dayOf(s.now())}` }))?.sent ?? 0
+
+/** A story was deleted, or brought back, soon after it had become a text. */
+export async function countDropped(s: Core, tx: ClientSession, memory: { _id: string; owner_id: string; created_at: Date }, deletedAt: Date, back = false) {
+  if (deletedAt.getTime() - memory.created_at.getTime() > SOON_MS || !(await s.db.transcripts.countDocuments({ memory_id: memory._id }, { session: tx }))) return
+  const size = (await s.db.media.find({ memory_id: memory._id }, { session: tx }).toArray()).reduce((sum, f) => sum + f.size, 0)
+  await countUse(s, tx, memory.owner_id, { dropped: back ? -size : size })
+}
+
+export async function paceOf(s: Core, userId: string, tx?: ClientSession): Promise<'usual' | 'later' | 'paused'> {
+  const days = await s.db.uses.find({ user_id: userId, expires_at: { $gt: s.now() } }, { session: tx }).toArray()
+  const [sent, dropped] = [days.reduce((sum, d) => sum + d.sent, 0), days.reduce((sum, d) => sum + d.dropped, 0)]
+  if (dropped > MUCH_DROPPED && dropped * 2 > sent) return 'paused'
+  return (days.find((d) => d._id === `${userId}:${dayOf(s.now())}`)?.sent ?? 0) > MUCH_TODAY ? 'later' : 'usual'
+}

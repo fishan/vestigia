@@ -23,6 +23,19 @@ export const consoleMailer: Mailer = async ({ to, subject, text }) => {
 
 export const chooseMailer = (c: Config) => (c.resendKey ? resendMailer(c.resendKey, c.mailFrom) : consoleMailer)
 
+/** Somebody has told us that this person is no longer alive. */
+export function aliveLetter(language: Language, name: string, address: string): Omit<Mail, 'to'> {
+  return language === 'ru'
+    ? {
+        subject: 'Всё ли у вас хорошо? Vestigia',
+        text: `Здравствуйте, ${name}!\n\nХранитель вашего архива сообщил нам, что вас больше нет. Если это ошибка, мы очень рады. Откройте ${address} и нажмите «Я жив(а), всё хорошо»: этого достаточно, и всё останется как было.\n\nПока вы не ответите, никто ничего не узнает из вашего архива и ничего не удалит.\n\nМы никогда не просим в письмах коды, деньги и документы.`,
+      }
+    : {
+        subject: 'Are you well? Vestigia',
+        text: `Hello, ${name},\n\nThe keeper of your archive has told us that you are no longer alive. If that is a mistake, we are very glad. Open ${address} and press “I am alive and well”: that is enough, and everything will stay as it was.\n\nUntil you answer, nobody will learn anything from your archive or delete anything in it.\n\nWe never ask for codes, money, or documents in letters.`,
+      }
+}
+
 export function codeLetter(language: Language, code: string): Omit<Mail, 'to'> {
   return language === 'ru'
     ? {

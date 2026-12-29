@@ -5,7 +5,9 @@ import type { Ears } from './ai/ears.ts'
 import type { Mind } from './ai/mind.ts'
 import { fitting } from './ai/questions.ts'
 import { beginWith, gistOf, nameFor, nextQuestion, noteOn, readAhead, suggest, tooMuch, warmUp } from './ai/talk.ts'
+import { AGREEMENT_VERSION } from './agreements.ts'
 import { newId } from './crypto.ts'
+import { PAUSE_MS, paceOf } from './fair.ts'
 import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript, Upload } from './db.ts'
 import { record, userChain } from './events.ts'
 import { englishName, wordsOf, type Speech } from './ai/speech.ts'
@@ -22,8 +24,6 @@ const MAX_QUESTIONS = 3
 /** Which wording the person agreed to; see `assist` in web/src/text.ts. */
 const TEXT_VERSION = '2026-12-28'
 const PURPOSES = ['ai_transcription', 'ai_structuring'] as const
-/** See `donate` in web/src/text.ts. */
-const DONATION_VERSION = '2026-12-29'
 export const DONATIONS = ['science', 'ai_training'] as const
 
 // ---- Consent
@@ -38,7 +38,7 @@ async function setConsent(s: Core, tx: ClientSession, memory: Memory, granted: b
   const last = await s.db.consents.findOne({ memory_id: memory._id }, { sort: { _id: -1 }, session: tx })
   const at = new Date(Math.max(s.now().getTime(), last ? last.created_at.getTime() + 1 : 0))
   await s.db.consents.insertMany(purposes.map((purpose) => ({ _id: newId(at.getTime()), user_id: memory.owner_id, memory_id: memory._id, purpose, granted, text_version, created_at: at })), { session: tx })
-  await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'ConsentChanged', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { purposes: [...purposes], granted }, at })
+  await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'ConsentChanged', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { purposes: [...purposes], granted, text_version }, at })
 }
 
 export const donationsOf = async (s: Core, memory: Memory) => ({ science: await agreed(s, memory._id, 'science'), ai_training: await agreed(s, memory._id, 'ai_training') })
@@ -46,10 +46,13 @@ export const donationsOf = async (s: Core, memory: Memory) => ({ science: await 
 // ---- Work to do
 
 export async function plan(s: Core, tx: ClientSession | undefined, memory: Pick<Memory, '_id' | 'owner_id'>, kind: Job['kind'], mediaId: string | null, urgent = false) {
+  const pace = kind === 'listen' || kind === 'follow' ? await paceOf(s, memory.owner_id, tx) : 'usual'
+  if (pace === 'paused' && kind === 'follow') return
+  const run_at = pace === 'paused' ? new Date(s.now().getTime() + PAUSE_MS) : s.now()
   // A new request while the old one is being worked on changes `ticket`, so the work is repeated with the new material.
   await s.db.jobs.updateOne(
     { memory_id: memory._id, kind, media_id: mediaId },
-    { $set: { ticket: randomUUID(), attempts: 0, run_at: s.now(), urgent }, $setOnInsert: { _id: newId(s.now().getTime()), owner_id: memory.owner_id, locked_until: null } },
+    { $set: { ticket: randomUUID(), attempts: 0, run_at, urgent: urgent && pace === 'usual', later: pace !== 'usual' }, $setOnInsert: { _id: newId(s.now().getTime()), owner_id: memory.owner_id, locked_until: null } },
     { upsert: true, session: tx },
   )
 }
@@ -85,7 +88,7 @@ async function takeJob(s: Core, kinds?: Job['kind'][]) {
   return s.db.jobs.findOneAndUpdate(
     { ...(kinds ? { kind: { $in: kinds } } : {}), run_at: { $lte: now }, attempts: { $lt: MAX_ATTEMPTS }, $or: [{ locked_until: null }, { locked_until: { $lt: now } }] },
     { $set: { locked_until: new Date(now.getTime() + LOCK_MS) }, $inc: { attempts: 1 } },
-    { sort: { urgent: -1, run_at: 1 }, returnDocument: 'after' },
+    { sort: { urgent: -1, later: 1, run_at: 1 }, returnDocument: 'after' },
   )
 }
 
@@ -587,10 +590,15 @@ export const assistantRoutes: Route[] = [
     // Whether this story may serve science or the training of AI. Two separate answers, both "no" until the person says otherwise.
     method: 'put', path: '/memories/:id/donations', who: 'member',
     async run(s) {
-      const body = z.strictObject({ science: z.boolean(), ai_training: z.boolean() }).parse(s.req.body)
+      // `version` is of the agreement that was on the screen. To say "no" nothing has to be read.
+      const body = z.strictObject({ science: z.boolean(), ai_training: z.boolean(), version: z.string().max(20).optional() }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
       await s.db.transaction(async (tx) => {
-        for (const purpose of DONATIONS) if (body[purpose] !== (await agreed(s, memory._id, purpose, tx))) await setConsent(s, tx, memory, body[purpose], [purpose], DONATION_VERSION)
+        for (const purpose of DONATIONS) {
+          if (body[purpose] === (await agreed(s, memory._id, purpose, tx))) continue
+          if (body[purpose] && body.version !== AGREEMENT_VERSION) throw new ApiError('agreement_changed', 'There is a newer agreement. Please reload the page.')
+          await setConsent(s, tx, memory, body[purpose], [purpose], AGREEMENT_VERSION)
+        }
       })
       return donationsOf(s, memory)
     },

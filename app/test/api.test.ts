@@ -32,6 +32,9 @@ import { overviewRoutes } from '../server/overview.ts'
 import { aboutRoutes } from '../server/about.ts'
 import { exportRoutes } from '../server/export.ts'
 import { collectionRoutes } from '../server/collections.ts'
+import { AGREEMENT_VERSION, TERMS_VERSION } from '../server/agreements.ts'
+import { askAgain, farewellRoutes, WAIT_MS } from '../server/farewell.ts'
+import { countUse } from '../server/fair.ts'
 import { legacyRoutes } from '../server/legacy.ts'
 import { lifeRoutes, yearsOf } from '../server/life.ts'
 import { newsRoutes } from '../server/news.ts'
@@ -43,7 +46,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -85,7 +88,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.legacies, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.legacies, db.deaths, db.uses, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -2341,8 +2344,12 @@ test('a story is given to science or to AI only by a separate answer, and the as
   const { memory } = await tell(mary.cookie)
   const path = `/memories/${memory}/donations`
   assert.deepEqual(await get(mary, path), { science: false, ai_training: false })
-  assert.deepEqual((await call('PUT', path, { science: true, ai_training: false }, mary.cookie)).body, { science: true, ai_training: false })
-  assert.deepEqual((await db.consents.find().toArray()).map((c) => [c.purpose, c.granted]), [['science', true]])
+  // Only to the text that is in force now.
+  for (const version of [undefined, 'v0.0']) assert.equal((await call('PUT', path, { science: true, ai_training: false, version }, mary.cookie)).body.error.code, 'agreement_changed')
+  assert.deepEqual((await call('PUT', path, { science: true, ai_training: false, version: AGREEMENT_VERSION }, mary.cookie)).body, { science: true, ai_training: false })
+  assert.deepEqual((await db.consents.find().toArray()).map((c) => [c.purpose, c.granted, c.text_version]), [['science', true, AGREEMENT_VERSION]])
+  const [said] = await db.events.find({ type: 'ConsentChanged' }).toArray()
+  assert.deepEqual(said!.data, { purposes: ['science'], granted: true, text_version: AGREEMENT_VERSION })
   // The assistant still asks for a permission of its own.
   const state = await assistant(mary.cookie, memory)
   assert.deepEqual([state.asked_before, state.allowed], [false, false])
@@ -2492,7 +2499,7 @@ test('wishes for the archive are only written down, and nobody becomes a keeper 
 
   // The keeper is asked, and is told nothing but the request. Nothing opens.
   assert.equal((await get(peter, '/news')).items[0].kind, 'keeper')
-  assert.deepEqual((await get(peter, '/keeping')).items, [{ id: mary.id, name: 'Мария', agreed: false }])
+  assert.deepEqual((await get(peter, '/keeping')).items, [{ id: mary.id, name: 'Мария', agreed: false, reported: false }])
   assert.equal((await call('POST', `/keeping/${mary.id}`, {}, stranger.cookie)).status, 404)
   assert.equal((await call('POST', `/keeping/${mary.id}`, {}, peter.cookie)).body.items[0].agreed, true)
   assert.deepEqual([(await get(mary, '/news')).items[0].kind, (await get(peter, '/news')).items.length, (await listen(peter.cookie, story)).status, (await get(peter, '/me/legacy')).mode], ['keeper_yes', 0, 404, null])
@@ -2513,6 +2520,194 @@ test('wishes for the archive are only written down, and nobody becomes a keeper 
   // The wishes go away together with the account.
   await call('DELETE', '/me', {}, mary.cookie)
   assert.equal(await db.legacies.countDocuments(), 0)
+})
+
+test('the documents, the server, and the account name the same versions', async () => {
+  for (const language of ['en', 'ru']) for (const [file, version] of [['TERMS', TERMS_VERSION], ['DATA_AGREEMENT', AGREEMENT_VERSION]]) {
+    // The page takes the version from the first number in the text.
+    assert.equal(readFileSync(join(import.meta.dirname, `../../docs/${language}/${file}.md`), 'utf8').match(/\bv\d+\.\d+\b/)?.[0], version, `${language} ${file}`)
+  }
+  await signIn()
+  assert.equal((await db.users.findOne({}))!.terms!.version, TERMS_VERSION)
+})
+
+/** Mary has chosen Peter, and he has agreed. */
+async function keepers() {
+  const { mary, peter } = await family()
+  await call('PUT', '/me/legacy', { mode: 'archive_all', collections: [], keepers: [{ person: peter.id }], letter: '', donations: false }, mary.cookie)
+  await call('POST', `/keeping/${mary.id}`, {}, peter.cookie)
+  await db.news.deleteMany({})
+  letters = []
+  return { mary, peter }
+}
+const PAPER = Buffer.concat([Buffer.from('%PDF-1.7 '), randomBytes(5000)])
+async function sendPaper(cookie: string, person: string, body = PAPER, type = 'application/pdf') {
+  const r = await fetch(`${base}/keeping/${person}/death/document?type=${encodeURIComponent(type)}`, { method: 'PUT', headers: { Cookie: cookie, Origin: ORIGIN, 'Content-Type': 'application/octet-stream', 'X-Part-SHA256': createHash('sha256').update(body).digest('hex') }, body: new Uint8Array(body) })
+  return { status: r.status, body: await r.json() as any }
+}
+
+test('the word of a keeper changes nothing, and the person ends it with one press', async () => {
+  const { mary, peter } = await keepers()
+  const stranger = await named('x@example.com', 'Чужой')
+  letters = []
+  const story = await tell(mary.cookie)
+  const path = `/keeping/${mary.id}/death`
+  assert.deepEqual([(await call('POST', path, {}, stranger.cookie)).status, (await call('GET', path, undefined, stranger.cookie)).status, (await call('POST', `/keeping/${peter.id}/death`, {}, mary.cookie)).status], [404, 404, 404])
+  await db.sessions.updateMany({ user_id: peter.id }, { $set: { confirmed_at: new Date(0) } })
+  assert.equal((await call('POST', path, {}, peter.cookie)).status, 403, 'an open telephone is not enough')
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+
+  // Two presses at once are one report.
+  const both = await Promise.all([1, 2].map(() => call('POST', path, {}, peter.cookie)))
+  assert.deepEqual(both.map((r) => [r.status, r.body.report.status]), [[200, 'open'], [200, 'open']])
+  assert.equal(await db.deaths.countDocuments(), 1)
+  assert.deepEqual([letters.length, letters[0]!.to], [1, 'mary@example.com'])
+  assert.deepEqual([(await get(mary, '/news')).items[0].kind, (await get(mary, '/me')).reported.by, (await get(peter, '/keeping')).items[0].reported], ['death', 'Пётр', true])
+  assert.equal((await listen(peter.cookie, story)).status, 404, 'nothing opens')
+  assert.equal((await listen(mary.cookie, story)).status, 200)
+
+  // Whoever holds the telephone of the person cannot destroy or change what they left.
+  const refused = [await call('DELETE', '/me', {}, mary.cookie), await call('DELETE', `/memories/${story.memory}`, {}, mary.cookie), await call('PUT', '/me/legacy', { mode: 'delete_after_transfer', keepers: [] }, mary.cookie)]
+  assert.deepEqual(refused.map((r) => r.body.error.code), ['alive_first', 'alive_first', 'alive_first'])
+
+  // They are asked again every week.
+  await askAgain(services)
+  assert.equal(letters.length, 1)
+  clock += 8 * 24 * 3_600_000
+  await askAgain(services)
+  await askAgain(services)
+  assert.deepEqual([letters.length, (await get(mary, '/news')).items.length], [2, 1])
+
+  assert.equal((await sendPaper(peter.cookie, mary.id)).body.report.document, true)
+  assert.equal(allFiles().filter((f) => f.includes('deaths')).length, 1)
+  assert.equal((await call('POST', '/me/alive', {}, mary.cookie)).status, 200)
+  await removeErasedFiles(services)
+  assert.equal(allFiles().filter((f) => f.includes('deaths')).length, 0, 'the document is destroyed')
+  assert.deepEqual([(await get(mary, '/me')).reported, (await get(mary, '/news')).items.length, (await get(peter, '/news')).items[0].kind, (await db.users.findOne({ _id: mary.id }))!.death_status], [null, 0, 'alive', 'ALIVE'])
+  assert.equal((await call('DELETE', `/memories/${story.memory}`, {}, mary.cookie)).status, 200)
+
+  // After two mistakes of this kind nobody listens to the keeper any more.
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  await call('POST', path, {}, peter.cookie)
+  await call('POST', '/me/alive', {}, mary.cookie)
+  assert.equal((await call('POST', path, {}, peter.cookie)).body.error.code, 'no_more_reports')
+  assert.equal(await findDamage(db, userChain(mary.id)), null)
+})
+
+test('a document is agreed with by two people, after a month, and even then the person has the last word', async () => {
+  const { mary, peter } = await keepers()
+  const checkers = [await named('one@example.com', 'Первая'), await named('two@example.com', 'Второй')]
+  const path = `/keeping/${mary.id}/death`
+  assert.equal((await sendPaper(peter.cookie, mary.id)).status, 404, 'there is no report yet')
+  await call('POST', path, {}, peter.cookie)
+  assert.deepEqual([(await sendPaper(peter.cookie, mary.id, Buffer.from('<html>'))).status, (await sendPaper(peter.cookie, mary.id, PAPER, 'text/html')).status, (await sendPaper(mary.cookie, mary.id)).status], [400, 400, 404])
+  await sendPaper(peter.cookie, mary.id)
+  for (const f of allFiles().filter((x) => x.includes('deaths'))) assert.ok(!readFileSync(f).includes('%PDF'))
+
+  for (const c of checkers) assert.equal((await call('GET', '/checks', undefined, c.cookie)).status, 404, 'nobody even learns of this page')
+  await db.users.updateMany({ _id: { $in: [...checkers.map((c) => c.id), peter.id, mary.id] } }, { $set: { role: 'moderator' } })
+  assert.deepEqual([(await get(peter, '/checks')).items, (await get(mary, '/checks')).items], [[], []], 'nobody checks their own case')
+  const [item] = (await get(checkers[0]!, '/checks')).items
+  assert.match(item.person, /Мария/)
+  const look = await fetch(`${base}/checks/${item.id}/document`, { headers: { Cookie: checkers[0]!.cookie } })
+  const sha256 = look.headers.get('x-document')
+  assert.ok(Buffer.from(await look.arrayBuffer()).equals(PAPER))
+  const say = (who: { cookie: string }, good = true, of = sha256) => call('POST', `/checks/${item.id}`, { good, sha256: of }, who.cookie)
+  assert.equal((await say(checkers[0]!)).body.error.code, 'too_early')
+
+  // A document that does not fit is destroyed, and another one is asked for.
+  assert.equal((await say(checkers[0]!, false)).status, 200)
+  assert.equal((await get(peter, '/news')).items[0].kind, 'death_document')
+  await sendPaper(peter.cookie, mary.id)
+  await removeErasedFiles(services)
+  assert.equal(allFiles().filter((f) => f.includes('deaths')).length, 1, 'only the new one is left')
+
+  clock += WAIT_MS + 1
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  assert.equal((await say(checkers[0]!, true, 'another')).status, 409)
+  await say(checkers[0]!)
+  await say(checkers[0]!)
+  assert.equal((await db.deaths.findOne({}))!.status, 'open', 'one person is not two')
+  await say(checkers[1]!)
+  assert.deepEqual([(await db.deaths.findOne({}))!.status, (await db.users.findOne({ _id: mary.id }))!.death_status, (await get(peter, '/news')).items[0].kind], ['verified', 'DEATH_VERIFIED', 'death_checked'])
+  assert.equal((await get(peter, '/memories?shared=true')).items.length, 0, 'still nothing opens')
+  assert.equal((await call('POST', '/me/alive', {}, mary.cookie)).status, 200)
+  assert.deepEqual([(await db.deaths.findOne({}))!.status, (await db.users.findOne({ _id: mary.id }))!.death_status], ['false', 'ALIVE'])
+  assert.equal(await findDamage(db, userChain(mary.id)), null)
+})
+
+test('a keeper may take the words back, and whoever stops being a keeper takes them along', async () => {
+  const { mary, peter } = await keepers()
+  const path = `/keeping/${mary.id}/death`
+  await call('POST', path, {}, peter.cookie)
+  assert.equal((await call('DELETE', path, {}, peter.cookie)).body.report, null)
+  assert.deepEqual([(await get(mary, '/me')).reported, (await get(mary, '/news')).items.length], [null, 0])
+  await call('POST', path, {}, peter.cookie)
+  await sendPaper(peter.cookie, mary.id)
+  await call('DELETE', `/people/${mary.id}`, {}, peter.cookie)
+  assert.deepEqual([(await get(mary, '/me')).reported, (await db.deaths.find().toArray()).map((d) => d.status)], [null, ['withdrawn', 'withdrawn']])
+  assert.equal((await call('GET', path, undefined, peter.cookie)).status, 404)
+  await call('DELETE', '/me', {}, mary.cookie)
+  assert.equal(await db.deaths.countDocuments(), 0)
+})
+
+test('whoever sends without end waits, and an ordinary person never notices it', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const jobOf = async (memory: string) => (await db.jobs.findOne({ memory_id: memory, kind: 'listen' }))!
+  const first = await tell(mary.cookie)
+  await allow(mary.cookie, first.memory)
+  assert.equal((await jobOf(first.memory)).later, false)
+  assert.ok((await db.uses.findOne({}))!.sent > 0)
+  await work()
+  // A story deleted at once is counted, and brought back it is counted no more.
+  await call('DELETE', `/memories/${first.memory}`, {}, mary.cookie)
+  assert.ok((await db.uses.findOne({}))!.dropped > 0)
+  await call('POST', `/memories/${first.memory}/restore`, {}, mary.cookie)
+  assert.equal((await db.uses.findOne({}))!.dropped, 0)
+
+  // Much in one day: the words of others come first.
+  const MB = 1024 ** 2
+  await countUse(services, undefined, mary.id, { sent: 240 * MB })
+  const second = await tell(mary.cookie)
+  await allow(mary.cookie, second.memory)
+  const job = await jobOf(second.memory)
+  assert.deepEqual([job.later, job.urgent, job.run_at <= new Date(clock)], [true, false, true])
+  // Upload, take the text, delete, again and again: the words come only a day later.
+  await countUse(services, undefined, mary.id, { dropped: 200 * MB })
+  const third = await tell(mary.cookie)
+  await allow(mary.cookie, third.memory)
+  assert.ok((await jobOf(third.memory)).run_at.getTime() > clock + 23 * 3_600_000)
+
+  // More than a day of speech in one day: the rest waits on the device until tomorrow, and nothing is lost.
+  await countUse(services, undefined, mary.id, { sent: 600 * MB })
+  const { id } = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, mary.cookie)).body.memory
+  const upload = (await call('POST', `/memories/${id}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, mary.cookie)).body.id
+  assert.equal((await sendPart(mary.cookie, upload, 1, Buffer.from('voice'))).body.error.code, 'enough_today')
+  clock += 24 * 3_600_000
+  assert.equal((await sendPart(mary.cookie, upload, 1, Buffer.from('voice'))).status, 200)
+})
+
+test('Facebook, Telegram, and Yahoo are asked only who the person is, and their addresses open nobody else\'s account', async () => {
+  const keys = Object.fromEntries(['FACEBOOK', 'TELEGRAM', 'YAHOO'].flatMap((n) => [[`${n}_CLIENT_ID`, 'client'], [`${n}_CLIENT_SECRET`, 'secret']]))
+  const real = readConfig(keys)
+  assert.deepEqual(Object.keys(real.providers), ['facebook', 'telegram', 'yahoo'])
+  // Facebook needs no question in advance, so its address can be looked at without the internet.
+  const there = new URL((await createProviders(real).start('facebook', 'sign_in')).url)
+  assert.deepEqual([there.host, there.searchParams.get('scope'), there.searchParams.get('code_challenge_method'), there.searchParams.has('nonce')], ['www.facebook.com', 'openid email public_profile', 'S256', true])
+
+  const before = services.config.providers
+  const config = { ...services.config, providers: { ...before } }
+  for (const name of ['facebook', 'telegram', 'yahoo'] as const) config.providers[name] = { issuer: `${provider.url}/${name}`, clientId: 'client', clientSecret: 'secret' }
+  const providers = createProviders(config)
+  const come = async (name: 'facebook' | 'telegram' | 'yahoo', person: Person) => {
+    const trip = await providers.start(name, 'sign_in')
+    return { account: await providers.finish(name, provider.agree(trip.url, person), { ...trip, relayed: false }), asked: new URL(trip.url).searchParams }
+  }
+  const telegram = await come('telegram', { sub: 't1', name: 'Мария', preferred_username: 'maria' })
+  assert.deepEqual([telegram.account, telegram.asked.has('nonce'), telegram.asked.get('scope')], [{ subject: 't1', label: '@maria', trustedEmail: null, name: 'Мария' }, false, 'openid profile'])
+  for (const name of ['facebook', 'yahoo'] as const) {
+    assert.deepEqual((await come(name, { sub: 'x', email: 'Anna@Example.com', email_verified: true })).account, { subject: 'x', label: 'anna@example.com', trustedEmail: null, name: null })
+  }
 })
 
 test('the whole archive can be taken away at any time and needs no Vestigia', async () => {

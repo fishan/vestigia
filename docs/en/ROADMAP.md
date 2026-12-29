@@ -28,11 +28,12 @@ Status: draft v0.1.
 ## Status of stage 1
 
 - [x] Sign-in with an emailed code, sessions, repeated confirmation
-- [x] Sign-in with Google; with Microsoft it is ready, but the key is not connected yet; accounts without email; one mailbox, one account
+- [x] Sign-in with Google; with Microsoft, Facebook, Telegram, and Yahoo it is ready, but the keys are not connected yet; accounts without email; one mailbox, one account
 - [x] Accounts without email: a paper card with a number and a QR code
 - [x] Profile, language, notification settings
 - [x] Private event log linked by hashes
 - [x] Account deletion
+- [x] Terms of use at the entrance, and the version accepted is remembered
 - [x] Close people: invitations, questions to each other, sharing chosen stories
 - [x] News from close people, notifications on the device, signs of warmth
 - [x] Questions with the voice, and a page about oneself
@@ -46,7 +47,8 @@ Status: draft v0.1.
 - [x] Original with SHA-256, encrypted with its own key
 - [x] My memories: listen, name, download, delete, restore
 - [x] The whole archive in one file that opens without Vestigia
-- [x] Two separate ticks on every story: for science and for AI
+- [x] Two separate ticks on every story: for science and for AI, with the [agreement](DATA_AGREEMENT.md) shown before a tick and its version in the log
+- [x] Quiet limits against abuse: 600 MB a day, and patience with those who upload, take the text, and delete
 - [x] Collections: put stories together and open them to someone close as a whole
 - [x] A copy prepared for quick seeking; long pauses can be skipped, and listening can begin at any phrase
 - [x] A second copy in another place, a monthly check of both copies, and a way back from it
@@ -68,7 +70,8 @@ Status: draft v0.1.
 
 - [x] A keeper of the archive and a second one, with their consent
 - [x] Wishes: what to keep, what to pass on, a letter to the keeper
-- [ ] A report of death, “I am alive”, checking documents
+- [x] A report of death from a keeper, “I am alive”, two people check the document after a month
+- [ ] Carrying out the wishes: after the legal review
 
 ## Status of stage 7
 

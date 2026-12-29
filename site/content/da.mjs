@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Ofte stillede spørgsmål',
     items: [
-      ['Kan jeg allerede optage en historie?', 'Ikke endnu, vi er kun lige begyndt at skrive programmet. Send os venligst ikke optagelser på e-mail: Vi kan endnu ikke beskytte dem ordentligt.'],
+      ['Kan jeg allerede optage en historie?', 'Ja, en afprøvning er i gang, og nye mennesker kommer på invitation. Vil du prøve, så <a href="#contact">skriv til os</a>. Send venligst ikke optagelser på e-mail: Man fortæller i selve Vestigia, hvor alt er krypteret.'],
       ['Skal jeg have en e-mail?', 'Nej. Du vil kunne begynde med én knap og vende tilbage med et papirkort, der har et nummer. Alle kan hjælpe: familien, en nabo, biblioteket.'],
       ['Findes der en app til telefonen?', 'Du behøver ikke lede efter den i App Store eller på Google Play. Vestigia åbner i browseren, og derfra kan du lægge ikonet på telefonens skærm: på iPhone med »Del« og »Føj til hjemmeskærm«, på Android med én knap. Derefter åbner den som enhver anden app og er altid opdateret.'],
-      ['Kommer det til at koste noget?', 'Alle får 1 GB gratis, omkring 33 timers stemme. Mere plads og ekstra bekvemmeligheder kommer til at koste noget: Sådan betaler virksomheden, der driver tjenesten, for servere og arbejde. Selve arkivet forbliver almennyttigt, og det er altid gratis at hente sine historier. Lige nu samler vi ikke penge ind i nogen form. <a href="/da/money/">Hvor pengene går hen</a>'],
+      ['Kommer det til at koste noget?', 'Alle får 1 GB gratis, omkring 33 timers stemme. Mere plads og ekstra bekvemmeligheder kommer til at koste noget: Sådan betaler virksomheden, der driver tjenesten, for servere og arbejde. Selve arkivet forbliver almennyttigt, og det er altid gratis at hente sine historier. Der er endnu ingen betalte abonnementer: Tjenesten er i en tidlig afprøvning. Den, der har lyst, kan støtte projektet med en frivillig donation. Den giver ingen ret til andres optagelser og ingen magt over arkivet. <a href="/da/money/">Hvor pengene går hen</a>'],
       ['Er det et socialt netværk?', 'Nej. Der kommer ingen reklamer, ranglister eller feed, der bestemmer, hvad du skal se. Historierne høres kun af de nære, du åbner dem for. Her er ingen offentlige sider.'],
       ['Mit liv er helt almindeligt. Hvem interesserer det?', 'Dine børn, børnebørn og oldebørn. Historier om hjemmet, naturen, arbejdet og menneskene bliver til din families historie, som ikke står i nogen lærebog.'],
       ['Hvad hvis projektet lukker?', 'Du kan hente hele dit arkiv når som helst. Koden og formatet er åbne, så andre kan føre arbejdet videre. Efter forfatningen går arkivet og dets bevaringsfond til en almennyttig organisation og ikke til en privat køber. Vi lover ikke evig opbevaring; det kan ingen.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Hvor pengene går hen',
     description: 'Sådan skal Vestigia finansieres: to adskilte kasser, en personlig bevaringsreserve og en åben beregning.',
-    note: 'Lige nu indsamler vi ikke penge i nogen form. Selskabet og fonden, som omtales her, findes ikke endnu. Men vi viser allerede nu, åbent, hvordan alt skal ordnes, når tjenesten åbner.',
+    note: 'Der er endnu ingen betalte abonnementer: Tjenesten er i en tidlig afprøvning. Den, der har lyst, kan støtte projektet med en frivillig donation. Den giver ingen ret til andres optagelser og ingen magt over arkivet. Selskabet og fonden, som omtales her, findes ikke endnu. Men vi viser allerede nu, åbent, hvordan alt skal ordnes, når tjenesten åbner.',
     idea: [
       'Hvad man betaler for',
       'For arbejdet i dag og for, at ens eget arkiv bliver bevaret længe. Ikke for evig leje af en sky og ikke for fremmede.',
@@ -289,6 +289,9 @@ export default {
   footer: {
     license: 'Koden og dokumenterne er åbne under AGPL-3.0. Minderne vil altid tilhøre dem, der har fortalt dem.',
     privacy: 'Denne side bruger hverken cookies eller sporing.',
+    terms: 'Vilkår for brug',
+    agreement: 'Aftale om historier til forskning og AI',
+    rules: 'Privatliv',
     source: 'Projektet på GitHub',
   },
 }

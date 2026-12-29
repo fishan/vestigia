@@ -31,7 +31,7 @@ It is not yet decided whether level 2 is enough for `DEATH_VERIFIED`. The legal 
 
 ## "I am alive"
 
-On signing in, a person sees that someone has reported their death and can refute it with one button. The report is marked `FALSE_DEATH_REPORT` and stays in the log. After several false reports, the reporter loses the right to submit new ones. This is decided by the security system, not by a vote.
+On signing in, a person sees that someone has reported their death and can refute it with one button. The report is marked as false and stays in the log. After several false reports, the reporter loses the right to submit new ones. This is decided by the security system, not by a vote.
 
 ## What a person specifies during their lifetime
 
@@ -53,4 +53,16 @@ Storage mode after death:
 
 ## MVP boundary
 
-In the MVP, a person names executors and records their posthumous wishes. Transferring the archive to heirs and carrying out the scenario automatically come later. This is done: on the page “The archive in the future” the executor is called a keeper, a close person has to agree to become one, and changing the wishes needs a confirmation of identity. If the keeper is no longer a close person, the place becomes free and the owner learns about it. The program has no mode C: the public section has been removed from the plan.
+In the MVP, a person names executors, records their posthumous wishes, and can refute a report of their death. Transferring the archive to heirs and carrying out the scenario automatically come later. This is done: on the page “The archive in the future” the executor is called a keeper, a close person has to agree to become one, and changing the wishes needs a confirmation of identity. If the keeper is no longer a close person, the place becomes free and the owner learns about it. The program has no mode C: the public section has been removed from the plan.
+
+How a report works now:
+
+1. Only a keeper who has agreed can send it, after confirming their identity. Nothing opens because of it, and nobody else is told.
+2. The person sees the question on every page, gets a notification on their devices and, if they have a mailbox, a letter. This is repeated every week for a month. One press of “I am alive and well” ends the report, even after a document has been confirmed.
+3. Until the person answers, stories, the account, and the wishes cannot be deleted or changed from their account.
+4. The keeper can send a photograph or a PDF of an official document. It is encrypted with a key of its own, is not put into the second copy, and is destroyed when the report is withdrawn, refuted, or the document does not fit.
+5. Two people who check documents must agree, and not before 30 days have passed. The keeper who sent the report and the person themselves cannot be among them.
+6. After that the status is `DEATH_VERIFIED`. It still opens and passes on nothing: carrying out the wishes waits for the legal specification.
+7. After two false reports a keeper cannot send any more.
+
+A keeper who is not in Vestigia writes to the mailbox of the project for now.

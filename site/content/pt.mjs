@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Perguntas frequentes',
     items: [
-      ['Já posso gravar uma história?', 'Ainda não: acabámos de começar a escrever o programa. Por favor, não nos envie gravações por e-mail; ainda não as sabemos proteger devidamente.'],
+      ['Já posso gravar uma história?', 'Sim, está a decorrer um período de teste, e as pessoas novas chegam por convite. Se quiser experimentar, <a href="#contact">escreva-nos</a>. Por favor, não envie gravações por e-mail: conta-se na própria Vestigia, onde tudo está cifrado.'],
       ['Preciso de e-mail?', 'Não. Poderá começar com um único botão e voltar com um cartão de papel que tem um número. Qualquer pessoa pode ajudar: a família, um vizinho, a biblioteca.'],
       ['Há uma aplicação para o telemóvel?', 'Não é preciso procurá-la na App Store nem no Google Play. A Vestigia abre no navegador, e a partir daí pode pôr o ícone no ecrã do telemóvel: no iPhone com «Partilhar» e «Adicionar ao ecrã principal», no Android com um só botão. Depois abre como qualquer aplicação e está sempre atualizada.'],
-      ['Vai custar dinheiro?', 'Cada pessoa terá 1 GB gratuito, cerca de 33 horas de voz. O espaço adicional e outras comodidades serão pagos: é assim que a empresa que mantém o serviço paga os servidores e o trabalho. O arquivo em si continua sem fins lucrativos, e descarregar as suas histórias é sempre gratuito. Neste momento não recolhemos dinheiro de forma nenhuma. <a href="/pt/money/">Para onde vai o dinheiro</a>'],
+      ['Vai custar dinheiro?', 'Cada pessoa terá 1 GB gratuito, cerca de 33 horas de voz. O espaço adicional e outras comodidades serão pagos: é assim que a empresa que mantém o serviço paga os servidores e o trabalho. O arquivo em si continua sem fins lucrativos, e descarregar as suas histórias é sempre gratuito. Ainda não há planos pagos: o serviço está numa fase inicial de teste. Quem quiser pode apoiar o projeto com um donativo voluntário. Não dá direitos sobre as gravações de outras pessoas nem poder sobre o arquivo. <a href="/pt/money/">Para onde vai o dinheiro</a>'],
       ['Isto é uma rede social?', 'Não. Não haverá anúncios, classificações nem um feed que decida o que deve ver. As histórias são ouvidas apenas pelos entes queridos a quem as abre. Aqui não há páginas públicas.'],
       ['A minha vida é comum. A quem interessa?', 'Aos seus filhos, netos e bisnetos. As histórias sobre a casa, a natureza, o trabalho e as pessoas formam a história da sua família, que não vem em nenhum manual.'],
       ['E se o projeto acabar?', 'Poderá descarregar todo o seu arquivo a qualquer momento. O código e o formato são abertos, por isso outros podem continuar o trabalho. Segundo a constituição, o arquivo e o seu fundo de conservação passam para uma organização sem fins lucrativos e não para um comprador privado. Não prometemos guardar para sempre: ninguém o pode fazer.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Para onde vai o dinheiro',
     description: 'Como será financiada a Vestigia: duas caixas separadas, uma reserva pessoal de preservação e um cálculo aberto.',
-    note: 'Neste momento não recolhemos dinheiro de nenhuma forma. A empresa e o fundo de que aqui se fala ainda não existem. Mas mostramos com antecedência e abertamente como tudo estará organizado quando o serviço abrir.',
+    note: 'Ainda não há planos pagos: o serviço está numa fase inicial de teste. Quem quiser pode apoiar o projeto com um donativo voluntário. Não dá direitos sobre as gravações de outras pessoas nem poder sobre o arquivo. A empresa e o fundo de que aqui se fala ainda não existem. Mas mostramos com antecedência e abertamente como tudo estará organizado quando o serviço abrir.',
     idea: [
       'O que se paga',
       'O trabalho de hoje e a preservação do próprio arquivo durante muito tempo. Não o aluguer sem fim de uma nuvem, nem o arquivo de desconhecidos.',
@@ -292,6 +292,9 @@ export default {
   footer: {
     license: 'O código e os documentos são abertos, sob a licença AGPL-3.0. As memórias pertencerão sempre aos seus autores.',
     privacy: 'Este site não usa cookies nem rastreadores.',
+    terms: 'Condições de utilização',
+    agreement: 'Acordo sobre histórias para a ciência e a IA',
+    rules: 'Privacidade',
     source: 'O projeto no GitHub',
   },
 }

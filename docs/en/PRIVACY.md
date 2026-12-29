@@ -32,7 +32,7 @@ Both options are voluntary and are never required to store a story or use the ar
 
 ### Data Contribution Agreement
 
-Enabling "for science" or "for AI" requires accepting a clear **Data Contribution Agreement**, ensuring that contributed data is legally and technically clean. The agreement defines rights and obligations:
+Enabling "for science" or "for AI" requires accepting a clear [**Data Contribution Agreement**](DATA_AGREEMENT.md), ensuring that contributed data is legally and technically clean. The agreement defines rights and obligations:
 
 - **Authenticity of authorship:** the author confirms the recording is their own genuine spoken testimony, not someone else's work or AI-generated content.
 - **Cleaning and red line:** before release into any research or AI corpus, materials undergo screening and redaction of personal and sensitive information (addresses, phone numbers, financial details, and private information about third parties or children).
@@ -46,11 +46,17 @@ Enabling "for science" or "for AI" requires accepting a clear **Data Contributio
 - Votes and comments in governance are open ([GOVERNANCE.md](GOVERNANCE.md)).
 - Taking part in governance does not reveal personal memories.
 
-## Signing in with Google or Microsoft
+## Signing in with Google, Microsoft, Facebook, Telegram, or Yahoo
 
 - The service learns that a person signs in to Vestigia and when. It does not learn what they record.
-- We receive an account identifier, a name, and an email address. We do not ask for access to mail, contacts, or files.
+- We receive an account identifier, a name, and an email address (from Telegram a user name instead of an address). We do not ask for telephone numbers, lists of friends, photographs, or access to mail, contacts, or files.
 - The service can be removed from the account at any time if there is another way to sign in.
+
+## A report of death and its document
+
+- A document sent by the keeper of an archive is encrypted and seen only by those who check it.
+- It is destroyed if the report is withdrawn or refuted, or if the document does not fit.
+- Against abuse we keep for a week how many megabytes a person sent and deleted in a day, without any content.
 
 ## Notifications
 

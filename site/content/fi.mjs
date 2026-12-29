@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Usein kysyttyä',
     items: [
-      ['Voinko jo äänittää tarinan?', 'Et vielä, olemme vasta alkaneet kirjoittaa ohjelmaa. Älä lähetä meille äänitteitä sähköpostilla: emme osaa vielä suojata niitä kunnolla.'],
+      ['Voinko jo äänittää tarinan?', 'Kyllä, kokeilu on käynnissä, ja uudet ihmiset tulevat kutsusta. Jos haluat kokeilla, <a href="#contact">kirjoita meille</a>. Älä lähetä äänitteitä sähköpostilla: tarinat kerrotaan itse Vestigiassa, jossa kaikki on salattu.'],
       ['Tarvitsenko sähköpostin?', 'Et. Voit aloittaa yhdellä painikkeella ja palata paperikortilla, jossa on numero. Kuka tahansa voi auttaa: perhe, naapuri, kirjasto.'],
       ['Onko puhelimelle sovellusta?', 'Sitä ei tarvitse etsiä App Storesta eikä Google Playsta. Vestigia avautuu selaimessa, ja sieltä sen kuvakkeen voi laittaa puhelimen näytölle: iPhonessa valinnoilla ”Jaa” ja ”Lisää Koti-valikkoon”, Androidissa yhdellä painikkeella. Sen jälkeen se avautuu kuten mikä tahansa sovellus ja on aina ajan tasalla.'],
-      ['Maksaako se jotain?', 'Jokainen saa ilmaiseksi 1 Gt tilaa, noin 33 tuntia puhetta. Lisätila ja lisäpalvelut tulevat maksullisiksi: niillä palvelua ylläpitävä yritys maksaa palvelimet ja työn. Itse arkisto pysyy voittoa tavoittelemattomana, ja omien tarinoiden lataaminen on aina ilmaista. Juuri nyt emme kerää rahaa missään muodossa. <a href="/fi/money/">Mihin rahat menevät</a>'],
+      ['Maksaako se jotain?', 'Jokainen saa ilmaiseksi 1 Gt tilaa, noin 33 tuntia puhetta. Lisätila ja lisäpalvelut tulevat maksullisiksi: niillä palvelua ylläpitävä yritys maksaa palvelimet ja työn. Itse arkisto pysyy voittoa tavoittelemattomana, ja omien tarinoiden lataaminen on aina ilmaista. Maksullisia tilauksia ei vielä ole: palvelu on varhaisessa kokeiluvaiheessa. Halutessaan projektia voi tukea vapaaehtoisella lahjoituksella. Se ei anna oikeuksia muiden äänitteisiin eikä valtaa arkistoon. <a href="/fi/money/">Mihin rahat menevät</a>'],
       ['Onko tämä sosiaalinen verkosto?', 'Ei. Täällä ei ole mainoksia, suosituimmuuslistoja eikä syötettä, joka päättää, mitä katsot. Tarinat kuulevat vain ne läheiset, joille avaat ne. Julkisia sivuja täällä ei ole.'],
       ['Elämäni on tavallinen. Ketä se kiinnostaa?', 'Lapsiasi, lapsenlapsiasi ja heidän lapsiaan. Kertomuksista kodista, luonnosta, työstä ja ihmisistä syntyy perheesi historia, jota ei ole missään oppikirjassa.'],
       ['Entä jos hanke loppuu?', 'Voit ladata koko arkistosi milloin tahansa. Koodi ja tiedostomuoto ovat avoimia, joten joku muu voi jatkaa työtä. Perussäännön mukaan arkisto ja sen säilytysrahasto siirtyvät voittoa tavoittelemattomalle järjestölle eivätkä yksityiselle ostajalle. Ikuista säilytystä emme lupaa, siihen ei pysty kukaan.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Mihin rahat menevät',
     description: 'Näin Vestigia rahoitetaan: kaksi erillistä kassaa, oma säilytysvaranto ja avoin laskelma.',
-    note: 'Juuri nyt emme kerää rahaa missään muodossa. Yritystä ja rahastoa, joista tässä kerrotaan, ei ole vielä perustettu. Näytämme kuitenkin jo etukäteen ja avoimesti, miten kaikki järjestetään, kun palvelu avautuu.',
+    note: 'Maksullisia tilauksia ei vielä ole: palvelu on varhaisessa kokeiluvaiheessa. Halutessaan projektia voi tukea vapaaehtoisella lahjoituksella. Se ei anna oikeuksia muiden äänitteisiin eikä valtaa arkistoon. Yritystä ja rahastoa, joista tässä kerrotaan, ei ole vielä perustettu. Näytämme kuitenkin jo etukäteen ja avoimesti, miten kaikki järjestetään, kun palvelu avautuu.',
     idea: [
       'Mistä maksetaan',
       'Tämän päivän työstä ja siitä, että oma arkisto säilyy pitkään. Ei pilven loputtomasta vuokrasta eikä vieraista ihmisistä.',
@@ -289,6 +289,9 @@ export default {
   footer: {
     license: 'Koodi ja asiakirjat ovat avoimia AGPL-3.0-lisenssillä. Muistot kuuluvat aina niiden kertojille.',
     privacy: 'Tällä sivustolla ei ole evästeitä eikä seurantaa.',
+    terms: 'Käyttöehdot',
+    agreement: 'Sopimus tarinoista tieteelle ja tekoälylle',
+    rules: 'Yksityisyys',
     source: 'Hanke GitHubissa',
   },
 }

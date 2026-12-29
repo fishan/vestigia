@@ -98,6 +98,10 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | The logo: four coloured bars of a voice and the name in italics. The letters are drawn after the typeface Courgette (Sorkin Type Co, SIL Open Font License 1.1) |
 | 2026-12-29 | There is a light and a dark theme, with a switch in the menu. Until a person chooses, their device decides. The dark theme turns the same colours round, and the header is yellow in both. The sign-in card is always white: it is printed and shown to a camera |
 | 2026-12-29 | The page "Where the money goes" is open before any money is collected and says so first. Its calculator shows the whole formula: 25% of every monthly payment goes to the reserve; a payment made once in advance fills the reserve up to the self-sufficiency threshold first, and never gives it less than 25% (tentative). Helping others and saving for the family are zero by default |
+| 2026-12-29 | There are no paid plans yet, and voluntary donations are possible: they give no rights to other people's recordings and no power over the archive |
+| 2026-12-29 | A death can be reported only by a keeper who has agreed. The person is asked for a month; two people check the document; “I am alive” ends everything at any time. Nothing is carried out before the legal review |
+| 2026-12-29 | The agreement is shown before a tick for science or AI, and its version is remembered. Whoever joins accepts the terms of use, and that version is remembered too |
+| 2026-12-29 | Other ways to sign in: Facebook, Telegram, and Yahoo besides Google and Microsoft. A button appears when its key is in the settings. Apple stays postponed |
 
 ## The name
 

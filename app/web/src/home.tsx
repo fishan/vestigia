@@ -37,6 +37,7 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
       <p className="lead">{t.home.lead}</p>
       <OnTheWay t={t} />
       <NewsList t={t} items={news} onSeen={onSeen} />
+      {user.features.checks && <p className="panel"><a className="link" href="#/checks">{t.farewell.checks}</a></p>}
       <FriendRequests t={t} />
       <Keeping t={t} />
       <AskedYou t={t} video={user.features.video} />

@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Întrebări frecvente',
     items: [
-      ['Pot înregistra deja o poveste?', 'Încă nu, abia am început să scriem programul. Vă rugăm să nu ne trimiteți înregistrări prin e-mail: nu știm încă să le protejăm cum se cuvine.'],
+      ['Pot înregistra deja o poveste?', 'Da, suntem în perioada de probă, iar oamenii noi vin pe bază de invitație. Dacă doriți să încercați, <a href="#contact">scrieți-ne</a>. Vă rugăm să nu trimiteți înregistrări prin e-mail: se povestește chiar în Vestigia, unde totul este criptat.'],
       ['Am nevoie de e-mail?', 'Nu. Veți putea începe cu un singur buton și vă veți putea întoarce cu un card de hârtie care are un număr. Oricine poate ajuta: familia, un vecin, biblioteca.'],
       ['Există o aplicație pentru telefon?', 'Nu trebuie să o căutați în App Store sau în Google Play. Vestigia se deschide în browser, iar de acolo îi puteți pune pictograma pe ecranul telefonului: pe iPhone prin „Partajați” și „Adăugați la ecranul principal”, pe Android cu un singur buton. Apoi se deschide ca orice aplicație și este mereu la zi.'],
-      ['Va costa ceva?', 'Fiecare va avea 1 GB gratuit, cam 33 de ore de voce. Spațiul suplimentar și alte înlesniri vor fi plătite: așa plătește compania care întreține serviciul serverele și munca. Arhiva în sine rămâne nonprofit, iar descărcarea poveștilor dumneavoastră este mereu gratuită. Acum nu strângem bani sub nicio formă. <a href="/ro/money/">Unde se duc banii</a>'],
+      ['Va costa ceva?', 'Fiecare va avea 1 GB gratuit, cam 33 de ore de voce. Spațiul suplimentar și alte înlesniri vor fi plătite: așa plătește compania care întreține serviciul serverele și munca. Arhiva în sine rămâne nonprofit, iar descărcarea poveștilor dumneavoastră este mereu gratuită. Încă nu există abonamente plătite: serviciul este într-o fază timpurie de probă. Cine dorește poate sprijini proiectul cu o donație voluntară. Aceasta nu dă drepturi asupra înregistrărilor altora și nici putere asupra arhivei. <a href="/ro/money/">Unde se duc banii</a>'],
       ['Este o rețea socială?', 'Nu. Nu vor exista reclame, clasamente sau un flux care să hotărască la ce să vă uitați. Poveștile sunt ascultate doar de cei dragi cărora le deschideți. Aici nu există pagini publice.'],
       ['Viața mea este obișnuită. Pe cine ar interesa?', 'Pe copii, nepoți și strănepoți. Din povești despre casă, natură, muncă și oameni se alcătuiește istoria familiei dumneavoastră, care nu este în niciun manual.'],
       ['Ce se întâmplă dacă proiectul se închide?', 'Vă veți putea descărca oricând toată arhiva. Codul și formatul sunt deschise, așa că altcineva poate duce munca mai departe. Potrivit constituției, arhiva și fondul ei de păstrare trec la o organizație nonprofit, nu la un cumpărător privat. Nu promitem păstrare veșnică: nimeni nu poate.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Unde se duc banii',
     description: 'Cum va fi finanțată Vestigia: două casierii separate, o rezervă personală de păstrare și un calcul deschis.',
-    note: 'Acum nu strângem bani sub nicio formă. Compania și fondul despre care vorbim aici nu există încă. Dar arătăm din timp și deschis cum va fi rânduit totul când serviciul se va deschide.',
+    note: 'Încă nu există abonamente plătite: serviciul este într-o fază timpurie de probă. Cine dorește poate sprijini proiectul cu o donație voluntară. Aceasta nu dă drepturi asupra înregistrărilor altora și nici putere asupra arhivei. Compania și fondul despre care vorbim aici nu există încă. Dar arătăm din timp și deschis cum va fi rânduit totul când serviciul se va deschide.',
     idea: [
       'Pentru ce se plătește',
       'Pentru munca de azi și pentru păstrarea îndelungată a propriei arhive. Nu pentru închirierea fără sfârșit a unui cloud și nu pentru oameni străini.',
@@ -289,6 +289,9 @@ export default {
   footer: {
     license: 'Codul și documentele sunt deschise sub licența AGPL-3.0. Amintirile vor aparține întotdeauna autorilor lor.',
     privacy: 'Acest site nu folosește cookie-uri și nu urmărește pe nimeni.',
+    terms: 'Condiții de utilizare',
+    agreement: 'Acord privind poveștile pentru știință și IA',
+    rules: 'Confidențialitate',
     source: 'Proiectul pe GitHub',
   },
 }

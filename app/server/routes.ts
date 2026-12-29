@@ -7,6 +7,8 @@ import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
 import { CATEGORIES, LANGUAGES, type Card, type Identity, type PendingJoin, type ProviderRequest, type Session, type User } from './db.ts'
 import { record, userChain } from './events.ts'
+import { TERMS_VERSION } from './agreements.ts'
+import { mustBeHere, removeReports, reportedTo } from './farewell.ts'
 import { ApiError, CONFIRMATION_MS, countAttempt, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { removeErasedFiles } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
@@ -42,7 +44,7 @@ const secretName = z.object({ secret: z.string().max(200).default('') })
 
 const showUser = (s: Pick<Services, 'config'>, u: User) => ({
   // Whatever was chosen before stays on the list, even if nobody here understands it at the moment.
-  features: { video: s.config.video, speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
+  features: { video: s.config.video, checks: u.role !== 'participant', speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
   id: u._id,
   email: u.email,
   name: u.name,
@@ -86,6 +88,8 @@ async function createUser(s: Services, invite: string | null, start: Pick<User, 
     display_name: '',
     role: 'participant',
     identity_status: 'unverified',
+    // The page says beside the button that joining means accepting them.
+    terms: { version: TERMS_VERSION, at },
     death_status: 'ALIVE',
     archive_preferences: { default_access: 'private', external_ai: false, assistant: 'ask' },
     governance_preferences: { mode: 'participant', categories: ['important'], email: 'off' },
@@ -389,7 +393,9 @@ async function removeAccount(s: Member) {
     await s.db.consents.deleteMany({ user_id: id }, { session: tx })
     await s.db.abouts.deleteOne({ _id: id }, { session: tx })
     await s.db.legacies.deleteOne({ _id: id }, { session: tx })
+    await removeReports(s, tx, id)
     await leaveEveryone(s, tx, id)
+    await s.db.uses.deleteMany({ user_id: id }, { session: tx })
     // Whoever only looked in may come back with the same invitation.
     await s.db.invites.updateMany({ for: id }, { $set: { for: null } }, { session: tx })
     await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
@@ -778,7 +784,7 @@ export const routes: Route[] = [
   {
     method: 'get', path: '/me', who: 'member',
     async run(s) {
-      return { user: showUser(s, s.auth.user), confirmed_until: new Date(s.auth.session.confirmed_at.getTime() + CONFIRMATION_MS) }
+      return { user: showUser(s, s.auth.user), reported: await reportedTo(s, s.auth.user._id), confirmed_until: new Date(s.auth.session.confirmed_at.getTime() + CONFIRMATION_MS) }
     },
   },
   {
@@ -819,6 +825,7 @@ export const routes: Route[] = [
   {
     method: 'delete', path: '/me', who: 'confirmed',
     async run(s) {
+      await mustBeHere(s)
       await removeAccount(s)
     },
   },

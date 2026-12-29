@@ -2,6 +2,7 @@ import type { ClientSession } from 'mongodb'
 import { z } from 'zod'
 import type { Legacy } from './db.ts'
 import { record, userChain } from './events.ts'
+import { leaveReport, mustBeHere, reportFor } from './farewell.ts'
 import { ApiError, type Core, type Member, type Route } from './http.ts'
 import { knock, tell, untell } from './news.ts'
 import { areClose, peopleOf } from './people.ts'
@@ -49,6 +50,7 @@ export async function legacyOf(s: Core, userId: string): Promise<Shown> {
 
 async function write(s: Member) {
   const body = page.parse(s.req.body)
+  await mustBeHere(s)
   const me = s.auth.user._id
   const near = body.keepers.flatMap((k) => ('person' in k ? [k.person] : []))
   if (new Set(near).size !== near.length) throw new ApiError('invalid_request', 'Choose two different people.')
@@ -77,7 +79,8 @@ async function write(s: Member) {
 async function entrusted(s: Member) {
   const me = s.auth.user._id
   const [list, people] = await Promise.all([s.db.legacies.find({ keepers: { $elemMatch: { person: me, answer: { $ne: 'no' } } } }).sort({ updated_at: 1 }).toArray(), peopleOf(s, me)])
-  return { items: list.flatMap((l) => { const p = people.find((x) => x.id === l._id); return p ? [{ id: p.id, name: p.name, agreed: l.keepers.find((k) => k.person === me)!.answer === 'yes' }] : [] }) }
+  const items = list.flatMap((l) => { const p = people.find((x) => x.id === l._id); return p ? [{ id: p.id, name: p.name, agreed: l.keepers.find((k) => k.person === me)!.answer === 'yes' }] : [] })
+  return { items: await Promise.all(items.map(async (x) => ({ ...x, reported: x.agreed && Boolean(await reportFor(s, x.id, me)) }))) }
 }
 
 async function reply(s: Member, answer: 'yes' | 'no') {
@@ -85,6 +88,7 @@ async function reply(s: Member, answer: 'yes' | 'no') {
   const owner = id.parse(s.req.params.person)
   const before = await s.db.legacies.findOneAndUpdate({ _id: owner, keepers: { $elemMatch: { person: me, answer: { $nin: [answer, 'no'] } } } }, { $set: { 'keepers.$.answer': answer } })
   if (!before) throw missing()
+  if (answer === 'no') await s.db.transaction((tx) => leaveReport(s, tx, owner, me))
   await untell(s, undefined, { to: me, from: owner, kind: 'keeper' })
   await untell(s, undefined, { to: owner, from: me, kind: 'keeper_yes' })
   await tell(s, undefined, owner, answer === 'yes' ? 'keeper_yes' : 'keeper_no', me)
@@ -96,6 +100,7 @@ async function reply(s: Member, answer: 'yes' | 'no') {
 export async function leaveKeeping(s: Core, tx: ClientSession, owner: string, keeper: string) {
   const before = await s.db.legacies.findOne({ _id: owner, 'keepers.person': keeper }, { session: tx })
   if (!before) return
+  await leaveReport(s, tx, owner, keeper)
   await s.db.legacies.updateOne({ _id: owner, 'keepers.person': keeper }, { $set: { 'keepers.$': { person: null, answer: 'no' } } }, { session: tx })
   await untell(s, tx, { to: owner, kind: 'keeper_free' })
   await tell(s, tx, owner, 'keeper_free', null)

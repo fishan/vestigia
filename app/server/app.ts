@@ -8,6 +8,7 @@ import { aboutRoutes } from './about.ts'
 import { agentRoutes } from './agents.ts'
 import { collectionRoutes } from './collections.ts'
 import { exportRoutes } from './export.ts'
+import { farewellRoutes } from './farewell.ts'
 import { legacyRoutes } from './legacy.ts'
 import { lifeRoutes } from './life.ts'
 import { createMcp } from './mcp.ts'
@@ -17,7 +18,7 @@ import { overviewRoutes } from './overview.ts'
 import { peopleRoutes } from './people.ts'
 import { routes } from './routes.ts'
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 export function createApp(services: Services) {
   const app = express()
@@ -39,7 +40,7 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...exportRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...exportRoutes]))
   app.use(createReading(services))
   app.use(createMcp(services))
 

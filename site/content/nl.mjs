@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Veelgestelde vragen',
     items: [
-      ['Kan ik al een verhaal opnemen?', 'Nog niet, we zijn nog maar net begonnen met het programma. Stuur ons alstublieft geen opnamen per e-mail: we kunnen ze nog niet goed beschermen.'],
+      ['Kan ik al een verhaal opnemen?', 'Ja, er loopt een proef en nieuwe mensen komen op uitnodiging. Wilt u het proberen, <a href="#contact">schrijf ons dan</a>. Stuur alstublieft geen opnamen per e-mail: vertellen doet u in Vestigia zelf, daar is alles versleuteld.'],
       ['Heb ik e-mail nodig?', 'Nee. U kunt straks met één knop beginnen en terugkomen met een papieren kaart waarop een nummer staat. Iedereen kan helpen: familie, een buur, de bibliotheek.'],
       ['Is er een app voor mijn telefoon?', 'U hoeft die niet te zoeken in de App Store of Google Play. Vestigia opent in de browser, en van daaruit zet u het pictogram op het scherm van uw telefoon: op een iPhone via ‘Deel’ en ‘Zet op beginscherm’, op Android met één knop. Daarna opent het zoals elke andere app en is het altijd actueel.'],
-      ['Gaat het geld kosten?', 'Iedereen krijgt 1 GB gratis, ongeveer 33 uur stem. Extra ruimte en extra gemak gaan geld kosten: zo betaalt het bedrijf dat de dienst onderhoudt de servers en het werk. Het archief zelf blijft zonder winstoogmerk, en uw verhalen downloaden is altijd gratis. Op dit moment zamelen we op geen enkele manier geld in. <a href="/nl/money/">Waar het geld naartoe gaat</a>'],
+      ['Gaat het geld kosten?', 'Iedereen krijgt 1 GB gratis, ongeveer 33 uur stem. Extra ruimte en extra gemak gaan geld kosten: zo betaalt het bedrijf dat de dienst onderhoudt de servers en het werk. Het archief zelf blijft zonder winstoogmerk, en uw verhalen downloaden is altijd gratis. Er zijn nog geen betaalde abonnementen: de dienst is in een vroege proeffase. Wie wil, kan het project steunen met een vrijwillige gift. Die geeft geen rechten op opnamen van anderen en geen macht over het archief. <a href="/nl/money/">Waar het geld naartoe gaat</a>'],
       ['Is dit een sociaal netwerk?', 'Nee. Er komen geen advertenties, ranglijsten of tijdlijn die bepaalt wat u moet bekijken. Verhalen horen alleen de dierbaren voor wie u ze opent. Openbare pagina’s zijn er niet.'],
       ['Mijn leven is heel gewoon. Wie zit daarop te wachten?', 'Uw kinderen, kleinkinderen en achterkleinkinderen. Verhalen over thuis, de natuur, het werk en mensen vormen samen de geschiedenis van uw familie, die in geen enkel schoolboek staat.'],
       ['Wat als het project stopt?', 'U kunt uw hele archief altijd downloaden. De code en het formaat zijn open, zodat anderen het werk kunnen voortzetten. Volgens de grondwet gaan het archief en het bewaarfonds naar een organisatie zonder winstoogmerk en niet naar een particuliere koper. Eeuwige bewaring beloven we niet; dat kan niemand.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Waar het geld naartoe gaat',
     description: 'Hoe Vestigia gefinancierd wordt: twee gescheiden potten, een persoonlijke bewaarreserve en een open berekening.',
-    note: 'Op dit moment zamelen we in geen enkele vorm geld in. Het bedrijf en het fonds waarover het hier gaat, bestaan nog niet. Maar we laten nu al open zien hoe alles geregeld zal zijn wanneer de dienst opengaat.',
+    note: 'Er zijn nog geen betaalde abonnementen: de dienst is in een vroege proeffase. Wie wil, kan het project steunen met een vrijwillige gift. Die geeft geen rechten op opnamen van anderen en geen macht over het archief. Het bedrijf en het fonds waarover het hier gaat, bestaan nog niet. Maar we laten nu al open zien hoe alles geregeld zal zijn wanneer de dienst opengaat.',
     idea: [
       'Waar men voor betaalt',
       'Voor het werk van vandaag en voor het lang bewaren van het eigen archief. Niet voor eindeloze huur van een cloud en niet voor vreemden.',
@@ -289,6 +289,9 @@ export default {
   footer: {
     license: 'De code en de documenten zijn open onder AGPL-3.0. Herinneringen blijven altijd van wie ze heeft verteld.',
     privacy: 'Deze site gebruikt geen cookies en volgt niemand.',
+    terms: 'Gebruiksvoorwaarden',
+    agreement: 'Overeenkomst over verhalen voor wetenschap en AI',
+    rules: 'Privacy',
     source: 'Het project op GitHub',
   },
 }

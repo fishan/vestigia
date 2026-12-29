@@ -2,6 +2,7 @@ import { createHash, createPrivateKey, type KeyObject } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import type { ServerMetadata } from 'openid-client'
 import { z } from 'zod'
 import { hasEars } from './ai/ears.ts'
 
@@ -14,6 +15,8 @@ const schema = z.object({
   REGISTRATION: z.enum(['open', 'invited']).default('open'),
   // `on` lets people record video. It is ready but waits until the community decides what to do with it. Video recorded before stays available.
   VIDEO: z.enum(['on', 'off']).default('off'),
+  // How much one person may send in a day: more than anybody can tell, so that a program cannot fill the disk. The rest waits on the device.
+  DAY_UPLOAD_MB: z.coerce.number().positive().default(600),
   QUOTA_GB: z.coerce.number().positive().default(1),
   // New recordings are not accepted when less than this is left on the disk: a full disk would stop the database.
   MIN_FREE_GB: z.coerce.number().min(0).default(1),
@@ -52,18 +55,36 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   MICROSOFT_CLIENT_ID: z.string().optional(),
   MICROSOFT_CLIENT_SECRET: z.string().optional(),
+  FACEBOOK_CLIENT_ID: z.string().optional(),
+  FACEBOOK_CLIENT_SECRET: z.string().optional(),
+  TELEGRAM_CLIENT_ID: z.string().optional(),
+  TELEGRAM_CLIENT_SECRET: z.string().optional(),
+  YAHOO_CLIENT_ID: z.string().optional(),
+  YAHOO_CLIENT_SECRET: z.string().optional(),
   // How many proxies in front of the server may be trusted to report the visitor's address.
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 })
 
-export const PROVIDERS = ['google', 'microsoft'] as const
+export const PROVIDERS = ['google', 'microsoft', 'facebook', 'telegram', 'yahoo'] as const
 export type ProviderName = (typeof PROVIDERS)[number]
-export type ProviderSettings = { issuer: string; clientId: string; clientSecret: string }
+/** `server` is for a service that does not publish everything needed to talk with it. */
+export type ProviderSettings = { issuer: string; clientId: string; clientSecret: string; server?: ServerMetadata }
 
+const UPPER = { google: 'GOOGLE', microsoft: 'MICROSOFT', facebook: 'FACEBOOK', telegram: 'TELEGRAM', yahoo: 'YAHOO' } as const
 const ISSUERS: Record<ProviderName, string> = {
   google: 'https://accounts.google.com',
   // Personal accounts (Outlook, Hotmail, Live), not company ones.
   microsoft: 'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0',
+  facebook: 'https://www.facebook.com',
+  telegram: 'https://oauth.telegram.org',
+  yahoo: 'https://api.login.yahoo.com',
+}
+/** Facebook does not say where a code is exchanged: developers.facebook.com/docs/facebook-login/guides/advanced/oidc-token */
+const SERVERS: Partial<Record<ProviderName, ServerMetadata>> = {
+  facebook: {
+    issuer: ISSUERS.facebook, authorization_endpoint: 'https://www.facebook.com/dialog/oauth', token_endpoint: 'https://graph.facebook.com/oauth/access_token',
+    jwks_uri: 'https://www.facebook.com/.well-known/oauth/openid/jwks/', id_token_signing_alg_values_supported: ['RS256'],
+  },
 }
 
 /** The part of Gemma that hears; it works together with the text model. */
@@ -81,6 +102,7 @@ export type Config = {
   registration: 'open' | 'invited'
   video: boolean
   quotaBytes: number
+  dayBytes: number
   minFreeBytes: number
   mongoUrl: string
   mongoDb: string
@@ -102,11 +124,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   // An empty line in .env means "not set".
   const e = schema.parse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== '')))
   const providers: Config['providers'] = {}
-  for (const [name, clientId, clientSecret] of [
-    ['google', e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET],
-    ['microsoft', e.MICROSOFT_CLIENT_ID, e.MICROSOFT_CLIENT_SECRET],
-  ] as const) {
-    if (clientId && clientSecret) providers[name] = { issuer: ISSUERS[name], clientId, clientSecret }
+  for (const name of PROVIDERS) {
+    const [clientId, clientSecret, server] = [e[`${UPPER[name]}_CLIENT_ID`], e[`${UPPER[name]}_CLIENT_SECRET`], SERVERS[name]]
+    if (clientId && clientSecret) providers[name] = { issuer: ISSUERS[name], clientId, clientSecret, ...(server ? { server } : {}) }
   }
   const production = e.NODE_ENV === 'production'
   if (production) {
@@ -130,6 +150,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     host: e.HOST,
     registration: e.REGISTRATION,
     video: e.VIDEO === 'on',
+    dayBytes: Math.round(e.DAY_UPLOAD_MB * 1024 ** 2),
     quotaBytes: Math.round(e.QUOTA_GB * 1024 ** 3),
     minFreeBytes: Math.round(e.MIN_FREE_GB * 1024 ** 3),
     mongoUrl: e.MONGO_URL,

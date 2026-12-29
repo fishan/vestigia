@@ -1,4 +1,4 @@
-// A small stand-in for Google and Microsoft that speaks the same protocol (OpenID Connect).
+// A small stand-in for Google, Microsoft, and the others that speaks the same protocol (OpenID Connect).
 import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -41,7 +41,7 @@ export async function startProvider() {
     agree(url: string, person: Person) {
       const q = new URL(url).searchParams
       const code = randomUUID()
-      grants.set(code, { challenge: q.get('code_challenge')!, claims: { nonce: q.get('nonce'), ...person } })
+      grants.set(code, { challenge: q.get('code_challenge')!, claims: { ...(q.get('nonce') ? { nonce: q.get('nonce') } : {}), ...person } })
       return `?${new URLSearchParams({ code, state: q.get('state')! })}`
     },
     stop: () => new Promise((r) => { server.close(r); server.closeAllConnections() }),

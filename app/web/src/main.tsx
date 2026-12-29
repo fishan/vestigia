@@ -12,7 +12,9 @@ import { AskPage, InviteBanner, InviteScreen, People, PersonPage, QuestionPage, 
 import { InstallSetting } from './install.tsx'
 import { Menu, ThemeSwitch } from './menu.tsx'
 import { LegacyPage } from './legacy.tsx'
+import { AreYouWell, ChecksPage, FarewellPage, type Reported } from './farewell.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
+import { Foot, isPaper, PaperPage } from './papers.tsx'
 import { CollectionPage, CollectionsPage, LifePage, SharedCollections } from './life.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { speechList } from './speech.tsx'
@@ -117,6 +119,7 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
         <Problem>{error}</Problem>
         <button className="main" disabled={busy}>{t.signIn.send}</button>
       </Form>
+      {joining && <p className="hint after">{t.papers.joining} <a href="#/terms">{t.papers.joiningTerms}</a>.</p>}
       {!joining && (
         <div className="providers">
           <p className="or">{t.card.noEmail}</p>
@@ -124,6 +127,7 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
           <Problem>{fresh.error}</Problem>
           <p className="hint after">{t.card.helper}</p>
           <button className="provider" onClick={() => setWithCard(true)}>{t.card.have}</button>
+          <p className="hint after">{t.papers.joining} <a href="#/terms">{t.papers.joiningTerms}</a>.</p>
         </div>
       )}
     </section>
@@ -278,6 +282,7 @@ function App() {
   const [guestLanguage, setGuestLanguage] = useState<Language>(navigator.language.startsWith('ru') ? 'ru' : 'en')
   const [offline, setOffline] = useState(false)
   const [changes, setChanges] = useState(0)
+  const [reported, setReported] = useState<Reported | null>(null)
   const [outcome, setOutcome] = useState(arrived)
   const [card, setCard] = useState<CardSecrets | null>(null)
   const page = usePage()
@@ -320,6 +325,12 @@ function App() {
   // Whoever has come to the story knows about it already.
   const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : page.name === 'collection' ? news.items.find((n) => n.collection?.id === page.detail)?.id : undefined
   useEffect(() => { if (known) news.seen([known]) }, [known])
+  // Somebody says that this person is no longer alive. The question stands above every page until it is answered.
+  const worried = news.items.some((n) => n.kind === 'death')
+  useEffect(() => {
+    setReported(null)
+    if (user?.id) api<{ reported: Reported | null }>('GET', '/me').then((r) => setReported(r.reported), () => {})
+  }, [user?.id, worried])
   const knocking = useKnocking(t, user)
   // Only the settings stand in two columns.
   const broad = Boolean(user?.display_name) && !card && !connect && !question && !friend && (!invite || invite.state === 'open') && page.name === 'settings'
@@ -352,6 +363,7 @@ function App() {
         {!isSecureContext && <Problem>{t.errors.insecure!}</Problem>}
         {offline && <Problem>{t.errors.offline!}</Problem>}
         {notSent && stories.length > 0 && <Problem>{t.home.notSent}</Problem>}
+        {isPaper(page.name) ? <PaperPage t={t} name={page.name} language={language} /> : <>
         {user === null && invite && <InviteBanner t={t} invite={invite} />}
         {user === null && friend && <FriendBanner t={t} friend={friend} />}
         {user === null && connect && <p className="good" role="status">{t.ai.signInFirst}</p>}
@@ -361,8 +373,9 @@ function App() {
         {user?.display_name && card && <CardScreen t={t} user={user} card={card} leaving={leaving} onDone={() => { setCard(null); setLeaving(false); noteChange() }} onLeave={signOut} />}
         {user?.display_name && !card && (
           <>
+            {reported && <AreYouWell t={t} language={language} reported={reported} onDone={() => setReported(null)} />}
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
-            {['memories', 'people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items} />}
+            {['memories', 'people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items.filter((n) => n.kind !== 'death')} />}
             {connect ? <ConnectScreen t={t} language={language} request={connect} onDone={() => setConnect('')} />
               : invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
@@ -373,6 +386,8 @@ function App() {
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
+              : page.name === 'farewell' ? <FarewellPage key={page.detail} t={t} user={user} language={language} person={page.detail} />
+              : page.name === 'checks' ? <ChecksPage t={t} user={user} language={language} />
               : page.name === 'legacy' ? <LegacyPage t={t} user={user} />
               : page.name === 'life' ? <LifePage t={t} language={language} />
               : page.name === 'collections' ? <CollectionsPage t={t} />
@@ -411,7 +426,9 @@ function App() {
                 )}
           </>
         )}
+        </>}
       </main>
+      <Foot t={t} language={language} />
     </>
   )
 }

@@ -127,10 +127,10 @@ export default {
   faq: {
     heading: 'Vanlige spørsmål',
     items: [
-      ['Kan jeg ta opp en historie allerede nå?', 'Ikke ennå, vi har bare så vidt begynt å skrive programmet. Vennligst ikke send oss opptak på e-post: Vi kan ikke beskytte dem godt nok ennå.'],
+      ['Kan jeg ta opp en historie allerede nå?', 'Ja, en utprøving er i gang, og nye mennesker kommer på invitasjon. Vil du prøve, <a href="#contact">skriv til oss</a>. Vennligst ikke send opptak på e-post: Man forteller i selve Vestigia, der alt er kryptert.'],
       ['Trenger jeg e-post?', 'Nei. Du vil kunne begynne med én knapp og komme tilbake med et papirkort som har et nummer. Hvem som helst kan hjelpe: familien, en nabo, biblioteket.'],
       ['Finnes det en app for telefonen?', 'Du trenger ikke lete etter den i App Store eller på Google Play. Vestigia åpnes i nettleseren, og derfra kan du legge ikonet på skjermen på telefonen: på iPhone med «Del» og «Legg til på Hjem-skjerm», på Android med én knapp. Etterpå åpnes den som en hvilken som helst app og er alltid oppdatert.'],
-      ['Kommer det til å koste noe?', 'Alle får 1 GB gratis, omtrent 33 timer med stemme. Mer plass og ekstra bekvemmeligheter kommer til å koste noe: Slik betaler selskapet som driver tjenesten, for servere og arbeid. Selve arkivet forblir ideelt, og det er alltid gratis å laste ned historiene sine. Akkurat nå samler vi ikke inn penger i noen form. <a href="/no/money/">Hvor pengene går</a>'],
+      ['Kommer det til å koste noe?', 'Alle får 1 GB gratis, omtrent 33 timer med stemme. Mer plass og ekstra bekvemmeligheter kommer til å koste noe: Slik betaler selskapet som driver tjenesten, for servere og arbeid. Selve arkivet forblir ideelt, og det er alltid gratis å laste ned historiene sine. Det finnes ingen betalte abonnementer ennå: Tjenesten er i en tidlig utprøving. Den som vil, kan støtte prosjektet med en frivillig gave. Den gir ingen rett til andres opptak og ingen makt over arkivet. <a href="/no/money/">Hvor pengene går</a>'],
       ['Er dette et sosialt nettverk?', 'Nei. Det blir ingen reklame, rangering eller strøm som bestemmer hva du skal se. Historiene høres bare av de nære du åpner dem for. Her finnes ingen offentlige sider.'],
       ['Livet mitt er helt vanlig. Hvem bryr seg?', 'Barna, barnebarna og oldebarna dine. Historier om hjemmet, naturen, arbeidet og menneskene blir til familiens egen historie, som ikke står i noen lærebok.'],
       ['Hva om prosjektet legges ned?', 'Du kan laste ned hele arkivet ditt når som helst. Koden og formatet er åpne, så andre kan føre arbeidet videre. Etter grunnloven går arkivet og bevaringsfondet til en ideell organisasjon og ikke til en privat kjøper. Vi lover ikke evig lagring; det kan ingen.'],
@@ -184,7 +184,7 @@ export default {
   money: {
     title: 'Hvor pengene går',
     description: 'Slik skal Vestigia finansieres: to atskilte kasser, en personlig bevaringsreserve og en åpen utregning.',
-    note: 'Akkurat nå samler vi ikke inn penger i noen form. Selskapet og fondet som omtales her, finnes ikke ennå. Men vi viser allerede nå, åpent, hvordan alt skal ordnes når tjenesten åpner.',
+    note: 'Det finnes ingen betalte abonnementer ennå: Tjenesten er i en tidlig utprøving. Den som vil, kan støtte prosjektet med en frivillig gave. Den gir ingen rett til andres opptak og ingen makt over arkivet. Selskapet og fondet som omtales her, finnes ikke ennå. Men vi viser allerede nå, åpent, hvordan alt skal ordnes når tjenesten åpner.',
     idea: [
       'Hva man betaler for',
       'For arbeidet i dag og for at ens eget arkiv skal bevares lenge. Ikke for evig leie av en sky, og ikke for fremmede.',
@@ -289,6 +289,9 @@ export default {
   footer: {
     license: 'Koden og dokumentene er åpne under AGPL-3.0. Minnene vil alltid tilhøre dem som har fortalt dem.',
     privacy: 'Dette nettstedet bruker verken informasjonskapsler eller sporing.',
+    terms: 'Vilkår for bruk',
+    agreement: 'Avtale om historier til forskning og KI',
+    rules: 'Personvern',
     source: 'Prosjektet på GitHub',
   },
 }

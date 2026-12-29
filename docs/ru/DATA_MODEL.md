@@ -16,7 +16,7 @@ type Time = string    // UTC, ISO 8601 in the API; Date in MongoDB
 
 ## Люди и вход
 
-Паролей нет: человек входит по коду из письма, через аккаунт Google или Microsoft либо по бумажной карточке. Ключи доступа появятся после MVP. Почта необязательна, но хотя бы один способ входа есть всегда.
+Паролей нет: человек входит по коду из письма, через аккаунт Google, Microsoft, Facebook, Telegram или Yahoo либо по бумажной карточке. Ключи доступа появятся после MVP. Почта необязательна, но хотя бы один способ входа есть всегда.
 
 Один почтовый ящик — один аккаунт. Если внешний аккаунт показывает адрес, за который не отвечает сам Google, нужны два подтверждения: код из письма и вход в этот внешний аккаунт, оба в одном браузере в течение 15 минут. Адреса должны совпадать точно, кроме регистра букв: `anna.petrova@` и `annapetrova@` — разные люди.
 
@@ -30,6 +30,7 @@ interface User {
   speech_language?: string      // язык рассказов, если он другой: "pl", "uk"
   role: 'participant' | 'moderator' | 'admin'
   identity_status: 'unverified' | 'verified'
+  terms: { version: string; at: Time }   // docs/TERMS.md
   death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
   archive_preferences: { default_access: 'private'; external_ai: boolean }
   governance_preferences: {
@@ -47,7 +48,8 @@ interface User {
 // После MVP
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
-interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; created_at: Time }
+type Provider = 'google' | 'microsoft' | 'facebook' | 'telegram' | 'yahoo'
+interface Identity { _id: Id; provider: Provider; subject: string; user_id: Id; label: string | null; created_at: Time }
 interface Card {
   _id: Id
   user_id: Id
@@ -64,12 +66,12 @@ interface Card {
 interface PendingJoin {
   _id: string                   // hash of a one-time value kept in the browser
   email: string | null          // proven with a code
-  account: { provider: 'google' | 'microsoft'; subject: string; label: string | null } | null   // proven by signing in there
+  account: { provider: Provider; subject: string; label: string | null } | null   // proven by signing in there
   expires_at: Time
 }
 interface ProviderRequest {
   _id: string                   // hash of a one-time value kept in the browser
-  provider: 'google' | 'microsoft'
+  provider: Provider
   purpose: 'sign_in' | 'link' | 'confirm'
   user_id: Id | null
   verifier: string
@@ -116,6 +118,18 @@ interface Legacy {              // пожелания об архиве на б�
   sealed: string                // режим, письмо, отметки о науке и ИИ, имена и контакты тех, кого нет в Vestigia
   updated_at: Time
 }
+interface Death {               // слово хранителя о том, что человека не стало
+  _id: Id
+  user_id: Id
+  by: Id
+  status: 'open' | 'false' | 'withdrawn' | 'verified'
+  at: Time
+  told_at: Time
+  closed_at: Time | null
+  document: { id: Id; mime: string; size: number; sha256: string; wrapped_key: string; at: Time } | null   // уничтожается, когда сообщение закрыто
+  checks: Id[]
+}
+interface Use { _id: string; user_id: Id; sent: number; dropped: number; expires_at: Time }   // сколько прислано за день и сколько удалено сразу после расшифровки; хранится неделю
 interface Ask {
   _id: Id
   from: Id

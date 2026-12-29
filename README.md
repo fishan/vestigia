@@ -31,6 +31,8 @@ It is not a social network, a public broadcasting platform, a cloud drive, or a 
 | [Preservation](docs/en/PRESERVATION.md) | originals, copies, quotas, export |
 | [Death and legacy](docs/en/DEATH_AND_LEGACY.md) | verifying a death, executors |
 | [Organization and funding](docs/en/FUNDING.md) | foundation, donations, reporting |
+| [Terms of use](docs/en/TERMS.md) | rules for using the service |
+| [Data contribution agreement](docs/en/DATA_AGREEMENT.md) | terms for the "for science" and "for AI" checkboxes |
 | [Following and conversation](docs/en/COMMUNITY.md) | an optional module for later |
 | [Decision log](docs/en/DECISIONS.md) | what has been decided |
 | [Open questions](docs/en/OPEN_QUESTIONS.md) | what is undecided, and the current defaults |
@@ -54,7 +56,7 @@ npm run check    # types
 
 `npm run live` has its own database in `app/.data/live` and its own keys in `app/.env.live`. Keep a copy of the keys elsewhere: without them the recordings cannot be opened. New people come only by invitation; the link for the first one is printed in the terminal. Another address can be set in `LIVE_ORIGIN`, and its domain must be on Cloudflare.
 
-The development database is kept in `app/.data`. To turn on sign-in with Google or Microsoft, copy `app/.env.example` to `app/.env` and fill it in. The website is in `site/`, the application in `app/`.
+The development database is kept in `app/.data`. To turn on sign-in with Google, Microsoft, Facebook, Telegram, or Yahoo, copy `app/.env.example` to `app/.env` and fill it in. The website is in `site/`, the application in `app/`.
 
 ## Contact
 

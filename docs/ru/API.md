@@ -47,7 +47,7 @@
 | `POST /auth/passkey/options` | — | После MVP: начать вход или регистрацию по ключу доступа |
 | `POST /auth/passkey/verify` | — | После MVP: завершить |
 | `GET /auth/providers` | — | Какие внешние сервисы включены |
-| `POST /auth/providers/{provider}` | — | Начать вход через Google или Microsoft; в ответе адрес, который нужно открыть |
+| `POST /auth/providers/{provider}` | — | Начать вход через `google`, `microsoft`, `facebook`, `telegram` или `yahoo`; в ответе адрес, который нужно открыть |
 | `GET /auth/{provider}/callback` | — | Сюда браузер возвращается из сервиса; открывает главную страницу с результатом в `?sign_in=` |
 | `POST /auth/confirm` | U | Повторно подтвердить личность для опасных действий кодом из письма, карточкой или последними 4 цифрами её номера |
 | `POST /auth/confirm/{provider}` | U | То же через добавленный сервис |
@@ -68,7 +68,11 @@
 | `PUT /me/legacy` | C | Записать их: `mode`, `collections`, до двух хранителей (`person` или `name` и `contact`), `letter`, `donations`. Ничего не исполняется |
 | `GET /keeping` | U | Кто доверил мне архив; ни пожеланий, ни письма я не вижу |
 | `POST`, `DELETE /keeping/{person}` | U | Согласиться быть хранителем или отказаться, в любой день |
-| `POST /me/alive` | U | Ответить «Я жив» на сообщение о смерти |
+| `GET /keeping/{person}/death` | U | Сообщение о человеке, который доверил мне архив, если оно есть |
+| `POST /keeping/{person}/death` | C | Сообщить, что этого человека не стало; само по себе ничего не меняет |
+| `DELETE /keeping/{person}/death` | U | Отозвать своё сообщение |
+| `PUT /keeping/{person}/death/document?type=` | U | Прислать документ: PDF, JPEG или PNG до 10 МБ, с `X-Part-SHA256` |
+| `POST /me/alive` | U | Ответить «Я жив» на сообщение о смерти; о нём говорит `reported` в `GET /me` |
 | `GET /me/events` | U | Мой журнал событий |
 | `GET`, `PUT /me/about` | U | Что я рассказываю о себе: `items` (`kind`, `text`, `when`) и `shown` — видят ли это близкие |
 | `GET /overview` | U | Первая страница: что есть в моём архиве, беседа, которая меня ждёт, и итоги проекта, когда в нём не меньше 10 человек |
@@ -183,9 +187,9 @@
 
 | Запрос | Кто | Что делает |
 |---|---|---|
-| `POST /death-reports` | U | Сообщить о смерти; само по себе ничего не меняет |
-| `GET /moderation/death-reports` | M | Очередь сообщений о смерти |
-| `POST /moderation/death-reports/{id}/review` | M | Записать заключение одного проверяющего |
+| `GET /checks` | M | Документы, которые ждут проверки |
+| `GET /checks/{id}/document` | M | Один документ; в `X-Document` его хеш |
+| `POST /checks/{id}` | M, C | Подходит (`good`) или нет, именно для документа с этим `sha256` |
 | `GET /funding` | — | Куда идут деньги |
 
 ## Запись воспоминания по шагам

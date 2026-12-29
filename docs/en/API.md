@@ -47,7 +47,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /auth/passkey/options` | — | After the MVP: start sign-in or registration with a passkey |
 | `POST /auth/passkey/verify` | — | After the MVP: finish it |
 | `GET /auth/providers` | — | Which outside services are switched on |
-| `POST /auth/providers/{provider}` | — | Start sign-in with Google or Microsoft; the answer is the address to open |
+| `POST /auth/providers/{provider}` | — | Start sign-in with `google`, `microsoft`, `facebook`, `telegram`, or `yahoo`; the answer is the address to open |
 | `GET /auth/{provider}/callback` | — | The browser returns here from the service; opens the main page with `?sign_in=` and the result |
 | `POST /auth/confirm` | U | Confirm identity again for dangerous actions, with an emailed code, the card, or the last 4 digits of its number |
 | `POST /auth/confirm/{provider}` | U | The same through an added service |
@@ -68,7 +68,11 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `PUT /me/legacy` | C | Write them down: `mode`, `collections`, up to two keepers (`person`, or `name` and `contact`), `letter`, `donations`. Nothing is carried out |
 | `GET /keeping` | U | Who trusts me with their archive; I see neither the wishes nor the letter |
 | `POST`, `DELETE /keeping/{person}` | U | Agree to be a keeper, or step back on any day |
-| `POST /me/alive` | U | Answer “I am alive” to a report of death |
+| `GET /keeping/{person}/death` | U | The report about a person who trusts me with their archive, if there is one |
+| `POST /keeping/{person}/death` | C | Tell that this person has died; changes nothing by itself |
+| `DELETE /keeping/{person}/death` | U | Take my report back |
+| `PUT /keeping/{person}/death/document?type=` | U | Send a document: PDF, JPEG, or PNG up to 10 MB, with `X-Part-SHA256` |
+| `POST /me/alive` | U | Answer “I am alive” to a report of death; `GET /me` tells about it in `reported` |
 | `GET /me/events` | U | My event log |
 | `GET`, `PUT /me/about` | U | What I tell about myself: `items` (`kind`, `text`, `when`) and `shown`, whether close people see it |
 | `GET /overview` | U | The first page: what my archive holds, a conversation that waits for me, and the totals of the project once there are at least 10 people |
@@ -183,9 +187,9 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /death-reports` | U | Report a death; changes nothing by itself |
-| `GET /moderation/death-reports` | M | Queue of death reports |
-| `POST /moderation/death-reports/{id}/review` | M | Record one reviewer’s conclusion |
+| `GET /checks` | M | Documents that wait for a check |
+| `GET /checks/{id}/document` | M | One document; `X-Document` holds its hash |
+| `POST /checks/{id}` | M, C | `good` or not, for exactly the document with this `sha256` |
 | `GET /funding` | — | Where the money goes |
 
 ## Recording a memory, step by step

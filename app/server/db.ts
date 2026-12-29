@@ -16,6 +16,8 @@ export type User = {
   speech_language?: Speech
   role: 'participant' | 'moderator' | 'admin'
   identity_status: 'unverified' | 'verified'
+  /** Which terms the person accepted by joining, and when; absent for those who came before there were any. */
+  terms?: { version: string; at: Date }
   death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'
   archive_preferences: { default_access: 'private'; external_ai: boolean; assistant?: 'ask' | 'always' | 'never' }
   governance_preferences: {
@@ -133,6 +135,8 @@ export type Job = {
   media_id: string | null
   /** Someone is waiting for it in front of the screen. */
   urgent?: boolean
+  /** This person has sent very much today, so others go first; see fair.ts. */
+  later?: boolean
   ticket: string
   attempts: number
   run_at: Date
@@ -243,9 +247,25 @@ export type Topic = { _id: string; owner_id: string; language: Speech; wrapped_k
 /** A secret link to the text of chosen stories, for a chat that a person talks with. */
 export type Reading = { _id: string; token_hash: string; user_id: string; memories: string[]; created_at: Date; expires_at: Date; opened: number; last_at: Date | null }
 /** `subject` is the memory, the collection, or the question it is about. */
-export type News = { _id: string; to: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
+export type News = { _id: string; to: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
 /** Wishes for the archive in the time after its owner. Who the keepers are and whether they agree is outside the seal, because they answer themselves. */
 export type Legacy = { _id: string; keepers: { person: string | null; answer: 'waiting' | 'yes' | 'no' }[]; collections: string[]; wrapped_key: string; sealed: string; updated_at: Date }
+/** A keeper says that the person has died; see farewell.ts. The document is sealed with its own key and destroyed when the report ends. */
+export type Death = {
+  _id: string
+  user_id: string
+  by: string
+  status: 'open' | 'false' | 'withdrawn' | 'verified'
+  at: Date
+  /** When the person was last asked whether they are well. */
+  told_at: Date
+  closed_at: Date | null
+  document: { id: string; mime: string; size: number; sha256: string; wrapped_key: string; at: Date } | null
+  /** Who has looked at this document and agreed. */
+  checks: string[]
+}
+/** How much a person has sent on one day, and how much of it went away as soon as it had been written down, in bytes; see fair.ts. */
+export type Use = { _id: string; user_id: string; sent: number; dropped: number; expires_at: Date }
 /** Stories put together by their author. Those in `people` hear all of them. */
 export type Collected = { _id: string; owner_id: string; title: string; memory_ids: string[]; people: string[]; created_at: Date }
 /** Where to knock when there is something new; the id is the hash of the address. */
@@ -291,6 +311,8 @@ export type Db = {
   abouts: Collection<About>
   collections: Collection<Collected>
   legacies: Collection<Legacy>
+  deaths: Collection<Death>
+  uses: Collection<Use>
   agents: Collection<Agent>
   agentClients: Collection<AgentClient>
   agentRequests: Collection<AgentRequest>
@@ -339,6 +361,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     abouts: base.collection('abouts'),
     collections: base.collection('collections'),
     legacies: base.collection('legacies'),
+    deaths: base.collection('deaths'),
+    uses: base.collection('uses'),
     agents: base.collection('agents'),
     agentClients: base.collection('agent_clients'),
     agentRequests: base.collection('agent_requests'),
@@ -390,6 +414,11 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.collections.createIndex({ owner_id: 1 }),
     db.collections.createIndex({ people: 1 }),
     db.legacies.createIndex({ 'keepers.person': 1 }),
+    db.deaths.createIndex({ user_id: 1, status: 1 }),
+    db.deaths.createIndex({ by: 1, status: 1 }),
+    db.deaths.createIndex({ status: 1, at: 1 }),
+    db.uses.createIndex({ user_id: 1 }),
+    db.uses.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.bonds.createIndex({ users: 1 }),
     db.invites.createIndex({ from: 1 }),
     db.invites.createIndex({ for: 1 }),

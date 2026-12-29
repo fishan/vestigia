@@ -1,4 +1,4 @@
-// Builds the static site into dist/. Manifesto and constitution come from ../docs/<lang>/.
+// Builds the static site into dist/. The manifesto, the constitution, and the agreements come from ../docs/<lang>/.
 // To add a language: add content/<lang>.mjs and list it in `languages`. With docs/<lang>/, list it in `documents` too.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -23,7 +23,7 @@ import { ROLES, TIMES, TOPICS } from './questionnaire.mjs'
 import { RATES } from './static/money.js'
 
 const languages = [en, de, fr, es, it, pt, nl, pl, uk, ro, sv, da, nb, fi, ru]
-/** The manifesto and the constitution exist in the languages of `docs`. Other visitors get the English text. */
+/** The manifesto, the constitution, and the agreements exist in the languages of `docs`. Other visitors get the English text. */
 const documents = [en, ru]
 const documentsOf = (t) => (documents.includes(t) ? t : en)
 const SITE = 'https://vestigia.men'
@@ -35,7 +35,10 @@ const GLASS = [
   ['Cerabyte', 'https://www.blocksandfiles.com/data-management/2025/07/02/cerabyte-promises-fast-dense-low-cost-tape-alternative-by-2030/1595617'],
   ['Microsoft Project Silica', 'https://doi.org/10.1038/s41586-025-10042-w'],
 ]
-const DOCS = { manifesto: 'MANIFESTO.md', constitution: 'CONSTITUTION.md' }
+const DOCS = { manifesto: 'MANIFESTO.md', constitution: 'CONSTITUTION.md', terms: 'TERMS.md', agreement: 'DATA_AGREEMENT.md', privacy: 'PRIVACY.md' }
+/** The first two stand in the menu, the rest at the bottom of every page. */
+const IN_MENU = ['manifesto', 'constitution']
+const AT_BOTTOM = { terms: 'terms', agreement: 'agreement', privacy: 'rules' }
 
 const root = dirname(fileURLToPath(import.meta.url))
 const dist = join(root, 'dist')
@@ -86,7 +89,7 @@ function layout(t, { page, title, description, body, main = '' }) {
         : `<li><a href="${url(l)}" lang="${l.code}" hreflang="${l.code}">${l.name}</a></li>`)
     .join('')
   const texts = documentsOf(t)
-  const nav = `<li><a href="${t.path}#plan">${t.nav.plan}</a></li>` + Object.keys(DOCS)
+  const nav = `<li><a href="${t.path}#plan">${t.nav.plan}</a></li>` + IN_MENU
     .map((k) => `<li><a href="${texts.path}${k}/"${texts === t ? '' : ` hreflang="${texts.code}"`}${page === k ? ' aria-current="page"' : ''}>${t.nav[k]}</a></li>`)
     .join('') + `<li><a href="${t.path}money/"${page === 'money' ? ' aria-current="page"' : ''}>${t.money.title}</a></li>`
   return `<!DOCTYPE html>
@@ -126,6 +129,7 @@ ${alternates}
 ${body}
 </main>
 <footer>
+<p>${Object.entries(AT_BOTTOM).map(([k, name]) => `<a href="${texts.path}${k}/"${texts === t ? '' : ` hreflang="${texts.code}"`}>${t.footer[name]}</a>`).join(' · ')}</p>
 <p>${t.footer.license}</p>
 <p>${t.footer.privacy} <a href="${t.path}money/">${t.money.title}</a> · <a href="${REPO}">${t.footer.source}</a></p>
 </footer>
