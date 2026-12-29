@@ -97,6 +97,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | Every voice recording has a copy for listening (MP3, 64 kbit/s): it plays on any device and can be moved to any moment at once. Long pauses are marked in it but not cut out: the listener decides whether to skip them. The original does not change; the copy takes none of the person’s space and is not sent to the cloud, because it can always be made again |
 | 2026-12-29 | The logo: four coloured bars of a voice and the name in italics. The letters are drawn after the typeface Courgette (Sorkin Type Co, SIL Open Font License 1.1) |
 | 2026-12-29 | There is a light and a dark theme, with a switch in the menu. Until a person chooses, their device decides. The dark theme turns the same colours round, and the header is yellow in both. The sign-in card is always white: it is printed and shown to a camera |
+| 2026-12-29 | The page "Where the money goes" is open before any money is collected and says so first. Its calculator shows the whole formula: 25% of every monthly payment goes to the reserve; a payment made once in advance fills the reserve up to the self-sufficiency threshold first, and never gives it less than 25% (tentative). Helping others and saving for the family are zero by default |
 
 ## The name
 

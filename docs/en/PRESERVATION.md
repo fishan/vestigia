@@ -62,7 +62,7 @@ Further ahead: another country, another continent, independent providers, offlin
 
 The project aims not to depend forever on monthly cloud server rent. As the target physical medium for deep archiving, Vestigia tracks 5D optical data storage in quartz and borosilicate glass:
 
-- **Microsoft Project Silica (borosilicate glass):** in 2026, demonstrated 4.8 TB written across 301 layers inside a 12×12 cm, 2 mm thick glass plate with read speeds of 25.6–65.9 Mbit/s and conservative accelerated lifetime ratings of 10,000+ years.
+- **Microsoft Project Silica:** [results published in Nature](https://doi.org/10.1038/s41586-025-10042-w) show 4.8 TB in 301 layers inside a 12×12 cm, 2 mm thick plate of fused quartz, written at 25.6 Mbit/s per laser beam. Borosilicate glass is the cheaper and simpler medium but holds less; accelerated ageing tests suggest that writing in it lasts more than 10,000 years. The research is finished, and there is no service to order yet.
 - **5D Memory Crystal (University of Southampton / SPhotonix, fused quartz glass):** projected capacity of up to 250–360 TB per disc with extraordinary room-temperature stability.
 
 In Vestigia voice terms (64 kbit/s ≈ 30 MB/hour), **a single 4.8 TB glass plate holds roughly 160,000 hours of human speech** — equivalent to the full 1 GB life archives of nearly 4,800 people etched onto one palm-sized piece of glass requiring zero electricity.
@@ -76,6 +76,8 @@ Rather than offering a vague promise of "forever," the project gives each partic
 - how much has been accumulated in their personal or family preservation reserve;
 - the **minimum funded horizon in years** that this reserve covers for their current archive volume at prevailing cold-storage rates;
 - when their reserve reaches the **self-sustaining threshold** (where conservative yield covers ongoing cold storage and migration costs) and qualifies for future physical glass-plate archiving.
+
+An approximate version is already open to everyone: [Where the money goes](https://vestigia.men/money/). Its formula is shown under the result.
 
 ## If payments stop or the owner dies
 

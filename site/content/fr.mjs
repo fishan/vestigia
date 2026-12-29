@@ -117,8 +117,8 @@ export default {
   steps: {
     heading: 'Comment nous y arriverons',
     stages: [
-      ['Maintenant', 'Nous commençons à construire', ['Le manifeste, un projet de constitution et un plan sont prêts', 'La première version d’essai reconnaît les gens même sans e-mail et enregistre leur voix', 'Un assistant écoute, met l’histoire par écrit et pose une question bienveillante', 'Un petit-fils peut interroger sa grand-mère sur l’arrière-grand-père et entendre sa réponse', 'Nous cherchons des personnes qui partagent cette idée']],
-      ['Première version', 'On peut raconter', ['L’enregistrement et l’assistant', 'L’archive personnelle et son téléchargement', 'La ligne de vie et les collections pour les proches', '1 Go gratuit, soit environ 33 heures de voix', 'La transmission de l’archive aux proches', 'Une page « Où va l’argent »']],
+      ['Maintenant', 'Nous commençons à construire', ['Le manifeste, un projet de constitution et un plan sont prêts', 'La première version d’essai reconnaît les gens même sans e-mail et enregistre leur voix', 'Un assistant écoute, met l’histoire par écrit et pose une question bienveillante', 'Un petit-fils peut interroger sa grand-mère sur l’arrière-grand-père et entendre sa réponse', '<a href="/fr/money/">Une page « Où va l’argent »</a>', 'Nous cherchons des personnes qui partagent cette idée']],
+      ['Première version', 'On peut raconter', ['L’enregistrement et l’assistant', 'L’archive personnelle et son téléchargement', 'La ligne de vie et les collections pour les proches', '1 Go gratuit, soit environ 33 heures de voix', 'La transmission de l’archive aux proches']],
       ['Ensuite', 'Nous grandissons', ['Votre propre agent IA', 'L’archive familiale : photos et lettres des ancêtres', 'L’accès pour les chercheurs', 'Un fonds d’archives et la conservation à long terme', 'Les propositions et les votes sur l’archive']],
     ],
     link: 'Le plan détaillé sur GitHub (en anglais)',
@@ -130,7 +130,7 @@ export default {
       ['Peut-on déjà enregistrer une histoire ?', 'Pas encore : nous venons à peine de commencer le logiciel. Merci de ne pas nous envoyer d’enregistrements par e-mail, nous ne savons pas encore bien les protéger.'],
       ['Faut-il une adresse e-mail ?', 'Non. Vous pourrez commencer avec un seul bouton et revenir grâce à une carte en papier portant un numéro. Tout le monde peut aider : la famille, un voisin, une bibliothécaire.'],
       ['Existe-t-il une application pour mon téléphone ?', 'Inutile de la chercher dans l’App Store ou sur Google Play. Vestigia s’ouvre dans le navigateur, et de là vous pouvez placer son icône sur l’écran du téléphone : sur iPhone avec « Partager » puis « Sur l’écran d’accueil », sur Android avec un seul bouton. Ensuite, elle s’ouvre comme n’importe quelle application et reste toujours à jour.'],
-      ['Est-ce que ce sera payant ?', 'Chacun reçoit 1 Go gratuitement, soit environ 33 heures de voix. L’espace supplémentaire et certains services en plus seront payants : c’est ainsi que l’entreprise qui gère le service paie les serveurs et le travail. L’archive elle-même reste sans but lucratif, et télécharger vos histoires est toujours gratuit. Pour l’instant, nous ne collectons aucun argent.'],
+      ['Est-ce que ce sera payant ?', 'Chacun reçoit 1 Go gratuitement, soit environ 33 heures de voix. L’espace supplémentaire et certains services en plus seront payants : c’est ainsi que l’entreprise qui gère le service paie les serveurs et le travail. L’archive elle-même reste sans but lucratif, et télécharger vos histoires est toujours gratuit. Pour l’instant, nous ne collectons aucun argent. <a href="/fr/money/">Où va l’argent</a>'],
       ['Est-ce un réseau social ?', 'Non. Il n’y aura ni publicité, ni classement, ni fil qui décide de ce que vous devez regarder. Les histoires ne sont entendues que par les proches à qui vous les ouvrez. Il n’y a pas de pages publiques ici.'],
       ['Ma vie est ordinaire. Qui cela peut-il intéresser ?', 'Vos enfants, petits-enfants et arrière-petits-enfants. Les récits sur la maison, la nature, le travail et les gens forment l’histoire de votre famille, qu’on ne trouve dans aucun manuel.'],
       ['Et si le projet s’arrête ?', 'Vous pourrez télécharger toute votre archive à tout moment. Le code et le format sont ouverts, d’autres peuvent donc poursuivre le travail. Selon la constitution, l’archive et son fonds de conservation passent à une organisation sans but lucratif et non à un acheteur privé. Nous ne promettons pas une conservation éternelle : personne ne le peut.'],
@@ -179,6 +179,113 @@ export default {
       keep: 'Nous gardons les candidatures dans un tableau pour trouver des personnes selon les besoins, et nous effaçons la vôtre dès que vous le demandez.',
     },
     note: 'Merci de ne pas envoyer de documents personnels ni d’informations sur d’autres personnes.',
+  },
+
+  money: {
+    title: 'Où va l’argent',
+    description: 'Comment Vestigia sera financée : deux caisses séparées, une réserve personnelle de conservation et un calcul ouvert.',
+    note: 'Pour l’instant, nous ne collectons d’argent sous aucune forme. La société et le fonds dont il est question ici n’existent pas encore. Mais nous montrons ouvertement, dès maintenant, comment tout sera organisé à l’ouverture du service.',
+    idea: [
+      'Ce que l’on paie',
+      'Le travail d’aujourd’hui et la longue conservation de sa propre archive. Pas la location sans fin d’un nuage, ni l’archive d’inconnus.',
+      'Quand vous avez raconté tout ce que vous vouliez, vous pouvez cesser de payer : l’archive est alors conservée grâce à la réserve que vous avez déjà constituée. Il en sera de même quand vous ne serez plus là.',
+    ],
+    wallets: [
+      'Deux caisses séparées',
+      [
+        [
+          'La société exploitante',
+          'Commerciale. Elle paie les serveurs, l’assistant intégré, le développement et l’aide aux utilisateurs. Vos souvenirs ne lui appartiennent pas et elle ne peut pas vous empêcher de reprendre votre archive.',
+        ],
+        [
+          'Le Fonds de conservation',
+          'À but non lucratif. Il garde les réserves destinées à la longue conservation des archives. Cet argent est juridiquement séparé de la société : il ne peut servir ni à la publicité, ni aux bénéfices, ni aux dettes d’autrui.',
+        ],
+      ],
+    ],
+    pay: [
+      'De quoi se compose le paiement',
+      [
+        [
+          'Les serveurs et le travail d’aujourd’hui',
+          'Plusieurs copies de vos enregistrements dans des lieux différents, la vérification que les fichiers sont intacts, un assistant sur nos propres serveurs sans compteur de minutes, le développement et l’aide. Le prix dépend de la taille de l’archive. Des options pratiques, comme un journal ou une sélection annuelle, s’ajoutent si vous le souhaitez.',
+        ],
+        [
+          'Votre réserve de conservation',
+          'Une partie de chaque paiement va aussitôt au Fonds de conservation et est attribuée à votre archive. Votre compte indiquera pour combien d’années elle est déjà assurée.',
+        ],
+        [
+          'Une avance pour les enfants et la famille',
+          'Si vous le souhaitez. L’espace et la réserve peuvent être payés d’avance : pour vous, pour vos enfants, pour vos proches.',
+        ],
+        ['L’aide aux autres', 'Uniquement volontaire, et zéro par défaut. Personne n’est obligé de payer pour des inconnus.'],
+      ],
+    ],
+    free: 'À celles et ceux dont l’archive est gratuite, nous le dirons franchement : « Votre 1 Go gratuit est payé par des participants qui ont choisi de soutenir le fonds commun. »',
+    glass: [
+      'Le but du fonds : écrire les archives dans le verre',
+      'Un nuage se paie chaque mois et les disques se remplacent tous les quelques ans. Ce qu’un laser écrit dans le verre peut durer des milliers d’années sans électricité. Il n’existe pas encore de service où le commander, mais ces techniques sortent déjà des laboratoires.',
+      [
+        'Jusqu’à 360 To sur un disque de quartz. Selon une première estimation de la société, les appareils d’écriture et de lecture coûtent ensemble environ 36 000 dollars.',
+        'Du verre avec une couche de céramique. Objectif de la société pour 2030 : moins d’un dollar par téraoctet de support.',
+        '4,8 To sur une plaque de quartz de 12 × 12 cm, soit environ 160 000 heures de parole. La recherche est terminée, il n’y a pas encore de service.',
+      ],
+      'C’est pourquoi le fonds épargnera pour commander cette écriture ou acheter son propre matériel. Au lieu d’une location permanente, il suffira alors d’écrire une fois, sur plusieurs plaques gardées dans des lieux différents.',
+    ],
+    never: [
+      'Ce que nous ne faisons pas',
+      [
+        'Nous n’affichons pas de publicité et ne vous suivons pas.',
+        'Nous ne vendons pas les enregistrements personnels. Un récit ne parvient aux chercheurs ou à l’entraînement d’une IA que si son auteur a coché une case distincte pour ce récit.',
+        'Nous ne comptons pas les minutes de l’assistant.',
+        'Nous ne faisons pas payer l’export : toute l’archive, dans un format ouvert, à tout moment.',
+      ],
+    ],
+    report: [
+      'Les chiffres qui paraîtront ici',
+      'Quand nous commencerons à accepter des paiements, cette page montrera :',
+      [
+        'ce que la société a reçu et à quoi elle l’a dépensé : serveurs, copies, développement, aide',
+        'ce que le Fonds de conservation a épargné',
+        'ce qui manque encore pour écrire dans le verre ou acheter du matériel',
+        'combien de gigaoctets sont conservés et combien d’archives gratuites sont soutenues',
+      ],
+    ],
+    more: 'En savoir plus sur le financement, sur GitHub (en anglais)',
+    calc: {
+      heading: 'Faites le calcul',
+      lead: 'Le premier 1 Go est gratuit. Voici ce qui se passe si l’archive est plus grande.',
+      size: 'Combien vous raconterez',
+      hour: 'h',
+      gb: 'Go',
+      how: 'Comment payer',
+      monthly: 'Chaque mois',
+      once: 'Une fois, d’avance',
+      amount: 'Votre contribution',
+      years: 'Pendant combien d’années vous payez',
+      zero: 'Zéro par défaut : vous n’avez pas à payer pour des inconnus.',
+      split: 'Où va la contribution',
+      month: 'par mois',
+      one: 'une fois',
+      total: 'Total',
+      saved: 'Épargné dans la réserve',
+      horizon: 'Années de stockage à froid couvertes',
+      future: 'Heures d’enregistrements de la famille déjà assurées',
+      people: 'Personnes qui reçoivent 1 Go gratuit pendant un an',
+      own: 'L’archive se suffit à elle-même. Même si vous cessez de payer, la réserve suffit pour un long stockage à froid et une place dans la file pour le verre.',
+      left: 'Il manque {x} pour que l’archive se suffise à elle-même.',
+      formula: 'Comment c’est calculé',
+      volume: 'Taille de l’archive',
+      threshold: 'Seuil d’autonomie',
+      notes: [
+        'Ce calcul est approximatif et les prix ne sont pas encore fixés. Pour une grande archive, le prix sera plus élevé, car elle demande plus de travail.',
+        'Une heure de parole à 64 kbit/s occupe environ 30 Mo. Deux copies à froid indépendantes coûtent aujourd’hui environ {cold} par gigaoctet et par an.',
+        'La réserve reçoit 25 % de chaque paiement. Si vous payez d’avance, elle est d’abord remplie jusqu’au seuil, sans jamais recevoir moins de 25 %.',
+        'Le seuil d’autonomie est de {self} par gigaoctet. Avec un rendement prudent de 3,5 % par an, les intérêts couvrent le stockage à froid.',
+        'Une archive gratuite coûte environ {free} par an.',
+        'Personne ne peut promettre une conservation éternelle, et nous non plus. Mais le calcul est entièrement ouvert.',
+      ],
+    },
   },
 
   doc: { back: 'Accueil', source: 'Source et historique de ce texte sur GitHub', feedback: 'Vous n’êtes pas d’accord avec un point ? Écrivez-nous' },

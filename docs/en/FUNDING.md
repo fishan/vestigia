@@ -62,7 +62,7 @@ Additional revenue sources:
 
 For the non-profit archive fund and shared resources, the project publishes income, storage and backup expenses, the size of the long-term preservation reserve, volumes of personal and public data, and the terms of any open corpus licensing.
 
-To begin with, transparent tracking of infrastructure costs, preservation reserve allocations, and a "Where the money goes" page are enough.
+To begin with, transparent tracking of infrastructure costs, preservation reserve allocations, and a ["Where the money goes" page](https://vestigia.men/money/) are enough.
 
 ## The economics of large archives after death
 

@@ -117,8 +117,8 @@ export default {
   steps: {
     heading: 'Wie wir dorthin kommen',
     stages: [
-      ['Jetzt', 'Wir fangen an zu bauen', ['Manifest, Verfassungsentwurf und Plan sind fertig', 'Die erste Testversion erkennt Menschen auch ohne E-Mail wieder und nimmt ihre Stimme auf', 'Ein Assistent hört zu, schreibt die Geschichte auf und stellt eine freundliche Frage', 'Ein Enkel kann Großmutter nach dem Urgroßvater fragen und ihre Antwort hören', 'Wir suchen Menschen, die diese Idee teilen']],
-      ['Erste Version', 'Man kann erzählen', ['Aufnahme und Assistent', 'Eigenes Archiv und Download', 'Lebenslinie und Sammlungen für vertraute Menschen', '1 GB kostenlos, das sind etwa 33 Stunden Stimme', 'Das Archiv an Angehörige weitergeben', 'Eine Seite „Wohin das Geld fließt“']],
+      ['Jetzt', 'Wir fangen an zu bauen', ['Manifest, Verfassungsentwurf und Plan sind fertig', 'Die erste Testversion erkennt Menschen auch ohne E-Mail wieder und nimmt ihre Stimme auf', 'Ein Assistent hört zu, schreibt die Geschichte auf und stellt eine freundliche Frage', 'Ein Enkel kann Großmutter nach dem Urgroßvater fragen und ihre Antwort hören', '<a href="/de/money/">Eine Seite „Wohin das Geld fließt“</a>', 'Wir suchen Menschen, die diese Idee teilen']],
+      ['Erste Version', 'Man kann erzählen', ['Aufnahme und Assistent', 'Eigenes Archiv und Download', 'Lebenslinie und Sammlungen für vertraute Menschen', '1 GB kostenlos, das sind etwa 33 Stunden Stimme', 'Das Archiv an Angehörige weitergeben']],
       ['Danach', 'Wir wachsen', ['Eigener KI-Agent', 'Familienarchiv: Fotos und Briefe der Vorfahren', 'Zugang für die Forschung', 'Archivfonds und langfristige Aufbewahrung', 'Vorschläge und Abstimmungen über das Archiv']],
     ],
     link: 'Ausführlicher Plan auf GitHub (Englisch)',
@@ -130,7 +130,7 @@ export default {
       ['Kann ich schon eine Geschichte aufnehmen?', 'Noch nicht, wir haben gerade erst mit dem Programm begonnen. Bitte schicken Sie uns keine Aufnahmen per E-Mail: Wir können sie noch nicht richtig schützen.'],
       ['Brauche ich eine E-Mail-Adresse?', 'Nein. Sie werden mit einem Knopfdruck beginnen und mit einer Papierkarte zurückkehren können, auf der eine Nummer steht. Helfen kann jeder: Familie, Nachbarn, die Bibliothek.'],
       ['Gibt es eine App für mein Telefon?', 'Sie müssen sie nicht im App Store oder bei Google Play suchen. Vestigia öffnet sich im Browser, und von dort legen Sie das Symbol auf den Bildschirm Ihres Telefons: auf dem iPhone über „Teilen“ und „Zum Home-Bildschirm“, auf Android mit einer Taste. Danach öffnet sie sich wie jede andere App und ist immer aktuell.'],
-      ['Wird es etwas kosten?', 'Alle bekommen 1 GB kostenlos, das sind etwa 33 Stunden Stimme. Mehr Platz und zusätzliche Annehmlichkeiten werden etwas kosten: So bezahlt das Unternehmen, das den Dienst betreibt, die Server und die Arbeit. Das Archiv selbst bleibt gemeinnützig, und das Herunterladen Ihrer Geschichten ist immer kostenlos. Zurzeit sammeln wir keinerlei Geld.'],
+      ['Wird es etwas kosten?', 'Alle bekommen 1 GB kostenlos, das sind etwa 33 Stunden Stimme. Mehr Platz und zusätzliche Annehmlichkeiten werden etwas kosten: So bezahlt das Unternehmen, das den Dienst betreibt, die Server und die Arbeit. Das Archiv selbst bleibt gemeinnützig, und das Herunterladen Ihrer Geschichten ist immer kostenlos. Zurzeit sammeln wir keinerlei Geld. <a href="/de/money/">Wohin das Geld fließt</a>'],
       ['Ist das ein soziales Netzwerk?', 'Nein. Es gibt keine Werbung, keine Ranglisten und keinen Feed, der entscheidet, was Sie sehen sollen. Geschichten hören nur die vertrauten Menschen, für die Sie sie öffnen. Öffentliche Seiten gibt es hier nicht.'],
       ['Mein Leben ist ganz gewöhnlich. Wen interessiert das?', 'Ihre Kinder, Enkel und Urenkel. Aus Erzählungen über Zuhause, Natur, Arbeit und Menschen entsteht die Geschichte Ihrer Familie, die in keinem Schulbuch steht.'],
       ['Was passiert, wenn das Projekt endet?', 'Ihr ganzes Archiv können Sie jederzeit herunterladen. Code und Format sind offen, sodass andere die Arbeit fortführen können. Laut Verfassung gehen das Archiv und sein Erhaltungsfonds an eine gemeinnützige Organisation und nicht an einen privaten Käufer. Ewige Aufbewahrung versprechen wir nicht, das kann niemand.'],
@@ -179,6 +179,113 @@ export default {
       keep: 'Anmeldungen bewahren wir in einer Tabelle auf, um Menschen für eine Aufgabe zu finden, und löschen Ihre, sobald Sie darum bitten.',
     },
     note: 'Bitte schicken Sie keine persönlichen Dokumente und keine Angaben über andere Menschen.',
+  },
+
+  money: {
+    title: 'Wohin das Geld fließt',
+    description: 'Wie Vestigia finanziert werden soll: zwei getrennte Kassen, eine persönliche Rücklage für die Bewahrung und eine offene Rechnung.',
+    note: 'Zurzeit sammeln wir in keiner Form Geld. Die Firma und der Fonds, von denen hier die Rede ist, gibt es noch nicht. Wir zeigen aber schon jetzt offen, wie alles geregelt sein wird, wenn der Dienst öffnet.',
+    idea: [
+      'Wofür man bezahlt',
+      'Für die Arbeit von heute und dafür, dass das eigene Archiv lange erhalten bleibt. Nicht für eine endlose Cloud-Miete und nicht für Fremde.',
+      'Wenn Sie alles erzählt haben, was Sie erzählen wollten, können Sie aufhören zu zahlen: Von da an wird das Archiv aus der Rücklage bewahrt, die Sie schon angespart haben. So wird es auch sein, wenn Sie nicht mehr da sind.',
+    ],
+    wallets: [
+      'Zwei getrennte Kassen',
+      [
+        [
+          'Die Betreiberfirma',
+          'Kommerziell. Sie bezahlt Server, den eingebauten Assistenten, Entwicklung und Betreuung. Ihre Erinnerungen gehören ihr nicht, und sie kann Sie nicht daran hindern, Ihr Archiv mitzunehmen.',
+        ],
+        [
+          'Der Bewahrungsfonds',
+          'Gemeinnützig. Er verwahrt die Rücklagen für die lange Aufbewahrung der Archive. Dieses Geld ist rechtlich von der Firma getrennt: Es darf nicht für Werbung, Gewinn oder fremde Schulden ausgegeben werden.',
+        ],
+      ],
+    ],
+    pay: [
+      'Woraus sich der Beitrag zusammensetzt',
+      [
+        [
+          'Server und Arbeit heute',
+          'Mehrere Kopien Ihrer Aufnahmen an verschiedenen Orten, die Prüfung, ob die Dateien unversehrt sind, ein Assistent auf unseren eigenen Servern ohne Minutenzähler, Entwicklung und Betreuung. Der Preis hängt von der Größe des Archivs ab. Annehmlichkeiten wie ein Tagebuch oder eine Jahresauswahl können Sie auf Wunsch dazunehmen.',
+        ],
+        [
+          'Ihre Rücklage für die Bewahrung',
+          'Ein Teil jeder Zahlung geht sofort in den Bewahrungsfonds und wird Ihrem Archiv zugeordnet. In Ihrem Konto wird stehen, für wie viele Jahre im Voraus es schon versorgt ist.',
+        ],
+        [
+          'Vorsorge für Kinder und Familie',
+          'Auf Wunsch. Platz und Rücklage lassen sich im Voraus bezahlen: für sich selbst, für die Kinder, für vertraute Menschen.',
+        ],
+        ['Anderen helfen', 'Nur freiwillig, voreingestellt ist null. Niemand muss für Unbekannte bezahlen.'],
+      ],
+    ],
+    free: 'Wer ein kostenloses Archiv hat, erfährt es von uns ganz offen: „Ihr kostenloses 1 GB bezahlen Teilnehmende, die freiwillig etwas in den gemeinsamen Fonds gegeben haben.“',
+    glass: [
+      'Das Ziel des Fonds: Archive in Glas schreiben',
+      'Eine Cloud muss jeden Monat bezahlt, Festplatten müssen alle paar Jahre ersetzt werden. Was ein Laser in Glas schreibt, kann Tausende Jahre ohne Strom überdauern. Einen fertigen Dienst, bei dem man das bestellen kann, gibt es noch nicht, aber die Verfahren verlassen bereits die Labore.',
+      [
+        'Bis zu 360 TB auf einer Quarzscheibe. Nach früher Schätzung der Firma kosten Schreib- und Lesegerät zusammen etwa 36.000 Dollar.',
+        'Glas mit einer Keramikschicht. Ziel der Firma bis 2030: weniger als ein Dollar pro Terabyte Datenträger.',
+        '4,8 TB auf einer Quarzplatte von 12 × 12 cm, das sind etwa 160.000 Stunden Sprache. Die Forschung ist abgeschlossen, einen Dienst gibt es noch nicht.',
+      ],
+      'Deshalb wird der Fonds darauf sparen, solche Aufzeichnungen in Auftrag zu geben oder eigene Geräte zu kaufen. Statt ständiger Miete genügt es dann, einmal auf mehrere Platten zu schreiben, die an verschiedenen Orten liegen.',
+    ],
+    never: [
+      'Was wir nicht tun',
+      [
+        'Wir zeigen keine Werbung und verfolgen Sie nicht.',
+        'Wir verkaufen keine persönlichen Aufnahmen. Eine Geschichte gelangt nur dann in die Forschung oder in das Training von KI, wenn ihr Autor bei dieser Geschichte ein eigenes Häkchen gesetzt hat.',
+        'Wir zählen keine Minuten des Assistenten.',
+        'Wir verlangen nichts für den Download: Das ganze Archiv können Sie jederzeit in einem offenen Format mitnehmen.',
+      ],
+    ],
+    report: [
+      'Welche Zahlen hier stehen werden',
+      'Sobald wir Zahlungen annehmen, zeigt diese Seite:',
+      [
+        'wie viel die Firma eingenommen und wofür sie es ausgegeben hat: Server, Kopien, Entwicklung, Betreuung',
+        'wie viel im Bewahrungsfonds angespart ist',
+        'wie viel noch bis zum Schreiben in Glas oder bis zu eigenen Geräten fehlt',
+        'wie viele Gigabyte bewahrt und wie viele kostenlose Archive unterstützt werden',
+      ],
+    ],
+    more: 'Mehr zur Finanzierung auf GitHub (Englisch)',
+    calc: {
+      heading: 'Rechnen Sie selbst',
+      lead: 'Das erste 1 GB ist kostenlos. Hier sehen Sie, was geschieht, wenn das Archiv größer ist.',
+      size: 'Wie viel Sie erzählen',
+      hour: 'Std.',
+      gb: 'GB',
+      how: 'Wie Sie zahlen',
+      monthly: 'Jeden Monat',
+      once: 'Einmal im Voraus',
+      amount: 'Ihr Beitrag',
+      years: 'Wie viele Jahre Sie zahlen',
+      zero: 'Voreingestellt ist null: Für Fremde müssen Sie nicht zahlen.',
+      split: 'Wohin der Beitrag geht',
+      month: 'im Monat',
+      one: 'einmal',
+      total: 'Zusammen',
+      saved: 'In der Rücklage angespart',
+      horizon: 'Jahre kalter Lagerung, die das deckt',
+      future: 'Stunden Familienaufnahmen mit fertiger Rücklage',
+      people: 'Menschen, die ein Jahr lang 1 GB kostenlos erhalten',
+      own: 'Das Archiv trägt sich selbst. Auch wenn Sie nicht mehr zahlen, reicht die Rücklage für eine lange kalte Lagerung und einen Platz in der Reihe für das Glas.',
+      left: 'Bis sich das Archiv selbst trägt, fehlen noch {x}.',
+      formula: 'So ist das gerechnet',
+      volume: 'Größe des Archivs',
+      threshold: 'Schwelle zur Selbstversorgung',
+      notes: [
+        'Die Rechnung ist ungefähr, die Preise stehen noch nicht fest. Für ein großes Archiv wird der Beitrag höher sein, weil es mehr Arbeit macht.',
+        'Eine Stunde Sprache mit 64 kbit/s braucht etwa 30 MB. Zwei unabhängige kalte Kopien kosten heute etwa {cold} pro Gigabyte und Jahr.',
+        'In die Rücklage gehen 25 % jeder Zahlung. Wer im Voraus zahlt, füllt zuerst die Rücklage bis zur Schwelle; sie erhält aber nie weniger als 25 %.',
+        'Die Schwelle zur Selbstversorgung liegt bei {self} pro Gigabyte. Bei einem vorsichtigen Ertrag von 3,5 % im Jahr decken die Zinsen die kalte Lagerung.',
+        'Ein kostenloses Archiv kostet etwa {free} im Jahr.',
+        'Ewige Aufbewahrung kann niemand versprechen, auch wir nicht. Aber die Rechnung ist vollständig offen.',
+      ],
+    },
   },
 
   doc: { back: 'Startseite', source: 'Quelltext und Geschichte dieses Textes auf GitHub', feedback: 'Sie sind mit etwas nicht einverstanden? Schreiben Sie uns' },

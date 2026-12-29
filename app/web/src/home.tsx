@@ -102,6 +102,7 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
           <a className="link" href={document('CONSTITUTION')} {...out}>{t.home.constitution}</a>
           <a className="link" href={CODE} {...out}>{t.home.code}</a>
           <a className="link" href="https://vestigia.men/" {...out}>{t.home.site}</a>
+          <a className="link" href={`https://vestigia.men/${language === 'en' ? '' : `${language}/`}money/`} {...out}>{t.home.money}</a>
           <a className="link" href="mailto:vestigia.men@gmail.com">{t.home.write}</a>
         </p>
       </section>

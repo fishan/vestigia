@@ -117,8 +117,8 @@ export default {
   steps: {
     heading: 'How we get there',
     stages: [
-      ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'The first test version can sign people in without email and record their voice', 'An assistant listens, writes the story down, and asks a warm question', 'A grandson can ask Grandmother about his great-grandfather and hear her answer', 'We are looking for people who share the idea']],
-      ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'A timeline of life and collections for close people', '1 GB of free space, about 33 hours of voice', 'Passing the archive on to loved ones', 'A “Where the money goes” page']],
+      ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'The first test version can sign people in without email and record their voice', 'An assistant listens, writes the story down, and asks a warm question', 'A grandson can ask Grandmother about his great-grandfather and hear her answer', '<a href="/money/">A “Where the money goes” page</a>', 'We are looking for people who share the idea']],
+      ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'A timeline of life and collections for close people', '1 GB of free space, about 33 hours of voice', 'Passing the archive on to loved ones']],
       ['After that', 'Growing', ['Your own AI agent', 'Family archive: ancestors’ photos and letters', 'Access for researchers', 'Archive fund and long-term storage', 'Proposals and voting about the archive']],
     ],
     link: 'Detailed roadmap on GitHub',
@@ -130,7 +130,7 @@ export default {
       ['Can I record a story already?', 'Not yet; we have only just begun to write the software. Please do not email us recordings: we cannot protect them properly yet.'],
       ['Do I need email?', 'No. You will be able to start with one button and return with a paper card that has a number on it. Anyone can help: family, a neighbour, a librarian.'],
       ['Is there an app for my phone?', 'You do not need to look for one in the App Store or Google Play. Vestigia opens in the browser, and from there you can put its icon on the screen of your phone: on an iPhone through “Share” and “Add to Home Screen”, on Android with one button. After that it opens like any other app and is always up to date.'],
-      ['Will it cost money?', 'Everyone gets 1 GB for free, which is about 33 hours of voice. More space and extra conveniences will be paid for: this is how the company that runs the service covers the servers and the work. The archive itself stays non-profit, and downloading your stories is always free. Right now we are not collecting money in any form.'],
+      ['Will it cost money?', 'Everyone gets 1 GB for free, which is about 33 hours of voice. More space and extra conveniences will be paid for: this is how the company that runs the service covers the servers and the work. The archive itself stays non-profit, and downloading your stories is always free. Right now we are not collecting money in any form. <a href="/money/">Where the money goes</a>'],
       ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Stories are heard only by the close people you open them to. There are no public pages here.'],
       ['My life is ordinary. Who would care?', 'Your children, grandchildren, and great-grandchildren. Stories about home, nature, work, and people add up to the history of your family, which is in no textbook.'],
       ['What if the project closes?', 'You will be able to download your whole archive at any time. The code and the format are open, so someone else can carry the work on. Under the constitution, the archive and its preservation fund pass to a non-profit, not to a private buyer. We do not promise eternal storage; no one can.'],
@@ -179,6 +179,113 @@ export default {
       keep: 'We keep applications in a table so that we can find people for a task, and delete yours as soon as you ask.',
     },
     note: 'Please do not send personal documents or information about other people.',
+  },
+
+  money: {
+    title: 'Where the money goes',
+    description: 'How Vestigia will be funded: two separate wallets, a personal preservation reserve, and an open calculation.',
+    note: 'We are not collecting money in any form right now. The company and the fund described here do not exist yet. But we are showing openly and in advance how everything will work once the service opens.',
+    idea: [
+      'What a person pays for',
+      'For the work done today and for keeping their own archive safe for a long time. Not for renting a cloud forever, and not for strangers.',
+      'Once you have told everything you wanted to tell, you can stop paying: from then on the archive is kept with the reserve you have already built up. It will be the same when you are no longer here.',
+    ],
+    wallets: [
+      'Two separate wallets',
+      [
+        [
+          'The operating company',
+          'Commercial. It pays for servers, the built-in assistant, development, and support. It does not own your memories and cannot stop you from taking your archive away.',
+        ],
+        [
+          'The Preservation Fund',
+          'Non-profit. It holds the reserves for keeping archives for a long time. This money is legally separate from the company: it cannot be spent on advertising, profit, or somebody else’s debts.',
+        ],
+      ],
+    ],
+    pay: [
+      'What the payment is made of',
+      [
+        [
+          'Servers and work today',
+          'Several copies of your recordings in different places, checks that the files are intact, an assistant on our own servers with no minute counter, development, and support. The price depends on the size of the archive. Conveniences such as a journal or a yearly selection can be added if you wish.',
+        ],
+        [
+          'Your preservation reserve',
+          'Part of every payment goes straight to the Preservation Fund and is assigned to your archive. Your account will show for how many years ahead it is already provided for.',
+        ],
+        [
+          'Set aside for children and family',
+          'If you wish. Space and a reserve can be paid for in advance: for yourself, for your children, for those close to you.',
+        ],
+        ['Helping others', 'Entirely voluntary, and zero by default. Nobody has to pay for people they do not know.'],
+      ],
+    ],
+    free: 'To those whose archive is free we will say plainly: “Your free 1 GB is paid for by participants who chose to add support to the shared fund.”',
+    glass: [
+      'The aim of the fund: writing archives into glass',
+      'A cloud has to be paid for every month, and disks have to be replaced every few years. Data written into glass with a laser may last for thousands of years without electricity. There is no ready service where this can be ordered yet, but the technologies are already leaving the laboratories.',
+      [
+        'Up to 360 TB on a quartz disc. By the company’s early estimate, the devices for writing and reading cost about $36,000 together.',
+        'Glass with a ceramic layer. The company’s goal for 2030 is less than one dollar per terabyte of media.',
+        '4.8 TB on a quartz plate of 12 × 12 cm, which is about 160,000 hours of speech. The research is finished; there is no service yet.',
+      ],
+      'That is why the fund will save up to order such writing or to buy its own equipment. Then, instead of constant rent, it is enough to write once, onto several plates kept in different places.',
+    ],
+    never: [
+      'What we do not do',
+      [
+        'We show no advertising and do not track you.',
+        'We do not sell personal recordings. A story reaches researchers or AI training only if its author has ticked a separate box on that story.',
+        'We do not count the minutes of the assistant.',
+        'We do not charge for taking your archive away: all of it, in an open format, at any time.',
+      ],
+    ],
+    report: [
+      'Which figures will appear here',
+      'When we begin to accept payments, this page will show:',
+      [
+        'how much the company received and what it was spent on: servers, copies, development, support',
+        'how much the Preservation Fund has saved',
+        'how much is left until archives can be written into glass or equipment can be bought',
+        'how many gigabytes are kept and how many free archives are supported',
+      ],
+    ],
+    more: 'More about how the finances are arranged, on GitHub',
+    calc: {
+      heading: 'Work it out yourself',
+      lead: 'The first 1 GB is free. Here you can see what happens if the archive is larger.',
+      size: 'How much you will tell',
+      hour: 'h',
+      gb: 'GB',
+      how: 'How to pay',
+      monthly: 'Every month',
+      once: 'Once, in advance',
+      amount: 'Your contribution',
+      years: 'For how many years you pay',
+      zero: 'Zero by default: you do not have to pay for strangers.',
+      split: 'Where the contribution goes',
+      month: 'a month',
+      one: 'once',
+      total: 'Total',
+      saved: 'Saved in the reserve',
+      horizon: 'Years of cold storage this will cover',
+      future: 'Hours of family recordings with a reserve ready',
+      people: 'People who get 1 GB free for a year',
+      own: 'The archive sustains itself. Even if you stop paying, the reserve is enough for long cold storage and a place in the queue for glass.',
+      left: 'Left until the archive sustains itself: {x}.',
+      formula: 'How this is calculated',
+      volume: 'Size of the archive',
+      threshold: 'Self-sustaining level',
+      notes: [
+        'This is an estimate, and subscription prices have not been set. For a large archive the price will be higher, because it takes more work.',
+        'An hour of speech at 64 kbit/s takes about 30 MB. Two independent cold copies now cost about {cold} per gigabyte a year.',
+        'The reserve gets 25% of every payment. If you pay in advance, the reserve is first filled up to the self-sustaining level, but it never gets less than 25%.',
+        'The self-sustaining level is {self} per gigabyte. With a cautious return of 3.5% a year, the interest covers cold storage.',
+        'One free archive costs about {free} a year.',
+        'Nobody can promise storage for ever, and neither do we. But the calculation is completely open.',
+      ],
+    },
   },
 
   doc: {

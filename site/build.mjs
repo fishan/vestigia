@@ -20,6 +20,7 @@ import da from './content/da.mjs'
 import nb from './content/nb.mjs'
 import fi from './content/fi.mjs'
 import { ROLES, TIMES, TOPICS } from './questionnaire.mjs'
+import { RATES } from './static/money.js'
 
 const languages = [en, de, fr, es, it, pt, nl, pl, uk, ro, sv, da, nb, fi, ru]
 /** The manifesto and the constitution exist in the languages of `docs`. Other visitors get the English text. */
@@ -28,6 +29,12 @@ const documentsOf = (t) => (documents.includes(t) ? t : en)
 const SITE = 'https://vestigia.men'
 const REPO = 'https://github.com/fishan/vestigia'
 const EMAIL = 'vestigia.men@gmail.com'
+/** Where the claims about glass can be checked, in the order of the texts. */
+const GLASS = [
+  ['SPhotonix, 5D Memory Crystal', 'https://www.tomshardware.com/pc-components/storage/sphotonix-pushes-5d-glass-storage-toward-data-center-pilots'],
+  ['Cerabyte', 'https://www.blocksandfiles.com/data-management/2025/07/02/cerabyte-promises-fast-dense-low-cost-tape-alternative-by-2030/1595617'],
+  ['Microsoft Project Silica', 'https://doi.org/10.1038/s41586-025-10042-w'],
+]
 const DOCS = { manifesto: 'MANIFESTO.md', constitution: 'CONSTITUTION.md' }
 
 const root = dirname(fileURLToPath(import.meta.url))
@@ -64,8 +71,10 @@ function miniWave(k) {
 }
 
 function layout(t, { page, title, description, body, main = '' }) {
-  const url = (l) => l.path + (page && documents.includes(l) ? page + '/' : '')
-  const alternates = (page ? documents : languages)
+  // The page about money exists in every language, the documents only in some.
+  const same = page === 'money' || !page ? languages : documents
+  const url = (l) => l.path + (page && same.includes(l) ? page + '/' : '')
+  const alternates = same
     .map((l) => `<link rel="alternate" hreflang="${l.code}" href="${SITE}${url(l)}">`)
     .join('\n')
   // By name. Those in Cyrillic letters stand where they would be if written in Latin ones.
@@ -79,7 +88,7 @@ function layout(t, { page, title, description, body, main = '' }) {
   const texts = documentsOf(t)
   const nav = `<li><a href="${t.path}#plan">${t.nav.plan}</a></li>` + Object.keys(DOCS)
     .map((k) => `<li><a href="${texts.path}${k}/"${texts === t ? '' : ` hreflang="${texts.code}"`}${page === k ? ' aria-current="page"' : ''}>${t.nav[k]}</a></li>`)
-    .join('')
+    .join('') + `<li><a href="${t.path}money/"${page === 'money' ? ' aria-current="page"' : ''}>${t.money.title}</a></li>`
   return `<!DOCTYPE html>
 <html lang="${t.code}">
 <head>
@@ -103,9 +112,9 @@ ${alternates}
 <link rel="preload" href="/fonts/rubik-${['ru', 'uk'].includes(t.code) ? 'cyrillic' : 'latin'}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
-<script src="/site.js" defer></script>
+<script src="/site.js" defer></script>${page === 'money' ? '\n<script src="/money-page.js" type="module"></script>' : ''}
 </head>
-<body class="${page ? 'page-doc' : 'page-home'}">
+<body class="${page === 'money' ? 'page-money' : page ? 'page-doc' : 'page-home'}">
 <a class="skip" href="#main">${t.skip}</a>
 <header class="top">
 <a class="mark" href="${t.path}" lang="la"><img src="/logo.svg" alt="Vestigia" width="108" height="25"></a>
@@ -118,7 +127,7 @@ ${body}
 </main>
 <footer>
 <p>${t.footer.license}</p>
-<p>${t.footer.privacy} <a href="${REPO}">${t.footer.source}</a></p>
+<p>${t.footer.privacy} <a href="${t.path}money/">${t.money.title}</a> · <a href="${REPO}">${t.footer.source}</a></p>
 </footer>
 </body>
 </html>
@@ -212,6 +221,70 @@ ${waveform()}
 </section>`
 }
 
+function money(t) {
+  const { note, idea, wallets, pay, free, glass, never, report, more, calc } = t.money
+  const euro = (x) => new Intl.NumberFormat(t.code, { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(x) ? 0 : 2 }).format(x)
+  const list = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
+  // The parts of a payment have the same names and colours in the text and in the calculator.
+  const PARTS = ['work', 'reserve', 'family', 'others']
+  const names = Object.fromEntries(PARTS.map((k, i) => [k, pay[1][i][0]]))
+  const slider = (name, label, hint = '') => `<label class="slider ${name}"><span>${label} <output data-of="${name}"></output></span><input type="range" name="${name}" min="0" step="1">${hint && `<small>${hint}</small>`}</label>`
+  const words = Object.fromEntries(['hour', 'gb', 'month', 'one', 'own', 'left'].map((k) => [k, calc[k]]))
+  return `<section class="money-top">
+<h1>${t.money.title}</h1>
+<p class="lead">${note}</p>
+</section>
+
+<section>
+<div class="intro"><h2>${idea[0]}</h2><p>${idea[1]}</p><p>${idea[2]}</p></div>
+<h2 class="lesser">${wallets[0]}</h2>
+<div class="wallets">${wallets[1].map(([h, p]) => `<div><h3>${h}</h3><p>${p.replace(/(\d)(?: (?=\d{3}\b)| × | (?=[cс][mм]))/g, (x, d) => d + x.slice(1).replace(/ /g, '&nbsp;'))}</p></div>`).join('')}</div>
+</section>
+
+<section class="paying">
+<h2>${pay[0]}</h2>
+<ul class="parts">${pay[1].map(([h, p], i) => `<li class="${PARTS[i]}"><h3>${h}</h3><p>${p}</p></li>`).join('')}</ul>
+<p class="aside">${free}</p>
+</section>
+
+<section class="counting">
+<div class="intro"><h2>${calc.heading}</h2><p>${calc.lead}</p></div>
+<div class="calc" hidden data-words="${esc(JSON.stringify(words))}">
+<div class="choose">
+${slider('hours', calc.size)}
+<fieldset class="pills"><legend>${calc.how}</legend><label><input type="radio" name="how" value="month" checked><span>${calc.monthly}</span></label><label><input type="radio" name="how" value="once"><span>${calc.once}</span></label></fieldset>
+${slider('amount', calc.amount)}
+${slider('years', calc.years)}
+${slider('family', names.family)}
+${slider('others', names.others, calc.zero)}
+</div>
+<div class="outcome">
+<h3>${calc.split}</h3>
+<div class="split" aria-hidden="true">${PARTS.map((k) => `<i class="${k}"></i>`).join('')}</div>
+<dl class="amounts">${PARTS.map((k) => `<div class="${k}"><dt>${names[k]}</dt><dd data-part="${k}"></dd></div>`).join('')}<div class="total"><dt>${calc.total}</dt><dd data-part="total"></dd></div></dl>
+<dl class="figures"><div><dt>${calc.saved}</dt><dd data-result="saved"></dd></div><div><dt>${calc.horizon}</dt><dd data-result="horizon"></dd></div><div><dt>${calc.future}</dt><dd data-result="family"></dd></div><div><dt>${calc.people}</dt><dd data-result="people"></dd></div></dl>
+<progress class="level" max="1" aria-label="${esc(calc.threshold)}"></progress>
+<p class="own" role="status"></p>
+<h3>${calc.formula}</h3>
+<dl class="formula">${[['volume', calc.volume], ['threshold', calc.threshold], ['saved', calc.saved], ['horizon', calc.horizon], ['family', calc.future], ['people', calc.people]].map(([k, name]) => `<div data-formula="${k}"><dt>${name}</dt><dd></dd></div>`).join('')}</dl>
+</div>
+</div>
+<ul class="notes">${calc.notes.map((n) => `<li>${n.replace(/\{(\w+)\}/g, (_, k) => euro(RATES[k]))}</li>`).join('')}</ul>
+</section>
+
+<section>
+<div class="intro"><h2>${glass[0]}</h2><p>${glass[1]}</p></div>
+<div class="facts">${glass[2].map((p, i) => `<div><h3><a href="${GLASS[i][1]}">${GLASS[i][0]}</a></h3><p>${p.replace(/(\d)(?: (?=\d{3}\b)| × | (?=[cс][mм]))/g, (x, d) => d + x.slice(1).replace(/ /g, '&nbsp;'))}</p></div>`).join('')}</div>
+<p class="aside">${glass[3]}</p>
+</section>
+
+<section class="promises">
+<div><h2>${never[0]}</h2>${list(never[1])}</div>
+<div><h2>${report[0]}</h2><p>${report[1]}</p>${list(report[2])}</div>
+<p class="wide"><a href="${REPO}/blob/main/docs/${documentsOf(t).code}/FUNDING.md">${more}</a><br>${mail(t, t.doc.feedback)}</p>
+</section>`
+}
+
 function doc(t, key) {
   const file = `docs/${t.code}/${DOCS[key]}`
   const source = readFileSync(join(root, '..', file), 'utf8')
@@ -252,6 +325,8 @@ for (const t of languages) {
   const base = t.path.slice(1)
   write(`${base}index.html`, layout(t, { page: '', title: t.title, description: t.description, body: home(t) }))
   urls.push(t.path)
+  write(`${base}money/index.html`, layout(t, { page: 'money', title: `${t.money.title} · Vestigia`, description: t.money.description, body: money(t) }))
+  urls.push(`${t.path}money/`)
   if (documents.includes(t)) for (const key of Object.keys(DOCS)) {
     const d = doc(t, key)
     const title = d.title.includes('Vestigia') ? d.title : `${d.title} · Vestigia`

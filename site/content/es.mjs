@@ -117,8 +117,8 @@ export default {
   steps: {
     heading: 'Cómo llegaremos',
     stages: [
-      ['Ahora', 'Empezamos a construir', ['El manifiesto, un borrador de constitución y un plan están listos', 'La primera versión de prueba reconoce a las personas incluso sin correo y graba su voz', 'Un asistente escucha, pone la historia por escrito y hace una pregunta amable', 'Un nieto puede preguntar a la abuela por el bisabuelo y oír su respuesta', 'Buscamos personas que compartan la idea']],
-      ['Primera versión', 'Ya se puede contar', ['La grabación y el asistente', 'El archivo personal y su descarga', 'La línea de la vida y las colecciones para los seres queridos', '1 GB gratis, unas 33 horas de voz', 'La entrega del archivo a los seres queridos', 'Una página «Adónde va el dinero»']],
+      ['Ahora', 'Empezamos a construir', ['El manifiesto, un borrador de constitución y un plan están listos', 'La primera versión de prueba reconoce a las personas incluso sin correo y graba su voz', 'Un asistente escucha, pone la historia por escrito y hace una pregunta amable', 'Un nieto puede preguntar a la abuela por el bisabuelo y oír su respuesta', '<a href="/es/money/">Una página «Adónde va el dinero»</a>', 'Buscamos personas que compartan la idea']],
+      ['Primera versión', 'Ya se puede contar', ['La grabación y el asistente', 'El archivo personal y su descarga', 'La línea de la vida y las colecciones para los seres queridos', '1 GB gratis, unas 33 horas de voz', 'La entrega del archivo a los seres queridos']],
       ['Después', 'Crecemos', ['Su propio agente de IA', 'El archivo familiar: fotos y cartas de los antepasados', 'Acceso para investigadores', 'Un fondo para el archivo y conservación a largo plazo', 'Las propuestas y las votaciones sobre el archivo']],
     ],
     link: 'Plan detallado en GitHub (en inglés)',
@@ -130,7 +130,7 @@ export default {
       ['¿Ya puedo grabar una historia?', 'Todavía no: acabamos de empezar a escribir el programa. Por favor, no nos envíe grabaciones por correo; aún no sabemos protegerlas como es debido.'],
       ['¿Hace falta correo electrónico?', 'No. Podrá empezar con un solo botón y volver con una tarjeta de papel que lleva un número. Cualquiera puede ayudar: la familia, un vecino, la biblioteca.'],
       ['¿Hay una aplicación para mi teléfono?', 'No hace falta buscarla en el App Store ni en Google Play. Vestigia se abre en el navegador, y desde allí puede poner su icono en la pantalla del teléfono: en el iPhone con «Compartir» y «Añadir a pantalla de inicio», en Android con un solo botón. Después se abre como cualquier aplicación y siempre está al día.'],
-      ['¿Costará dinero?', 'Cada persona tendrá 1 GB gratis, unas 33 horas de voz. El espacio adicional y otras comodidades serán de pago: así la empresa que mantiene el servicio paga los servidores y el trabajo. El archivo en sí sigue sin ánimo de lucro, y descargar sus historias siempre es gratis. Ahora mismo no recogemos dinero de ninguna forma.'],
+      ['¿Costará dinero?', 'Cada persona tendrá 1 GB gratis, unas 33 horas de voz. El espacio adicional y otras comodidades serán de pago: así la empresa que mantiene el servicio paga los servidores y el trabajo. El archivo en sí sigue sin ánimo de lucro, y descargar sus historias siempre es gratis. Ahora mismo no recogemos dinero de ninguna forma. <a href="/es/money/">Adónde va el dinero</a>'],
       ['¿Es una red social?', 'No. No habrá anuncios, clasificaciones ni un muro que decida qué debe ver. Las historias las escuchan solo los seres queridos a quienes usted las abre. Aquí no hay páginas públicas.'],
       ['Mi vida es corriente. ¿A quién le interesa?', 'A sus hijos, nietos y bisnietos. Los relatos sobre la casa, la naturaleza, el trabajo y la gente forman la historia de su familia, que no está en ningún libro de texto.'],
       ['¿Y si el proyecto se cierra?', 'Podrá descargar todo su archivo en cualquier momento. El código y el formato son abiertos, así que otros pueden continuar el trabajo. Según la constitución, el archivo y su fondo de conservación pasan a una organización sin ánimo de lucro y no a un comprador privado. No prometemos conservarlo para siempre: nadie puede hacerlo.'],
@@ -179,6 +179,113 @@ export default {
       keep: 'Guardamos las solicitudes en una tabla para encontrar personas para cada tarea, y borraremos la suya en cuanto lo pida.',
     },
     note: 'Por favor, no envíe documentos personales ni datos de otras personas.',
+  },
+
+  money: {
+    title: 'Adónde va el dinero',
+    description: 'Cómo se financiará Vestigia: dos cajas separadas, una reserva personal de conservación y un cálculo abierto.',
+    note: 'Ahora mismo no recaudamos dinero de ninguna forma. La empresa y el fondo de los que se habla aquí todavía no existen. Pero mostramos de antemano y abiertamente cómo estará organizado todo cuando se abra el servicio.',
+    idea: [
+      'Por qué se paga',
+      'Por el trabajo de hoy y por conservar mucho tiempo el propio archivo. No por el alquiler interminable de una nube ni por personas desconocidas.',
+      'Cuando haya contado todo lo que quería, puede dejar de pagar: a partir de entonces, el archivo se conserva con la reserva que ya ha reunido. Así será también cuando usted ya no esté.',
+    ],
+    wallets: [
+      'Dos cajas separadas',
+      [
+        [
+          'La empresa operadora',
+          'Comercial. Paga los servidores, el asistente integrado, el desarrollo y la atención. Sus recuerdos no le pertenecen y no puede impedirle llevarse su archivo.',
+        ],
+        [
+          'El Fondo de conservación',
+          'Sin ánimo de lucro. Guarda las reservas para conservar los archivos durante mucho tiempo. Este dinero está legalmente separado de la empresa: no se puede gastar en publicidad, beneficios ni deudas ajenas.',
+        ],
+      ],
+    ],
+    pay: [
+      'De qué se compone el pago',
+      [
+        [
+          'Servidores y trabajo de hoy',
+          'Varias copias de sus grabaciones en lugares distintos, la comprobación de que los archivos están intactos, un asistente en nuestros propios servidores sin contador de minutos, desarrollo y atención. El precio depende del tamaño del archivo. Si lo desea, puede añadir comodidades como un diario o una selección anual.',
+        ],
+        [
+          'Su reserva de conservación',
+          'Una parte de cada pago va directamente al Fondo de conservación y se asigna a su archivo. En su cuenta se verá para cuántos años está ya cubierto.',
+        ],
+        [
+          'Previsión para los hijos y la familia',
+          'Si lo desea. El espacio y la reserva se pueden pagar por adelantado: para usted, para sus hijos, para sus seres queridos.',
+        ],
+        ['Ayudar a otros', 'Solo de forma voluntaria, y cero por defecto. Nadie está obligado a pagar por desconocidos.'],
+      ],
+    ],
+    free: 'A quienes tengan un archivo gratuito se lo diremos con claridad: «Su 1 GB gratuito lo pagan participantes que decidieron voluntariamente apoyar el fondo común».',
+    glass: [
+      'El objetivo del fondo: escribir los archivos en vidrio',
+      'La nube hay que pagarla cada mes y los discos hay que cambiarlos cada pocos años. Lo que un láser escribe en el vidrio puede durar miles de años sin electricidad. Todavía no hay un servicio donde encargarlo, pero estas tecnologías ya están saliendo de los laboratorios.',
+      [
+        'Hasta 360 TB en un disco de cuarzo. Según una primera estimación de la empresa, los aparatos para escribir y leer cuestan juntos unos 36.000 dólares.',
+        'Vidrio con una capa cerámica. Objetivo de la empresa para 2030: menos de un dólar por terabyte de soporte.',
+        '4,8 TB en una placa de cuarzo de 12 × 12 cm, unas 160.000 horas de voz. La investigación ha terminado; todavía no hay un servicio.',
+      ],
+      'Por eso el fondo ahorrará para encargar esa escritura o para comprar sus propios equipos. Entonces, en lugar de un alquiler permanente, bastará con escribir una vez en varias placas guardadas en lugares distintos.',
+    ],
+    never: [
+      'Lo que no hacemos',
+      [
+        'No mostramos publicidad ni le seguimos el rastro.',
+        'No vendemos grabaciones personales. Un relato llega a los investigadores o al entrenamiento de una IA solo si su autor ha marcado una casilla aparte en ese relato.',
+        'No contamos los minutos del asistente.',
+        'No cobramos por la descarga: puede llevarse todo el archivo en un formato abierto en cualquier momento.',
+      ],
+    ],
+    report: [
+      'Qué cifras aparecerán aquí',
+      'Cuando empecemos a aceptar pagos, esta página mostrará:',
+      [
+        'cuánto ha recibido la empresa y en qué lo ha gastado: servidores, copias, desarrollo, atención',
+        'cuánto ha ahorrado el Fondo de conservación',
+        'cuánto falta para escribir en vidrio o para tener equipos propios',
+        'cuántos gigabytes se conservan y cuántos archivos gratuitos se apoyan',
+      ],
+    ],
+    more: 'Más sobre la financiación en GitHub (en inglés)',
+    calc: {
+      heading: 'Haga usted la cuenta',
+      lead: 'El primer 1 GB es gratuito. Aquí se ve qué pasa si el archivo es mayor.',
+      size: 'Cuánto contará',
+      hour: 'h',
+      gb: 'GB',
+      how: 'Cómo pagar',
+      monthly: 'Cada mes',
+      once: 'Una vez, por adelantado',
+      amount: 'Su aportación',
+      years: 'Cuántos años paga',
+      zero: 'Cero por defecto: no tiene que pagar por desconocidos.',
+      split: 'A dónde va la aportación',
+      month: 'al mes',
+      one: 'una vez',
+      total: 'Total',
+      saved: 'Reunido en la reserva',
+      horizon: 'Años de almacenamiento en frío que cubre',
+      future: 'Horas de grabaciones de la familia ya cubiertas',
+      people: 'Personas que reciben 1 GB gratis durante un año',
+      own: 'El archivo se mantiene solo. Aunque deje de pagar, la reserva alcanza para un largo almacenamiento en frío y un lugar en la cola para el vidrio.',
+      left: 'Para que el archivo se mantenga solo faltan {x}.',
+      formula: 'Cómo se calcula',
+      volume: 'Tamaño del archivo',
+      threshold: 'Nivel de autosuficiencia',
+      notes: [
+        'El cálculo es aproximado y los precios aún no están fijados. Para un archivo grande el precio será mayor, porque da más trabajo.',
+        'Una hora de voz a 64 kbit/s ocupa unos 30 MB. Dos copias en frío independientes cuestan hoy unos {cold} por gigabyte al año.',
+        'La reserva recibe el 25 % de cada pago. Si paga por adelantado, primero se llena hasta el nivel de autosuficiencia, pero nunca recibe menos del 25 %.',
+        'El nivel de autosuficiencia es de {self} por gigabyte. Con un rendimiento prudente del 3,5 % anual, los intereses cubren el almacenamiento en frío.',
+        'Un archivo gratuito cuesta unos {free} al año.',
+        'Nadie puede prometer una conservación eterna, y nosotros tampoco. Pero el cálculo es completamente abierto.',
+      ],
+    },
   },
 
   doc: { back: 'Inicio', source: 'Fuente e historial de este texto en GitHub', feedback: '¿No está de acuerdo con algo? Escríbanos' },

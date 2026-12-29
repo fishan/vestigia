@@ -70,6 +70,11 @@ Status: draft v0.1.
 - [x] Wishes: what to keep, what to pass on, a letter to the keeper
 - [ ] A report of death, “I am alive”, checking documents
 
+## Status of stage 7
+
+- [x] The page [Where the money goes](https://vestigia.men/money/) with a calculator of long preservation
+- [ ] Prices, payment, and the reserve in the account: after the company and the fund are set up
+
 ## After the MVP
 
 The order has not been set:
