@@ -93,6 +93,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | Wishes for the archive are only written down for now, after the person has confirmed who they are. They will be carried out after a legal check |
 | 2026-12-29 | The second copy is kept in a cloud that speaks S3 (Cloudflare R2, stored in the EU): only encrypted files and a sealed copy of the database, without the master key. Only the copying program has the key of the cloud |
 | 2026-12-29 | There will be no separate applications for the App Store and Google Play during the MVP and for at least the first year. On a phone Vestigia works in the browser and is put on the screen as an icon: no commission of the shops on payments, no review of every update, and no extra steps for an older person |
+| 2026-12-29 | Passkeys (signing in with a fingerprint or a face) are moved to the time after the MVP: a code by email, Google or Microsoft, and the paper card are enough at the start |
 
 ## The name
 

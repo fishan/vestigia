@@ -44,8 +44,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `DELETE /auth/card/lost` | U | The card has been found |
 | `GET /auth/join` | — | What this browser has already proven, to fill in the email address |
 | `POST /auth/join/separate` | — | Create a separate account if the one found belongs to someone else |
-| `POST /auth/passkey/options` | — | Start sign-in or registration with a passkey |
-| `POST /auth/passkey/verify` | — | Finish it |
+| `POST /auth/passkey/options` | — | After the MVP: start sign-in or registration with a passkey |
+| `POST /auth/passkey/verify` | — | After the MVP: finish it |
 | `GET /auth/providers` | — | Which outside services are switched on |
 | `POST /auth/providers/{provider}` | — | Start sign-in with Google or Microsoft; the answer is the address to open |
 | `GET /auth/{provider}/callback` | — | The browser returns here from the service; opens the main page with `?sign_in=` and the result |
@@ -231,11 +231,13 @@ An AI connects through MCP at `/mcp` (Streamable HTTP, versions 2025-03-26 to 20
 | `read_story` | The text of an opened story and the facts the person has confirmed, by pages; no recordings |
 | `leave_question` | A question that waits in Vestigia for an answer by voice; at most 3 may wait |
 
+Instructions for the AI itself, how to connect and how to treat the stories, are open to everyone at `/SKILL.md`; the source is [app/skills/vestigia/SKILL.md](../../app/skills/vestigia/SKILL.md).
+
 There are no tools to publish, delete, share, or change anything. In the application:
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /agents` | U | The address for connecting and the AIs already connected |
+| `GET /agents` | U | The address for connecting, the address of the instructions, and the AIs already connected |
 | `GET /agents/requests/{id}` | U | Who asks to be connected: the name it gives, the address, and the company behind it if we know it |
 | `POST /agents/requests/{id}` | U | Allow with chosen stories, or refuse |
 | `PUT /agents/{id}` | U | Choose the stories again; `fresh` opens the future ones |

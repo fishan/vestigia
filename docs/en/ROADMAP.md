@@ -33,7 +33,6 @@ Status: draft v0.1.
 - [x] Profile, language, notification settings
 - [x] Private event log linked by hashes
 - [x] Account deletion
-- [ ] Passkeys
 - [x] Close people: invitations, questions to each other, sharing chosen stories
 - [x] News from close people, notifications on the device, signs of warmth
 - [x] Questions with the voice, and a page about oneself
@@ -86,4 +85,5 @@ The order has not been set:
 - councils, auditors, vote delegation;
 - archive fund, long-term preservation endowment, and batch migration of sealed archives onto 5D optical glass media (Project Silica / 5D Memory Crystal or equivalent as commercial availability matures);
 - pre-allocated future quotas and preservation reserves for children and family;
+- passkeys (sign-in with fingerprint or face);
 - cleaned research and AI corpus (strictly by per-story author checkboxes and agreement).

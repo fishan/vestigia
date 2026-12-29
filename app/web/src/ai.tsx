@@ -88,13 +88,25 @@ export function ConnectScreen({ t, language, request, onDone }: { t: Text; langu
   )
 }
 
+/** Only the instruction can be opened: the address of the server shows nothing in a browser. */
+function Address({ t, link, children }: { t: Text; link?: boolean; children: string }) {
+  const [copied, setCopied] = useState(false)
+  const { error, run } = useAction(t)
+  return (
+    <>
+      {link ? <a className="address" href={children} target="_blank" rel="noreferrer">{children}</a> : <code className="address">{children}</code>}
+      <p className="row"><button className="quiet" onClick={() => run(async () => { await navigator.clipboard.writeText(children); setCopied(true) })}>{t.ai.copy}</button> <span role="status">{copied && t.ai.copied}</span></p>
+      <Problem>{error}</Problem>
+    </>
+  )
+}
+
 /** In the settings: how to invite an AI, and those already invited. */
 export function Agents({ t, language, onLog }: { t: Text; language: Language; onLog: () => void }) {
-  type State = { address: string; items: Agent[] }
+  type State = { address: string; skill: string; items: Agent[] }
   const [state, setState] = useState<State | null>(null)
   const [open, setOpen] = useState<{ id: string; what: 'stories' | 'leaving' } | null>(null)
   const [choice, setChoice] = useState<Choice>({ memories: [], fresh: false })
-  const [copied, setCopied] = useState(false)
   const { busy, error, run } = useAction(t)
   useEffect(() => { api<State>('GET', '/agents').then(setState, () => {}) }, [])
   if (!state) return null
@@ -125,12 +137,14 @@ export function Agents({ t, language, onLog }: { t: Text; language: Language; on
       <details>
         <summary>{t.ai.howTitle}</summary>
         <ol className="steps">
-          <li>{t.ai.steps[0]} <code className="address">{state.address}</code>
-            <p className="row"><button className="quiet" onClick={() => run(async () => { await navigator.clipboard.writeText(state.address); setCopied(true) })}>{t.ai.copy}</button> <span role="status">{copied && t.ai.copied}</span></p></li>
+          <li>{t.ai.steps[0]} <Address t={t}>{state.address}</Address></li>
           <li>{t.ai.steps[1]}</li>
           <li>{t.ai.steps[2]}</li>
         </ol>
-        <p className="hint after">{t.ai.free}</p>
+        <p className="hint">{t.ai.free}</p>
+        <h3>{t.ai.skillTitle}</h3>
+        <p>{t.ai.skill}</p>
+        <Address t={t} link>{state.skill}</Address>
       </details>
     </section>
   )

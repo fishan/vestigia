@@ -37,6 +37,7 @@ export async function agentsOf(s: Core, userId: string) {
     memories: a.memories, fresh_from: a.fresh_from, created_at: a.created_at, last_at: a.last_at,
   }))
 }
+const settingsOf = async (s: Member) => ({ address: `${s.config.origin}/mcp`, skill: `${s.config.origin}/SKILL.md`, items: await agentsOf(s, s.auth.user._id) })
 export const agentsFor = async (s: Core, memory: Memory) => (await liveAgents(s, memory.owner_id)).map((a) => ({ id: a._id, name: a.name, open: seesMemory(a, memory._id) }))
 
 export const chosen = z.strictObject({ memories: z.array(id).max(5000), fresh: z.boolean() })
@@ -84,7 +85,7 @@ export const agentRoutes: Route[] = [
   {
     method: 'get', path: '/agents', who: 'member',
     async run(s) {
-      return { address: `${s.config.origin}/mcp`, items: await agentsOf(s, s.auth.user._id) }
+      return settingsOf(s)
     },
   },
   {
@@ -136,7 +137,7 @@ export const agentRoutes: Route[] = [
         await s.db.agents.updateOne({ _id: agent._id }, { $set: { memories, fresh_from: body.fresh ? fromNowOn(s) : null } }, { session: tx })
         await event(s, tx, 'AgentChanged', agent, { stories: memories.length, fresh: body.fresh })
       })
-      return { address: `${s.config.origin}/mcp`, items: await agentsOf(s, s.auth.user._id) }
+      return settingsOf(s)
     },
   },
   {
@@ -147,7 +148,7 @@ export const agentRoutes: Route[] = [
         await removeAgents(s, tx, [agent._id])
         await event(s, tx, 'AgentRemoved', agent)
       })
-      return { address: `${s.config.origin}/mcp`, items: await agentsOf(s, s.auth.user._id) }
+      return settingsOf(s)
     },
   },
   { method: 'put', path: '/agents/:id/memories/:memory', who: 'member', run: (s) => changeOne(s, true) },

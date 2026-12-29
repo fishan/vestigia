@@ -16,7 +16,7 @@ type Time = string    // UTC, ISO 8601 in the API; Date in MongoDB
 
 ## People and sign-in
 
-There are no passwords: a person signs in with a code sent by email, with a Google or Microsoft account, with a paper card, or with a passkey. Email is optional, but there is always at least one way to sign in.
+There are no passwords: a person signs in with a code sent by email, with a Google or Microsoft account, or with a paper card. Passkeys will come after the MVP. Email is optional, but there is always at least one way to sign in.
 
 One mailbox means one account. If an outside account shows an address that Google itself does not vouch for, two proofs are needed: a code from the letter and a sign-in to that outside account, both in the same browser within 15 minutes. Addresses must match exactly, apart from letter case: `anna.petrova@` and `annapetrova@` are different people.
 
@@ -44,6 +44,7 @@ interface User {
   deleted_at: Time | null
 }
 
+// After the MVP
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
 interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; created_at: Time }

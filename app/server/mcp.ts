@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { companyOf, isLoopback, removeAgents, seesMemory } from './agents.ts'
@@ -193,6 +195,9 @@ function sameRedirect(kept: string, asked: string) {
   return a.href === b.href
 }
 
+/** How an AI connects and behaves here. The file names our own address; another server puts its own there. */
+const SKILL = readFileSync(join(import.meta.dirname, '../skills/vestigia/SKILL.md'), 'utf8')
+
 export function createMcp(s: Services) {
   const router = express.Router()
   const { origin } = s.config
@@ -203,6 +208,11 @@ export function createMcp(s: Services) {
   router.use(['/mcp', '/oauth', '/.well-known'], (_req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' })
     next()
+  })
+
+  const skill = SKILL.replaceAll('https://app.vestigia.men', origin)
+  router.get('/SKILL.md', (_req, res) => {
+    res.set({ 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }).type('text/markdown').send(skill)
   })
 
   router.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], (_req, res) => {

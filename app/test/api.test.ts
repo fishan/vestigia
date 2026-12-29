@@ -1718,6 +1718,24 @@ test('the question of an AI waits in Vestigia, and the answer is told with a voi
   assert.deepEqual([await db.agents.countDocuments(), await db.agentKeys.countDocuments()], [0, 0])
 })
 
+test('an AI can read how to connect and behave, and the instruction keeps up with the tools', async () => {
+  const { cookie } = await signIn()
+  const { access } = await connect(cookie)
+  const { address, skill } = (await call('GET', '/agents', undefined, cookie)).body as any
+  assert.deepEqual([address, skill], [`${ORIGIN}/mcp`, `${ORIGIN}/SKILL.md`])
+  const page = await outside('/SKILL.md')
+  const text = await page.text()
+  assert.deepEqual([page.status, page.headers.get('content-type')], [200, 'text/markdown; charset=utf-8'])
+  assert.match(text, /^---\r?\nname: vestigia\r?\ndescription: .{50,1024}\r?\n---/)
+  assert.ok(text.includes(address) && !text.includes('app.vestigia.men'), 'it names this server')
+  const { tools } = ((await (await mcp(access, 'tools/list')).json()) as any).result
+  const table = [...text.matchAll(/^\| `(\w+)` \| (.*?) \|/gm)]
+  assert.deepEqual(table.map((m) => m[1]), tools.map((t: any) => t.name))
+  for (const [i, t] of tools.entries()) assert.deepEqual([...table[i]![2]!.matchAll(/`(\w+)`/g)].map((m) => m[1]).sort(), Object.keys(t.inputSchema.properties).sort())
+  const old = ((await (await mcp(access, 'initialize', { protocolVersion: 'x' })).json()) as any).result.protocolVersion
+  assert.ok(text.includes(old))
+})
+
 test('old and new clients of MCP are both understood', async () => {
   const { cookie } = await signIn()
   const { access } = await connect(cookie)

@@ -16,7 +16,7 @@ type Time = string    // UTC, ISO 8601 in the API; Date in MongoDB
 
 ## Люди и вход
 
-Паролей нет: человек входит по коду из письма, через аккаунт Google или Microsoft, по бумажной карточке либо по ключу доступа. Почта необязательна, но хотя бы один способ входа есть всегда.
+Паролей нет: человек входит по коду из письма, через аккаунт Google или Microsoft либо по бумажной карточке. Ключи доступа появятся после MVP. Почта необязательна, но хотя бы один способ входа есть всегда.
 
 Один почтовый ящик — один аккаунт. Если внешний аккаунт показывает адрес, за который не отвечает сам Google, нужны два подтверждения: код из письма и вход в этот внешний аккаунт, оба в одном браузере в течение 15 минут. Адреса должны совпадать точно, кроме регистра букв: `anna.petrova@` и `annapetrova@` — разные люди.
 
@@ -44,6 +44,7 @@ interface User {
   deleted_at: Time | null
 }
 
+// После MVP
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
 interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
 interface Identity { _id: Id; provider: 'google' | 'microsoft'; subject: string; user_id: Id; label: string | null; created_at: Time }

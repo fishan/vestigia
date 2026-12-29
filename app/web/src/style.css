@@ -51,10 +51,10 @@ form + .panel, .panel form { margin-top: 0.8rem; }
 .paper { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border: 3px solid var(--ink); border-radius: 1.2rem; padding: 1.2rem 1.4rem; margin: 0 0 1.2rem; }
 .paper p { margin: 0.3rem 0 0; }
 .stories { max-height: 22rem; overflow-y: auto; }
-.address { display: block; padding: 0.7rem 1rem; border-radius: 0.8rem; background: var(--sky); font: inherit; font-weight: 600; user-select: all; }
+.address { display: block; margin: 0.5rem 0 0.9rem; overflow-wrap: anywhere; padding: 0.7rem 1rem; border-radius: 0.8rem; background: var(--sky); font: inherit; font-weight: 600; user-select: all; }
+a.address { color: inherit; }
 .steps { padding-left: 1.4rem; }
 .steps li { margin-bottom: 0.8rem; }
-.steps .address { margin: 0.5rem 0 0.9rem; }
 .big-steps { font-size: 1.1rem; margin: 0 0 1rem; }
 .big-steps li::marker { font-weight: 700; }
 .sign { width: 1.7rem; height: 1.7rem; margin-left: 0.6rem; vertical-align: -0.45rem; }
