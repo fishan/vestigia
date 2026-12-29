@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type Agent, type Memory } from './api.ts'
-import { Problem, useAction } from './parts.tsx'
+import { copyText, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
 /** The request waits in this tab while the person signs in, also through Google. */
@@ -95,7 +95,7 @@ function Address({ t, link, children }: { t: Text; link?: boolean; children: str
   return (
     <>
       {link ? <a className="address" href={children} target="_blank" rel="noreferrer">{children}</a> : <code className="address">{children}</code>}
-      <p className="row"><button className="quiet" onClick={() => run(async () => { await navigator.clipboard.writeText(children); setCopied(true) })}>{t.ai.copy}</button> <span role="status">{copied && t.ai.copied}</span></p>
+      <p className="row"><button className="quiet" onClick={() => run(async () => { await copyText(children); setCopied(true) })}>{t.ai.copy}</button> <span role="status">{copied && t.ai.copied}</span></p>
       <Problem>{error}</Problem>
     </>
   )

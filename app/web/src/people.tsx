@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, type AskOne, type AskState, type Close, type Listener, type Memory, type Person, type PersonPage as Between, type User } from './api.ts'
 import { Qr } from './card.tsx'
 import { useAwake } from './awake.ts'
-import { FACES, Form, Problem, useAction } from './parts.tsx'
+import { copyText, FACES, Form, Problem, shareText, useAction } from './parts.tsx'
 import { Keeping } from './legacy.tsx'
 import { SharedCollections } from './life.tsx'
 import { AboutLines } from './own.tsx'
@@ -263,15 +263,10 @@ function NewInvite({ t }: { t: Text }) {
   const [copied, setCopied] = useState(false)
   const { busy, error, run } = useAction(t)
   const make = () => run(async () => { setCopied(false); setLink((await api<{ link: string }>('POST', '/invites')).link) })
-  const send = () => run(async () => {
-    if (navigator.share) {
-      // Closing the list of messengers is not a mistake.
-      await navigator.share({ text: t.people.inviteText, url: link }).catch((e) => { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e })
-    } else {
-      await navigator.clipboard.writeText(`${t.people.inviteText} ${link}`)
-      setCopied(true)
-    }
-  })
+  const copy = () => run(async () => { setCopied(false); await copyText(link); setCopied(true) })
+  const send = () => run(() => shareText({ text: t.people.inviteText, url: link }))
+  // A computer also has a window for sending, but the messenger is often not in it. There copying comes first.
+  const phone = matchMedia('(pointer: coarse)').matches && 'share' in navigator
   return link ? (
     <section className="panel">
       <h2>{t.people.inviteTitle}</h2>
@@ -279,9 +274,14 @@ function NewInvite({ t }: { t: Text }) {
         <Qr text={link} />
         <p>{t.people.inviteLead}</p>
       </div>
-      <div className="big"><button className="main" disabled={busy} onClick={send}>{'share' in navigator ? t.people.send : t.people.copy}</button></div>
-      {copied && <p role="status" className="after-list">{t.people.copied}</p>}
+      <div className="big">
+        {phone && <button className="main" disabled={busy} onClick={send}>{t.people.send}</button>}
+        <button className={phone ? 'quiet pale' : 'main'} disabled={busy} onClick={copy}>{t.people.copy}</button>
+      </div>
+      <div role="status">{copied && <p className="after-list">{t.people.copied}</p>}</div>
       <Problem>{error}</Problem>
+      <p className="by-hand">{t.people.byHand}</p>
+      <p className="address">{link}</p>
       <p className="row links"><button className="link" disabled={busy} onClick={make}>{t.people.oneMore}</button></p>
     </section>
   ) : (

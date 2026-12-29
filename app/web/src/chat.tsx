@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.ts'
-import { Problem, useAction } from './parts.tsx'
+import { copyText, Problem, shareText, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
 /** A question that an AI has offered to answer in Vestigia. It waits here while the person signs in. */
@@ -45,6 +45,7 @@ export function ChatPage({ t, language, memory }: { t: Text; language: Language;
   const [chosen, setChosen] = useState<string[]>([])
   const [made, setMade] = useState<{ kind: 'link' | 'text'; message: string } | null>(null)
   const [copied, setCopied] = useState(false)
+  const [byHand, setByHand] = useState(false)
   const { busy, error, run } = useAction(t)
   useEffect(() => {
     run(async () => {
@@ -64,9 +65,8 @@ export function ChatPage({ t, language, memory }: { t: Text; language: Language;
     setCopied(false)
     if (kind === 'link') setState(await api<State>('GET', '/readings'))
   })
-  const copy = () => run(async () => { await navigator.clipboard.writeText(made!.message); setCopied(true) })
-  // Closing the list of programs is not a mistake.
-  const send = () => run(async () => { await navigator.share({ text: made!.message }).catch((e) => { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e }) })
+  const copy = () => run(async () => { try { await copyText(made!.message); setCopied(true) } catch (e) { setByHand(true); throw e } })
+  const send = () => run(() => shareText({ text: made!.message }))
   return (
     <section>
       <h1>{t.chat.title}</h1>
@@ -95,7 +95,7 @@ export function ChatPage({ t, language, memory }: { t: Text; language: Language;
             <div><button className="main" disabled={busy || !chosen.length} onClick={() => make('link')}>{t.chat.link}</button><p>{t.chat.linkHint}</p></div>
             <div><button className="quiet" disabled={busy || !chosen.length} onClick={() => make('text')}>{t.chat.text}</button><p>{t.chat.textHint}</p></div>
           </div>
-          <Problem>{error}</Problem>
+          {!made && <Problem>{error}</Problem>}
         </>
       )}
       {made && (
@@ -112,7 +112,8 @@ export function ChatPage({ t, language, memory }: { t: Text; language: Language;
               <p className="row">{Object.entries(CHATS).map(([name, url]) => <a key={name} className="quiet button" href={url} target="_blank" rel="noreferrer">{name}</a>)}</p>
             </>
           )}
-          <details><summary>{t.chat.look}</summary><p className="message">{made.message}</p></details>
+          <Problem>{error}</Problem>
+          <details open={byHand} onToggle={(e) => setByHand(e.currentTarget.open)}><summary>{t.chat.look}</summary><p className="message">{made.message}</p></details>
         </section>
       )}
       {state.links.length > 0 && (

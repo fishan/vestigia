@@ -67,6 +67,8 @@ form + .panel, .panel form { margin-top: 0.8rem; }
 .paper p { margin: 0.3rem 0 0; }
 .stories { max-height: 22rem; overflow-y: auto; }
 .address { display: block; margin: 0.5rem 0 0.9rem; overflow-wrap: anywhere; padding: 0.7rem 1rem; border-radius: 0.8rem; background: var(--sky); font: inherit; font-weight: 600; user-select: all; }
+.panel .address { background: var(--paper); }
+.big + .problem, .big + div + .problem { margin-top: 1rem; }
 a.address { color: inherit; }
 .steps { padding-left: 1.4rem; }
 .steps li { margin-bottom: 0.8rem; }
@@ -210,6 +212,8 @@ legend { padding: 0; font-size: 1.4rem; font-weight: 700; line-height: 1.2; marg
 @keyframes dot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
 .message { white-space: pre-wrap; max-height: 20rem; overflow-y: auto; }
+.by-hand { margin: 1.2rem 0 0; }
+.copying { position: fixed; top: 0; left: 0; opacity: 0; }
 .after-list { margin: 1rem 0; }
 .new, .asked { display: inline-block; }
 small + .new, small + .asked { margin-top: 0.3rem; }

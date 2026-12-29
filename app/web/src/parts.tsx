@@ -22,6 +22,27 @@ export function useAction(t: Text) {
   return { busy, error, run }
 }
 
+/** A browser may refuse the usual way of copying, so there is an older one, and then an honest answer. */
+export async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const field = document.createElement('textarea')
+    field.value = text
+    field.readOnly = true
+    field.className = 'copying'
+    document.body.append(field)
+    field.select()
+    let done = false
+    try { done = document.execCommand('copy') } catch { /* The person is told below. */ }
+    field.remove()
+    if (!done) throw new ApiFailure('not_copied')
+  }
+}
+
+/** Closing the list of messengers is not a mistake. */
+export const shareText = (data: ShareData) => navigator.share(data).catch((e) => { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e })
+
 export const Problem = ({ children }: { children: string }) => (children ? <p className="problem" role="alert">{children}</p> : null)
 
 /** Signs of warmth. The words are in text.ts. */

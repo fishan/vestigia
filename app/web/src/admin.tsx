@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, ApiFailure, type User } from './api.ts'
 import { adminTexts, type AdminText } from './adminText.ts'
-import { Form, Problem } from './parts.tsx'
+import { copyText, Form, Problem } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 import { Confirm, PROVIDER_NAMES, useGuarded } from './ways.tsx'
 
@@ -159,7 +159,7 @@ function InvitesBlock(p: P) {
         <button className="main" disabled={busy}>{x.issue}</button>
       </Form>
       {door}
-      {data?.link && <div className="panel" role="status"><p>{x.link}</p><p className="address">{data.link}</p><button className="quiet pale" onClick={() => navigator.clipboard.writeText(data.link!).then(() => setCopied(true), () => {})}>{copied ? x.copied : x.copy}</button></div>}
+      {data?.link && <div className="panel" role="status"><p>{x.link}</p><p className="address">{data.link}</p><button className="quiet pale" onClick={() => act(async () => { await copyText(data.link!); setCopied(true) })}>{copied ? x.copied : x.copy}</button></div>}
       <ul className="list">{data?.items.map((i) => (
         <li key={i.id} className="wraps"><span><b>{i.note}</b><small>{x.states[i.state]}{i.state === 'waiting' && ` ${x.until} ${day(language, i.expires_at)}`} · {day(language, i.at)}</small></span>
           {i.state === 'waiting' && <Because a={a} label={x.revoke} hint={a.reasonStaff} busy={busy} onDo={(reason) => act(async () => setData(await api<Invites>('DELETE', `/admin/invites/${i.id}`, { reason })))} />}
