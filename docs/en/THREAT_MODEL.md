@@ -95,7 +95,7 @@ The API trusts neither the device nor the content of files. Processing receives 
 
 - [ ] Access tests cover every route and every level
 - [ ] A backup has been restored on a clean server
-- [ ] Originals match their hashes after restoration
+- [x] Originals match their hashes after restoration (2026-12-29, on the same computer, in a separate folder)
 - [ ] Deletion has been checked in the database, storage, and keys
 - [ ] Technical logs contain no private text
 - [ ] Two-factor protection is on for all project accounts
