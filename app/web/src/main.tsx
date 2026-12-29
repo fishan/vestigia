@@ -10,6 +10,7 @@ import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from 
 import { KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
 import { AskPage, InviteBanner, InviteScreen, People, PersonPage, QuestionPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
 import { InstallSetting } from './install.tsx'
+import { Menu, ThemeSwitch } from './menu.tsx'
 import { LegacyPage } from './legacy.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
 import { CollectionPage, CollectionsPage, LifePage, SharedCollections } from './life.tsx'
@@ -329,19 +330,21 @@ function App() {
       <header>
         <a className="mark" href="#/" aria-label={`Vestigia. ${t.home.first}`}><img src="/logo.svg" alt="" width="108" height="25" />{user?.display_name && !card && news.items.length > 0 && <span className="count" aria-label={t.news.title}>{news.items.length}</span>}</a>
         {!user?.display_name && (
-          <nav aria-label="Language">
+          <nav className="few" aria-label="Language">
             {Object.entries(texts).map(([k, v]) => <button key={k} className="link" lang={k} aria-pressed={k === language} onClick={() => setGuestLanguage(k as Language)}>{v.languageName}</button>)}
+            <ThemeSwitch t={t} />
           </nav>
         )}
-        {user?.display_name && card && <nav><button className="link out" onClick={() => signOut()}>{t.home.signOut}</button></nav>}
+        {user?.display_name && card && <nav className="few"><button className="link" onClick={() => signOut()}>{t.home.signOut}</button><ThemeSwitch t={t} /></nav>}
         {user?.display_name && !card && (
-          <nav>
+          <Menu t={t} place={`${page.name}/${page.detail}`}>
             <a className="link" href="#/memories" aria-current={['memories', 'life', 'collections', 'collection', 'legacy'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
             <a className="link" href="#/people" aria-current={['people', 'person', 'question'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/about" aria-current={page.name === 'about' ? 'page' : undefined}>{t.about.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
-            <button className="link out" onClick={() => signOut()}>{t.home.signOut}</button>
-          </nav>
+            <ThemeSwitch t={t} />
+            <button className="link" onClick={() => signOut()}>{t.home.signOut}</button>
+          </Menu>
         )}
       </header>
       <main className={broad ? 'broad' : undefined}>

@@ -8,6 +8,7 @@ export default {
   skip: 'Gå til innholdet',
   nav: { plan: 'Hva vi bygger', manifesto: 'Manifest', constitution: 'Grunnlov', contact: 'Bli med' },
   languageLabel: 'Språk',
+  menu: { title: 'Meny', dark: 'Mørkt tema', light: 'Lyst tema' },
   motion: { stop: 'Stopp bevegelsen', start: 'Start bevegelsen' },
 
   hero: {

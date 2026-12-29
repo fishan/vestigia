@@ -8,6 +8,7 @@ export default {
   skip: 'Naar de inhoud',
   nav: { plan: 'Wat we bouwen', manifesto: 'Manifest', constitution: 'Grondwet', contact: 'Doe mee' },
   languageLabel: 'Taal',
+  menu: { title: 'Menu', dark: 'Donker thema', light: 'Licht thema' },
   motion: { stop: 'Beweging stoppen', start: 'Beweging starten' },
 
   hero: {

@@ -102,14 +102,16 @@ ${alternates}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/rubik-${['ru', 'uk'].includes(t.code) ? 'cyrillic' : 'latin'}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
 <script src="/site.js" defer></script>
 </head>
 <body class="${page ? 'page-doc' : 'page-home'}">
 <a class="skip" href="#main">${t.skip}</a>
 <header class="top">
 <a class="mark" href="${t.path}" lang="la"><img src="/logo.svg" alt="Vestigia" width="108" height="25"></a>
-<nav><ul>${nav}<li><a href="${t.path}#contact" data-topic="application">${t.nav.contact}</a></li></ul></nav>
-<details class="langs"><summary><span class="hidden">${t.languageLabel}: </span>${t.name}</summary><ul>${switcher}</ul></details>
+<details class="langs"><summary><span class="hidden">${t.languageLabel}: </span><span class="long">${t.name}</span><span class="short" aria-hidden="true">${t.code.toUpperCase()}</span></summary><ul>${switcher}</ul></details>
+<button type="button" class="menu-button" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="closed" d="M4 7h16M4 12h16M4 17h16"/><path class="opened" d="M6 6l12 12M18 6L6 18"/></svg><span>${t.menu.title}</span></button>
+<nav id="menu"><ul>${nav}<li><a href="${t.path}#contact" data-topic="application">${t.nav.contact}</a></li><li class="switch"><button type="button" class="theme to-dark" title="${t.menu.dark}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg><span>${t.menu.dark}</span></button><button type="button" class="theme to-light" title="${t.menu.light}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg><span>${t.menu.light}</span></button></li></ul></nav>
 </header>
 <main id="main"${main}>
 ${body}
@@ -261,7 +263,7 @@ for (const t of languages) {
 write('404.html', `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · Vestigia</title><meta name="robots" content="noindex">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head>
 <body class="page-doc"><header class="top"><a class="mark" href="/" lang="la"><img src="/logo.svg" alt="Vestigia" width="108" height="25"></a></header>
 <main class="missing"><h1>There is no page here</h1><p><a href="/">Go to the home page</a></p>
 <p lang="ru">Такой страницы нет. <a href="/ru/">На главную</a></p></main></body></html>

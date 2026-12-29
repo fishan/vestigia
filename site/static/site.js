@@ -2,6 +2,36 @@
 const root = document.documentElement
 root.classList.add('js')
 
+const menu = document.querySelector('#menu')
+if (menu) {
+  const button = document.querySelector('.menu-button')
+  const langs = document.querySelector('.langs')
+  const open = (yes) => {
+    menu.classList.toggle('open', yes)
+    button.setAttribute('aria-expanded', yes)
+  }
+  button.addEventListener('click', () => open(!menu.classList.contains('open')))
+  menu.addEventListener('click', (e) => { if (e.target.closest('a')) open(false) })
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#menu, .menu-button')) open(false)
+    if (!e.target.closest('.langs')) langs.open = false
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return
+    if (menu.classList.contains('open')) button.focus()
+    open(false)
+    langs.open = false
+  })
+  for (const b of menu.querySelectorAll('.theme')) {
+    b.addEventListener('click', () => {
+      const focused = document.activeElement === b
+      window.turnTheme()
+      // The pressed button gives way to the other one.
+      if (focused) menu.querySelector(root.dataset.theme === 'dark' ? '.to-light' : '.to-dark').focus()
+    })
+  }
+}
+
 const deck = document.querySelector('.deck')
 if (deck) {
   const cards = [...deck.children]

@@ -8,6 +8,7 @@ export default {
   skip: 'Siirry sisältöön',
   nav: { plan: 'Mitä rakennamme', manifesto: 'Manifesti', constitution: 'Perussääntö', contact: 'Tule mukaan' },
   languageLabel: 'Kieli',
+  menu: { title: 'Valikko', dark: 'Tumma teema', light: 'Vaalea teema' },
   motion: { stop: 'Pysäytä liike', start: 'Käynnistä liike' },
 
   hero: {

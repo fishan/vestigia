@@ -8,6 +8,7 @@ export default {
   skip: 'Mergi la conținut',
   nav: { plan: 'Ce construim', manifesto: 'Manifest', constitution: 'Constituție', contact: 'Participă' },
   languageLabel: 'Limba',
+  menu: { title: 'Meniu', dark: 'Temă întunecată', light: 'Temă luminoasă' },
   motion: { stop: 'Oprește mișcarea', start: 'Pornește mișcarea' },
 
   hero: {

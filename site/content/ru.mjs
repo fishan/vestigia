@@ -8,6 +8,7 @@ export default {
   skip: 'Перейти к содержанию',
   nav: { plan: 'Что строим', manifesto: 'Манифест', constitution: 'Конституция', contact: 'Участвовать' },
   languageLabel: 'Язык',
+  menu: { title: 'Меню', dark: 'Тёмная тема', light: 'Светлая тема' },
   motion: { stop: 'Остановить движение', start: 'Включить движение' },
 
   hero: {

@@ -8,6 +8,7 @@ export default {
   skip: 'Ir al contenido',
   nav: { plan: 'Qué construimos', manifesto: 'Manifiesto', constitution: 'Constitución', contact: 'Participar' },
   languageLabel: 'Idioma',
+  menu: { title: 'Menú', dark: 'Tema oscuro', light: 'Tema claro' },
   motion: { stop: 'Detener el movimiento', start: 'Iniciar el movimiento' },
 
   hero: {
