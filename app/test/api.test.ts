@@ -2614,6 +2614,10 @@ test('a document is agreed with by two people, after a month, and even then the 
   assert.deepEqual([(await get(peter, '/admin/deaths')).items, (await get(mary, '/admin/deaths')).items], [[], []], 'nobody checks their own case')
   const queue = await get(checkers[0]!, '/admin/deaths')
   const [item] = queue.items
+  // Everyone who checks learns at once that there is a report, without a name, and those who are part of it do not.
+  await db.users.updateMany({ _id: { $in: checkers.map((c) => c.id) } }, { $set: { language: 'ru' } })
+  const bell = async (who: Someone) => ((await get(who, '/news')).items as { id: string; kind: string; text: string }[]).filter((n) => ['report', 'check'].includes(n.kind))
+  assert.deepEqual([(await bell(peter)).length, (await bell(mary)).length], [0, 0])
   assert.deepEqual([item.status, item.days_left, item.reminders, item.checks, item.mine], ['open', 30, 1, 0, false])
   assert.ok(!/Мария|Пётр|example\.com/.test(JSON.stringify(queue)), 'there are no names before the document may be opened')
   const look = () => fetch(`${base}/admin/deaths/${item.id}/document`, { headers: { Cookie: checkers[0]!.cookie } })
@@ -2623,10 +2627,22 @@ test('a document is agreed with by two people, after a month, and even then the 
   clock += WAIT_MS - 60_000
   await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
   await letIn()
+  knocks = []
+  for (const c of checkers) await device(c, c.id)
   const early = await look()
+  await askAgain(services)
+  assert.ok(!knocks.some((k) => checkers.some((c) => k.endsWith(c.id))) && !(await bell(checkers[0]!)).some((n) => n.kind === 'check'), 'nothing to do yet')
   assert.deepEqual([early.status, early.headers.get('x-document'), ((await early.json()) as { error: { code: string } }).error.code], [409, null, 'too_early'])
   assert.deepEqual([(await say(checkers[0]!)).body.error.code, (await say(checkers[0]!, false)).body.error.code], ['too_early', 'too_early'])
   clock += 60_001
+  await askAgain(services)
+  await askAgain(services)
+  await soon(() => checkers.every((c) => knocks.some((k) => k.endsWith(c.id))))
+  assert.deepEqual(checkers.map((c) => knocks.filter((k) => k.endsWith(c.id)).length), [1, 1], 'each is called once')
+  const [waiting] = await bell(checkers[0]!)
+  assert.deepEqual([waiting!.kind, waiting!.text], ['check', 'Документ о смерти ждёт вашей проверки.'])
+  await call('POST', '/news/seen', { ids: [waiting!.id] }, checkers[0]!.cookie)
+  assert.equal((await bell(checkers[0]!))[0]!.kind, 'check', 'it stays until there is a decision')
   const seen = await look()
   sha256 = seen.headers.get('x-document')!
   assert.ok(Buffer.from(await seen.arrayBuffer()).equals(PAPER))
@@ -2645,6 +2661,7 @@ test('a document is agreed with by two people, after a month, and even then the 
   clock += 60_000
   assert.equal((await say(checkers[0]!, true, 'another')).status, 409)
   await say(checkers[0]!)
+  assert.deepEqual([(await bell(checkers[0]!)).some((n) => n.kind === 'check'), (await bell(checkers[1]!)).some((n) => n.kind === 'check')], [false, true], 'now only the second person is needed')
   await say(checkers[0]!)
   assert.equal((await db.deaths.findOne({}))!.status, 'open', 'one person is not two')
   await say(checkers[1]!)
@@ -3102,4 +3119,24 @@ test('the operator sees how the server is doing: in numbers, and in one word for
   assert.deepEqual((await get(admin, '/admin/signals')).people.map((x: any) => [x.user_id, x.full_days]), [[mary.id, 0]])
   await Promise.all(Array.from({ length: 11 }, () => call('POST', '/auth/start', { language: 'ru' })))
   assert.ok((await get(admin, '/admin/signals')).refused.some((x: any) => x.what === 'start-address'))
+})
+
+test('those who check documents learn about a report in their own account, and about nobody\'s name', async () => {
+  const { mary, peter } = await keepers()
+  const [admin, checker] = [await crew('admin@example.com', 'admin'), await crew('checker@example.com', 'moderator')]
+  await db.users.updateOne({ _id: peter.id }, { $set: { role: 'moderator' } })
+  await device(checker, 'checker')
+  await call('POST', `/keeping/${mary.id}/death`, {}, peter.cookie)
+  await soon(() => knocks.some((k) => k.endsWith('checker')))
+  assert.ok(knocks.some((k) => k.endsWith('checker')))
+  const reports = async (who: Someone) => (await newsFor(who)).filter((n) => n.kind === 'report')
+  for (const who of [admin, checker]) {
+    const [n] = await reports(who)
+    assert.ok(n && !/Мария|Пётр/.test(n.text))
+  }
+  assert.deepEqual([(await reports(peter)).length, (await reports(mary)).length], [0, 0], 'the keeper and the person themselves do not check it')
+  await call('POST', '/news/seen', { ids: (await reports(admin)).map((n) => n.id) }, admin.cookie)
+  assert.deepEqual([(await reports(admin)).length, (await reports(checker)).length], [0, 1])
+  await call('POST', '/me/alive', {}, mary.cookie)
+  assert.equal((await reports(checker)).length, 0, 'the person is well, so it is no longer news')
 })

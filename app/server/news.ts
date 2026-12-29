@@ -1,6 +1,7 @@
 import type { ClientSession } from 'mongodb'
 import { z } from 'zod'
 import { newId, sha256 } from './crypto.ts'
+import { waitingFor } from './farewell.ts'
 import type { Language, News, Sign } from './db.ts'
 import { ApiError, type Core, type Member, type Route, type Services } from './http.ts'
 import { isPushAddress } from './push.ts'
@@ -12,9 +13,9 @@ const MAX_DEVICES = 20
 const FACES: Record<Sign, string> = { heart: '❤️', hug: '🤗', smile: '😊', flowers: '💐', bravo: '👏', thanks: '🙏' }
 
 /** On a locked screen others may read this, so there are no questions and no titles in it. */
-const SAY: Record<Language, Record<News['kind'] | 'answer', string>> = {
-  ru: { question: 'новый вопрос для вас', story: 'для вас открыт рассказ', collection: 'для вас открыта коллекция рассказов', answer: 'ответ на ваш вопрос', friend: 'просьба подружиться', friends: 'теперь вы среди близких друг друга', heard: 'ваш рассказ прослушан', sign: 'за ваш рассказ', keeper: 'просьба стать хранителем архива', keeper_yes: 'согласие стать хранителем вашего архива', keeper_no: 'не получится быть хранителем вашего архива', keeper_free: 'Место хранителя вашего архива свободно. Загляните в «Архив на будущее».', death: 'Пожалуйста, откройте Vestigia и скажите, что у вас всё хорошо.', alive: 'всё хорошо. Сообщение было ошибкой', death_document: 'нужен другой документ', death_checked: 'документ проверен. Спасибо за вашу заботу', card: 'Кто-то показал вашу карточку и ждёт входа. Проверьте, вы ли это.' },
-  en: { question: 'a new question for you', story: 'a story has been opened to you', collection: 'a collection of stories has been opened to you', answer: 'an answer to your question', friend: 'a request to be friends', friends: 'you are now close people here', heard: 'your story has been heard', sign: 'for your story', keeper: 'a request to be the keeper of an archive', keeper_yes: 'agrees to be the keeper of your archive', keeper_no: 'cannot be the keeper of your archive', keeper_free: 'The place of the keeper of your archive is free. Please look at “The archive in the future”.', death: 'Please open Vestigia and tell us that you are well.', alive: 'all is well. The message was a mistake', death_document: 'another document is needed', death_checked: 'the document has been checked. Thank you for your care', card: 'Somebody has shown your card and is waiting to sign in. Please check whether it is you.' },
+const SAY: Record<Language, Record<News['kind'] | 'answer' | 'check', string>> = {
+  ru: { question: 'новый вопрос для вас', story: 'для вас открыт рассказ', collection: 'для вас открыта коллекция рассказов', answer: 'ответ на ваш вопрос', friend: 'просьба подружиться', friends: 'теперь вы среди близких друг друга', heard: 'ваш рассказ прослушан', sign: 'за ваш рассказ', keeper: 'просьба стать хранителем архива', keeper_yes: 'согласие стать хранителем вашего архива', keeper_no: 'не получится быть хранителем вашего архива', keeper_free: 'Место хранителя вашего архива свободно. Загляните в «Архив на будущее».', death: 'Пожалуйста, откройте Vestigia и скажите, что у вас всё хорошо.', alive: 'всё хорошо. Сообщение было ошибкой', death_document: 'нужен другой документ', death_checked: 'документ проверен. Спасибо за вашу заботу', report: 'Пришло сообщение о смерти. Документ можно будет открыть через 30 дней.', check: 'Документ о смерти ждёт вашей проверки.', card: 'Кто-то показал вашу карточку и ждёт входа. Проверьте, вы ли это.' },
+  en: { question: 'a new question for you', story: 'a story has been opened to you', collection: 'a collection of stories has been opened to you', answer: 'an answer to your question', friend: 'a request to be friends', friends: 'you are now close people here', heard: 'your story has been heard', sign: 'for your story', keeper: 'a request to be the keeper of an archive', keeper_yes: 'agrees to be the keeper of your archive', keeper_no: 'cannot be the keeper of your archive', keeper_free: 'The place of the keeper of your archive is free. Please look at “The archive in the future”.', death: 'Please open Vestigia and tell us that you are well.', alive: 'all is well. The message was a mistake', death_document: 'another document is needed', death_checked: 'the document has been checked. Thank you for your care', report: 'A report of a death has come. Its document can be opened after 30 days.', check: 'A document of a death is waiting for you to check it.', card: 'Somebody has shown your card and is waiting to sign in. Please check whether it is you.' },
 }
 
 export async function tell(s: Core, tx: ClientSession | undefined, to: string, kind: News['kind'], from: string | null, subject: string | null = null, sign?: Sign) {
@@ -39,7 +40,7 @@ export function knock(s: Services, to: string) {
 }
 
 async function newsOf(s: Member) {
-  const { _id: me, language } = s.auth.user
+  const { _id: me, language, role } = s.auth.user
   const list = await s.db.news.find({ to: me, seen: false, expires_at: { $gt: s.now() } }).sort({ _id: -1 }).limit(50).toArray()
   // A question about a story leads to that story.
   const asks = await s.db.asks.find({ _id: { $in: list.filter((n) => n.kind === 'question').flatMap((n) => n.subject ?? []) }, to: me }, { projection: { about: 1 } }).toArray()
@@ -55,10 +56,14 @@ async function newsOf(s: Member) {
     const memory = memories.find((m) => m._id === about)
     const collection = collections.find((c) => c._id === n.subject)
     const what = n.kind === 'story' && answers.includes(n.subject) ? 'answer' : n.kind
-    if ((n.from && !person) || ((['story', 'heard', 'sign'].includes(n.kind)) && !memory) || (n.kind === 'collection' && !collection)) return []
+    if ((n.from && !person) || ((['story', 'heard', 'sign'].includes(n.kind)) && !memory) || (n.kind === 'collection' && !collection) || (n.kind === 'report' && role === 'participant')) return []
     return [{ id: n._id, kind: n.kind, text: person ? `${person.display_name}: ${n.sign ? `${FACES[n.sign]} ` : ''}${SAY[language][what]}` : SAY[language][what], memory: memory ? { id: memory._id, title: memory.title } : null, collection: collection ? { id: collection._id, title: collection.title } : null }]
   })
-  return { items }
+  if (role === 'participant') return { items }
+  // It is not marked as seen: it goes away when the person has decided.
+  const checks = (await waitingFor(s, me)).map((d) => ({ id: d._id, kind: 'check' as const, text: SAY[language].check, memory: null, collection: null }))
+  // Only a question whether the person is alive is more urgent.
+  return { items: [...items.filter((n) => n.kind === 'death'), ...checks, ...items.filter((n) => n.kind !== 'death')] }
 }
 
 const address = z.object({ endpoint: z.string().max(1000).refine(isPushAddress) })

@@ -61,7 +61,7 @@ How a report works now:
 2. The person sees the question on every page, gets a notification on their devices and, if they have a mailbox, a letter. This is repeated every week for a month. One press of “I am alive and well” ends the report, even after a document has been confirmed.
 3. Until the person answers, stories, the account, and the wishes cannot be deleted or changed from their account.
 4. The keeper can send a photograph or a PDF of an official document. It is encrypted with a key of its own, is not put into the second copy, and is destroyed when the report is withdrawn, refuted, or the document does not fit.
-5. For the first 30 days nobody can open the document: if the person answers, it is destroyed unread. After that two people look at it, and both must agree. The keeper who sent the report and the person themselves cannot be among them.
+5. For the first 30 days nobody can open the document: if the person answers, it is destroyed unread. After that two people look at it, and both must agree. They learn about a new report in their own account at once, and when the document may be opened, a request to check it with a link stands on their first page and a notification comes to their devices. It stays until the person has decided. There are no names in it. The keeper who sent the report and the person themselves cannot be among them.
 6. After that the status is `DEATH_VERIFIED`. It still opens and passes on nothing: carrying out the wishes waits for the legal specification.
 7. After two false reports a keeper cannot send any more.
 

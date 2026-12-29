@@ -261,7 +261,7 @@ export type Topic = { _id: string; owner_id: string; language: Speech; wrapped_k
 /** A secret link to the text of chosen stories, for a chat that a person talks with. */
 export type Reading = { _id: string; token_hash: string; user_id: string; memories: string[]; created_at: Date; expires_at: Date; opened: number; last_at: Date | null }
 /** `subject` is the memory, the collection, or the question it is about. */
-export type News = { _id: string; to: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
+export type News = { _id: string; to: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked' | /** For those who check documents. */ 'report'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
 /** Wishes for the archive in the time after its owner. Who the keepers are and whether they agree is outside the seal, because they answer themselves. */
 export type Legacy = { _id: string; keepers: { person: string | null; answer: 'waiting' | 'yes' | 'no' }[]; collections: string[]; wrapped_key: string; sealed: string; updated_at: Date }
 /** A keeper says that the person has died; see farewell.ts. The document is sealed with its own key and destroyed when the report ends. */
@@ -277,6 +277,8 @@ export type Death = {
   asked?: number
   closed_at: Date | null
   document: { id: string; mime: string; size: number; sha256: string; wrapped_key: string; at: Date } | null
+  /** Which document the checkers have already been called to. */
+  called?: string
   /** Who has looked at this document and agreed. */
   checks: string[]
 }

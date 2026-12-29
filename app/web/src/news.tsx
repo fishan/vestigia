@@ -3,9 +3,11 @@ import { api, type User } from './api.ts'
 import { Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 
-export type NewsItem = { id: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked'; text: string; memory: { id: string; title: string } | null; collection: { id: string; title: string } | null }
+export type NewsItem = { id: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked' | 'report' | 'check'; text: string; memory: { id: string; title: string } | null; collection: { id: string; title: string } | null }
 type News = { items: NewsItem[] }
 
+/** Where those who check documents look at them. */
+const DOCUMENTS = '#/admin/deaths'
 const TITLE = document.title
 const showCount = (n: number) => {
   document.title = n ? `(${n}) ${TITLE}` : TITLE
@@ -41,20 +43,21 @@ export function NewsList({ t, items, onSeen }: { t: Text; items: NewsItem[]; onS
     document.addEventListener('visibilitychange', look)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look) }
   }, [others, onSeen])
-  return items.filter((n) => ['story', 'collection', 'friends', 'heard', 'sign', 'keeper_yes', 'keeper_no', 'keeper_free', 'alive', 'death_document', 'death_checked'].includes(n.kind)).map((n) => (
+  return items.filter((n) => ['story', 'collection', 'friends', 'heard', 'sign', 'keeper_yes', 'keeper_no', 'keeper_free', 'alive', 'death_document', 'death_checked', 'report', 'check'].includes(n.kind)).map((n) => (
     <section key={n.id} className="panel ask notice news">
       <p><b>{n.text}</b>{n.memory && ` · ${n.memory.title || t.memories.untitled}`}{n.collection && ` · ${n.collection.title}`}</p>
       {n.collection && <div className="big"><a className="main button" href={`#/collection/${n.collection.id}`} onClick={() => onSeen([n.id])}>{t.people.hear}</a></div>}
       {n.kind === 'story' && <div className="big"><a className="main button" href={`#/memory/${n.memory!.id}`} onClick={() => onSeen([n.id])}>{t.people.hear}</a></div>}
       {(n.kind === 'keeper_no' || n.kind === 'keeper_free') && <div className="big"><a className="main button" href="#/legacy" onClick={() => onSeen([n.id])}>{t.news.look}</a></div>}
-      <p className="links"><button className="link" onClick={() => onSeen([n.id])}>{n.kind === 'story' || n.collection ? t.card.later : t.news.good}</button></p>
+      {(n.kind === 'check' || n.kind === 'report') && <div className="big"><a className="main button" href={DOCUMENTS}>{n.kind === 'check' ? t.news.toCheck : t.news.look}</a></div>}
+      {n.kind !== 'check' && <p className="links"><button className="link" onClick={() => onSeen([n.id])}>{n.kind === 'story' || n.collection ? t.card.later : t.news.good}</button></p>}
     </section>
   ))
 }
 
 /** On other pages one line is enough. */
 export const NewsBar = ({ t, items }: { t: Text; items: NewsItem[] }) => items.length > 0 && (
-  <p className="newsbar" role="status"><span>{items[0]!.text}</span> <a className="link" href={items[0]!.kind === 'question' && items[0]!.memory ? `#/memory/${items[0]!.memory.id}` : '#/'}>{t.news.look}</a></p>
+  <p className="newsbar" role="status"><span>{items[0]!.text}</span> <a className="link" href={['check', 'report'].includes(items[0]!.kind) ? DOCUMENTS : items[0]!.kind === 'question' && items[0]!.memory ? `#/memory/${items[0]!.memory.id}` : '#/'}>{t.news.look}</a></p>
 )
 
 // ---- Knocking on the device

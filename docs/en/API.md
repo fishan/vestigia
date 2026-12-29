@@ -97,7 +97,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /friends/requests` | U | Who asks me |
 | `POST /friends/requests/{id}` | U | Agree |
 | `DELETE /friends/requests/{id}` | U | Refuse; the one who asked is not told |
-| `GET /news` | U | What has come from close people and has not been seen yet |
+| `GET /news` | U | What has come from close people and has not been seen yet; for those who check documents also `report` (a new report of a death) and `check` (a document waits for a decision and cannot be marked as seen) |
 | `POST /news/seen` | U | Mark it as seen |
 | `GET /devices` | U | The public key for notifications |
 | `PUT /devices` | U | Send notifications to this device while I am signed in on it |

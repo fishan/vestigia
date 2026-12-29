@@ -7,7 +7,7 @@ import { Confirm, PROVIDER_NAMES, useGuarded } from './ways.tsx'
 
 /** The operator panel, docs/en/ADMIN.md. The server never sends names, titles, or words here, so there is nothing to hide on this page. */
 type Part = keyof AdminText['parts']
-type P = { t: Text; a: AdminText; user: User; language: Language }
+type P = { t: Text; a: AdminText; user: User; language: Language; onDecided: () => void }
 
 const size = (a: AdminText, bytes: number) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} ${a.units.GB}` : bytes >= 1024 ** 2 ? `${Math.round(bytes / 1024 ** 2)} ${a.units.MB}` : `${Math.round(bytes / 1024)} ${a.units.KB}`)
 const hours = (a: AdminText, ms: number) => (ms >= 3_600_000 ? `${(ms / 3_600_000).toFixed(1)} ${a.units.hour}` : `${Math.round(ms / 60_000)} ${a.units.min}`)
@@ -259,7 +259,7 @@ function DeathsPart(p: P) {
       <p>{p.a.deaths.lead}</p>
       {door}
       {data?.items.length === 0 && <p>{p.a.deaths.none}</p>}
-      <ul className="list">{data?.items.map((r) => <OneReport key={r.id} {...p} report={r} busy={busy} act={act} onChange={(items) => setData({ items })} />)}</ul>
+      <ul className="list">{data?.items.map((r) => <OneReport key={r.id} {...p} report={r} busy={busy} act={act} onChange={(items) => { setData({ items }); p.onDecided() }} />)}</ul>
     </>
   )
 }
@@ -288,7 +288,7 @@ function JournalPart(p: P) {
 
 const PARTS: Record<Part, (p: P) => ReactNode> = { health: HealthPart, statistics: NumbersPart, people: PeoplePart, deaths: DeathsPart, journal: JournalPart }
 
-export default function AdminPage({ t, user, language, part }: { t: Text; user: User; language: Language; part: string }) {
+export default function AdminPage({ t, user, language, part, waiting, onDecided }: { t: Text; user: User; language: Language; part: string; waiting: number; onDecided: () => void }) {
   const a = adminTexts[language]
   const mine: Part[] = user.features.panel === 'admin' ? ['health', 'statistics', 'people', 'deaths', 'journal'] : ['health', 'deaths']
   const now = mine.find((x) => x === part) ?? 'health'
@@ -297,8 +297,8 @@ export default function AdminPage({ t, user, language, part }: { t: Text; user: 
     <>
       <h1>{a.title}</h1>
       <p>{a.lead} {a.closed}</p>
-      <nav className="parts" aria-label={a.title}>{mine.map((x) => <a key={x} className="quiet button" href={`#/admin/${x}`} aria-current={x === now ? 'page' : undefined}>{a.parts[x]}</a>)}</nav>
-      <Shown key={now} t={t} a={a} user={user} language={language} />
+      <nav className="parts" aria-label={a.title}>{mine.map((x) => <a key={x} className="quiet button" href={`#/admin/${x}`} aria-current={x === now ? 'page' : undefined}>{a.parts[x]}{x === 'deaths' && waiting > 0 && <span className="count">{waiting}</span>}</a>)}</nav>
+      <Shown key={now} t={t} a={a} user={user} language={language} onDecided={onDecided} />
     </>
   )
 }

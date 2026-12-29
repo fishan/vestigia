@@ -44,7 +44,7 @@ const en = {
   listening: { back: '15 seconds back', forward: '15 seconds forward', seconds: 'seconds', skip: 'Skip long pauses', from: 'Listen from' },
   signs: { title: 'Thank the storyteller', hint: 'Only the storyteller will see it.', given: 'Passed on to', heart: 'With love', hug: 'A hug', smile: 'I am smiling', flowers: 'Flowers for you', bravo: 'I admire it', thanks: 'Thank you' },
   news: {
-    title: 'News from close people', good: 'Good', look: 'Look',
+    title: 'News from close people', good: 'Good', look: 'Look', toCheck: 'Open the documents',
     offer: 'Shall we tell you when someone close asks a question or opens a story to you? The message will appear on this device even when Vestigia is closed.', yes: 'Yes, tell me', no: 'No, thank you', stop: 'Do not tell me here',
     on: 'This device will tell you when something new comes, even when Vestigia is closed.', off: 'Now you will see news only when you open Vestigia.', refused: 'Notifications from this page are forbidden in the settings of the browser. To allow them, press the sign to the left of the address.',
     home: 'On an iPhone or iPad first put Vestigia on the screen, as shown above, and open it from its icon.', impossible: 'This browser cannot show messages. You will see news when you open Vestigia.',
@@ -268,7 +268,7 @@ const ru: Text = {
   listening: { back: 'На 15 секунд назад', forward: 'На 15 секунд вперёд', seconds: 'секунд', skip: 'Пропускать долгие паузы', from: 'Слушать с' },
   signs: { title: 'Поблагодарить за рассказ', hint: 'Это увидит только рассказчик.', given: 'Передано:', heart: 'С любовью', hug: 'Обнимаю', smile: 'Улыбаюсь', flowers: 'Дарю цветы', bravo: 'Восхищаюсь', thanks: 'Спасибо' },
   news: {
-    title: 'Новое от близких', good: 'Хорошо', look: 'Посмотреть',
+    title: 'Новое от близких', good: 'Хорошо', look: 'Посмотреть', toCheck: 'Перейти к документам',
     offer: 'Сообщать вам, когда близкие зададут вопрос или откроют рассказ? Сообщение появится на этом устройстве, даже если Vestigia закрыта.', yes: 'Да, сообщать', no: 'Нет, спасибо', stop: 'Не сообщать здесь',
     on: 'Это устройство сообщит, когда придёт новое, даже если Vestigia закрыта.', off: 'Сейчас новое видно, только когда вы открываете Vestigia.', refused: 'Уведомления этой страницы запрещены в настройках браузера. Чтобы разрешить, нажмите на значок слева от адреса.',
     home: 'На iPhone и iPad сначала поставьте Vestigia на экран, как показано выше, и откройте её со значка.', impossible: 'Этот браузер не умеет показывать сообщения. Новое будет видно, когда вы откроете Vestigia.',

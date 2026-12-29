@@ -63,6 +63,7 @@ async function end(s: Core, tx: ClientSession, d: Death, status: 'false' | 'with
   await dropDocument(s, tx, d)
   await s.db.users.updateOne({ _id: d.user_id }, { $set: { death_status: 'ALIVE' } }, { session: tx })
   await untell(s, tx, { to: d.user_id, kind: 'death' })
+  await untell(s, tx, { kind: 'report', subject: d._id })
   await event(s, tx, d, type, { kind: 'user', id: actor })
   return true
 }
@@ -74,7 +75,10 @@ export async function leaveReport(s: Core, tx: ClientSession, owner: string, kee
 }
 
 export async function removeReports(s: Core, tx: ClientSession, userId: string) {
-  for (const d of await s.db.deaths.find({ user_id: userId }, { session: tx }).toArray()) await dropDocument(s, tx, d)
+  for (const d of await s.db.deaths.find({ user_id: userId }, { session: tx }).toArray()) {
+    await dropDocument(s, tx, d)
+    await untell(s, tx, { kind: 'report', subject: d._id })
+  }
   await s.db.deaths.deleteMany({ user_id: userId }, { session: tx })
 }
 
@@ -94,7 +98,18 @@ export async function askAgain(s: Services) {
     const { modifiedCount } = await s.db.deaths.updateOne({ _id: d._id, told_at: d.told_at }, { $set: { told_at: s.now() }, $inc: { asked: 1 } })
     if (modifiedCount) await askThePerson(s, d)
   }
+  // From this moment on a document may be opened, so those who check are called, once for each document.
+  for (const d of await s.db.deaths.find({ status: 'open', document: { $ne: null }, at: { $lte: new Date(now - WAIT_MS) }, $expr: { $ne: ['$called', '$document.id'] } }).toArray()) {
+    const { modifiedCount } = await s.db.deaths.updateOne({ _id: d._id, 'document.id': d.document!.id }, { $set: { called: d.document!.id } })
+    if (modifiedCount) for (const who of await checkersOf(s, d)) knock(s, who)
+  }
 }
+
+/** Nobody checks a report about themselves or one that they have written. */
+const checkersOf = async (s: Core, d: Death) => (await s.db.users.find({ role: { $ne: 'participant' }, blocked_at: null, _id: { $nin: [d.user_id, d.by] } }, { projection: { _id: 1 } }).toArray()).map((u) => u._id)
+
+/** Documents that wait for this very person. They stay in the news until there is a decision; see news.ts. */
+export const waitingFor = (s: Core, me: string) => s.db.deaths.find({ status: 'open', document: { $ne: null }, at: { $lte: new Date(s.now().getTime() - WAIT_MS) }, checks: { $ne: me }, ...others(me) }, { projection: { _id: 1 } }).sort({ at: 1 }).limit(20).toArray()
 
 /** Only for someone whom the person has chosen and who has agreed. */
 async function entrustedBy(s: Member) {
@@ -110,15 +125,20 @@ async function report(s: Member) {
   if ((await s.db.deaths.countDocuments({ by: me, status: 'false' })) >= MAX_FALSE) throw new ApiError('no_more_reports', 'Two such messages turned out to be wrong.')
   const at = s.now()
   const d: Death = { _id: newId(at.getTime()), user_id: owner, by: me, status: 'open', at, told_at: at, asked: 1, closed_at: null, document: null, checks: [] }
+  const checkers = await checkersOf(s, d)
   const fresh = await s.db.transaction(async (tx) => {
     // Touching the person makes two reports at the same moment follow one another.
     await s.db.users.updateOne({ _id: owner }, { $set: { death_status: 'DEATH_REPORTED' } }, { session: tx })
     if (await openReport(s, owner, tx)) return false
     await s.db.deaths.insertOne(d, { session: tx })
     await event(s, tx, d, 'DeathReported', { kind: 'user', id: me })
+    for (const who of checkers) await tell(s, tx, who, 'report', null, d._id)
     return true
   })
-  if (fresh) await askThePerson(s, d)
+  if (fresh) {
+    await askThePerson(s, d)
+    for (const who of checkers) knock(s, who)
+  }
   return { report: await reportFor(s, owner, me) }
 }
 
@@ -174,7 +194,6 @@ async function alive(s: Member) {
 
 // ---- Two people look at the document
 
-/** Nobody checks a report about themselves or one that they have written. */
 const others = (me: string) => ({ user_id: { $ne: me }, by: { $ne: me } })
 
 /** For the panel. There are no names here: whoever opens the document gets the name to compare with, and not before. */

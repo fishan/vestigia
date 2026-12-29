@@ -329,6 +329,9 @@ function App() {
   // Whoever has come to the story knows about it already.
   const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : page.name === 'collection' ? news.items.find((n) => n.collection?.id === page.detail)?.id : undefined
   useEffect(() => { if (known) news.seen([known]) }, [known])
+  // Whoever looks at the list of documents has seen that there is a new report.
+  const reports = page.name === 'admin' && page.detail === 'deaths' ? news.items.filter((n) => n.kind === 'report').map((n) => n.id).join() : ''
+  useEffect(() => { if (reports) news.seen(reports.split(',')) }, [reports])
   // Somebody says that this person is no longer alive. The question stands above every page until it is answered.
   const worried = news.items.some((n) => n.kind === 'death')
   useEffect(() => {
@@ -401,7 +404,7 @@ function App() {
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
               : page.name === 'farewell' ? <FarewellPage key={page.detail} t={t} user={user} language={language} person={page.detail} />
-              : page.name === 'admin' && user.features.panel ? <Suspense><AdminPage t={t} user={user} language={language} part={page.detail} /></Suspense>
+              : page.name === 'admin' && user.features.panel ? <Suspense><AdminPage t={t} user={user} language={language} part={page.detail} waiting={news.items.filter((n) => n.kind === 'check').length} onDecided={() => news.seen([])} /></Suspense>
               : page.name === 'legacy' ? <LegacyPage t={t} user={user} />
               : page.name === 'life' ? <LifePage t={t} language={language} />
               : page.name === 'collections' ? <CollectionsPage t={t} />
