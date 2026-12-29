@@ -6,7 +6,7 @@ export default {
   description:
     'Minder, tanker, drømme og gode ord på vejen, fortalt med ens egen stemme. Vestigia er et privat familiearkiv, hvor minderne tilhører dem, der fortæller dem.',
   skip: 'Gå til indholdet',
-  nav: { enter: 'Log ind', plan: 'Det bygger vi', manifesto: 'Manifest', constitution: 'Forfatning', contact: 'Vær med' },
+  nav: { plan: 'Det bygger vi', manifesto: 'Manifest', constitution: 'Forfatning', contact: 'Vær med' },
   languageLabel: 'Sprog',
   menu: { title: 'Menu', dark: 'Mørkt tema', light: 'Lyst tema' },
   motion: { stop: 'Stop bevægelsen', start: 'Start bevægelsen' },
@@ -61,6 +61,19 @@ export default {
       ['Hvem', 'Mormor, bror', 'fra dine ord'],
     ],
     original: 'Den originale optagelse gemmes for sig. Intet erstatter den.',
+  },
+
+  trial: {
+    heading: 'Du kan allerede prøve appen',
+    text: 'Lige nu er der en lukket test. Vi inviterer folk lidt efter lidt, så vi kan hjælpe alle og i tide rette det, der er besværligt.',
+    steps: [
+      ['Få en invitation', 'En, der står dig nær og allerede er med, kan sende dig den. Eller skriv til os, så svarer vi.'],
+      ['Åbn Vestigia', 'På en telefon eller computer, i en almindelig browser. Du skal ikke installere noget.'],
+      ['Fortæl din første historie', 'Kun du kan høre den, indtil du selv åbner den for dine nærmeste.'],
+    ],
+    open: 'Prøv appen',
+    ask: 'Få en invitation',
+    note: 'Du skal have en invitation for at logge ind. Appens sider er foreløbig på engelsk og russisk.',
   },
 
   life: {

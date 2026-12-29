@@ -6,7 +6,7 @@ export default {
   description:
     'Muistoja, ajatuksia, unelmia ja evästyksiä omalla äänellä kerrottuina. Vestigia on perheen yksityinen arkisto, jossa muistot kuuluvat kertojilleen.',
   skip: 'Siirry sisältöön',
-  nav: { enter: 'Kirjaudu', plan: 'Mitä rakennamme', manifesto: 'Manifesti', constitution: 'Perussääntö', contact: 'Tule mukaan' },
+  nav: { plan: 'Mitä rakennamme', manifesto: 'Manifesti', constitution: 'Perussääntö', contact: 'Tule mukaan' },
   languageLabel: 'Kieli',
   menu: { title: 'Valikko', dark: 'Tumma teema', light: 'Vaalea teema' },
   motion: { stop: 'Pysäytä liike', start: 'Käynnistä liike' },
@@ -61,6 +61,19 @@ export default {
       ['Kuka', 'Mummo, veli', 'sinun sanoistasi'],
     ],
     original: 'Alkuperäinen äänite säilytetään erikseen. Mikään ei korvaa sitä.',
+  },
+
+  trial: {
+    heading: 'Sovellusta voi jo kokeilla',
+    text: 'Suljettu testaus on käynnissä. Kutsumme ihmisiä vähitellen, jotta voimme auttaa jokaista ja korjata ajoissa sen, mikä on hankalaa.',
+    steps: [
+      ['Hanki kutsu', 'Sen voi lähettää läheinen, joka on jo mukana. Tai kirjoita meille, niin vastaamme.'],
+      ['Avaa Vestigia', 'Puhelimella tai tietokoneella, tavallisessa selaimessa. Mitään ei tarvitse asentaa.'],
+      ['Kerro ensimmäinen tarinasi', 'Vain sinä kuulet sen, kunnes itse avaat sen läheisillesi.'],
+    ],
+    open: 'Kokeile sovellusta',
+    ask: 'Pyydä kutsu',
+    note: 'Kirjautumiseen tarvitaan kutsu. Sovelluksen sivut ovat toistaiseksi englanniksi ja venäjäksi.',
   },
 
   life: {

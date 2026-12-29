@@ -6,7 +6,7 @@ export default {
   description:
     'Wspomnienia, myśli, marzenia i dobre słowa na drogę, opowiedziane własnym głosem. Vestigia to prywatne archiwum rodzinne, w którym wspomnienia należą do tych, którzy je opowiadają.',
   skip: 'Przejdź do treści',
-  nav: { enter: 'Zaloguj się', plan: 'Co budujemy', manifesto: 'Manifest', constitution: 'Konstytucja', contact: 'Dołącz' },
+  nav: { plan: 'Co budujemy', manifesto: 'Manifest', constitution: 'Konstytucja', contact: 'Dołącz' },
   languageLabel: 'Język',
   menu: { title: 'Menu', dark: 'Ciemny motyw', light: 'Jasny motyw' },
   motion: { stop: 'Zatrzymaj ruch', start: 'Włącz ruch' },
@@ -61,6 +61,19 @@ export default {
       ['Kto', 'Babcia, brat', 'z opowieści'],
     ],
     original: 'Oryginalne nagranie jest przechowywane osobno. Nic go nie zastępuje.',
+  },
+
+  trial: {
+    heading: 'Aplikację można już wypróbować',
+    text: 'Trwają zamknięte testy. Zapraszamy po kilka osób, aby każdemu pomóc i na czas poprawić to, co niewygodne.',
+    steps: [
+      ['Zdobądź zaproszenie', 'Może je przysłać ktoś bliski, kto już jest z nami. Albo napisz do nas, a odpowiemy.'],
+      ['Otwórz Vestigię', 'Na telefonie lub komputerze, w zwykłej przeglądarce. Niczego nie trzeba instalować.'],
+      ['Opowiedz pierwszą historię', 'Nikt inny jej nie usłyszy, dopóki nie udostępnisz jej bliskim.'],
+    ],
+    open: 'Wypróbuj aplikację',
+    ask: 'Poproś o zaproszenie',
+    note: 'Zalogować się można tylko z zaproszeniem. Strony aplikacji są na razie po angielsku i rosyjsku.',
   },
 
   life: {

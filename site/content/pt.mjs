@@ -6,7 +6,7 @@ export default {
   description:
     'Memórias, pensamentos, sonhos e boas palavras para o caminho, contados com a própria voz. A Vestigia é um arquivo de família privado em que as memórias pertencem a quem as conta.',
   skip: 'Ir para o conteúdo',
-  nav: { enter: 'Entrar', plan: 'O que construímos', manifesto: 'Manifesto', constitution: 'Constituição', contact: 'Participar' },
+  nav: { plan: 'O que construímos', manifesto: 'Manifesto', constitution: 'Constituição', contact: 'Participar' },
   languageLabel: 'Língua',
   menu: { title: 'Menu', dark: 'Tema escuro', light: 'Tema claro' },
   motion: { stop: 'Parar o movimento', start: 'Iniciar o movimento' },
@@ -61,6 +61,19 @@ export default {
       ['Quem', 'A avó, o irmão', 'das suas palavras'],
     ],
     original: 'A gravação original é guardada à parte. Nada a substitui.',
+  },
+
+  trial: {
+    heading: 'Já pode experimentar a aplicação',
+    text: 'Estamos em fase de teste fechado. Convidamos as pessoas aos poucos, para ajudar cada uma e corrigir a tempo o que for incómodo.',
+    steps: [
+      ['Receba um convite', 'Pode ser enviado por alguém próximo que já esteja connosco. Ou escreva-nos, e nós respondemos.'],
+      ['Abra a Vestigia', 'No telemóvel ou no computador, num navegador comum. Não é preciso instalar nada.'],
+      ['Conte a sua primeira história', 'Só você a pode ouvir, até decidir abri-la às pessoas próximas.'],
+    ],
+    open: 'Experimentar a aplicação',
+    ask: 'Receber um convite',
+    note: 'Para entrar é preciso um convite. As páginas da aplicação estão, por agora, em inglês e russo.',
   },
 
   life: {

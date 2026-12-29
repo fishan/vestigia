@@ -6,7 +6,7 @@ export default {
   description:
     'Herinneringen, gedachten, dromen en goede woorden voor onderweg, verteld met de eigen stem. Vestigia is een privéarchief voor de familie waarin herinneringen toebehoren aan wie ze vertelt.',
   skip: 'Naar de inhoud',
-  nav: { enter: 'Inloggen', plan: 'Wat we bouwen', manifesto: 'Manifest', constitution: 'Grondwet', contact: 'Doe mee' },
+  nav: { plan: 'Wat we bouwen', manifesto: 'Manifest', constitution: 'Grondwet', contact: 'Doe mee' },
   languageLabel: 'Taal',
   menu: { title: 'Menu', dark: 'Donker thema', light: 'Licht thema' },
   motion: { stop: 'Beweging stoppen', start: 'Beweging starten' },
@@ -61,6 +61,19 @@ export default {
       ['Wie', 'Oma, broer', 'uit uw woorden'],
     ],
     original: 'De oorspronkelijke opname wordt apart bewaard. Niets vervangt die.',
+  },
+
+  trial: {
+    heading: 'U kunt de app al proberen',
+    text: 'We zijn bezig met een besloten test. We nodigen mensen stap voor stap uit, zodat we iedereen kunnen helpen en op tijd verbeteren wat onhandig is.',
+    steps: [
+      ['Ontvang een uitnodiging', 'Iemand uit uw omgeving die al meedoet, kan u er een sturen. Of schrijf ons, dan antwoorden wij.'],
+      ['Open Vestigia', 'Op een telefoon of computer, in een gewone browser. U hoeft niets te installeren.'],
+      ['Vertel uw eerste verhaal', 'Alleen u kunt het horen, tot u het zelf openstelt voor uw naasten.'],
+    ],
+    open: 'De app proberen',
+    ask: 'Een uitnodiging ontvangen',
+    note: 'Inloggen kan alleen met een uitnodiging. De pagina’s van de app zijn voorlopig in het Engels en Russisch.',
   },
 
   life: {

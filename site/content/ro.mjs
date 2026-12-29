@@ -6,7 +6,7 @@ export default {
   description:
     'Amintiri, gânduri, visuri și vorbe bune de drum, povestite cu propria voce. Vestigia este o arhivă privată de familie în care amintirile aparțin celor care le povestesc.',
   skip: 'Mergi la conținut',
-  nav: { enter: 'Conectare', plan: 'Ce construim', manifesto: 'Manifest', constitution: 'Constituție', contact: 'Participă' },
+  nav: { plan: 'Ce construim', manifesto: 'Manifest', constitution: 'Constituție', contact: 'Participă' },
   languageLabel: 'Limba',
   menu: { title: 'Meniu', dark: 'Temă întunecată', light: 'Temă luminoasă' },
   motion: { stop: 'Oprește mișcarea', start: 'Pornește mișcarea' },
@@ -61,6 +61,19 @@ export default {
       ['Cine', 'Bunica, fratele', 'din cuvintele dumneavoastră'],
     ],
     original: 'Înregistrarea originală se păstrează separat. Nimic nu o înlocuiește.',
+  },
+
+  trial: {
+    heading: 'Aplicația poate fi deja încercată',
+    text: 'Acum are loc o testare închisă. Invităm oamenii treptat, ca să îl ajutăm pe fiecare și să îndreptăm la timp ce este incomod.',
+    steps: [
+      ['Primiți o invitație', 'V-o poate trimite cineva apropiat care este deja cu noi. Sau scrieți-ne, și vă vom răspunde.'],
+      ['Deschideți Vestigia', 'Pe telefon sau pe calculator, într-un browser obișnuit. Nu trebuie instalat nimic.'],
+      ['Povestiți prima întâmplare', 'O auziți numai dumneavoastră, până când hotărâți să o deschideți celor apropiați.'],
+    ],
+    open: 'Încercați aplicația',
+    ask: 'Primiți o invitație',
+    note: 'Conectarea este posibilă numai cu invitație. Paginile aplicației sunt deocamdată în engleză și rusă.',
   },
 
   life: {

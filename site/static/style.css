@@ -83,10 +83,6 @@ section { padding: var(--gap) var(--gutter); }
 .langs ul { position: absolute; right: 0; z-index: 3; display: grid; gap: 0; min-width: 11rem; padding: 0.6rem 1.2rem; background: var(--sun); border-radius: 1rem; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); }
 .short { display: none; }
 .menu-button, .top li .theme { display: none; align-items: center; justify-content: center; gap: 0.6rem; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
-.enter { order: 2; padding: 0.45rem 1.2rem; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 0.95rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.enter:hover { color: var(--paper); text-decoration: underline; text-underline-offset: 0.2em; }
-/* On a phone there is no room beside the menu, so the way into the application is its first line. */
-.top li.narrow { display: none; }
 .menu-button svg, .theme svg { width: 1.6rem; height: 1.6rem; flex: none; }
 .menu-button { order: 3; padding: 0.4rem 1.1rem 0.4rem 0.9rem; border: 2px solid var(--ink); }
 .menu-button[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
@@ -176,6 +172,16 @@ section { padding: var(--gap) var(--gutter); }
 .js .demo-row.reveal:not(.seen) .chat li, .js .demo-row.reveal:not(.seen) .result { opacity: 0; transform: translateY(20px); }
 .js .chat li:nth-child(2) { transition-delay: 0.5s; } .js .chat li:nth-child(3) { transition-delay: 1s; } .js .chat li:nth-child(4) { transition-delay: 1.5s; }
 .js .reveal > .result { transition-delay: 2s; }
+
+/* The way into the application */
+.trial { background: var(--mint-soft); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 5rem); align-items: center; }
+.trial h2 + p { margin: 1rem 0 1.6rem; font-size: 1.1rem; }
+.trial .small { margin: 1.4rem 0 0; max-width: 34rem; font-size: 0.95rem; }
+.trial ol { display: grid; gap: 1.4rem; counter-reset: step; }
+.trial li { counter-increment: step; position: relative; padding-left: 4.4rem; min-height: 3.2rem; }
+.trial li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 50%; background: var(--paper); font-size: 1.4rem; font-weight: 800; }
+.trial li h3 { margin: 0 0 0.2rem; font-size: 1.25rem; }
+.trial li p { margin: 0; }
 
 /* Ages */
 .ages { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.8rem; padding: 2rem 0 1rem; }
@@ -335,7 +341,7 @@ footer a:hover { color: #fff; }
   .ages li:nth-child(7) { transform: translateY(1.4rem); }
   .js .ages.reveal:not(.seen) li { opacity: 0; transform: translateY(4rem) scale(0.8); }
 }
-@media (max-width: 98rem) {
+@media (max-width: 88rem) {
   html:not(.js) .top nav { order: 3; width: 100%; }
   .js .menu-button { display: inline-flex; }
   .js .top nav { display: none; position: absolute; top: calc(100% - 1px); left: 0; right: 0; padding: 0.4rem var(--gutter) 1.2rem; background: var(--sun); box-shadow: 0 1.2rem 1.6rem rgb(0 0 0 / 0.28); }
@@ -345,27 +351,26 @@ footer a:hover { color: #fff; }
   .js .top nav a, .js .top nav .theme { width: 100%; height: auto; min-height: 3.3rem; padding: 0.8rem 0; border-radius: 0; font-weight: 600; justify-content: flex-start; }
   .js .top .theme span { position: static; width: auto; height: auto; clip-path: none; }
 }
-/* The language is named by its letters where its whole name would push the header into two rows. */
-@media (max-width: 56rem) { .long { display: none; } .short { display: inline; } }
 @media (max-width: 48rem) {
   html { font-size: 106.25%; }
   html:not(.js) .top nav ul { gap: 0 0.95rem; font-size: 0.88rem; }
   .top { gap: 0.3rem 0.9rem; padding-block: 0.9rem; }
+  .long { display: none; }
+  .short { display: inline; }
   .langs summary { list-style: none; padding: 0.5rem; }
   .langs summary::-webkit-details-marker { display: none; }
   .short { text-decoration: underline; text-underline-offset: 0.2em; }
-  .wallets, .parts, .calc, .facts, .promises, .hero, .ask, .demo-row, .faq, .join dl, .path > ol { grid-template-columns: minmax(0, 1fr); }
+  .wallets, .parts, .calc, .facts, .promises, .hero, .ask, .trial, .demo-row, .faq, .join dl, .path > ol { grid-template-columns: minmax(0, 1fr); }
   .groups { grid-template-columns: minmax(0, 1fr); }
   .group, .group:nth-child(1), .group:nth-child(2), .group:nth-child(5) { grid-column: auto; }
   .chat li { max-width: 94%; }
   .letter, .letter fieldset.application:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
 /* The word says more than the drawing, so on the smallest screens the word stays. */
-@media (max-width: 44rem) { .js .enter { display: none; } .js .top li.narrow { display: block; } }
 @media (max-width: 26rem) { .menu-button { padding-inline: 0.8rem; } .menu-button svg { display: none; } .top { column-gap: 0.4rem; } .mark img { height: 1.9rem; } }
 .still *, .still *::before { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   html:not(.moving) *, html:not(.moving) *::before { animation: none !important; transition: none !important; }
 }
-@media print { .enter, .top nav, .menu-button, .langs, .after, .skip, .motion { display: none; } }
+@media print { .top nav, .menu-button, .langs, .after, .skip, .motion { display: none; } }

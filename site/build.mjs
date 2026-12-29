@@ -125,9 +125,8 @@ ${alternates}
 <header class="top">
 <a class="mark" href="${t.path}" lang="la"><img src="/logo.svg" alt="Vestigia" width="108" height="25"></a>
 <details class="langs"><summary><span class="hidden">${t.languageLabel}: </span><span class="long">${t.name}</span><span class="short" aria-hidden="true">${t.code.toUpperCase()}</span></summary><ul>${switcher}</ul></details>
-<a class="enter" href="${APP}">${t.nav.enter}</a>
 <button type="button" class="menu-button" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="closed" d="M4 7h16M4 12h16M4 17h16"/><path class="opened" d="M6 6l12 12M18 6L6 18"/></svg><span>${t.menu.title}</span></button>
-<nav id="menu"><ul><li class="narrow"><a href="${APP}">${t.nav.enter}</a></li>${nav}<li><a href="${t.path}#contact" data-topic="application">${t.nav.contact}</a></li><li class="switch"><button type="button" class="theme to-dark" title="${t.menu.dark}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg><span>${t.menu.dark}</span></button><button type="button" class="theme to-light" title="${t.menu.light}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg><span>${t.menu.light}</span></button></li></ul></nav>
+<nav id="menu"><ul>${nav}<li><a href="${t.path}#contact" data-topic="application">${t.nav.contact}</a></li><li class="switch"><button type="button" class="theme to-dark" title="${t.menu.dark}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg><span>${t.menu.dark}</span></button><button type="button" class="theme to-light" title="${t.menu.light}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg><span>${t.menu.light}</span></button></li></ul></nav>
 </header>
 <main id="main"${main}>
 ${body}
@@ -176,6 +175,13 @@ ${waveform()}
 <dl>${t.demo.fields.map(([k, v, src]) => `<div><dt>${k}</dt><dd>${v} <small>${src}</small></dd></div>`).join('')}</dl>
 <p>${t.demo.original}</p></div>
 </div>
+</section>
+
+<section class="trial" id="trial">
+<div><h2>${t.trial.heading}</h2><p>${t.trial.text}</p>
+<p class="actions"><a class="button" href="${APP}">${t.trial.open}</a> <a class="plain" href="#contact" data-topic="application" data-role="tester">${t.trial.ask}</a></p>
+<p class="small">${t.trial.note}</p></div>
+<ol>${t.trial.steps.map(([h, p]) => `<li><h3>${h}</h3><p>${p}</p></li>`).join('')}</ol>
 </section>
 
 <section class="life">

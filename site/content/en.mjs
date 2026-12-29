@@ -6,7 +6,7 @@ export default {
   description:
     'Memories, thoughts, dreams, and words of guidance, told in your own voice. Vestigia is a private family archive in which memories belong to the people who tell them.',
   skip: 'Skip to content',
-  nav: { enter: 'Sign in', plan: 'What we’re building', manifesto: 'Manifesto', constitution: 'Constitution', contact: 'Take part' },
+  nav: { plan: 'What we’re building', manifesto: 'Manifesto', constitution: 'Constitution', contact: 'Take part' },
   languageLabel: 'Language',
   menu: { title: 'Menu', dark: 'Dark theme', light: 'Light theme' },
   motion: { stop: 'Stop the motion', start: 'Start the motion' },
@@ -61,6 +61,19 @@ export default {
       ['Who', 'Grandmother, brother', 'from your words'],
     ],
     original: 'The original recording is kept separately. Nothing replaces it.',
+  },
+
+  trial: {
+    heading: 'You can already try the app',
+    text: 'We are in closed testing. We invite people a few at a time, so that we can help everyone and fix what is inconvenient.',
+    steps: [
+      ['Get an invitation', 'Someone close who is already with us can send you one. Or write to us, and we will reply.'],
+      ['Open Vestigia', 'On a phone or a computer, in an ordinary browser. There is nothing to install.'],
+      ['Tell your first story', 'Only you can hear it until you decide to open it to people close to you.'],
+    ],
+    open: 'Try the app',
+    ask: 'Get an invitation',
+    note: 'You need an invitation to sign in. The pages of the app are in English and Russian for now.',
   },
 
   life: {

@@ -6,7 +6,7 @@ export default {
   description:
     'Souvenirs, pensées, rêves et paroles à transmettre, racontés de votre propre voix. Vestigia est une archive familiale privée où les souvenirs appartiennent à celles et ceux qui les racontent.',
   skip: 'Aller au contenu',
-  nav: { enter: 'Se connecter', plan: 'Ce que nous construisons', manifesto: 'Manifeste', constitution: 'Constitution', contact: 'Participer' },
+  nav: { plan: 'Ce que nous construisons', manifesto: 'Manifeste', constitution: 'Constitution', contact: 'Participer' },
   languageLabel: 'Langue',
   menu: { title: 'Menu', dark: 'Thème sombre', light: 'Thème clair' },
   motion: { stop: 'Arrêter l’animation', start: 'Lancer l’animation' },
@@ -61,6 +61,19 @@ export default {
       ['Qui', 'La grand-mère, le frère', 'd’après vos paroles'],
     ],
     original: 'L’enregistrement original est conservé à part. Rien ne le remplace.',
+  },
+
+  trial: {
+    heading: 'Vous pouvez déjà essayer l’application',
+    text: 'Nous sommes en phase de test privé. Nous invitons les personnes petit à petit, pour aider chacun et corriger à temps ce qui n’est pas commode.',
+    steps: [
+      ['Recevez une invitation', 'Un proche qui est déjà parmi nous peut vous l’envoyer. Ou écrivez-nous, et nous vous répondrons.'],
+      ['Ouvrez Vestigia', 'Sur un téléphone ou un ordinateur, dans un navigateur ordinaire. Il n’y a rien à installer.'],
+      ['Racontez votre première histoire', 'Vous seul pouvez l’entendre, tant que vous ne l’ouvrez pas à vos proches.'],
+    ],
+    open: 'Essayer l’application',
+    ask: 'Recevoir une invitation',
+    note: 'Il faut une invitation pour se connecter. Les pages de l’application sont pour l’instant en anglais et en russe.',
   },
 
   life: {

@@ -89,6 +89,7 @@ if (form) {
   for (const link of document.querySelectorAll('[data-topic]')) {
     link.addEventListener('click', () => {
       form.querySelector(`[name=topic][value=${link.dataset.topic}]`).checked = true
+      if (link.dataset.role) form.querySelector(`[name=roles][value=${link.dataset.role}]`).checked = true
       choose()
     })
   }
