@@ -7,7 +7,7 @@ import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
 import { plan } from './assistant.ts'
-import { checkSent, openMemory, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
+import { checkSent, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -29,7 +29,7 @@ const missing = () => new ApiError('not_found', 'Not found.')
 const pairOf = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`)
 export const areClose = async (s: Core, a: string, b: string, tx?: ClientSession) => Boolean(await s.db.bonds.countDocuments({ _id: pairOf(a, b) }, { session: tx }))
 
-async function peopleOf(s: Core, userId: string) {
+export async function peopleOf(s: Core, userId: string) {
   const bonds = await s.db.bonds.find({ users: userId }).sort({ created_at: 1 }).toArray()
   const others = bonds.map((b) => b.users.find((u) => u !== userId)!)
   const users = await s.db.users.find({ _id: { $in: others } }, { projection: { display_name: 1 } }).toArray()
@@ -89,22 +89,50 @@ export async function putAsk(s: Core, ask: Pick<Ask, 'from' | 'to' | 'about'> & 
   return _id
 }
 
-async function asksOf(s: Member) {
+/** How this person sees questions: with the names of those close to them and of their own AI, and only the stories they may open. */
+async function lookAt(s: Member, asks: Ask[]) {
   const me = s.auth.user._id
-  const [agents, asks, people] = await Promise.all([s.db.agents.find({ user_id: me, expires_at: null }).toArray(), s.db.asks.find({ $or: [{ to: me }, { from: me }] }).sort({ _id: -1 }).limit(200).toArray(), peopleOf(s, me)])
+  const [agents, people] = await Promise.all([s.db.agents.find({ user_id: me, expires_at: null }).toArray(), peopleOf(s, me)])
   const agentOf = (from: string) => agents.find((a) => a._id === from)
   const nameOf = (user: string) => (user === me ? '' : people.find((p) => p.id === user)?.name ?? agentOf(user)?.name)
   const memories = await s.db.memories.find({ _id: { $in: asks.flatMap((a) => [a.about, a.answer]).filter((m) => m !== null) }, status: 'saved' }).toArray()
   /** Only what this person may open anyway. */
-  const seen = (memoryId: string | null) => {
-    const m = memories.find((x) => x._id === memoryId)
-    return m && (m.owner_id === me || m.access.people?.some((p) => p.id === me)) ? { id: m._id, title: m.title } : null
-  }
+  const opened = (memoryId: string | null) => memories.find((m) => m._id === memoryId && (m.owner_id === me || m.access.people?.some((p) => p.id === me)))
+  const seen = (memoryId: string | null) => { const m = opened(memoryId); return m ? { id: m._id, title: m.title } : null }
   const view = (a: Ask, person: string) => ({ id: a._id, own: a.from === a.to, text: askWords(s, a), voice: a.voice ? { duration_ms: a.voice.duration_ms } : null, person: { id: person, name: nameOf(person)! }, ai: agentOf(person) ? { sees_new: Boolean(agentOf(person)!.fresh_from) } : null, about: seen(a.about), at: a.created_at })
+  return { nameOf, opened, seen, view }
+}
+
+async function asksOf(s: Member) {
+  const me = s.auth.user._id
+  const asks = await s.db.asks.find({ $or: [{ to: me }, { from: me }] }).sort({ _id: -1 }).limit(200).toArray()
+  const { nameOf, seen, view } = await lookAt(s, asks)
   return {
     to_me: asks.filter((a) => a.to === me && !a.answer && nameOf(a.from) !== undefined).map((a) => view(a, a.from)),
     // Whether an answer has been recorded but not shared stays the business of its author.
     from_me: asks.filter((a) => a.from === me && a.to !== me && nameOf(a.to)).map((a) => ({ ...view(a, a.to), answer: seen(a.answer) })),
+  }
+}
+
+/** One question with its answer, if this person may hear it. */
+async function oneAsk(s: Member) {
+  const me = s.auth.user._id
+  const ask = await s.db.asks.findOne({ _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] })
+  if (!ask) throw missing()
+  const mine = ask.from === me && ask.to !== me
+  const { nameOf, opened, seen, view } = await lookAt(s, [ask])
+  const person = mine ? ask.to : ask.from
+  if (nameOf(person) === undefined) throw missing()
+  const story = opened(ask.answer)
+  const files = story ? await s.db.media.find({ memory_id: story._id }).sort({ part: 1 }).toArray() : []
+  const words = askWords(s, ask)
+  // Older answers remember only the words of the question.
+  const file = files.find((f) => f.ask === ask._id) ?? files.find((f) => f.question_voice?.ask === ask._id) ?? files.find((f) => words && questionOf(s, story!, f)?.endsWith(words))
+  return {
+    ...view(ask, person), mine, answer: seen(ask.answer),
+    // The one who asked learns only about an answer that has been opened to them.
+    answered: Boolean(ask.answer) && (!mine || Boolean(story)),
+    recording: file ? { id: file._id, kind: file.kind, duration_ms: file.duration_ms } : null,
   }
 }
 
@@ -168,22 +196,28 @@ async function accessOf(s: Core, memory: Memory) {
   }
 }
 
+/** Opens a story to one person or closes it, and returns it if anything has changed. `news`: whether to tell them. */
+export async function setAccess(s: Core, tx: ClientSession, memoryId: string, person: string, allow: boolean, news = true) {
+  const at = s.now()
+  const m = await s.db.memories.findOneAndUpdate(
+    { _id: memoryId, status: 'saved', 'access.people.id': allow ? { $ne: person } : person },
+    allow ? { $push: { 'access.people': { id: person, at, heard_at: null } } } : { $pull: { 'access.people': { id: person } } },
+    { returnDocument: 'after', session: tx },
+  )
+  if (!m) return null
+  await record(s.db, tx, { chain: userChain(m.owner_id), type: allow ? 'MemoryShared' : 'MemoryUnshared', actor: { kind: 'user', id: m.owner_id }, subject: { kind: 'memory', id: m._id }, data: { person }, at })
+  if (allow && news) await tell(s, tx, person, 'story', m.owner_id, m._id)
+  if (!allow) await untell(s, tx, { to: person, subject: m._id })
+  return m
+}
+
 async function changeAccess(s: Member, allow: boolean) {
   const memory = await openMemory(s, s.req.params.id)
   const person = id.parse(s.req.params.person)
   const me = s.auth.user._id
-  const at = s.now()
   const changed = await s.db.transaction(async (tx) => {
     if (allow && !(await areClose(s, me, person, tx))) throw missing()
-    const m = await s.db.memories.findOneAndUpdate(
-      { _id: memory._id, status: 'saved', 'access.people.id': allow ? { $ne: person } : person },
-      allow ? { $push: { 'access.people': { id: person, at, heard_at: null } } } : { $pull: { 'access.people': { id: person } } },
-      { returnDocument: 'after', session: tx },
-    )
-    if (m) await record(s.db, tx, { chain: userChain(me), type: allow ? 'MemoryShared' : 'MemoryUnshared', actor: { kind: 'user', id: me }, subject: { kind: 'memory', id: m._id }, data: { person }, at })
-    if (m && allow) await tell(s, tx, person, 'story', me, m._id)
-    if (m && !allow) await untell(s, tx, { to: person, subject: m._id })
-    return m
+    return setAccess(s, tx, memory._id, person, allow)
   })
   if (changed && allow) knock(s, person)
   return accessOf(s, changed ?? (await openMemory(s, memory._id)))
@@ -196,6 +230,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
   const { deletedCount } = await s.db.bonds.deleteOne({ _id: pairOf(a, b) }, { session: tx })
   for (const [owner, other] of [[a, b], [b, a]] as const) {
     await s.db.memories.updateMany({ owner_id: owner, 'access.people.id': other }, { $pull: { 'access.people': { id: other } } }, { session: tx })
+    await s.db.collections.updateMany({ owner_id: owner, people: other }, { $pull: { people: other } }, { session: tx })
     await dropAsks(s, tx, { from: owner, to: other })
     await untell(s, tx, { from: owner, to: other })
   }
@@ -410,6 +445,7 @@ export const peopleRoutes: Route[] = [
     method: 'get', path: '/asks', who: 'member',
     run: asksOf,
   },
+  { method: 'get', path: '/asks/:id', who: 'member', run: oneAsk },
   {
     method: 'post', path: '/asks', who: 'member',
     async run(s) {

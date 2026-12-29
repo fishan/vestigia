@@ -4,7 +4,7 @@ import type { Core, Route } from './http.ts'
 import { newKey, open, openKey, seal } from './vault.ts'
 
 /** What people tell about themselves, line by line: only the lines they have chosen, with a time beside any of them. */
-export const ABOUT = ['born', 'grew', 'lived', 'family', 'studied', 'worked', 'served', 'languages', 'loves', 'travelled', 'proud', 'dream', 'other'] as const
+export const ABOUT = ['born', 'parents', 'grew', 'lived', 'family', 'studied', 'worked', 'served', 'languages', 'loves', 'travelled', 'proud', 'dream', 'other'] as const
 export type AboutLine = { kind: (typeof ABOUT)[number]; text: string; when: string }
 
 const page = z.strictObject({

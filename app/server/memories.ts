@@ -61,11 +61,15 @@ export async function showShared(s: Member, list: Memory[]) {
 /** Which question a recording answers. */
 export const questionOf = (s: Core, m: Memory, f: MediaFile) => (f.question_sealed ? open(keyOf(s, m), f._id, f.question_sealed) as string : null)
 
+/** When it happened, in the words of the author. */
+export const whenOf = (s: Core, m: Memory) => (m.when_sealed ? open(keyOf(s, m), 'when', m.when_sealed) as string : '')
+
 const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   id: m._id,
   status: m.status,
   title: m.title,
   description: m.description,
+  when: whenOf(s, m),
   language: m.language,
   access: { level: m.access.people?.length ? 'selected' : 'private', people: m.access.people?.length ?? 0, signs: m.access.people?.flatMap((p) => p.sign ?? []) ?? [] },
   version: m.version,
@@ -179,6 +183,7 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
       const ask = upload.question_id && !own ? await answerAsk(s, tx, memory, upload.question_id) : null
       const question = own ?? ask?.text
       if (question) media.question_sealed = seal(secret, media._id, question)
+      if (ask) media.ask = upload.question_id!
       if (ask?.voice) media.question_voice = ask.voice
       const talk = upload.talk ? (open(secret, `talk:${upload._id}`, upload.talk) as Opening) : null
       if (!question && talk?.opening) media.question_sealed = seal(secret, media._id, talk.opening)
@@ -217,6 +222,7 @@ export async function eraseMemory(s: Services, memory: Memory) {
     await s.db.jobs.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.insights.deleteOne({ _id: memory._id }, { session: tx })
     await dropAnswered(s, tx, memory._id)
+    await s.db.collections.updateMany({ owner_id: memory.owner_id, memory_ids: memory._id }, { $pull: { memory_ids: memory._id } }, { session: tx })
     await s.db.asks.updateMany({ about: memory._id }, { $set: { about: null } }, { session: tx })
     await s.db.users.updateOne({ _id: memory.owner_id }, { $inc: { used_bytes: -size } }, { session: tx })
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
@@ -331,13 +337,14 @@ export const memoryRoutes: Route[] = [
   {
     method: 'patch', path: '/memories/:id', who: 'member',
     async run(s) {
-      const { version, ...change } = z.strictObject({ version: z.number().int(), title: title.optional(), description: z.string().trim().max(5000).optional() }).parse(s.req.body)
+      const { version, when, ...rest } = z.strictObject({ version: z.number().int(), title: title.optional(), description: z.string().trim().max(5000).optional(), when: z.string().trim().max(60).optional() }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
+      const change = { ...rest, ...(when === undefined ? {} : { when_sealed: when ? seal(keyOf(s, memory), 'when', when) : null }) }
       const { _id: userId } = s.auth.user
       const updated = await s.db.transaction(async (tx) => {
         const m = await s.db.memories.findOneAndUpdate({ _id: memory._id, status: 'saved', version }, { $set: { ...change, updated_at: s.now() }, $inc: { version: 1 } }, { returnDocument: 'after', session: tx })
         if (!m) throw new ApiError('version_conflict', 'This memory was changed on another device. Please reload it.')
-        await record(s.db, tx, { chain: userChain(userId), type: 'MemoryUpdated', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, data: { fields: Object.keys(change).sort() }, at: s.now() })
+        await record(s.db, tx, { chain: userChain(userId), type: 'MemoryUpdated', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, data: { fields: [...Object.keys(rest), ...(when === undefined ? [] : ['when'])].sort() }, at: s.now() })
         return m
       })
       return { memory: await showOne(s, updated) }

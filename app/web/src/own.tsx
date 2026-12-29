@@ -6,7 +6,7 @@ import { Confirm, useGuarded } from './ways.tsx'
 
 // ---- About oneself
 
-const KINDS: AboutLine['kind'][] = ['born', 'grew', 'lived', 'family', 'studied', 'worked', 'served', 'languages', 'loves', 'travelled', 'proud', 'dream', 'other']
+const KINDS: AboutLine['kind'][] = ['born', 'parents', 'grew', 'lived', 'family', 'studied', 'worked', 'served', 'languages', 'loves', 'travelled', 'proud', 'dream', 'other']
 
 function Line({ t, line }: { t: Text; line: AboutLine }) {
   return <span><small>{t.about.kinds[line.kind]}{line.when && ` · ${line.when}`}</small><b>{line.text}</b></span>
@@ -30,7 +30,7 @@ export function AboutPage({ t }: { t: Text }) {
     <Form onSubmit={() => put({ items: open.at < items.length ? items.map((x, i) => (i === open.at ? open.line : x)) : [...items, open.line] })}>
       <h2>{t.about.kinds[open.line.kind]}</h2>
       <label>{t.about.text}<textarea name="text" required autoFocus maxLength={500} rows={2} value={open.line.text} placeholder={t.about.examples[open.line.kind]} onChange={(e) => setOpen({ ...open, line: { ...open.line, text: e.target.value } })} /></label>
-      <label>{t.about.when}<input name="when" maxLength={60} value={open.line.when} placeholder={t.about.whenExample} onChange={(e) => setOpen({ ...open, line: { ...open.line, when: e.target.value } })} /></label>
+      <label>{t.about.when}<input name="when" maxLength={60} value={open.line.when} placeholder={open.line.kind === 'parents' ? t.about.whenLived : t.about.whenExample} onChange={(e) => setOpen({ ...open, line: { ...open.line, when: e.target.value } })} /></label>
       <Problem>{error}</Problem>
       <p className="row"><button className="main" disabled={busy || !open.line.text.trim()}>{t.profile.save}</button><button type="button" className="link" onClick={() => setOpen(null)}>{t.confirm.cancel}</button></p>
     </Form>

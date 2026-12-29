@@ -28,7 +28,7 @@ Status: draft v0.1.
 ## Status of stage 1
 
 - [x] Sign-in with an emailed code, sessions, repeated confirmation
-- [x] Sign-in with Google and Microsoft (the keys are not connected yet); accounts without email; one mailbox, one account
+- [x] Sign-in with Google; with Microsoft it is ready, but the key is not connected yet; accounts without email; one mailbox, one account
 - [x] Accounts without email: a paper card with a number and a QR code
 - [x] Profile, language, notification settings
 - [x] Private event log linked by hashes
@@ -47,16 +47,17 @@ Status: draft v0.1.
 - [x] My memories: listen, name, download, delete, restore
 - [x] The whole archive in one file that opens without Vestigia
 - [x] Two separate ticks on every story: for science and for AI
+- [x] Collections: put stories together and open them to someone close as a whole
 - [ ] A copy prepared for quick seeking, with long pauses removed
 - [ ] A second copy of the originals and regular checks
 
 ## Status of stage 3
 
-- [x] Speech into text on our own side, in Russian and English
+- [x] Speech into text on our own side, in 25 European languages
 - [x] One fitting question at a time, answered by voice
 - [x] People, places, and dates found in the story and confirmed by the author
 - [x] The text of the story can be corrected
-- [ ] Topics, and the timeline of a life
+- [x] A timeline of life, with people and places from the stories
 - [x] Invite your own AI for conversations (MCP)
 - [x] Give stories to any chat by a link or as text
 - [x] A conversation in Vestigia: a question, an answer with the voice, the next question

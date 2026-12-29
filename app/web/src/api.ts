@@ -17,6 +17,8 @@ export type Memory = {
   id: string
   status: 'draft' | 'saved' | 'deleted'
   title: string
+  /** When it happened, in the words of the author; absent for listeners. */
+  when?: string
   language: string
   version: number
   recorded_at: string
@@ -33,7 +35,7 @@ export type Person = { id: string; name: string; since: string }
 /** With what has passed between the two. */
 export type Close = Person & { stories: number; fresh: number; open: number; waiting: number; asks: number }
 /** What people tell about themselves, line by line. */
-export type AboutLine = { kind: 'born' | 'grew' | 'lived' | 'family' | 'studied' | 'worked' | 'served' | 'languages' | 'loves' | 'travelled' | 'proud' | 'dream' | 'other'; text: string; when: string }
+export type AboutLine = { kind: 'born' | 'parents' | 'grew' | 'lived' | 'family' | 'studied' | 'worked' | 'served' | 'languages' | 'loves' | 'travelled' | 'proud' | 'dream' | 'other'; text: string; when: string }
 export type About = { shown: boolean; items: AboutLine[] }
 export type PersonPage = {
   person: Person
@@ -49,6 +51,8 @@ type Spoken = { duration_ms: number } | null
 /** The text of a question asked with the voice is empty until the program has written it down. */
 export type Ask = { id: string; own: boolean; ai: { sees_new: boolean } | null; text: string; voice: Spoken; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
 export type AskState = { to_me: Ask[]; from_me: (Ask & { answer: { id: string; title: string } | null })[] }
+/** One question on a page of its own. The recording is there if this person may hear the answer. */
+export type AskOne = AskState['from_me'][number] & { mine: boolean; answered: boolean; recording: { id: string; kind: 'audio' | 'video'; duration_ms: number | null } | null }
 export type Fact = { id: string; kind: 'person' | 'place' | 'date'; value: string; note: string; confirmed_by_author: boolean }
 export type Assistant = {
   available: boolean

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Memory, type Sign, type User } from './api.ts'
 import { AssistantPart } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners } from './people.tsx'
+import { InCollections } from './life.tsx'
 import { Donate, TakeAll } from './own.tsx'
 import { AskVoice, voiceOf } from './voice.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
@@ -9,10 +10,15 @@ import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 
+/** Two other ways to look at the same stories. */
+export const OtherViews = ({ t }: { t: Text }) => <p className="row views"><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a></p>
+
 const day = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
 const nameOf = (t: Text, m: { title: string }) => m.title || t.memories.untitled
 
 const lasting = (m: Memory) => { const ms = m.media.reduce((sum, f) => sum + (f.duration_ms ?? 0), 0); return ms ? ` · ${clock(ms)}` : '' }
+
+const weight = (language: Language, bytes: number) => bytes < 1e6 ? new Intl.NumberFormat(language, { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 0 }).format(Math.max(1, bytes / 1e3)) : new Intl.NumberFormat(language, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 }).format(bytes / 1e6)
 
 const Icon = ({ kind }: { kind: Kind }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -65,7 +71,7 @@ export function Memories({ t, language, user }: { t: Text; language: Language; u
         {items?.map((m) => (
           <li key={m.id}><a href={`#/memory/${m.id}`}>
             <Icon kind={m.media[0]?.kind ?? 'audio'} />
-            <span><b>{nameOf(t, m)}</b><small>{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
+            <span><b>{nameOf(t, m)}</b><small>{m.when && `${m.when} · `}{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
             {m.access && m.access.signs.length > 0 && <span className="face" role="img" aria-label={[...new Set(m.access.signs)].map((x) => t.signs[x]).join(', ')}>{m.access.signs.map((x) => FACES[x]).join(' ')}</span>}
           </a></li>
         ))}
@@ -142,11 +148,13 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
 export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; language: Language; id: string; video: boolean; onLeave: () => void }) {
   const [memory, setMemory] = useState<Memory | null>(null)
   const [title, setTitle] = useState('')
+  const [when, setWhen] = useState('')
+  const [gathered, setGathered] = useState(0)
   const [saved, setSaved] = useState(false)
   const [shared, setShared] = useState(0)
   const { busy, error, run } = useAction(t)
   const { stories, problem, arrived } = useStories()
-  const put = (m: Memory) => { setMemory(m); setTitle(m.title) }
+  const put = (m: Memory) => { setMemory(m); setTitle(m.title); setWhen(m.when ?? '') }
   useEffect(() => { run(async () => put((await api<{ memory: Memory }>('GET', `/memories/${id}`)).memory)) }, [id])
   // An answer has arrived: a name the person is typing at the moment stays as it is.
   const latest = Object.values(arrived).findLast((m) => m.id === id)
@@ -157,30 +165,44 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
 
   if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
 
-  const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name })).memory); setSaved(true) })
+  const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name, when })).memory); setSaved(true) })
   const waiting = stories.some((s) => s.memory === id)
   return (
     <section className="card wide">
       <h1>{nameOf(t, memory)}</h1>
-      <p>{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
+      <p>{memory.when && <><b>{memory.when}</b><br /></>}{memory.when && `${t.life.recorded} `}{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
       <Recordings t={t} memory={memory} />
       {waiting && <p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p>}
       {/* Those who are close come before the assistant. */}
       <AskedYou t={t} video={video} memory={id} changed={latest} />
       <AssistantPart t={t} memory={memory} news={latest} onName={save} />
-      <Listeners t={t} memory={memory.id} onChange={setShared} />
+      <Listeners key={gathered} t={t} memory={memory.id} onChange={setShared} />
+      <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />
       <Donate t={t} memory={memory.id} />
       <p className="big"><a className="quiet button center" href={`#/talk/${memory.id}`}>{t.talk.aboutStory}</a></p>
       <Form onSubmit={() => save()}>
         <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
+        <label>{t.life.when}<input name="when" maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => { setWhen(e.target.value); setSaved(false) }} /></label>
         <Problem>{error}</Problem>
-        <p className="row"><button className="main" disabled={busy || title.trim() === memory.title}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
+        <p className="row"><button className="main" disabled={busy || (title.trim() === memory.title && when.trim() === (memory.when ?? ''))}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
       </Form>
-      <p className="row">
-        {memory.media.map((f, i) => <a key={f.id} className="quiet button" href={`/api/v1/memories/${memory.id}/media/${f.id}?download`} download>{t.memories.download}{i > 0 && ` ${i + 1}`}</a>)}
-        <button className="quiet" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/memories/${id}`); onLeave() })}>{t.memories.remove}</button>
-      </p>
-      <p className="hint after">{t.memories.removeHint}</p>
+      <section className="block">
+        <h2>{t.memories.downloads}</h2>
+        <p>{t.memories.downloadsLead}</p>
+        <ul className="list">
+          {memory.media.map((f, i) => (
+            <li key={f.id}>
+              <span><b>{memory.media.length > 1 && `${i + 1}. `}{f.question ?? (i ? t.assistant.addition : t.memories.itself)}</b><small>{f.duration_ms ? `${clock(f.duration_ms)} · ` : ''}{weight(language, f.size)}</small></span>
+              <a className="quiet button" href={`${voiceOf(memory.id, f.id)}?download`} download>{t.memories.download}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="block">
+        <h2>{t.memories.removeTitle}</h2>
+        <p>{t.memories.removeHint}</p>
+        <p><button className="quiet" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/memories/${id}`); onLeave() })}>{t.memories.remove}</button></p>
+      </section>
       {back}
     </section>
   )

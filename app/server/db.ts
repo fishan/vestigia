@@ -47,6 +47,8 @@ export type Memory = {
   status: 'draft' | 'saved' | 'deleted'
   title: string
   description: string
+  /** When it happened, in the words of the author, encrypted with the key of the memory. */
+  when_sealed?: string | null
   /** The language of the story, not of the pages. */
   language: Speech
   /** Closed unless the owner has opened it to someone. `heard_at` is when that person first listened. */
@@ -64,6 +66,8 @@ export type MediaFile = {
   client_id?: string
   /** The question that this recording answers, from the assistant or from someone close, encrypted with the key of the memory. */
   question_sealed?: string | null
+  /** Which question of someone close it answers. */
+  ask?: string
   /** If the question was asked with the voice: which one, and who asked it. */
   question_voice?: { ask: string; from: string } | undefined
   memory_id: string
@@ -235,12 +239,14 @@ export type AgentKey = { _id: string; agent_id: string; kind: 'code' | 'access' 
 export type Topic = { _id: string; owner_id: string; language: Speech; wrapped_key: string; sealed: string; expires_at: Date }
 /** A secret link to the text of chosen stories, for a chat that a person talks with. */
 export type Reading = { _id: string; token_hash: string; user_id: string; memories: string[]; created_at: Date; expires_at: Date; opened: number; last_at: Date | null }
-/** `subject` is the memory or the question it is about. */
-export type News = { _id: string; to: string; kind: 'question' | 'story' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
+/** `subject` is the memory, the collection, or the question it is about. */
+export type News = { _id: string; to: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
+/** Stories put together by their author. Those in `people` hear all of them. */
+export type Collected = { _id: string; owner_id: string; title: string; memory_ids: string[]; people: string[]; created_at: Date }
 /** Where to knock when there is something new; the id is the hash of the address. */
 export type Device = { _id: string; user_id: string; session_id: string; endpoint: string }
-/** A question from one person to another; the text is sealed with its own key. */
-/** A question asked with the voice has a recording. Its text is written down later by the program and is empty until then. */
+/** A question from one person to another; the text is sealed with its own key.
+ * A question asked with the voice has a recording. Its text is written down later by the program and is empty until then. */
 export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string }; wrapped_key: string; sealed: string; created_at: Date }
 /** What people tell about themselves. Those close to them see it only if `shown`. */
 export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; updated_at: Date }
@@ -278,6 +284,7 @@ export type Db = {
   invites: Collection<Invite>
   asks: Collection<Ask>
   abouts: Collection<About>
+  collections: Collection<Collected>
   agents: Collection<Agent>
   agentClients: Collection<AgentClient>
   agentRequests: Collection<AgentRequest>
@@ -320,6 +327,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     invites: base.collection('invites'),
     asks: base.collection('asks'),
     abouts: base.collection('abouts'),
+    collections: base.collection('collections'),
     agents: base.collection('agents'),
     agentClients: base.collection('agent_clients'),
     agentRequests: base.collection('agent_requests'),
@@ -357,6 +365,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.jobs.createIndex({ memory_id: 1, kind: 1, media_id: 1 }, { unique: true }),
     db.jobs.createIndex({ run_at: 1 }),
     db.memories.createIndex({ 'access.people.id': 1, _id: -1 }),
+    db.collections.createIndex({ owner_id: 1 }),
+    db.collections.createIndex({ people: 1 }),
     db.bonds.createIndex({ users: 1 }),
     db.invites.createIndex({ from: 1 }),
     db.invites.createIndex({ for: 1 }),

@@ -54,14 +54,14 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
             <div className="tiles">
               <Tile what={t.home.stories} how={mine.stories} to="#/memories" />
               <Tile what={t.home.voice} how={lasting(mine.voice_ms)} />
-              {mine.people > 0 && <Tile what={t.home.names} how={mine.people} />}
-              {mine.places > 0 && <Tile what={t.home.places} how={mine.places} />}
-              {mine.years && <Tile what={t.home.years} how={mine.years[0] === mine.years[1] ? mine.years[0] : `${mine.years[0]}–${mine.years[1]}`} />}
+              {mine.people > 0 && <Tile what={t.home.names} how={mine.people} to="#/life" />}
+              {mine.places > 0 && <Tile what={t.home.places} how={mine.places} to="#/life" />}
+              {mine.years && <Tile what={t.home.years} how={mine.years[0] === mine.years[1] ? mine.years[0] : `${mine.years[0]}–${mine.years[1]}`} to="#/life" />}
             </div>
             <ul className="list memories">
               {mine.latest.map((m) => <li key={m.id}><a className="go" href={`#/memory/${m.id}`}><span><b>{m.title || t.memories.untitled}</b><small>{day(m.recorded_at)}</small></span></a></li>)}
             </ul>
-            <p><a className="quiet button" href="#/memories">{t.home.allStories}</a></p>
+            <p className="row"><a className="quiet button" href="#/memories">{t.home.allStories}</a><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a></p>
           </>
         ))}
         {ways === 1 && <p className="panel">{t.home.oneWay} <a className="link" href="#/settings">{t.home.addWay}</a></p>}

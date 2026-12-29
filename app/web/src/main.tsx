@@ -4,12 +4,13 @@ import '@fontsource-variable/rubik/index.css'
 import './style.css'
 import { api, ApiFailure, type CardSecrets, type Device, type LogEntry, type Provider, type User } from './api.ts'
 import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
-import { Choice, Memories, MemoryPage } from './memories.tsx'
+import { OtherViews, Choice, Memories, MemoryPage } from './memories.tsx'
 import { Agents, ConnectScreen, keptConnect, takeConnectFromAddress } from './ai.tsx'
 import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from './chat.tsx'
 import { KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
-import { AskPage, InviteBanner, InviteScreen, People, PersonPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
+import { AskPage, InviteBanner, InviteScreen, People, PersonPage, QuestionPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
+import { CollectionPage, CollectionsPage, LifePage, SharedCollections } from './life.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { speechList } from './speech.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
@@ -314,7 +315,7 @@ function App() {
 
   const news = useNews(user?.id)
   // Whoever has come to the story knows about it already.
-  const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : undefined
+  const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : page.name === 'collection' ? news.items.find((n) => n.collection?.id === page.detail)?.id : undefined
   useEffect(() => { if (known) news.seen([known]) }, [known])
   const knocking = useKnocking(t, user)
   // Only the settings stand in two columns.
@@ -333,8 +334,8 @@ function App() {
         {user?.display_name && card && <nav><button className="link out" onClick={() => signOut()}>{t.home.signOut}</button></nav>}
         {user?.display_name && !card && (
           <nav>
-            <a className="link" href="#/memories" aria-current={page.name === 'memories' ? 'page' : undefined}>{t.home.archive}</a>
-            <a className="link" href="#/people" aria-current={['people', 'person'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
+            <a className="link" href="#/memories" aria-current={['memories', 'life', 'collections', 'collection'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
+            <a className="link" href="#/people" aria-current={['people', 'person', 'question'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/about" aria-current={page.name === 'about' ? 'page' : undefined}>{t.about.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
             <button className="link out" onClick={() => signOut()}>{t.home.signOut}</button>
@@ -367,6 +368,10 @@ function App() {
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
+              : page.name === 'life' ? <LifePage t={t} language={language} />
+              : page.name === 'collections' ? <CollectionsPage t={t} />
+              : page.name === 'collection' ? <CollectionPage key={page.detail} t={t} language={language} id={page.detail} />
+              : page.name === 'question' ? <QuestionPage key={page.detail} t={t} language={language} id={page.detail} />
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
@@ -375,6 +380,8 @@ function App() {
                   <>
                     <h1>{t.home.archive}</h1>
                     <Choice t={t} video={user.features.video} />
+                    <OtherViews t={t} />
+                    <SharedCollections t={t} />
                     <SharedWithMe t={t} language={language} />
                     <Memories t={t} language={language} user={user} />
                   </>

@@ -85,6 +85,9 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | Premium convenience features (such as a daily journal mode and an annual highlights reel) fund ongoing operations without ever affecting preservation; a share of paid storage fees flows into a ring-fenced preservation reserve so large archives move to cold Deep Archive after death and self-fund without burdening other users |
 | 2026-12-29 | Billing is based on actual work and stored volume, prioritizing the self-sufficiency of the user's own archive (participants can prepay ahead for themselves and their children, and stop anytime with their accumulated archive already funded for cold/glass preservation); helping others is a strictly optional contribution on top of one's own needs. The free tier states plainly that voluntary contributions from other participants fund it |
 | 2026-12-29 | The long-term preservation roadmap includes zero-power 5D optical glass storage (such as Microsoft Project Silica and 5D Memory Crystal) so the Preservation Fund can batch-write sealed archives onto multiple geographically separated glass plates once commercially accessible |
+| 2026-12-29 | Every question has a page of its own, answered or not. Downloading recordings and deleting a story stand in separate sections |
+| 2026-12-29 | The timeline of a life is made only of what the author has written or confirmed. Time can be given the way it is remembered: a year, a decade, or an age |
+| 2026-12-29 | Whoever a collection is open to hears all its stories, including those added later; when the collection closes, they close too |
 
 ## The name
 

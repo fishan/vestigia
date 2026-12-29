@@ -12,11 +12,6 @@
 ```ts
 type Id = string      // UUIDv7
 type Time = string    // UTC, ISO 8601 in the API; Date in MongoDB
-type DateRange = {
-  from: string        // "1985", "1985-07", or "1985-07-14"
-  to: string | null
-  precision: 'exact' | 'approximate' | 'unknown'
-}
 ```
 
 ## Люди и вход
@@ -104,7 +99,7 @@ interface Bond   { _id: string /* both ids */; users: [Id, Id]; created_at: Time
 interface Invite { _id: string /* hash of the secret in the link */; from: Id; expires_at: Time }
 interface FriendCard { _id: Id /* its owner */; token_hash: string; turn: number }
 interface FriendRequest { _id: string /* from:to */; from: Id; to: Id; refused: boolean; created_at: Time; expires_at: Time }
-interface News   { _id: Id; to: Id; kind: 'question' | 'story' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; from: Id | null; subject: Id | null; sign?: Sign; seen: boolean; expires_at: Time }
+interface News   { _id: Id; to: Id; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; from: Id | null; subject: Id | null; sign?: Sign; seen: boolean; expires_at: Time }
 interface Device { _id: string /* hash of the address */; user_id: Id; session_id: Id; endpoint: string }   // where to send notifications
 type Sign = 'heart' | 'hug' | 'smile' | 'flowers' | 'bravo' | 'thanks'
 
@@ -147,7 +142,7 @@ interface Memory {
   description: string
   language: string              // язык рассказа
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
-  event_date: DateRange | null
+  when_sealed?: string | null   // когда это было, словами автора; зашифровано ключом воспоминания
   access: {
     level: 'private' | 'selected' | 'public'
     people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists
@@ -175,7 +170,7 @@ interface Fact {
   quote: { media_id: Id; start_ms: number; end_ms: number } | null
 }
 
-interface Collection { _id: Id; owner_id: Id; title: string; memory_ids: Id[]; created_at: Time }
+interface Collection { _id: Id; owner_id: Id; title: string; memory_ids: Id[]; people: Id[]; created_at: Time }   // кому открыта коллекция, тому открыты её рассказы; решает по-прежнему access.people самого рассказа
 interface Person     { _id: Id; owner_id: Id; name: string; relation: string | null }
 interface Mention    { _id: Id; memory_id: Id; person_id: Id; linked_user_id: Id | null; link_confirmed_by: 'author' | 'person' | 'heir' | null }
 ```
@@ -191,6 +186,7 @@ interface MediaFile {
   owner_id: Id
   client_id: string             // made on the device: one recording is added once
   question_sealed: string | null // the question this recording answers
+  ask?: Id                      // на какой вопрос близкого человека отвечает запись
   question_voice?: { ask: Id; from: Id }   // вопрос был задан голосом, и двое могут его послушать
   role: 'original' | 'cleaned'
   part: number                  // a story can be recorded in several parts

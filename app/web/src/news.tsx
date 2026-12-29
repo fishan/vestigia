@@ -3,7 +3,7 @@ import { api, type User } from './api.ts'
 import { Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 
-export type NewsItem = { id: string; kind: 'question' | 'story' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; text: string; memory: { id: string; title: string } | null }
+export type NewsItem = { id: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; text: string; memory: { id: string; title: string } | null; collection: { id: string; title: string } | null }
 type News = { items: NewsItem[] }
 
 const TITLE = document.title
@@ -41,11 +41,12 @@ export function NewsList({ t, items, onSeen }: { t: Text; items: NewsItem[]; onS
     document.addEventListener('visibilitychange', look)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look) }
   }, [others, onSeen])
-  return items.filter((n) => ['story', 'friends', 'heard', 'sign'].includes(n.kind)).map((n) => (
+  return items.filter((n) => ['story', 'collection', 'friends', 'heard', 'sign'].includes(n.kind)).map((n) => (
     <section key={n.id} className="panel ask notice news">
-      <p><b>{n.text}</b>{n.memory && ` · ${n.memory.title || t.memories.untitled}`}</p>
+      <p><b>{n.text}</b>{n.memory && ` · ${n.memory.title || t.memories.untitled}`}{n.collection && ` · ${n.collection.title}`}</p>
+      {n.collection && <div className="big"><a className="main button" href={`#/collection/${n.collection.id}`} onClick={() => onSeen([n.id])}>{t.people.hear}</a></div>}
       {n.kind === 'story' && <div className="big"><a className="main button" href={`#/memory/${n.memory!.id}`} onClick={() => onSeen([n.id])}>{t.people.hear}</a></div>}
-      <p className="links"><button className="link" onClick={() => onSeen([n.id])}>{n.kind === 'story' ? t.card.later : t.news.good}</button></p>
+      <p className="links"><button className="link" onClick={() => onSeen([n.id])}>{n.kind === 'story' || n.collection ? t.card.later : t.news.good}</button></p>
     </section>
   ))
 }

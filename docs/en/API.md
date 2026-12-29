@@ -70,6 +70,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /me/events` | U | My event log |
 | `GET`, `PUT /me/about` | U | What I tell about myself: `items` (`kind`, `text`, `when`) and `shown`, whether close people see it |
 | `GET /overview` | U | The first page: what my archive holds, a conversation that waits for me, and the totals of the project once there are at least 10 people |
+| `GET /life` | U | The timeline of a life: stories and lines about oneself in the order of years, stories without a time, people, and places. Only what the author has written or confirmed |
 | `DELETE /me` | C | Delete the account |
 
 ### Close people
@@ -97,6 +98,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /asks` | U | Questions to me and from me |
 | `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
 | `POST /asks/voice?to&about&duration_ms` | U | Ask with the voice: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to two minutes in the application. The program writes the words down later |
+| `GET /asks/{id}` | U | One question on a page of its own: who, about what, and whether there is an answer; `recording` is the answer if I may hear it. The one who asked learns of it only after the story is opened to them |
 | `GET /asks/{id}/voice` | U | Hear the question; only the one who asked and the one who was asked |
 | `POST /asks/own` | U | Keep a question for myself, for example from a conversation with an AI |
 | `DELETE /asks/{id}` | U | Take a question away; either side may do it |
@@ -110,7 +112,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `POST /memories` | U | Create a draft; `client_id` from the device protects against duplicates, `language` is the language of the story |
 | `GET /memories` | U | My archive; `?deleted=true` shows what can still be restored, `?shared=true` what others opened to me |
 | `GET /memories/{id}` | A | One memory with its facts |
-| `PATCH /memories/{id}` | O | Correct the title, description, date, or facts |
+| `PATCH /memories/{id}` | O | Correct the title, description, `when` (when it happened, in one’s own words: “1956”, “the 50s”, “I was 8”), or facts |
 | `GET /memories/{id}/access` | O | Who may listen, who has listened, and who is waiting for this answer |
 | `PUT`, `DELETE /memories/{id}/access/{person}` | O | Open the memory to someone close, or close it |
 | `PUT /memories/{id}/publication` | C | Publish; stage 5 |
@@ -147,10 +149,13 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /collections` | U | My collections |
-| `POST /collections` | U | Create a collection |
-| `PATCH /collections/{id}` | O | Change it |
-| `DELETE /collections/{id}` | O | Delete it; the memories remain |
+| `GET /collections` | U | My collections and those opened to me |
+| `POST /collections` | U | Create a collection; `memory` puts the first story in at once |
+| `GET /collections/{id}` | A | The stories of a collection; a listener sees only those open to them |
+| `PATCH /collections/{id}` | O | Change its title |
+| `PUT`, `DELETE /collections/{id}/memories/{memory}` | O | Add a story or take it out |
+| `PUT`, `DELETE /collections/{id}/people/{person}` | O | Open the collection to someone close, or close it. Its stories open and close with it; a story held by another collection open to the same person stays open |
+| `DELETE /collections/{id}` | O | Take it apart; the stories stay with their author |
 | `GET /me/export` | C | The entire archive as one ZIP file: recordings, texts, questions, a page that opens without the internet, and `archive.json` with SHA-256 checksums |
 
 ### Public memories

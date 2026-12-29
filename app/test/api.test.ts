@@ -28,6 +28,8 @@ import { inParts, readingRoutes } from '../server/reading.ts'
 import { overviewRoutes } from '../server/overview.ts'
 import { aboutRoutes } from '../server/about.ts'
 import { exportRoutes } from '../server/export.ts'
+import { collectionRoutes } from '../server/collections.ts'
+import { lifeRoutes, yearsOf } from '../server/life.ts'
 import { newsRoutes } from '../server/news.ts'
 import { createProviders } from '../server/providers.ts'
 import { createPush, isPushAddress } from '../server/push.ts'
@@ -37,7 +39,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...lifeRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -79,7 +81,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -2189,6 +2191,27 @@ test('a question asked with the voice is heard by the two, and stands beside the
   assert.ok(!allFiles().some((f) => f.includes(first.id)))
 })
 
+test('every question has a page of its own, and the answer is there only for those who may hear it', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('x@example.com', 'Чужой')
+  await ask(peter, mary, 'Каким был прадедушка?')
+  const [{ id }] = (await get(mary, '/asks')).to_me
+  const seen = async (who: Someone) => { const q = await get(who, `/asks/${id}`); return [q.mine, q.answered, q.person.name, q.text, q.answer?.id ?? null, q.recording?.id ?? null] }
+  assert.deepEqual(await seen(peter), [true, false, 'Мария', 'Каким был прадедушка?', null, null])
+  assert.deepEqual(await seen(mary), [false, false, 'Пётр', 'Каким был прадедушка?', null, null])
+  assert.equal((await call('GET', `/asks/${id}`, undefined, stranger.cookie)).status, 404)
+  const { memory, saved } = await answer(mary, id)
+  assert.deepEqual(await seen(mary), [false, true, 'Пётр', 'Каким был прадедушка?', memory, saved.media[0].id])
+  assert.deepEqual(await seen(peter), [true, false, 'Мария', 'Каким был прадедушка?', null, null], 'that an answer exists stays the business of its author')
+  await call('PUT', `/memories/${memory}/access/${peter.id}`, {}, mary.cookie)
+  assert.deepEqual(await seen(peter), [true, true, 'Мария', 'Каким был прадедушка?', memory, saved.media[0].id])
+  // Answers recorded earlier are found by the words of the question.
+  await db.media.updateMany({}, { $unset: { ask: true } })
+  assert.equal((await seen(peter))[5], saved.media[0].id)
+  await call('DELETE', `/people/${peter.id}`, {}, mary.cookie)
+  assert.equal((await call('GET', `/asks/${id}`, undefined, peter.cookie)).status, 404)
+})
+
 test('words of a spoken question that come after the answer still find their place, and a question put away takes its voice along', async () => {
   const { mary, peter } = await family()
   await askAloud(peter, mary, randomBytes(5000))
@@ -2207,7 +2230,7 @@ test('words of a spoken question that come after the answer still find their pla
 
 test('what people tell about themselves is seen by those close to them only when they wish', async () => {
   const { mary, peter } = await family()
-  const items = [{ kind: 'born', text: 'Елатьма', when: '1948' }, { kind: 'worked', text: 'Учительница', when: '' }]
+  const items = [{ kind: 'born', text: 'Елатьма', when: '1948' }, { kind: 'parents', text: 'Мама, Мария Ивановна, жила в Касимове', when: '1921–1998' }, { kind: 'worked', text: 'Учительница', when: '' }]
   const put = (body: object) => call('PUT', '/me/about', body, mary.cookie)
   assert.deepEqual(await get(mary, '/me/about'), { shown: false, items: [] })
   assert.equal((await put({ shown: false, items: [{ kind: 'password', text: 'x', when: '' }] })).status, 400)
@@ -2253,6 +2276,111 @@ function unzip(whole: Buffer) {
   return files
 }
 
+// ---- Collections and the line of life
+
+test('whoever a collection is open to hears the stories in it, and no longer than it is open', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('x@example.com', 'Чужой')
+  const [one, two, three] = [await tell(mary.cookie), await tell(mary.cookie), await tell(mary.cookie)]
+  const foreign = await tell(peter.cookie)
+  const at = (path: string, method = 'PUT', who = mary) => call(method, path, {}, who.cookie)
+  const hears = async (...stories: { memory: string; upload: string }[]) => (await Promise.all(stories.map((x) => listen(peter.cookie, x)))).map((r) => r.status === 200)
+  const made = (await call('POST', '/collections', { title: 'Внукам', memory: one.memory }, mary.cookie)).body
+  const path = `/collections/${made.id}`
+  assert.deepEqual([made.stories.length, made.people], [1, [{ id: peter.id, name: 'Пётр', open: false }]])
+  assert.equal((await at(`${path}/memories/${foreign.memory}`)).status, 404, 'only stories of one\'s own')
+  await at(`${path}/memories/${two.memory}`)
+  for (const who of [peter, stranger]) for (const [method, p] of [['GET', path], ['PATCH', path], ['DELETE', path], ['PUT', `${path}/people/${peter.id}`], ['PUT', `${path}/memories/${foreign.memory}`]] as const) assert.equal((await call(method, p, method === 'GET' ? undefined : method === 'PATCH' ? { title: 'x' } : {}, who.cookie)).status, 404)
+  assert.equal((await at(`${path}/people/${stranger.id}`)).status, 404)
+
+  // One piece of news for the whole collection.
+  knocks = []
+  await db.news.deleteMany({})
+  assert.equal((await at(`${path}/people/${peter.id}`)).body.people[0].open, true)
+  const news = (await get(peter, '/news')).items
+  assert.deepEqual([news.length, news[0].kind, news[0].collection], [1, 'collection', { id: made.id, title: 'Внукам' }])
+  assert.deepEqual(await hears(one, two, three), [true, true, false])
+  const seen = await get(peter, path)
+  assert.deepEqual([seen.title, seen.owner.name, seen.stories.map((x: any) => x.id), seen.people], ['Внукам', 'Мария', [one.memory, two.memory], []])
+  assert.equal((await get(peter, '/news')).items.length, 0, 'looking at it is enough')
+  assert.deepEqual((await get(peter, '/collections')).shared, [{ id: made.id, title: 'Внукам', owner: { id: mary.id, name: 'Мария' }, stories: 2 }])
+  assert.equal((await call('GET', path, undefined, stranger.cookie)).status, 404)
+
+  // A story added later is heard too, and a story taken out is not, unless another open collection holds it.
+  await at(`${path}/memories/${three.memory}`)
+  assert.deepEqual([await hears(three), (await get(peter, '/news')).items[0].memory.id], [[true], three.memory])
+  await at(`${path}/memories/${three.memory}`, 'DELETE')
+  assert.deepEqual(await hears(three), [false])
+  clock += 1000
+  const other = (await call('POST', '/collections', { title: 'Наш дом', memory: two.memory }, mary.cookie)).body
+  await at(`/collections/${other.id}/people/${peter.id}`)
+  await at(`${path}/people/${peter.id}`, 'DELETE')
+  assert.deepEqual(await hears(one, two), [false, true])
+  assert.equal((await call('GET', path, undefined, peter.cookie)).status, 404)
+  // Closing one story does not disturb the others.
+  await at(`${path}/people/${peter.id}`)
+  await share(mary, one.memory, peter, 'DELETE')
+  assert.deepEqual((await get(peter, path)).stories.map((x: any) => x.id), [two.memory])
+
+  // A deleted story is not shown; a deleted collection leaves the stories with their author.
+  await at(`/memories/${two.memory}`, 'DELETE')
+  assert.deepEqual((await get(mary, '/collections')).mine.map((c: any) => c.memories), [[one.memory], []])
+  await at(`/memories/${two.memory}/restore`, 'POST')
+  assert.equal((await at(`/collections/${other.id}`, 'DELETE')).status, 200)
+  assert.deepEqual([await hears(two), (await get(mary, '/memories')).items.length], [[true], 3], 'the first collection still holds it')
+  assert.equal((await call('PATCH', path, { title: ' ' }, mary.cookie)).status, 400)
+  assert.equal((await call('PATCH', path, { title: 'Детям' }, mary.cookie)).body.title, 'Детям')
+
+  await call('DELETE', `/people/${peter.id}`, {}, mary.cookie)
+  assert.deepEqual([(await get(peter, '/collections')).shared, (await db.collections.findOne({}))!.people], [[], []])
+  clock += 1000
+  await at(`/memories/${two.memory}`, 'DELETE')
+  clock += 15 * DAY
+  await tidyUp(services)
+  assert.deepEqual((await db.collections.findOne({}))!.memory_ids, [one.memory])
+})
+
+test('years are found in the way people speak of them', () => {
+  const at = (words: string, born: number | null = 1948) => { const y = yearsOf(words, born, 2026); return y && (y.from === y.to ? y.from : `${y.from}-${y.to}`) }
+  assert.deepEqual(['1956', 'летом 1956 года', '1972–2006', '1950-е', 'в 50-х годах', '50-е', 'in the 1950s', 'the 60s', '1921–1998 или живёт там сейчас'].map((x) => at(x)), [1956, 1956, '1972-2006', '1950-1959', '1950-1959', '1950-1959', '1950-1959', '1960-1969', '1921-1998'])
+  assert.deepEqual(['мне было 8 лет', 'мне было лет семь или 8', 'в 8 лет', 'when I was 8', 'aged 10', 'мне исполнился 21 год', '3 года'].map((x) => at(x)), [1956, 1956, 1956, 1956, 1958, 1969, 1951])
+  assert.deepEqual(['в 56-м году', '56 год', '10 лет назад', '10 years ago', '20-е', 'в 1956 мне было 8 лет'].map((x) => at(x)), [1956, 1956, 2016, 2016, '2020-2026', 1956])
+  assert.deepEqual(['в детстве', '', '8 лет', 'в 2090 году', 'дом 1234567'].map((x) => at(x, null)), [null, null, null, null, null])
+})
+
+test('the line of life holds what the author has written or confirmed, in order', async () => {
+  const { mary, peter } = await family()
+  await call('PUT', '/me/about', { shown: true, items: [{ kind: 'born', text: 'Елатьма', when: '1948' }, { kind: 'worked', text: 'Учительница', when: '1972–2006' }, { kind: 'loves', text: 'Сад', when: '' }] }, mary.cookie)
+  const next = () => { clock += 1000; return tell(mary.cookie) }
+  const [garden, school, plain] = [await next(), await next(), await next()]
+  const write = (story: typeof garden, when: string, version = 1) => call('PATCH', `/memories/${story.memory}`, { version, when }, mary.cookie)
+  const done = (await write(school, 'мне было 7 лет')).body.memory
+  assert.equal(done.when, 'мне было 7 лет')
+  assert.doesNotMatch(JSON.stringify(await db.memories.find().toArray()), /было 7/)
+  await allow(mary.cookie, garden.memory)
+  await work()
+  const life = () => get(mary, '/life')
+  const order = (l: any) => l.placed.map((x: any) => x.story?.id ?? x.line.kind)
+  // What a program has only supposed is not a part of a life.
+  let l = await life()
+  assert.deepEqual([l.born, order(l), l.undated.map((x: any) => x.id), l.people, l.places], [1948, ['born', school.memory, 'worked'], [garden.memory, plain.memory], [], []])
+  await call('POST', `/memories/${garden.memory}/confirm`, { facts: [{ kind: 'date', value: '1956', note: '' }, { kind: 'person', value: 'Анна Ивановна', note: 'бабушка' }, { kind: 'place', value: 'Елатьма', note: '' }] }, mary.cookie)
+  l = await life()
+  assert.deepEqual(order(l), ['born', school.memory, garden.memory, 'worked'])
+  assert.deepEqual([l.placed[2].story.when, l.placed[2].story.from_story, l.people[0].name, l.people[0].note, l.people[0].stories[0].id, l.places[0].name], ['1956', true, 'Анна Ивановна', 'бабушка', garden.memory, 'Елатьма'])
+  // The words of the author come before the dates of the story, and may be taken back.
+  const { version } = (await get(mary, `/memories/${garden.memory}`)).memory
+  await write(garden, '80-е', version)
+  l = await life()
+  assert.deepEqual([order(l), l.placed[3].from, l.placed[3].to], [['born', school.memory, 'worked', garden.memory], 1980, 1989])
+  await write(garden, '', version + 1)
+  assert.equal((await life()).placed[2].from, 1956)
+  // A listener is told nothing of it.
+  await share(mary, garden.memory, peter)
+  assert.equal((await get(peter, `/memories/${garden.memory}`)).memory.when, undefined)
+  assert.deepEqual((await get(peter, '/life')).placed, [])
+})
+
 test('the whole archive can be taken away at any time and needs no Vestigia', async () => {
   const { mary, peter } = await family()
   await call('PATCH', '/me', { version: (await get(mary, '/me')).user.version, language: 'ru' }, mary.cookie)
@@ -2266,6 +2394,8 @@ test('the whole archive can be taken away at any time and needs no Vestigia', as
   await call('PUT', '/me/about', { shown: false, items: [{ kind: 'born', text: 'Елатьма', when: '1948' }] }, mary.cookie)
   const foreign = await tell(peter.cookie)
   await call('PUT', `/memories/${foreign.memory}/access/${mary.id}`, {}, peter.cookie)
+  const { id: grouped } = (await call('POST', '/collections', { title: 'Внукам', memory: one.memory }, mary.cookie)).body
+  await call('PUT', `/collections/${grouped}/people/${peter.id}`, {}, mary.cookie)
 
   assert.equal((await fetch(`${base}/me/export`)).status, 401)
   await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(0) } })
@@ -2282,6 +2412,7 @@ test('the whole archive can be taken away at any time and needs no Vestigia', as
   assert.ok(files.get(voices[0]!)!.equals(one.whole) && files.get(voices[1]!)!.equals(two.whole) && files.get(voices[2]!)!.equals(sound))
   assert.ok(names.every((n) => !/[\\:*?"<>|]/.test(n)) && voices[0] !== voices[1], names.join())
   assert.deepEqual([data.stories.length, data.person.about[0].text, data.questions.to_me.length], [2, 'Елатьма', 1])
+  assert.deepEqual(data.collections, [{ id: grouped, title: 'Внукам', open_to: ['Пётр'], stories: [one.memory] }])
   const [recording] = data.stories.find((x: any) => x.id === one.memory).recordings
   assert.equal(createHash('sha256').update(files.get(recording.file)!).digest('hex'), recording.sha256)
   assert.equal(recording.transcripts[0].segments.length, SAID.length)
