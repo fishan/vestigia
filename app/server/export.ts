@@ -1,0 +1,134 @@
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { aboutOf } from './about.ts'
+import { donationsOf, heard, thoughtsOf } from './assistant.ts'
+import type { Ask, Language, MediaFile } from './db.ts'
+import { record, userChain } from './events.ts'
+import { limit, type Member, type Route } from './http.ts'
+import { EXTENSIONS, keyOf, originalPath, questionOf } from './memories.ts'
+import { askKey, askPath, askWords } from './people.ts'
+import { getFile, open } from './vault.ts'
+import { zip, type Entry } from './zip.ts'
+
+const DAY = 24 * 3_600_000
+const SAY = {
+  ru: {
+    title: 'Архив Vestigia', of: 'Архив', made: 'Скачан', page: 'ОТКРОЙТЕ МЕНЯ.html', stories: 'Рассказы', questions: 'Вопросы', about: 'О себе', untitled: 'Рассказ без названия', question: 'Вопрос', toMe: 'Вопросы вам', fromMe: 'Ваши вопросы', byVoice: 'вопрос голосом', text: 'рассказ.txt', voice: 'голос', guess: 'записано программой, возможны ошибки',
+    readme: 'ПРОЧТИТЕ.txt', broken: 'НЕ УДАЛОСЬ ПРОЧИТАТЬ.txt',
+    lines: ['Это весь ваш архив Vestigia: рассказы, голоса, тексты, вопросы близких и сведения о вас.', '', 'Распакуйте архив и откройте файл «ОТКРОЙТЕ МЕНЯ.html»: он работает без интернета, в любом браузере.', 'Записи голоса лежат в папке «Рассказы» точно такими, какими их сохранила Vestigia.', '', 'archive.json: те же сведения для программ. Для каждой записи там указана контрольная сумма SHA-256.', '', 'Недавно удалённых рассказов здесь нет. Рассказы ваших близких остаются у них.', 'Файлы не зашифрованы. Храните их там, где доверяете.'],
+    kinds: { born: 'Место рождения', grew: 'Детство', lived: 'Места жизни', family: 'Семья', studied: 'Учёба', worked: 'Работа', served: 'Служба', languages: 'Языки', loves: 'Любимые занятия', travelled: 'Путешествия', proud: 'Чем горжусь', dream: 'Мечта', other: 'Ещё о себе' },
+  },
+  en: {
+    title: 'Vestigia archive', of: 'Archive of', made: 'Downloaded', page: 'OPEN ME.html', stories: 'Stories', questions: 'Questions', about: 'About me', untitled: 'Untitled story', question: 'Question', toMe: 'Questions to you', fromMe: 'Your questions', byVoice: 'asked with the voice', text: 'story.txt', voice: 'voice', guess: 'written down by a program, there may be mistakes',
+    readme: 'READ ME.txt', broken: 'COULD NOT BE READ.txt',
+    lines: ['This is your whole Vestigia archive: stories, voices, texts, questions from those close to you, and what you have told about yourself.', '', 'Unpack the archive and open "OPEN ME.html": it works without the internet, in any browser.', 'The recordings are in the folder "Stories", exactly as Vestigia keeps them.', '', 'archive.json has the same for programs, with a SHA-256 checksum for every recording.', '', 'Stories deleted recently are not here. The stories of people close to you stay with them.', 'The files are not encrypted. Keep them in a place you trust.'],
+    kinds: { born: 'Place of birth', grew: 'Childhood', lived: 'Places lived in', family: 'Family', studied: 'Studies', worked: 'Work', served: 'Service', languages: 'Languages', loves: 'Favourite things to do', travelled: 'Travels', proud: 'What I am proud of', dream: 'Dream', other: 'More about me' },
+  },
+} satisfies Record<Language, object>
+
+const extension = (mime: string) => EXTENSIONS[mime.split('/')[1]!] ?? 'bin'
+/** Whatever any computer accepts as the name of a folder. */
+const safe = (v: string) => v.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[. ]+$/, '')
+const html = (v: string) => v.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+const link = (path: string) => path.split('/').map(encodeURIComponent).join('/')
+
+const STYLE = 'body{font:20px/1.5 system-ui,sans-serif;color:#211c4b;max-width:46rem;margin:0 auto;padding:1.5rem}h1{font-size:2.2rem;line-height:1.1}h2{margin-top:3rem;border-top:3px solid #ffce3a;padding-top:1rem}article{margin:2.5rem 0}h3{font-size:1.5rem;margin:0}small,.hint{color:#55517a}audio,video{width:100%;margin:.6rem 0}.q{font-weight:700;margin:1.2rem 0 0}li{margin:.4rem 0}'
+
+/** Everything that belongs to the person, gathered before the first byte is sent. */
+async function gather(s: Member) {
+  const { user } = s.auth
+  const me = user._id
+  const t = SAY[user.language]
+  const day = (at: Date) => at.toISOString().slice(0, 10)
+  const long = (at: Date) => new Intl.DateTimeFormat(user.language, { dateStyle: 'long' }).format(at)
+  const [memories, asks, about, events] = await Promise.all([
+    s.db.memories.find({ owner_id: me, status: 'saved' }).sort({ recorded_at: 1, _id: 1 }).toArray(),
+    s.db.asks.find({ $or: [{ from: me }, { to: me }] }).sort({ _id: 1 }).toArray(),
+    aboutOf(s, me),
+    s.db.events.find({ chain: userChain(me) }).sort({ seq: 1 }).toArray(),
+  ])
+  const others = [...new Set([...asks.flatMap((a) => [a.from, a.to]), ...memories.flatMap((m) => m.access.people?.map((p) => p.id) ?? [])])]
+  const [users, agents] = await Promise.all([
+    s.db.users.find({ _id: { $in: others } }, { projection: { display_name: 1 } }).toArray(),
+    s.db.agents.find({ _id: { $in: others }, user_id: me }, { projection: { name: 1 } }).toArray(),
+  ])
+  const nameOf = (id: string) => users.find((u) => u._id === id)?.display_name ?? agents.find((a) => a._id === id)?.name ?? ''
+
+  const files: Entry[] = []
+  const taken = new Set<string>()
+  const stories = []
+  const parts: string[] = []
+  for (const m of memories) {
+    const key = keyOf(s, m)
+    const [media, transcripts, insight, texts, donations] = await Promise.all([
+      s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray(),
+      s.db.transcripts.find({ memory_id: m._id }).sort({ version: 1 }).toArray(),
+      s.db.insights.findOne({ _id: m._id }), heard(s, m), donationsOf(s, m),
+    ])
+    const title = m.title || t.untitled
+    const base = `${t.stories}/${day(m.recorded_at)} ${safe(title) || t.untitled}`
+    let folder = base
+    for (let n = 2; taken.has(folder.toLowerCase()); n++) folder = `${base} (${n})`
+    taken.add(folder.toLowerCase())
+    const path = (f: MediaFile) => `${folder}/${t.voice}-${f.part}.${extension(f.mime)}`
+    const wordsOf = (f: MediaFile) => texts.find((x) => x.media_id === f._id)?.segments.map((x) => x.text).join(' ') ?? ''
+    files.push(...media.map((f) => ({ name: path(f), size: f.size, open: () => getFile(s.storage, key, originalPath(f), f.size) })))
+    if (texts.length) files.push({ name: `${folder}/${t.text}`, data: Buffer.from(`\uFEFF${[title, long(m.recorded_at), ...media.flatMap((f) => [...(questionOf(s, m, f) ? [`\r\n${t.question}: ${questionOf(s, m, f)}`] : ['']), wordsOf(f)]), '', `(${t.guess})`].join('\r\n')}\r\n`) })
+    const thoughts = thoughtsOf(s, m, insight)
+    stories.push({
+      id: m._id, title: m.title, description: m.description, language: m.language, recorded_at: m.recorded_at, created_at: m.created_at,
+      open_to: m.access.people?.map((p) => ({ name: nameOf(p.id), heard_at: p.heard_at })) ?? [], donated: donations, facts: thoughts.facts,
+      recordings: media.map((f) => ({
+        file: path(f), mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f),
+        transcripts: transcripts.filter((x) => x.media_id === f._id).map((x) => ({ kind: x.kind, version: x.version, engine: x.engine, created_at: x.created_at, segments: open(key, x._id, x.sealed) })),
+      })),
+    })
+    parts.push(`<article><h3>${html(title)}</h3><small>${html(long(m.recorded_at))}</small>${m.description ? `<p>${html(m.description)}</p>` : ''}${media.map((f) => `${questionOf(s, m, f) ? `<p class="q">${html(questionOf(s, m, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>`).join('')}</article>`)
+  }
+
+  const spoken = (a: Ask) => (a.voice ? `${t.questions}/${day(a.created_at)} ${a._id.slice(-6)}.${extension(a.voice.mime)}` : null)
+  for (const a of asks) if (a.voice) files.push({ name: spoken(a)!, size: a.voice.size, open: () => getFile(s.storage, askKey(s, a), askPath(a), a.voice!.size) })
+  const showAsk = (a: Ask, other: string) => ({ person: nameOf(other), text: askWords(s, a), file: spoken(a), sha256: a.voice?.sha256 ?? null, asked_at: a.created_at, answered: a.from === me && a.to !== me ? undefined : a.answer !== null })
+  const questions = { to_me: asks.filter((a) => a.to === me).map((a) => showAsk(a, a.from)), from_me: asks.filter((a) => a.from === me && a.to !== me).map((a) => showAsk(a, a.to)) }
+  const listed = (title: string, list: ReturnType<typeof showAsk>[]) => (list.length ? `<h2>${title}</h2><ul>${list.map((q) => `<li>${q.person ? `${html(q.person)}: ` : ''}<b>${html(q.text || t.byVoice)}</b>${q.file ? `<audio controls preload="none" src="${link(q.file)}"></audio>` : ''}</li>`).join('')}</ul>` : '')
+
+  const json = {
+    format: 'vestigia-archive', version: 1, made_at: s.now(), source: 'https://github.com/fishan/vestigia',
+    person: { display_name: user.display_name, name: user.name, email: user.email, language: user.language, speech_language: user.speech_language ?? user.language, joined_at: user.created_at, about },
+    stories, questions, events: events.map((e) => ({ type: e.type, at: e.at, data: e.data })),
+  }
+  const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length ? `<h2>${t.about}</h2><ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}</li>`).join('')}</ul>` : ''}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`
+  const first: Entry[] = [
+    { name: t.readme, data: Buffer.from(`\uFEFF${t.lines.join('\r\n')}\r\n`) },
+    { name: t.page, data: Buffer.from(page) },
+    { name: 'archive.json', data: Buffer.from(JSON.stringify(json, null, 2)) },
+  ]
+  return { entries: [...first, ...files], broken: t.broken }
+}
+
+export const exportRoutes: Route[] = [
+  {
+    // Nobody is held here: everything can be taken away at any time, for nothing, in a form that needs no Vestigia.
+    // It is a whole life in one file, so whoever picks up an open telephone must not get it.
+    method: 'get', path: '/me/export', who: 'confirmed',
+    async run(s) {
+      const me = s.auth.user._id
+      await limit(s, 'export', me, 20, DAY)
+      const { entries, broken } = await gather(s)
+      await s.db.transaction((tx) => record(s.db, tx, { chain: userChain(me), type: 'ArchiveTaken', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: me }, at: s.now() }))
+      const lost: string[] = []
+      async function* all() {
+        yield* entries
+        if (lost.length) yield { name: broken, data: Buffer.from(`\uFEFF${lost.join('\r\n')}\r\n`) }
+      }
+      s.res.set({ 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Disposition': `attachment; filename="vestigia-archive-${s.now().toISOString().slice(0, 10)}.zip"` })
+      try {
+        // Without the length in advance a download that was cut off is still noticed by the browser.
+        await pipeline(Readable.from(zip(all(), s.now(), (name) => { lost.push(name); console.error('A recording could not be read for an archive') })), s.res)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('An archive was not sent:', error instanceof Error ? error.message : 'unknown error')
+        s.res.destroy()
+      }
+    },
+  },
+]

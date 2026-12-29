@@ -1,13 +1,15 @@
-import type { ClientSession } from 'mongodb'
+import type { ClientSession, Filter } from 'mongodb'
 import { z } from 'zod'
+import { aboutOf } from './about.ts'
 import { hmac, newId, newToken, sha256 } from './crypto.ts'
 import { agentsFor, removeAgents } from './agents.ts'
 import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
-import { openMemory, showShared } from './memories.ts'
+import { plan } from './assistant.ts'
+import { checkSent, openMemory, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
-import { newKey, open, openKey, seal } from './vault.ts'
+import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
 /**
  * People who know each other. Nobody can be searched for: a connection begins with an invitation handed over personally,
@@ -39,21 +41,44 @@ async function peopleOf(s: Core, userId: string) {
 
 // ---- Questions
 
-const words = (s: Core, a: Ask) => open(openKey(s.config.masterKey, a._id, a.wrapped_key), 'ask', a.sealed) as string
+const MAX_VOICE = 4 * 1024 ** 2
+export const askKey = (s: Core, a: Pick<Ask, '_id' | 'wrapped_key'>) => openKey(s.config.masterKey, a._id, a.wrapped_key)
+export const askPath = (a: Pick<Ask, '_id'>) => `asks/${a._id}`
+export const askWords = (s: Core, a: Ask) => open(askKey(s, a), 'ask', a.sealed) as string
+
+/** With a question goes its recording. */
+async function dropAsks(s: Core, tx: ClientSession | undefined, which: Filter<Ask>) {
+  const list = await s.db.asks.find(which, { session: tx }).toArray()
+  if (!list.length) return 0
+  const spoken = list.filter((a) => a.voice).map((a) => a._id)
+  if (spoken.length) {
+    await s.db.erasures.bulkWrite(spoken.map((a) => ({ updateOne: { filter: { _id: `asks/${a}` }, update: { $set: { _id: `asks/${a}` } }, upsert: true } })), { session: tx })
+    await s.db.jobs.deleteMany({ memory_id: { $in: spoken }, kind: 'ask' }, { session: tx })
+    await s.db.media.updateMany({ memory_id: { $in: list.flatMap((a) => a.answer ?? []) }, 'question_voice.ask': { $in: spoken } }, { $unset: { question_voice: true } }, { session: tx })
+  }
+  return (await s.db.asks.deleteMany({ _id: { $in: list.map((a) => a._id) } }, { session: tx })).deletedCount
+}
+/** What was asked with the answer that is being erased. */
+export const dropAnswered = (s: Core, tx: ClientSession, memoryId: string) => dropAsks(s, tx, { answer: memoryId })
 
 /** The person has recorded an answer. The one who asked hears it only after the owner opens the story to them. */
-export async function answerAsk(s: Core, tx: ClientSession, memory: Memory, askId: string): Promise<string | null> {
+export async function answerAsk(s: Core, tx: ClientSession, memory: Memory, askId: string): Promise<{ text: string; voice?: { ask: string; from: string } } | null> {
   const ask = await s.db.asks.findOneAndUpdate({ _id: askId, to: memory.owner_id, answer: null }, { $set: { answer: memory._id } }, { session: tx })
   if (!ask) return null
   await untell(s, tx, { subject: ask._id })
   // A question the person brought from a conversation is nobody else's.
-  if (ask.from === ask.to) return words(s, ask)
+  if (ask.from === ask.to) return { text: askWords(s, ask) }
+  // Whoever may hear this story already learns that the answer is in it.
+  if (memory.access.people?.some((p) => p.id === ask.from)) {
+    await untell(s, tx, { to: ask.from, kind: 'story', subject: memory._id })
+    await tell(s, tx, ask.from, 'story', memory.owner_id, memory._id)
+  }
   const from = (await s.db.users.findOne({ _id: ask.from }, { session: tx }))?.display_name ?? (await s.db.agents.findOne({ _id: ask.from }, { session: tx }))?.name
-  return `${from ? `${from}: ` : ''}${words(s, ask)}`
+  return { text: `${from ? `${from}: ` : ''}${askWords(s, ask) || '…'}`, ...(ask.voice ? { voice: { ask: ask._id, from: ask.from } } : {}) }
 }
 
 /** Swindlers lead people away to other places. A question about life needs neither links nor phone or card numbers. */
-const LEADS_AWAY = /:\/\/|www\.|@|(?:\d[\s()+-]*){10,}/i
+export const LEADS_AWAY = /:\/\/|www\.|@|(?:\d[\s()+-]*){10,}/i
 
 export async function putAsk(s: Core, ask: Pick<Ask, 'from' | 'to' | 'about'> & { text: string }) {
   const { text, ...rest } = ask
@@ -75,7 +100,7 @@ async function asksOf(s: Member) {
     const m = memories.find((x) => x._id === memoryId)
     return m && (m.owner_id === me || m.access.people?.some((p) => p.id === me)) ? { id: m._id, title: m.title } : null
   }
-  const view = (a: Ask, person: string) => ({ id: a._id, own: a.from === a.to, text: words(s, a), person: { id: person, name: nameOf(person)! }, ai: agentOf(person) ? { sees_new: Boolean(agentOf(person)!.fresh_from) } : null, about: seen(a.about), at: a.created_at })
+  const view = (a: Ask, person: string) => ({ id: a._id, own: a.from === a.to, text: askWords(s, a), voice: a.voice ? { duration_ms: a.voice.duration_ms } : null, person: { id: person, name: nameOf(person)! }, ai: agentOf(person) ? { sees_new: Boolean(agentOf(person)!.fresh_from) } : null, about: seen(a.about), at: a.created_at })
   return {
     to_me: asks.filter((a) => a.to === me && !a.answer && nameOf(a.from) !== undefined).map((a) => view(a, a.from)),
     // Whether an answer has been recorded but not shared stays the business of its author.
@@ -119,12 +144,13 @@ async function personPage(s: Member) {
   const given = (m: Pick<Memory, 'access'>) => m.access.people?.find((p) => p.id === person.id)
   return {
     person,
+    about: await aboutOf(s, person.id, true),
     stories: await showShared(s, theirs),
     mine: mine.map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, open: Boolean(given(m)), heard_at: given(m)?.heard_at ?? null, sign: given(m)?.sign ?? null })),
     from_me: asks.from_me.filter((a) => a.person.id === person.id),
     answered: answered.flatMap((a) => {
       const m = mine.find((x) => x._id === a.answer)
-      return m ? [{ id: a._id, text: words(s, a), answer: { id: m._id, title: m.title }, open: Boolean(given(m)) }] : []
+      return m ? [{ id: a._id, text: askWords(s, a), voice: a.voice ? { duration_ms: a.voice.duration_ms } : null, answer: { id: m._id, title: m.title }, open: Boolean(given(m)) }] : []
     }),
   }
 }
@@ -170,7 +196,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
   const { deletedCount } = await s.db.bonds.deleteOne({ _id: pairOf(a, b) }, { session: tx })
   for (const [owner, other] of [[a, b], [b, a]] as const) {
     await s.db.memories.updateMany({ owner_id: owner, 'access.people.id': other }, { $pull: { 'access.people': { id: other } } }, { session: tx })
-    await s.db.asks.deleteMany({ from: owner, to: other }, { session: tx })
+    await dropAsks(s, tx, { from: owner, to: other })
     await untell(s, tx, { from: owner, to: other })
   }
   return deletedCount > 0
@@ -182,7 +208,7 @@ export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) 
   await s.db.invites.deleteMany({ from: userId }, { session: tx })
   await s.db.friendRequests.deleteMany({ $or: [{ from: userId }, { to: userId }] }, { session: tx })
   await s.db.friendCards.deleteOne({ _id: userId }, { session: tx })
-  await s.db.asks.deleteMany({ from: userId }, { session: tx })
+  await dropAsks(s, tx, { from: userId })
   await s.db.readings.deleteMany({ user_id: userId }, { session: tx })
   await untell(s, tx, { from: userId })
   await untell(s, tx, { to: userId })
@@ -240,6 +266,21 @@ async function invited(s: Guest, token: string) {
 }
 
 const token = z.object({ token: z.string().min(20).max(100) })
+
+const whom = z.strictObject({ to: id, about: id.nullable().default(null) })
+async function mayAsk(s: Member, { to, about }: z.infer<typeof whom>) {
+  const from = s.auth.user._id
+  if (!(await areClose(s, from, to))) throw missing()
+  if (about && !(await s.db.memories.countDocuments({ _id: about, owner_id: to, status: 'saved', 'access.people.id': from }))) throw missing()
+  // An older person must not be buried under questions.
+  if ((await s.db.asks.countDocuments({ from, to, answer: null })) >= MAX_WAITING) throw new ApiError('enough_questions', 'There are already several questions waiting for an answer.')
+  await limit(s, 'ask', from, 50, DAY)
+}
+async function asked(s: Member, to: string, _id: string) {
+  await tell(s, undefined, to, 'question', s.auth.user._id, _id)
+  knock(s, to)
+  return asksOf(s)
+}
 export const peopleRoutes: Route[] = [
   {
     method: 'get', path: '/people', who: 'member',
@@ -372,17 +413,40 @@ export const peopleRoutes: Route[] = [
   {
     method: 'post', path: '/asks', who: 'member',
     async run(s) {
-      const body = z.strictObject({ to: id, text: z.string().trim().min(3).max(300), about: id.nullable().default(null) }).parse(s.req.body)
+      const body = whom.extend({ text: z.string().trim().min(3).max(300) }).parse(s.req.body)
+      await mayAsk(s, body)
+      return asked(s, body.to, await putAsk(s, { from: s.auth.user._id, ...body }))
+    },
+  },
+  {
+    // The recording is the raw body; the header holds its SHA-256, so damage on the way is noticed at once.
+    method: 'post', path: '/asks/voice', who: 'member',
+    async run(s) {
+      const { duration_ms, ...body } = whom.extend({ duration_ms: z.coerce.number().int().min(300).max(5 * 60_000) }).parse(s.req.query)
+      const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
+      await mayAsk(s, body)
+      const sound = await readBody(s.req, MAX_VOICE)
+      checkSent(s.req, sound)
+      if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+      const at = s.now()
+      const _id = newId(at.getTime())
       const from = s.auth.user._id
-      if (!(await areClose(s, from, body.to))) throw missing()
-      if (body.about && !(await s.db.memories.countDocuments({ _id: body.about, owner_id: body.to, status: 'saved', 'access.people.id': from }))) throw missing()
-      // An older person must not be buried under questions.
-      if ((await s.db.asks.countDocuments({ from, to: body.to, answer: null })) >= MAX_WAITING) throw new ApiError('enough_questions', 'There are already several questions waiting for an answer.')
-      await limit(s, 'ask', from, 50, DAY)
-      const _id = await putAsk(s, { from, to: body.to, about: body.about, text: body.text })
-      await tell(s, undefined, body.to, 'question', from, _id)
-      knock(s, body.to)
-      return asksOf(s)
+      const wrapped_key = newKey(s.config.masterKey, _id)
+      const key = askKey(s, { _id, wrapped_key })
+      const file = await putFile(s.storage, key, askPath({ _id }), (async function* () { yield sound })())
+      await s.db.asks.insertOne({ _id, from, ...body, answer: null, voice: { mime, duration_ms, ...file }, wrapped_key, sealed: seal(key, 'ask', ''), created_at: at })
+      if (s.config.assistant) await plan(s, undefined, { _id, owner_id: from }, 'ask', null, true)
+      return asked(s, body.to, _id)
+    },
+  },
+  {
+    // Heard only by the one who asked and the one who was asked.
+    method: 'get', path: '/asks/:id/voice', who: 'member',
+    async run(s) {
+      const me = s.auth.user._id
+      const ask = await s.db.asks.findOne({ _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] })
+      if (!ask?.voice) throw missing()
+      await sendRecording(s, askKey(s, ask), askPath(ask), ask.voice)
     },
   },
   {
@@ -400,8 +464,11 @@ export const peopleRoutes: Route[] = [
     method: 'delete', path: '/asks/:id', who: 'member',
     async run(s) {
       const me = s.auth.user._id
-      const { deletedCount } = await s.db.asks.deleteOne({ _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] })
-      if (deletedCount) await untell(s, undefined, { subject: String(s.req.params.id) })
+      const deleted = await s.db.transaction((tx) => dropAsks(s, tx, { _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] }))
+      if (deleted) {
+        await untell(s, undefined, { subject: String(s.req.params.id) })
+        await removeErasedFiles(s)
+      }
       return asksOf(s)
     },
   },

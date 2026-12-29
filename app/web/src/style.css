@@ -99,7 +99,7 @@ details { margin-top: 1.5rem; }
 .mirror, video.player { display: block; width: 100%; border-radius: 1.2rem; background: var(--ink); margin-bottom: 1.2rem; }
 .mirror { transform: scaleX(-1); }
 audio.player { display: block; width: 100%; margin: 0.5rem 0 1.6rem; }
-.question { font-size: 1.4rem; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.question { font-size: clamp(1.5rem, 5.5vw, 1.9rem); font-weight: 700; line-height: 1.25; text-wrap: balance; }
 .ask { background: var(--sun); }
 .button.main { color: var(--paper); text-align: center; }
 .panel h2 { margin-bottom: 0.5rem; }
@@ -138,8 +138,20 @@ a.tile:hover span { text-decoration: underline; }
 .told .player { margin: 0.6rem 0 0; }
 .voice { font-size: 0.95rem; min-height: 2.4rem; }
 .turn .told { min-width: min(100%, 17rem); }
-.says.now { max-width: 100%; margin: 1.2rem 0; font-size: 1.4rem; line-height: 1.3; }
+.says.now { max-width: 100%; margin: 1.2rem 0; font-size: clamp(1.5rem, 5.5vw, 1.9rem); line-height: 1.3; }
 .waiting p { margin: 0; }
+.hear { display: inline-flex; align-items: center; gap: 0.6rem; background: var(--paper); font-size: 1.1rem; margin-top: 0.6rem; }
+.asked-you { background: var(--sun); border-radius: 1.4rem; padding: 1.4rem 1.5rem; margin-bottom: 1.4rem; }
+.asked-you h1 { margin: 0; }
+.asked-you p { margin-bottom: 0.3rem; font-weight: 600; }
+.says .voice { display: block; }
+.aloud { margin-bottom: 1.5rem; }
+.about-lines li { flex-wrap: wrap; gap: 0.2rem 1rem; }
+.about-lines li > span:first-child { flex: 1 1 14rem; }
+.about-lines .fields { flex: 1; }
+.tick.panel { margin-top: 2rem; }
+.donate { margin: 2rem 0; }
+.donate h3 { margin-top: 1.2rem; }
 .pale { background: var(--paper); }
 .dots { display: inline-flex; gap: 0.3rem; margin-left: 0.6rem; }
 .dots i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--ink); animation: dot 1.2s infinite; }

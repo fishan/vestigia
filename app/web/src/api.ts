@@ -27,21 +27,27 @@ export type Memory = {
   owner?: { id: string; name: string }
   heard?: boolean
   sign?: Sign | null
-  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null }[]
+  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The question can also be heard. */ question_voice?: string | null }[]
 }
 export type Person = { id: string; name: string; since: string }
 /** With what has passed between the two. */
 export type Close = Person & { stories: number; fresh: number; open: number; waiting: number; asks: number }
+/** What people tell about themselves, line by line. */
+export type AboutLine = { kind: 'born' | 'grew' | 'lived' | 'family' | 'studied' | 'worked' | 'served' | 'languages' | 'loves' | 'travelled' | 'proud' | 'dream' | 'other'; text: string; when: string }
+export type About = { shown: boolean; items: AboutLine[] }
 export type PersonPage = {
   person: Person
+  about: AboutLine[]
   stories: Memory[]
   mine: { id: string; title: string; recorded_at: string; open: boolean; heard_at: string | null; sign: Sign | null }[]
   from_me: AskState['from_me']
-  answered: { id: string; text: string; answer: { id: string; title: string }; open: boolean }[]
+  answered: { id: string; text: string; voice: Spoken; answer: { id: string; title: string }; open: boolean }[]
 }
 export type Listener = { id: string; name: string; open: boolean; heard_at: string | null; sign: Sign | null; waiting: boolean }
 export type Agent = { id: string; name: string; host: string; company: string | null; here: boolean; memories: string[]; fresh_from: string | null; created_at: string; last_at: string | null }
-type Ask = { id: string; own: boolean; ai: { sees_new: boolean } | null; text: string; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
+type Spoken = { duration_ms: number } | null
+/** The text of a question asked with the voice is empty until the program has written it down. */
+export type Ask = { id: string; own: boolean; ai: { sees_new: boolean } | null; text: string; voice: Spoken; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
 export type AskState = { to_me: Ask[]; from_me: (Ask & { answer: { id: string; title: string } | null })[] }
 export type Fact = { id: string; kind: 'person' | 'place' | 'date'; value: string; note: string; confirmed_by_author: boolean }
 export type Assistant = {

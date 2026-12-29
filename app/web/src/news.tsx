@@ -52,7 +52,7 @@ export function NewsList({ t, items, onSeen }: { t: Text; items: NewsItem[]; onS
 
 /** On other pages one line is enough. */
 export const NewsBar = ({ t, items }: { t: Text; items: NewsItem[] }) => items.length > 0 && (
-  <p className="newsbar" role="status"><span>{items[0]!.text}</span> <a className="link" href="#/">{t.news.look}</a></p>
+  <p className="newsbar" role="status"><span>{items[0]!.text}</span> <a className="link" href={items[0]!.kind === 'question' && items[0]!.memory ? `#/memory/${items[0]!.memory.id}` : '#/'}>{t.news.look}</a></p>
 )
 
 // ---- Knocking on the device

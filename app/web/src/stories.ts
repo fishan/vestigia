@@ -3,6 +3,9 @@
 import { useSyncExternalStore } from 'react'
 import { api, ApiFailure, type Memory } from './api.ts'
 
+/** SHA-256, as the server expects it beside everything that is sent. */
+export const hashOf = async (data: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map((b) => b.toString(16).padStart(2, '0')).join('')
+
 export type Kind = 'audio' | 'video'
 export type Story = {
   id: string
@@ -98,7 +101,7 @@ async function refresh() {
 }
 
 async function sendPart(upload: string, part: Part) {
-  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', part.data))].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const hash = await hashOf(part.data)
   await api('PUT', `/uploads/${upload}/parts/${part.n}`, new Blob([part.data], { type: 'application/octet-stream' }), { 'X-Part-SHA256': hash })
 }
 

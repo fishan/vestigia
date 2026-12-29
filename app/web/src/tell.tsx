@@ -5,6 +5,7 @@ import { Form, Problem, useAction } from './parts.tsx'
 import { record, type Recording } from './recorder.ts'
 import { OfferToShare } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
+import { AskVoice } from './voice.tsx'
 import { nameStory, useStories, type Kind } from './stories.ts'
 import type { Text } from './text.ts'
 
@@ -17,7 +18,7 @@ export function clock(ms: number) {
 /** Why a story is still on the way. The person needs to hear that it is safe, not what went wrong in the network. */
 export const delayed = (t: Text, problem: string) => (['quota_exceeded', 'video_off'].includes(problem) ? t.errors[problem]! : t.tell.waiting)
 
-const reason = (t: Text, e: unknown, kind: Kind) => {
+export const reason = (t: Text, e: unknown, kind: Kind) => {
   const name = e instanceof DOMException ? e.name : ''
   if (name === 'NotAllowedError' || name === 'SecurityError') return kind === 'video' ? t.tell.allowCamera : t.tell.allowMicrophone
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return kind === 'video' ? t.tell.noCamera : t.tell.noMicrophone
@@ -25,7 +26,7 @@ const reason = (t: Text, e: unknown, kind: Kind) => {
   return t.tell.cannotRecord
 }
 
-export function Live({ t, recording, paused, kind }: { t: Text; recording: Recording; paused: boolean; kind: Kind }) {
+export function Live({ t, recording, paused, kind }: { t: Text; recording: Pick<Recording, 'stream' | 'elapsed' | 'loudness'>; paused: boolean; kind: Kind }) {
   const bar = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const [time, setTime] = useState('0:00')
@@ -90,7 +91,7 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
   }
 }
 
-export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user: User; onUser: (u: User) => void; kind: Kind; answer?: { memory?: string; question: { id: string; text: string } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
+export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user: User; onUser: (u: User) => void; kind: Kind; answer?: { memory?: string; question: { id: string; text: string; voice?: { duration_ms: number } | null } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
   const [finished, setFinished] = useState<string | null>(null)
   const [idea, setIdea] = useState(() => Math.floor(Math.random() * t.tell.ideas.length))
   const [title, setTitle] = useState('')
@@ -126,13 +127,20 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
     <section className="card">
       {recording ? <Live t={t} recording={recording} paused={paused} kind={kind} /> : (
         <>
-          <h1>{answer?.from ? `${answer.from.name} ${t.people.asks}` : answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
+          {/* The question is what the person has come for, so nothing on the page is larger. */}
+          {answer?.question ? (
+            <div className="asked-you">
+              {answer.from && <p>{answer.from.name} {t.people.asks}:</p>}
+              <h1>{answer.question.text || t.people.spoken}</h1>
+              {answer.question.voice && <AskVoice t={t} ask={answer.question.id} ms={answer.question.voice.duration_ms} big />}
+            </div>
+          ) : <h1>{answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>}
           <p>{t.tell.lead}</p>
           {!answer?.memory && <SpeechChoice t={t} user={user} onUser={onUser} />}
         </>
       )}
       {answer ? <>
-        {answer.question && <p className="panel question">{answer.question.text}</p>}
+        {recording && answer.question && <p className="panel question">{answer.question.text || t.people.spoken}</p>}
         {answer.shared && !recording && <p>{t.people.addsToShared}</p>}
       </> : (
         <div className="idea">

@@ -109,10 +109,15 @@ Small everyday entries are welcome and can be recorded in personal daily journal
 A person downloads the entire archive as one package:
 
 ```text
-MyMemory/
-  originals/  audio/  video/  transcripts/
-  metadata/   timeline/  permissions/  checksums/
+vestigia-archive-2026-12-29.zip
+  OPEN ME.html      all stories with players and texts, opens in any browser without the internet
+  READ ME.txt
+  archive.json      the same for programs: texts with times, people and places, consents, SHA-256 checksums
+  Stories/<date> <title>/   voice-1.webm, voice-2.webm, story.txt
+  Questions/                questions asked with the voice
 ```
+
+The export is free, needs no Vestigia to be read, and asks the person to confirm that it is them. Recordings are exactly as they were kept. If one of them is damaged, the others still arrive, and the damaged one is named in a separate file.
 
 The format is open. The reference point is the E-ARK approach: separate packages for submission, storage, and delivery. It needs to be studied before the format is designed.
 

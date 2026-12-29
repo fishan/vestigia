@@ -68,6 +68,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `PUT /me/posthumous-policy` | C | Name executors and record wishes |
 | `POST /me/alive` | U | Answer “I am alive” to a report of death |
 | `GET /me/events` | U | My event log |
+| `GET`, `PUT /me/about` | U | What I tell about myself: `items` (`kind`, `text`, `when`) and `shown`, whether close people see it |
 | `GET /overview` | U | The first page: what my archive holds, a conversation that waits for me, and the totals of the project once there are at least 10 people |
 | `DELETE /me` | C | Delete the account |
 
@@ -95,6 +96,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `DELETE /devices` | U | Stop sending them here |
 | `GET /asks` | U | Questions to me and from me |
 | `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
+| `POST /asks/voice?to&about&duration_ms` | U | Ask with the voice: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to two minutes in the application. The program writes the words down later |
+| `GET /asks/{id}/voice` | U | Hear the question; only the one who asked and the one who was asked |
 | `POST /asks/own` | U | Keep a question for myself, for example from a conversation with an AI |
 | `DELETE /asks/{id}` | U | Take a question away; either side may do it |
 
@@ -131,6 +134,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 |---|---|---|
 | `GET /memories/{id}/assistant` | O | What it is doing, one question, a suggested title, facts, and the text |
 | `PUT /memories/{id}/consents` | O | Allow the assistant to listen or tell it to stop; `remember` covers new stories |
+| `GET`, `PUT /memories/{id}/donations` | O | Whether this story may serve `science` and `ai_training`: two separate answers, both `false` at first |
 | `POST /memories/{id}/assistant/skip` | O | Another question, or no more questions |
 | `POST /talk` | U | Someone has come to talk: the models get ready |
 | `POST /talk/topics` | U | Name a `topic`, or ask to suggest one (`before`: suggestions already seen). Returns `id` |
@@ -147,8 +151,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `POST /collections` | U | Create a collection |
 | `PATCH /collections/{id}` | O | Change it |
 | `DELETE /collections/{id}` | O | Delete it; the memories remain |
-| `POST /exports` | C | Prepare the entire archive for download |
-| `GET /exports/{id}` | O | Status and a temporary link |
+| `GET /me/export` | C | The entire archive as one ZIP file: recordings, texts, questions, a page that opens without the internet, and `archive.json` with SHA-256 checksums |
 
 ### Public memories
 

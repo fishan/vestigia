@@ -10,7 +10,7 @@ import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
 import { knock, tell, untell } from './news.ts'
-import { answerAsk, areClose } from './people.ts'
+import { answerAsk, areClose, dropAnswered } from './people.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
 const HOUR = 3_600_000
@@ -21,8 +21,8 @@ const CLOSING_MS = HOUR / 4
 const MAX_PART = 8 * 1024 ** 2
 const MAX_PARTS = 5000
 // The type is chosen from this list and never taken from the file, so a file cannot pretend to be a web page.
-const TYPES = { audio: ['audio/webm', 'audio/mp4', 'audio/ogg'], video: ['video/webm', 'video/mp4'] } as const
-const EXTENSIONS: Record<string, string> = { webm: 'webm', mp4: 'mp4', ogg: 'ogg' }
+export const TYPES = { audio: ['audio/webm', 'audio/mp4', 'audio/ogg'], video: ['video/webm', 'video/mp4'] } as const
+export const EXTENSIONS: Record<string, string> = { webm: 'webm', mp4: 'mp4', ogg: 'ogg' }
 
 const id = z.uuid()
 const title = z.string().trim().max(200)
@@ -53,7 +53,7 @@ export async function showShared(s: Member, list: Memory[]) {
   const owners = await s.db.users.find({ _id: { $in: list.map((m) => m.owner_id) } }, { projection: { display_name: 1 } }).toArray()
   const media = await s.db.media.find({ memory_id: { $in: list.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
   return list.map((m) => {
-    const { id: memoryId, title, recorded_at, language, media: files, status, version } = show(s, m, media.filter((f) => f.memory_id === m._id))
+    const { id: memoryId, title, recorded_at, language, media: files, status, version } = show(s, m, media.filter((f) => f.memory_id === m._id).map((f) => (f.question_voice?.from === s.auth.user._id ? f : { ...f, question_voice: undefined })))
     return { id: memoryId, status, version, title, recorded_at, language, media: files, owner: { id: m.owner_id, name: owners.find((o) => o._id === m.owner_id)?.display_name ?? '' }, heard: Boolean(m.access.people?.find((p) => p.id === s.auth.user._id)?.heard_at), sign: m.access.people?.find((p) => p.id === s.auth.user._id)?.sign ?? null }
   })
 }
@@ -72,13 +72,21 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   recorded_at: m.recorded_at,
   deleted_at: m.deleted_at,
   erased_after: m.deleted_at && new Date(m.deleted_at.getTime() + RESTORE_MS),
-  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f) })),
+  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f), question_voice: f.question_voice?.ask ?? null })),
 })
 const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
 
 export const keyOf = (s: Core, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
 
-async function readBody(req: Request, max: number) {
+/** The header holds the SHA-256 of the body, so damage on the way is noticed at once. */
+export function checkSent(req: Request, body: Buffer) {
+  if (!body.length) throw new ApiError('invalid_request', 'This part is empty.')
+  const hash = createHash('sha256').update(body).digest('hex')
+  if (hash !== req.headers['x-part-sha256']) throw new ApiError('hash_mismatch', 'The part was damaged on the way. Please send it again.')
+  return hash
+}
+
+export async function readBody(req: Request, max: number) {
   const pieces: Buffer[] = []
   let size = 0
   try {
@@ -92,6 +100,32 @@ async function readBody(req: Request, max: number) {
   }
   if (size > max) throw new ApiError('invalid_request', 'This part is too large.')
   return Buffer.concat(pieces)
+}
+
+/** Any part of a recording can be asked for, so playback can begin anywhere. With a `name` it is saved as a file. */
+export async function sendRecording(s: Member, key: Buffer, path: string, file: { mime: string; size: number }, name?: string) {
+  const { res } = s
+  res.set({
+    'Content-Type': file.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store',
+    'Content-Security-Policy': "default-src 'none'; media-src 'self'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin',
+    'Content-Disposition': name ? `attachment; filename="${name}"` : 'inline',
+  })
+  const range = s.req.range(file.size, { combine: true })
+  if (range === -1) {
+    res.status(416).set('Content-Range', `bytes */${file.size}`).end()
+    return
+  }
+  const one = Array.isArray(range) && range.type === 'bytes' && range.length === 1 ? range[0]! : null
+  const { start, end } = one ?? { start: 0, end: file.size - 1 }
+  if (one) res.status(206).set('Content-Range', `bytes ${start}-${end}/${file.size}`)
+  res.set('Content-Length', String(end - start + 1))
+  try {
+    await pipeline(getFile(s.storage, key, path, file.size, start, end), res)
+  } catch (error) {
+    // People close the player all the time; anything else is worth knowing about.
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('A recording could not be read:', error instanceof Error ? error.message : 'unknown error')
+    res.destroy()
+  }
 }
 
 async function ownUpload(s: Member) {
@@ -141,8 +175,11 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
       if (!deletedCount) throw new Error('Another process is finishing this recording')
       const others = await s.db.media.countDocuments({ memory_id: memory._id }, { session: tx })
       media.part = others + 1
-      const question = upload.question_id && ((await answerQuestion(s, tx, memory, upload.question_id)) ?? (await answerAsk(s, tx, memory, upload.question_id)))
+      const own = upload.question_id ? await answerQuestion(s, tx, memory, upload.question_id) : null
+      const ask = upload.question_id && !own ? await answerAsk(s, tx, memory, upload.question_id) : null
+      const question = own ?? ask?.text
       if (question) media.question_sealed = seal(secret, media._id, question)
+      if (ask?.voice) media.question_voice = ask.voice
       const talk = upload.talk ? (open(secret, `talk:${upload._id}`, upload.talk) as Opening) : null
       if (!question && talk?.opening) media.question_sealed = seal(secret, media._id, talk.opening)
       await s.db.media.insertOne(media, { session: tx })
@@ -179,7 +216,7 @@ export async function eraseMemory(s: Services, memory: Memory) {
     await s.db.consents.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.jobs.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.insights.deleteOne({ _id: memory._id }, { session: tx })
-    await s.db.asks.deleteMany({ answer: memory._id }, { session: tx })
+    await dropAnswered(s, tx, memory._id)
     await s.db.asks.updateMany({ about: memory._id }, { $set: { about: null } }, { session: tx })
     await s.db.users.updateOne({ _id: memory.owner_id }, { $inc: { used_bytes: -size } }, { session: tx })
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
@@ -360,9 +397,7 @@ export const memoryRoutes: Route[] = [
       const upload = await ownUpload(s)
       if (!upload) throw missing()
       const body = await readBody(s.req, MAX_PART)
-      if (!body.length) throw new ApiError('invalid_request', 'This part is empty.')
-      const hash = createHash('sha256').update(body).digest('hex')
-      if (hash !== s.req.headers['x-part-sha256']) throw new ApiError('hash_mismatch', 'The part was damaged on the way. Please send it again.')
+      const hash = checkSent(s.req, body)
       const known = upload.parts.find((p) => p.n === n)
       if (known) {
         if (known.sha256 !== hash) throw new ApiError('part_differs', 'A different part with this number is already here.')
@@ -454,28 +489,8 @@ export const memoryRoutes: Route[] = [
       const memory = await openToHear(s, s.req.params.id)
       const file = await s.db.media.findOne({ _id: String(s.req.params.media), memory_id: memory._id })
       if (!file) throw missing()
-      const { res } = s
-      res.set({
-        'Content-Type': file.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store',
-        'Content-Security-Policy': "default-src 'none'; media-src 'self'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin',
-        'Content-Disposition': s.req.query.download === undefined ? 'inline' : `attachment; filename="vestigia-${memory.recorded_at.toISOString().slice(0, 10)}-${sha256(file._id).slice(0, 6)}.${EXTENSIONS[file.mime.split('/')[1]!]}"`,
-      })
-      const range = s.req.range(file.size, { combine: true })
-      if (range === -1) {
-        res.status(416).set('Content-Range', `bytes */${file.size}`).end()
-        return
-      }
-      const one = Array.isArray(range) && range.type === 'bytes' && range.length === 1 ? range[0]! : null
-      const { start, end } = one ?? { start: 0, end: file.size - 1 }
-      if (one) res.status(206).set('Content-Range', `bytes ${start}-${end}/${file.size}`)
-      res.set('Content-Length', String(end - start + 1))
-      try {
-        await pipeline(getFile(s.storage, keyOf(s, memory), originalPath(file), file.size, start, end), res)
-      } catch (error) {
-        // People close the player all the time; anything else is worth knowing about.
-        if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('A recording could not be read:', error instanceof Error ? error.message : 'unknown error')
-        res.destroy()
-      }
+      const name = `vestigia-${memory.recorded_at.toISOString().slice(0, 10)}-${sha256(file._id).slice(0, 6)}.${EXTENSIONS[file.mime.split('/')[1]!]}`
+      await sendRecording(s, keyOf(s, memory), originalPath(file), file, s.req.query.download === undefined ? undefined : name)
     },
   },
 ]

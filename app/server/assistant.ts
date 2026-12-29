@@ -10,6 +10,7 @@ import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment,
 import { record, userChain } from './events.ts'
 import { englishName, wordsOf, type Speech } from './ai/speech.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
+import { askKey, askPath, LEADS_AWAY } from './people.ts'
 import { keyOf, openMemory, originalPath, partPath, questionOf } from './memories.ts'
 import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
@@ -21,6 +22,9 @@ const MAX_QUESTIONS = 3
 /** Which wording the person agreed to; see `assist` in web/src/text.ts. */
 const TEXT_VERSION = '2026-12-28'
 const PURPOSES = ['ai_transcription', 'ai_structuring'] as const
+/** See `donate` in web/src/text.ts. */
+const DONATION_VERSION = '2026-12-29'
+export const DONATIONS = ['science', 'ai_training'] as const
 
 // ---- Consent
 
@@ -29,17 +33,19 @@ export async function agreed(s: Core, memoryId: string, purpose: Consent['purpos
   const last = await s.db.consents.findOne({ memory_id: memoryId, purpose }, { sort: { _id: -1 }, session: tx })
   return last?.granted ?? false
 }
-async function setConsent(s: Core, tx: ClientSession, memory: Memory, granted: boolean) {
+async function setConsent(s: Core, tx: ClientSession, memory: Memory, granted: boolean, purposes: readonly Consent['purpose'][] = PURPOSES, text_version = TEXT_VERSION) {
   // The newest answer decides, so it must be the newest even if the clock of this computer was set back.
   const last = await s.db.consents.findOne({ memory_id: memory._id }, { sort: { _id: -1 }, session: tx })
   const at = new Date(Math.max(s.now().getTime(), last ? last.created_at.getTime() + 1 : 0))
-  await s.db.consents.insertMany(PURPOSES.map((purpose) => ({ _id: newId(at.getTime()), user_id: memory.owner_id, memory_id: memory._id, purpose, granted, text_version: TEXT_VERSION, created_at: at })), { session: tx })
-  await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'ConsentChanged', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { purposes: [...PURPOSES], granted }, at })
+  await s.db.consents.insertMany(purposes.map((purpose) => ({ _id: newId(at.getTime()), user_id: memory.owner_id, memory_id: memory._id, purpose, granted, text_version, created_at: at })), { session: tx })
+  await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'ConsentChanged', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { purposes: [...purposes], granted }, at })
 }
+
+export const donationsOf = async (s: Core, memory: Memory) => ({ science: await agreed(s, memory._id, 'science'), ai_training: await agreed(s, memory._id, 'ai_training') })
 
 // ---- Work to do
 
-async function plan(s: Core, tx: ClientSession | undefined, memory: Pick<Memory, '_id' | 'owner_id'>, kind: Job['kind'], mediaId: string | null, urgent = false) {
+export async function plan(s: Core, tx: ClientSession | undefined, memory: Pick<Memory, '_id' | 'owner_id'>, kind: Job['kind'], mediaId: string | null, urgent = false) {
   // A new request while the old one is being worked on changes `ticket`, so the work is repeated with the new material.
   await s.db.jobs.updateOne(
     { memory_id: memory._id, kind, media_id: mediaId },
@@ -54,7 +60,7 @@ export async function afterRecording(s: Core, tx: ClientSession, memory: Memory,
   // What was going to be heard during the recording is now heard together with its end.
   await s.db.jobs.deleteMany({ memory_id: memory._id, kind: { $in: ['follow', 'read'] }, media_id: media._id }, { session: tx })
   const owner = await s.db.users.findOne({ _id: memory.owner_id }, { session: tx })
-  const answered = await s.db.consents.countDocuments({ memory_id: memory._id }, { session: tx })
+  const answered = await s.db.consents.countDocuments({ memory_id: memory._id, purpose: { $in: [...PURPOSES] } }, { session: tx })
   // "Always" is a standing answer, written down for every memory separately.
   if (!answered && owner?.archive_preferences.assistant === 'always') await setConsent(s, tx, memory, true)
   if (await agreed(s, memory._id, 'ai_transcription', tx)) await plan(s, tx, memory, 'listen', media._id, await inTalk(s, memory, tx))
@@ -84,7 +90,7 @@ async function takeJob(s: Core, kinds?: Job['kind'][]) {
 }
 
 /** Listening does not wait for thinking: while one model is still waking up, the other already writes down the words. */
-export const LINES: Job['kind'][][] = [['follow', 'listen'], ['wake', 'topic', 'read', 'think', 'note']]
+export const LINES: Job['kind'][][] = [['ask', 'follow', 'listen'], ['wake', 'topic', 'read', 'think', 'note']]
 
 /** Does one piece of work. Returns false if there is nothing to do. */
 export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, kinds?: Job['kind'][]): Promise<boolean> {
@@ -96,6 +102,7 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
     if (job.kind === 'wake' && ai.mind && !ai.mind.stayAwake()) await warmUp(ai.mind, job.media_id as Speech)
     if (job.kind === 'topic') await openTopic(s, ai.mind, job.memory_id)
     if (job.kind === 'follow') await follow(s, ai.ears, job)
+    if (job.kind === 'ask') await hearAsk(s, ai.ears, job.memory_id)
     if (job.kind === 'read' && ai.mind) await readWhile(s, ai.mind, job)
     if (job.kind === 'note' && ai.mind) await takeNote(s, ai.mind, job.memory_id)
     const memory = (job.kind === 'listen' || job.kind === 'think') && (await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' }))
@@ -112,6 +119,25 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
     await s.db.jobs.updateOne(mine, { $set: { locked_until: null, run_at: new Date(s.now().getTime() + job.attempts * MINUTE) } })
   }
   return true
+}
+
+/** A question asked with the voice gets its words, so that it can also be read, and the assistant understands the answer. */
+async function hearAsk(s: Core, ears: Ears, askId: string) {
+  const ask = await s.db.asks.findOne({ _id: askId })
+  const from = ask?.voice && (await s.db.users.findOne({ _id: ask.from }))
+  if (!ask?.voice || !from) return
+  const key = askKey(s, ask)
+  const { segments } = await ears.listen(getFile(s.storage, key, askPath(ask), ask.voice.size), from.speech_language ?? from.language, { from_ms: 0, more: false })
+  const words = segments.map((x) => x.text).join(' ').replace(new RegExp(LEADS_AWAY, 'gi'), '…').trim().slice(0, 600)
+  if (!words) return
+  await s.db.transaction(async (tx) => {
+    const now = await s.db.asks.findOneAndUpdate({ _id: ask._id }, { $set: { sealed: seal(key, 'ask', words) } }, { returnDocument: 'after', session: tx })
+    // The answer may have come sooner than the words of the question.
+    const memory = now?.answer && (await s.db.memories.findOne({ _id: now.answer }, { session: tx }))
+    if (!memory) return
+    const media = await s.db.media.findOne({ memory_id: memory._id, 'question_voice.ask': ask._id }, { session: tx })
+    if (media) await s.db.media.updateOne({ _id: media._id }, { $set: { question_sealed: seal(keyOf(s, memory), media._id, `${from.display_name}: ${words}`) } }, { session: tx })
+  })
 }
 
 /** Most of a long answer is already written down when the person says the last word, so the next question comes sooner. */
@@ -435,7 +461,7 @@ async function stateOf(s: Member, memory: Memory) {
   const active = jobs.filter((j) => j.attempts < MAX_ATTEMPTS || j.locked_until)
   return {
     available: s.config.assistant,
-    asked_before: allowed || s.auth.user.archive_preferences.assistant === 'never' || (await s.db.consents.countDocuments({ memory_id: memory._id })) > 0,
+    asked_before: allowed || s.auth.user.archive_preferences.assistant === 'never' || (await s.db.consents.countDocuments({ memory_id: memory._id, purpose: { $in: [...PURPOSES] } })) > 0,
     allowed,
     state: active.some((j) => j.kind === 'listen') ? 'listening' : active.length ? 'thinking' : jobs.length ? 'failed' : 'idle',
     question: thoughts.question,
@@ -554,6 +580,19 @@ export const assistantRoutes: Route[] = [
         if (!left.length) await plan(s, tx, memory, 'think', null)
       })
       return stateOf(s, memory)
+    },
+  },
+  { method: 'get', path: '/memories/:id/donations', who: 'member', run: async (s) => donationsOf(s, await openMemory(s, s.req.params.id)) },
+  {
+    // Whether this story may serve science or the training of AI. Two separate answers, both "no" until the person says otherwise.
+    method: 'put', path: '/memories/:id/donations', who: 'member',
+    async run(s) {
+      const body = z.strictObject({ science: z.boolean(), ai_training: z.boolean() }).parse(s.req.body)
+      const memory = await openMemory(s, s.req.params.id)
+      await s.db.transaction(async (tx) => {
+        for (const purpose of DONATIONS) if (body[purpose] !== (await agreed(s, memory._id, purpose, tx))) await setConsent(s, tx, memory, body[purpose], [purpose], DONATION_VERSION)
+      })
+      return donationsOf(s, memory)
     },
   },
   {

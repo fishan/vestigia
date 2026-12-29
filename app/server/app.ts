@@ -4,7 +4,9 @@ import express from 'express'
 import { createApi, type Services } from './http.ts'
 import { assistantRoutes } from './assistant.ts'
 import { memoryRoutes } from './memories.ts'
+import { aboutRoutes } from './about.ts'
 import { agentRoutes } from './agents.ts'
+import { exportRoutes } from './export.ts'
 import { createMcp } from './mcp.ts'
 import { createReading, readingRoutes } from './reading.ts'
 import { newsRoutes } from './news.ts'
@@ -34,7 +36,7 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes]))
   app.use(createReading(services))
   app.use(createMcp(services))
 

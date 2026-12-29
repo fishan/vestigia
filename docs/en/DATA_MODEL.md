@@ -115,12 +115,20 @@ interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'a
 interface Reading      { _id: Id; token_hash: string; user_id: Id; memories: Id[]; created_at: Time; expires_at: Time; opened: number; last_at: Time | null }   // for a chat: a secret link to the text of chosen stories
 interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // something to talk about before there is a story, and the first question about it; kept for a day
 interface Hearing      { _id: Id; memory_id: Id; owner_id: Id; parts: number; engine: string; sealed: string; updated_at: Time }   // what has been heard of a recording that is still going on; replaced by the transcript
+interface About {               // what a person tells about themselves; seen by close people only if `shown`
+  _id: Id                       // the id of the user
+  shown: boolean
+  wrapped_key: string
+  sealed: string                // { kind, text, when }[]
+  updated_at: Time
+}
 interface Ask {
   _id: Id
   from: Id
   to: Id
   about: Id | null              // a memory the question is about
   answer: Id | null             // the memory with the answer; the asker learns of it only after it is opened to them
+  voice?: { mime: string; size: number; duration_ms: number; sha256: string }   // asked with the voice; the file is encrypted with the key of the question
   wrapped_key: string
   sealed: string                // the text
   created_at: Time
@@ -183,6 +191,7 @@ interface MediaFile {
   owner_id: Id
   client_id: string             // made on the device: one recording is added once
   question_sealed: string | null // the question this recording answers
+  question_voice?: { ask: Id; from: Id }   // the question was asked with the voice and can be heard by the two
   role: 'original' | 'cleaned'
   part: number                  // a story can be recorded in several parts
   kind: 'audio' | 'video'
@@ -239,7 +248,7 @@ interface Job {                 // work for the assistant; holds no content
   _id: Id
   memory_id: Id
   owner_id: Id
-  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
   urgent?: boolean              // someone is waiting for it in a conversation
   media_id: Id | null
   ticket: string
@@ -260,7 +269,7 @@ interface Consent {
   _id: Id
   user_id: Id
   memory_id: Id
-  purpose: 'ai_transcription' | 'ai_structuring' | 'external_ai'
+  purpose: 'ai_transcription' | 'ai_structuring' | 'science' | 'ai_training' | 'external_ai'
          | 'research' | 'ai_training' | 'research_transfer'
   granted: boolean
   recipient: string | null      // the company, for external_ai

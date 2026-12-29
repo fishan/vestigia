@@ -14,7 +14,7 @@ const schema = z.object({
   REGISTRATION: z.enum(['open', 'invited']).default('open'),
   // `on` lets people record video. It is ready but waits until the community decides what to do with it. Video recorded before stays available.
   VIDEO: z.enum(['on', 'off']).default('off'),
-  QUOTA_GB: z.coerce.number().positive().default(10),
+  QUOTA_GB: z.coerce.number().positive().default(1),
   // New recordings are not accepted when less than this is left on the disk: a full disk would stop the database.
   MIN_FREE_GB: z.coerce.number().min(0).default(1),
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27018/?replicaSet=vestigia'),

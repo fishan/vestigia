@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Memory, type Sign } from './api.ts'
+import { api, type Memory, type Sign, type User } from './api.ts'
 import { AssistantPart } from './assistant.tsx'
-import { AskedAbout, Listeners } from './people.tsx'
+import { AskedAbout, AskedYou, Listeners } from './people.tsx'
+import { Donate, TakeAll } from './own.tsx'
+import { AskVoice, voiceOf } from './voice.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
@@ -34,7 +36,7 @@ export function OnTheWay({ t }: { t: Text }) {
   return stories.length > 0 && <div className="panel notice"><p><b>{t.memories.onTheWay}: {stories.length}.</b> {problem ? delayed(t, problem) : t.tell.sending}</p></div>
 }
 
-export function Memories({ t, language }: { t: Text; language: Language }) {
+export function Memories({ t, language, user }: { t: Text; language: Language; user: User }) {
   const [items, setItems] = useState<Memory[] | null>(null)
   const [cursor, setCursor] = useState<string | null>(null)
   const [deleted, setDeleted] = useState<Memory[]>([])
@@ -82,16 +84,18 @@ export function Memories({ t, language }: { t: Text; language: Language }) {
           </ul>
         </details>
       )}
+      {Boolean(items?.length) && <TakeAll t={t} user={user} />}
     </section>
   )
 }
 
 function Recordings({ t, memory, onPlay }: { t: Text; memory: Memory; onPlay?: () => void }) {
   return memory.media.map((f, i) => {
-    const props = { className: 'player', controls: true, preload: 'metadata', src: `/api/v1/memories/${memory.id}/media/${f.id}`, onPlay } as const
+    const props = { className: 'player', controls: true, preload: 'metadata', src: voiceOf(memory.id, f.id), onPlay } as const
     return (
       <div key={f.id}>
         {(f.question || i > 0) && <h3>{f.question ?? t.assistant.addition}</h3>}
+        {f.question_voice && <AskVoice t={t} ask={f.question_voice} />}
         {f.kind === 'video' ? <video playsInline {...props} /> : <audio {...props} />}
       </div>
     )
@@ -135,7 +139,7 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
   )
 }
 
-export function MemoryPage({ t, language, id, onLeave }: { t: Text; language: Language; id: string; onLeave: () => void }) {
+export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; language: Language; id: string; video: boolean; onLeave: () => void }) {
   const [memory, setMemory] = useState<Memory | null>(null)
   const [title, setTitle] = useState('')
   const [saved, setSaved] = useState(false)
@@ -161,8 +165,11 @@ export function MemoryPage({ t, language, id, onLeave }: { t: Text; language: La
       <p>{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
       <Recordings t={t} memory={memory} />
       {waiting && <p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p>}
+      {/* Those who are close come before the assistant. */}
+      <AskedYou t={t} video={video} memory={id} changed={latest} />
       <AssistantPart t={t} memory={memory} news={latest} onName={save} />
       <Listeners t={t} memory={memory.id} onChange={setShared} />
+      <Donate t={t} memory={memory.id} />
       <p className="big"><a className="quiet button center" href={`#/talk/${memory.id}`}>{t.talk.aboutStory}</a></p>
       <Form onSubmit={() => save()}>
         <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>

@@ -4,9 +4,10 @@ import { useAssistant } from './assistant.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
+import { useFresh } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
 import type { Text } from './text.ts'
-import { Voice } from './voice.tsx'
+import { AskVoice, Voice, voiceOf } from './voice.tsx'
 
 const WAKE_MS = 2 * 60_000
 /** A page that was left open must not hold the memory of the computer. */
@@ -92,7 +93,7 @@ function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text
         <section className="later">
           <h2>{t.talk.closeAsk}</h2>
           <ul className="list memories">
-            {close.map((a) => <li key={a.id}><button className="go plain" onClick={() => onStart({ topic: '', question: a.text, ask: a.id })}><span><b>{a.text}</b><small>{a.own ? t.chat.ownQuestion.replace(/:$/, '') : a.person.name}</small></span></button></li>)}
+            {close.map((a) => <li key={a.id}><button className="go plain" onClick={() => onStart({ topic: '', question: a.text || t.people.spoken, ask: a.id })}><span><b>{a.text || t.people.spoken}</b><small>{a.own ? t.chat.ownQuestion.replace(/:$/, '') : a.person.name}</small></span></button></li>)}
           </ul>
         </section>
       )}
@@ -156,6 +157,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
       if (id) {
         // The old question leaves the screen only together with the news that the answer is being listened to.
         setState(await api<Assistant>('GET', `/memories/${id}/assistant`))
+        setAsks(await api<AskState>('GET', '/asks'))
         setMemory(came)
         setSent(null)
       } else {
@@ -167,9 +169,13 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
   }, [came])
 
   const talking = !id || state?.talk
-  const question = id ? state?.question : start.question ? { id: start.ask, text: start.question } : null
+  // Someone close who has asked about this story comes before the assistant.
+  const [asks, setAsks] = useFresh<AskState>('/asks')
+  const [later, setLater] = useState<string[]>([])
+  const close = id ? asks?.to_me.findLast((a) => a.about?.id === id && !later.includes(a.id)) : undefined
+  const question = close ? { id: close.id, text: close.text || t.people.spoken } : id ? state?.question : start.question ? { id: start.ask, text: start.question } : null
   const speak = () => voice.start({ memory: id, question: question?.id ?? null, talk: id ? undefined : { opening: start.question, title: start.topic } })
-  const aloud = useAloud(memory?.language ?? user.speech_language, talking && !sent ? question?.text : undefined, Boolean(voice.recording))
+  const aloud = useAloud(memory?.language ?? user.speech_language, talking && !sent && !close?.voice ? question?.text : undefined, Boolean(voice.recording))
   const count = memory?.media.length ?? 0
   useEffect(() => { present.current = Date.now() }, [Boolean(voice.recording), question?.text])
   useEffect(() => { if (id && talking) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [question?.text, sent, count, Boolean(voice.recording), state?.state])
@@ -207,16 +213,22 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
         const said = words(m.id)
         return (
           <div key={m.id} className="turn">
-            {m.question && <p className="says">{m.question}</p>}
+            {m.question && <div className="says">{m.question}{m.question_voice && !voice.recording && <AskVoice t={t} ask={m.question_voice} />}</div>}
             <div className="told">
               <p>{said || (said === '' ? t.assistant.noWords : t.talk.voiceOnly)}</p>
               {/* An old answer must not sound into the recording of a new one. */}
-              {!voice.recording && <Voice t={t} memory={id!} media={m} />}
+              {!voice.recording && <Voice t={t} src={voiceOf(id!, m.id)} ms={m.duration_ms} />}
             </div>
           </div>
         )
       })}
-      {question && !sent && <p className="says now" aria-live="polite">{question.text}</p>}
+      {question && !sent && (
+        <div className="says now" aria-live="polite">
+          {close && <small>{close.person.name} {t.people.asks}:</small>}
+          {question.text}
+          {close?.voice && !voice.recording && <AskVoice t={t} ask={close.id} ms={close.voice.duration_ms} big />}
+        </div>
+      )}
       {voice.recording ? (
         <div className="panel">
           <Live t={t} recording={voice.recording} paused={voice.paused} kind="audio" />
@@ -229,7 +241,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
         <>
           <div className="big"><button className="record" disabled={voice.busy || busy} onClick={speak}>{t.assistant.answer}</button></div>
           <p className="row links">
-            <button className="link" disabled={busy} onClick={() => (id ? change('POST', 'assistant/skip', { question_id: question.id }) : setStart({ topic: '', question: null, ask: null }))}>{id ? t.assistant.other : t.talk.otherway}</button>
+            <button className="link" disabled={busy} onClick={() => (close ? setLater([...later, close.id]) : id ? change('POST', 'assistant/skip', { question_id: question.id }) : setStart({ topic: '', question: null, ask: null }))}>{close ? t.card.later : id ? t.assistant.other : t.talk.otherway}</button>
             {aloud.possible && <button className="link" aria-pressed={aloud.on} onClick={aloud.turn}>{aloud.on ? t.talk.silent : t.talk.aloud}</button>}
           </p>
         </>

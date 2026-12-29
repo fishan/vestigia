@@ -8,7 +8,9 @@ export function nameOfSpeech(code: string) {
   const name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code
   return name[0]!.toLocaleUpperCase(code) + name.slice(1)
 }
-export const speechList = (user: User) => user.features.speech.map((code) => ({ code, name: nameOfSpeech(code) })).sort((a, b) => a.name.localeCompare(b.name, 'en'))
+/** By name. Those in Cyrillic letters stand where they would be if written in Latin ones, as on the site. */
+const LATIN: Record<string, string> = { ru: 'Russian', uk: 'Ukrainian', kk: 'Kazakh' }
+export const speechList = (user: User) => user.features.speech.map((code) => ({ code, name: nameOfSpeech(code) })).sort((a, b) => (LATIN[a.code] ?? a.name).localeCompare(LATIN[b.code] ?? b.name, 'en'))
 
 /** The language of the story, in sight before the recording begins, because it may differ from the language of the pages. */
 export function SpeechChoice({ t, user, onUser }: { t: Text; user: User; onUser: (u: User) => void }) {

@@ -2,8 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, type AskState, type Close, type Listener, type Memory, type Person, type PersonPage as Between, type User } from './api.ts'
 import { Qr } from './card.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
-import { Tell } from './tell.tsx'
+import { AboutLines } from './own.tsx'
+import { recordShort, type Spoken } from './recorder.ts'
+import { hashOf } from './stories.ts'
+import { Live, reason, Tell } from './tell.tsx'
 import type { Language, Text } from './text.ts'
+import { AskVoice } from './voice.tsx'
 
 // ---- An invitation that has just been opened
 
@@ -205,17 +209,19 @@ export function useFresh<T>(path: string, changed?: unknown) {
   return [data, setData] as const
 }
 
-export function AskedYou({ t, video, all = false, person }: { t: Text; video: boolean; all?: boolean; person?: string }) {
-  const [asks, setAsks] = useFresh<AskState>('/asks')
+/** `memory`: only what was asked about this story. */
+export function AskedYou({ t, video, all = false, person, memory, changed }: { t: Text; video: boolean; all?: boolean; person?: string; memory?: string; changed?: unknown }) {
+  const [asks, setAsks] = useFresh<AskState>('/asks', changed)
   const { busy, error, run } = useAction(t)
   // The question that has waited longest comes first.
-  const questions = asks?.to_me.filter((q) => !person || q.person.id === person).toReversed() ?? []
+  const questions = asks?.to_me.filter((q) => (!person || q.person.id === person) && (!memory || q.about?.id === memory)).toReversed() ?? []
   return (
     <>
-      {questions.slice(0, all ? undefined : 2).map((q) => (
+      {questions.slice(0, all || memory ? undefined : 2).map((q) => (
         <section key={q.id} className="panel ask notice">
-          <p>{q.own ? t.chat.ownQuestion : <><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && ` ${t.people.about} «${q.about.title || t.memories.untitled}»`}:</>}</p>
-          <p className="question">{q.text}</p>
+          <p>{q.own ? t.chat.ownQuestion : <><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && !memory && <> {t.people.about} <a className="link" href={`#/memory/${q.about.id}`}>«{q.about.title || t.memories.untitled}»</a></>}:</>}</p>
+          <p className="question">{q.text || t.people.spoken}</p>
+          {q.voice && <p><AskVoice t={t} ask={q.id} ms={q.voice.duration_ms} big /></p>}
           <div className="big"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
           <p className="row links">
             {video && <a className="link" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>}
@@ -223,7 +229,7 @@ export function AskedYou({ t, video, all = false, person }: { t: Text; video: bo
           </p>
         </section>
       ))}
-      {!all && questions.length > 2 && <p className="notice"><a className="link" href="#/people">{t.people.moreQuestions}: {questions.length - 2}</a></p>}
+      {!all && !memory && questions.length > 2 && <p className="notice"><a className="link" href="#/people">{t.people.moreQuestions}: {questions.length - 2}</a></p>}
       <Problem>{error}</Problem>
     </>
   )
@@ -293,13 +299,14 @@ function Questions({ t, asks, named = false, here, onDrop }: { t: Text; asks: Mi
         const to = story ? (story.id === here ? undefined : `#/memory/${story.id}`) : named ? `#/person/${a.person.id}` : undefined
         const inside = (
           <>
-            <span><b>{a.text}</b><small>{[named && a.person.name, story && story.id !== here && `${t.people.story} «${story.title || t.memories.untitled}»`].filter(Boolean).join(' · ')}</small>
+            <span><b>{a.text || t.people.spoken}</b><small>{[named && a.person.name, story && story.id !== here && `${t.people.story} «${story.title || t.memories.untitled}»`].filter(Boolean).join(' · ')}</small>
               <span className={a.answer ? 'new' : 'asked'}>{a.answer ? t.people.answered : t.people.waiting}</span></span>
           </>
         )
         return (
           <li key={a.id} className="ask-row">
             {to ? <a className="go" href={to}>{inside}</a> : <div className="still">{inside}</div>}
+            {a.voice && <AskVoice t={t} ask={a.id} ms={a.voice.duration_ms} />}
             {!a.answer && onDrop && <button className="link" onClick={() => onDrop(a.id)}>{t.assistant.drop}</button>}
           </li>
         )
@@ -371,7 +378,7 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
   if (data === undefined) return null
   const back = <p className="links"><a className="link" href="#/people">{t.people.backToAll}</a></p>
   if (!data) return <section className="card"><Problem>{t.people.notClose}</Problem>{back}</section>
-  const { person, stories, mine, from_me, answered } = data
+  const { person, about, stories, mine, from_me, answered } = data
   const day = (at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
   // The stories already open come first; the order does not change while the person is choosing.
   const shown = every ? mine : mine.filter((m, i) => m.open || i < FEW)
@@ -382,6 +389,7 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
       <div className="big first"><a className="main button" href={`#/ask/${id}`}>{t.people.ask}</a></div>
       <Problem>{error}</Problem>
       <AskedYou t={t} video={video} all person={id} />
+      {about.length > 0 && <section className="later"><h2>{t.about.title}</h2><AboutLines t={t} items={about} /></section>}
 
       <h2 className="later">{t.people.shared}</h2>
       {stories.length === 0 ? <p>{t.people.noStories}</p> : (
@@ -407,7 +415,7 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
           <ul className="list memories">
             {answered.map((a) => (
               <li key={a.id}><a className="go" href={`#/memory/${a.answer.id}`}>
-                <span><b>{a.text}</b><small>{t.people.story} «{a.answer.title || t.memories.untitled}»</small>
+                <span><b>{a.text || t.people.spoken}</b><small>{t.people.story} «{a.answer.title || t.memories.untitled}»</small>
                   <span className={a.open ? 'new' : 'asked'}>{a.open ? t.people.isOpen : t.people.isClosed}</span></span>
               </a></li>
             ))}
@@ -457,10 +465,12 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
       <h1>{sent ? t.people.sent : t.people.askTitle}</h1>
       <p>{sent ? t.people.sentLead : <>{t.people.to}: <b>{to.name}</b></>}</p>
       {sent ? <div className="big"><button className="main" onClick={onDone}>{t.tell.done}</button><button className="link" onClick={() => setSent(false)}>{t.people.askMore}</button></div> : (
+        <>
+        <AskAloud t={t} to={person} about={about} onSent={() => setSent(true)} />
         <Form onSubmit={send}>
-          <label>{t.people.question}<textarea name="text" required minLength={3} maxLength={300} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
+          <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={300} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
           <Problem>{error}</Problem>
-          <button className="main" disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>
+          <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>
           {!about && (
             <div className="ideas">
               <h3>{t.people.ideasTitle}</h3>
@@ -468,8 +478,59 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
             </div>
           )}
         </Form>
+        </>
       )}
     </section>
+  )
+}
+
+const LONGEST_MS = 2 * 60_000
+/** A question with the voice of the one who asks. It can be heard before it is sent. */
+function AskAloud({ t, to, about, onSent }: { t: Text; to: string; about?: string; onSent: () => void }) {
+  const [live, setLive] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
+  const [spoken, setSpoken] = useState<(Spoken & { url: string }) | null>(null)
+  const [problem, setProblem] = useState('')
+  const { busy, error, run } = useAction(t)
+  useEffect(() => () => live?.stop(), [live])
+  useEffect(() => () => { if (spoken) URL.revokeObjectURL(spoken.url) }, [spoken])
+  const start = () => run(async () => {
+    setProblem('')
+    setSpoken(null)
+    try {
+      setLive(await recordShort(LONGEST_MS, (s) => { setLive(null); if (s.duration_ms > 700) setSpoken({ ...s, url: URL.createObjectURL(s.sound) }) }))
+    } catch (e) {
+      setProblem(reason(t, e, 'audio'))
+    }
+  })
+  const send = () => run(async () => {
+    const { sound, mime, duration_ms } = spoken!
+    const query = new URLSearchParams({ to, duration_ms: String(Math.min(duration_ms, LONGEST_MS + 5000)), ...(about ? { about } : {}) })
+    await api('POST', `/asks/voice?${query}`, sound, { 'Content-Type': mime, 'X-Part-SHA256': await hashOf(await sound.arrayBuffer()) })
+    onSent()
+  })
+  return (
+    <div className="aloud">
+      {live ? (
+        <div className="panel">
+          <Live t={t} recording={live} paused={false} kind="audio" />
+          <div className="big"><button className="main" onClick={live.stop}>{t.people.questionReady}</button></div>
+        </div>
+      ) : spoken ? (
+        <div className="panel">
+          <audio className="player" controls src={spoken.url} />
+          <div className="big">
+            <button className="main" disabled={busy} onClick={send}>{t.people.sendQuestion}</button>
+            <button className="link" disabled={busy} onClick={start}>{t.people.askAgain}</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="big"><button className="record" disabled={busy} onClick={start}>{t.people.askAloud}</button></div>
+          <p className="hint under-big">{t.people.askAloudHint}</p>
+        </>
+      )}
+      <Problem>{problem || error}</Problem>
+    </div>
   )
 }
 

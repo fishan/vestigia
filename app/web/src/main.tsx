@@ -9,6 +9,7 @@ import { Agents, ConnectScreen, keptConnect, takeConnectFromAddress } from './ai
 import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from './chat.tsx'
 import { KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
 import { AskPage, InviteBanner, InviteScreen, People, PersonPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
+import { AboutPage, TakeAll } from './own.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { speechList } from './speech.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
@@ -334,6 +335,7 @@ function App() {
           <nav>
             <a className="link" href="#/memories" aria-current={page.name === 'memories' ? 'page' : undefined}>{t.home.archive}</a>
             <a className="link" href="#/people" aria-current={['people', 'person'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
+            <a className="link" href="#/about" aria-current={page.name === 'about' ? 'page' : undefined}>{t.about.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
             <button className="link out" onClick={() => signOut()}>{t.home.signOut}</button>
           </nav>
@@ -361,19 +363,20 @@ function App() {
               : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
               : page.name === 'people' ? <People t={t} user={user} />
               : page.name === 'person' ? <PersonPage key={page.detail} t={t} video={user.features.video} language={language} id={page.detail} />
+              : page.name === 'about' ? <AboutPage t={t} />
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
-              : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} onLeave={() => { location.hash = '#/memories' }} />
+              : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => { location.hash = '#/memories' }} />
                 : page.name === 'memories' ? (
                   <>
                     <h1>{t.home.archive}</h1>
                     <Choice t={t} video={user.features.video} />
                     <SharedWithMe t={t} language={language} />
-                    <Memories t={t} language={language} />
+                    <Memories t={t} language={language} user={user} />
                   </>
                 ) : page.name !== 'settings' ? <Home t={t} user={user} language={language} news={news.items} onSeen={news.seen} knocking={knocking} /> : (
                   <>
@@ -386,6 +389,7 @@ function App() {
                 <KnockSetting t={t} knocking={knocking} />
                 <Devices t={t} language={language} onSignOut={() => signOut()} />
                 <Log t={t} language={language} version={`${user.version}-${changes}`} />
+                <TakeAll t={t} user={user} />
                 <Remove t={t} user={user} onLeave={leave} onLog={noteChange} />
               </div>
             </div>

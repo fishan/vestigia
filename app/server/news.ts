@@ -41,14 +41,17 @@ export function knock(s: Services, to: string) {
 async function newsOf(s: Member) {
   const { _id: me, language } = s.auth.user
   const list = await s.db.news.find({ to: me, seen: false, expires_at: { $gt: s.now() } }).sort({ _id: -1 }).limit(50).toArray()
+  // A question about a story leads to that story.
+  const asks = await s.db.asks.find({ _id: { $in: list.filter((n) => n.kind === 'question').flatMap((n) => n.subject ?? []) }, to: me }, { projection: { about: 1 } }).toArray()
   const [answers, users, memories] = await Promise.all([
     s.db.asks.distinct('answer', { from: me, answer: { $in: list.flatMap((n) => n.subject ?? []) } }),
     s.db.users.find({ _id: { $in: list.flatMap((n) => n.from ?? []) } }, { projection: { display_name: 1 } }).toArray(),
-    s.db.memories.find({ _id: { $in: list.flatMap((n) => n.subject ?? []) }, status: 'saved', $or: [{ owner_id: me }, { 'access.people.id': me }] }, { projection: { title: 1 } }).toArray(),
+    s.db.memories.find({ _id: { $in: [...list.map((n) => n.subject), ...asks.map((a) => a.about)].filter((x) => x !== null) }, status: 'saved', $or: [{ owner_id: me }, { 'access.people.id': me }] }, { projection: { title: 1 } }).toArray(),
   ])
   const items = list.flatMap((n) => {
     const person = users.find((u) => u._id === n.from)
-    const memory = memories.find((m) => m._id === n.subject)
+    const about = n.kind === 'question' ? asks.find((a) => a._id === n.subject)?.about : n.subject
+    const memory = memories.find((m) => m._id === about)
     const what = n.kind === 'story' && answers.includes(n.subject) ? 'answer' : n.kind
     if ((n.from && !person) || ((['story', 'heard', 'sign'].includes(n.kind)) && !memory)) return []
     return [{ id: n._id, kind: n.kind, text: person ? `${person.display_name}: ${n.sign ? `${FACES[n.sign]} ` : ''}${SAY[language][what]}` : SAY[language][what], memory: memory ? { id: memory._id, title: memory.title } : null }]

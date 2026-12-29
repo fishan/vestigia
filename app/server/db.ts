@@ -64,6 +64,8 @@ export type MediaFile = {
   client_id?: string
   /** The question that this recording answers, from the assistant or from someone close, encrypted with the key of the memory. */
   question_sealed?: string | null
+  /** If the question was asked with the voice: which one, and who asked it. */
+  question_voice?: { ask: string; from: string } | undefined
   memory_id: string
   owner_id: string
   role: 'original'
@@ -109,7 +111,8 @@ export type Consent = {
   _id: string
   user_id: string
   memory_id: string
-  purpose: 'ai_transcription' | 'ai_structuring'
+  /** The last two let the story itself be used by others, and nothing else depends on them. */
+  purpose: 'ai_transcription' | 'ai_structuring' | 'science' | 'ai_training'
   granted: boolean
   text_version: string
   created_at: Date
@@ -119,7 +122,7 @@ export type Job = {
   memory_id: string
   owner_id: string
   /** `wake` belongs to no story: someone has come to talk, so the models get ready. Its `media_id` is the language. */
-  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'wake' | 'topic'
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'wake' | 'topic'
   media_id: string | null
   /** Someone is waiting for it in front of the screen. */
   urgent?: boolean
@@ -237,7 +240,10 @@ export type News = { _id: string; to: string; kind: 'question' | 'story' | 'frie
 /** Where to knock when there is something new; the id is the hash of the address. */
 export type Device = { _id: string; user_id: string; session_id: string; endpoint: string }
 /** A question from one person to another; the text is sealed with its own key. */
-export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; wrapped_key: string; sealed: string; created_at: Date }
+/** A question asked with the voice has a recording. Its text is written down later by the program and is empty until then. */
+export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string }; wrapped_key: string; sealed: string; created_at: Date }
+/** What people tell about themselves. Those close to them see it only if `shown`. */
+export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; updated_at: Date }
 export type Event = {
   _id: string
   chain: string
@@ -271,6 +277,7 @@ export type Db = {
   bonds: Collection<Bond>
   invites: Collection<Invite>
   asks: Collection<Ask>
+  abouts: Collection<About>
   agents: Collection<Agent>
   agentClients: Collection<AgentClient>
   agentRequests: Collection<AgentRequest>
@@ -312,6 +319,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     bonds: base.collection('bonds'),
     invites: base.collection('invites'),
     asks: base.collection('asks'),
+    abouts: base.collection('abouts'),
     agents: base.collection('agents'),
     agentClients: base.collection('agent_clients'),
     agentRequests: base.collection('agent_requests'),

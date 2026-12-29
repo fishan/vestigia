@@ -36,6 +36,7 @@ Status: draft v0.1.
 - [ ] Passkeys
 - [x] Close people: invitations, questions to each other, sharing chosen stories
 - [x] News from close people, notifications on the device, signs of warmth
+- [x] Questions with the voice, and a page about oneself
 
 ## Status of stage 2
 
@@ -44,6 +45,8 @@ Status: draft v0.1.
 - [x] Parts are kept on the device and sent while the person speaks; a dead battery or a lost connection does not lose the story
 - [x] Original with SHA-256, encrypted with its own key
 - [x] My memories: listen, name, download, delete, restore
+- [x] The whole archive in one file that opens without Vestigia
+- [x] Two separate ticks on every story: for science and for AI
 - [ ] A copy prepared for quick seeking, with long pauses removed
 - [ ] A second copy of the originals and regular checks
 

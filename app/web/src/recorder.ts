@@ -20,11 +20,62 @@ export type Recording = {
   stop(): Promise<Story>
 }
 
+// The voice is kept as it is: no noise removal that could swallow a sigh or a laugh. Only the volume is evened out.
+const VOICE = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true }
+
+function meter(stream: MediaStream) {
+  const context = new AudioContext()
+  context.resume().catch(() => {})
+  const analyser = context.createAnalyser()
+  analyser.fftSize = 1024
+  context.createMediaStreamSource(stream).connect(analyser)
+  const samples = new Float32Array(analyser.fftSize)
+  return {
+    close: () => { context.close().catch(() => {}) },
+    loudness() {
+      if (context.state !== 'running') return null
+      analyser.getFloatTimeDomainData(samples)
+      return Math.min(1, Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length) * 6)
+    },
+  }
+}
+
+export type Spoken = { sound: Blob; mime: string; duration_ms: number }
+/** A few words, such as a question. They stay in the memory of the page until they are sent. `onEnd` is called when the time is up or the microphone is taken away. */
+export async function recordShort(longest: number, onEnd: (spoken: Spoken) => void): Promise<Pick<Recording, 'stream' | 'elapsed' | 'loudness'> & { stop(): void }> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE })
+  const release = () => { for (const track of stream.getTracks()) track.stop() }
+  try {
+    const mimeType = TYPES.audio.find((t) => MediaRecorder.isTypeSupported(t))
+    if (!mimeType) throw new DOMException('', 'NotSupportedError')
+    const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: VOICE_BITS })
+    const level = meter(stream)
+    const pieces: Blob[] = []
+    const since = performance.now()
+    const elapsed = () => performance.now() - since
+    const stop = () => { if (recorder.state !== 'inactive') recorder.stop() }
+    const timer = setTimeout(stop, longest)
+    recorder.ondataavailable = ({ data }) => { pieces.push(data) }
+    recorder.onstop = () => {
+      const duration_ms = Math.round(elapsed())
+      clearTimeout(timer)
+      release()
+      level.close()
+      const mime = mimeType.split(';')[0]!
+      onEnd({ sound: new Blob(pieces, { type: mime }), mime, duration_ms })
+    }
+    recorder.start()
+    return { stream, elapsed, loudness: level.loudness, stop }
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+
 /** `onEnd` is called if the recording stops by itself, for example when a phone call takes the microphone. */
 export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk'>, onEnd: (story: Story, deviceFull: boolean) => void): Promise<Recording> {
-  // The voice is kept as it is: no noise removal that could swallow a sigh or a laugh. Only the volume is evened out.
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+    audio: VOICE,
     video: kind === 'video' ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
   })
   const release = () => { for (const track of stream.getTracks()) track.stop() }
@@ -46,12 +97,7 @@ export async function record(kind: Kind, user: string, language: string, answer:
     const elapsed = () => before + (since ? performance.now() - since : 0)
     const hold = () => { before = elapsed(); since = 0 }
 
-    const context = new AudioContext()
-    context.resume().catch(() => {})
-    const analyser = context.createAnalyser()
-    analyser.fftSize = 1024
-    context.createMediaStreamSource(stream).connect(analyser)
-    const samples = new Float32Array(analyser.fftSize)
+    const level = meter(stream)
 
     // Parts are written strictly one after another.
     let writing = Promise.resolve()
@@ -71,7 +117,7 @@ export async function record(kind: Kind, user: string, language: string, answer:
       recorder.onstop = async () => {
         hold()
         release()
-        context.close().catch(() => {})
+        level.close()
         await writing
         story = { ...story, duration_ms: before, finished: true }
         await keepStory(story).catch(() => {})
@@ -87,11 +133,7 @@ export async function record(kind: Kind, user: string, language: string, answer:
       get story() { return story },
       stream,
       elapsed,
-      loudness() {
-        if (context.state !== 'running') return null
-        analyser.getFloatTimeDomainData(samples)
-        return Math.min(1, Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length) * 6)
-      },
+      loudness: level.loudness,
       pause() { if (recorder.state === 'recording') { recorder.pause(); hold(); recorder.requestData() } },
       resume() { if (recorder.state === 'paused') { recorder.resume(); since = performance.now() } },
       stop() { asked = true; if (recorder.state !== 'inactive') recorder.stop(); return ended },

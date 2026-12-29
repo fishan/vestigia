@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Assistant, type Fact, type Memory } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
-import { Voice } from './voice.tsx'
+import { Voice, voiceOf } from './voice.tsx'
 
 /** What the assistant is doing with one story. While it works, the page looks every few seconds; `news` asks to look now. */
 export function useAssistant(memory: string | undefined, news: unknown = null, pace = 2500) {
@@ -120,7 +120,7 @@ function Words({ t, state, memory, files, onChange }: { t: Text; state: Assistan
         return (
           <div key={part.media_id} className="words">
             {question && <h3>{question}</h3>}
-            {file?.kind === 'audio' && <Voice t={t} memory={memory} media={file} />}
+            {file?.kind === 'audio' && <Voice t={t} src={voiceOf(memory, file.id)} ms={file.duration_ms} />}
             {!part.segments.length && <p>{t.assistant.noWords}</p>}
             {mine ? (
               <Form onSubmit={save}>
