@@ -102,6 +102,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | A death can be reported only by a keeper who has agreed. The person is asked for a month; two people check the document; “I am alive” ends everything at any time. Nothing is carried out before the legal review |
 | 2026-12-29 | The agreement is shown before a tick for science or AI, and its version is remembered. Whoever joins accepts the terms of use, and that version is remembered too |
 | 2026-12-29 | Other ways to sign in: Facebook, Telegram, and Yahoo besides Google and Microsoft. A button appears when its key is in the settings. Apple stays postponed |
+| 2026-12-29 | The text of a story opens to close people together with the voice, under every recording, so that those who hear badly can read it. Before, the text stayed with the author alone. Facts and notes are still seen only by the author |
 
 ## The name
 

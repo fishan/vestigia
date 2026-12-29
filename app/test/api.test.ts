@@ -1285,6 +1285,38 @@ test('a question from someone close is answered with a story, and the author dec
   assert.deepEqual([(await listen(peter.cookie, story)).status, (await get(peter, '/memories?shared=true')).items.length], [404, 0])
 })
 
+test('whoever may hear a story may read it too, and nobody else', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('x@example.com', 'Чужой')
+  await ask(peter, mary)
+  const [{ id }] = (await get(mary, '/asks')).to_me
+  const story = await answer(mary, id)
+  const path = `/memories/${story.memory}`
+  const page = async (who: Someone) => (await call('GET', path, undefined, who.cookie)).body
+  await share(mary, story.memory, peter)
+  assert.equal((await page(peter)).memory.media[0].words, null, 'there is no text until the assistant has been called')
+
+  await allow(mary.cookie, story.memory)
+  await work()
+  const [part] = (await assistant(mary.cookie, story.memory)).transcript
+  const read = (await page(peter)).memory
+  assert.deepEqual(read.media[0].words, { corrected: false, segments: part.segments })
+  assert.deepEqual(['description' in read, 'facts' in read, 'when' in read], [false, false, false])
+  assert.deepEqual((await get(peter, `/asks/${id}`)).recording.words, read.media[0].words)
+
+  // What the author has corrected takes the place of what the machine heard.
+  const texts = part.segments.map((x: any, i: number) => (i ? x.text : 'Так было на самом деле.'))
+  await call('PUT', `${path}/transcript`, { media_id: part.media_id, version: part.version, texts }, mary.cookie)
+  const after = (await page(peter)).memory.media[0].words
+  assert.deepEqual([after.corrected, after.segments.map((x: any) => x.text)], [true, texts])
+  assert.doesNotMatch(JSON.stringify(await page(peter)), new RegExp(part.segments[0].text.replace(/[.?]/g, '.')))
+
+  assert.doesNotMatch(JSON.stringify(await page(stranger)), /Так было/)
+  assert.equal((await call('GET', `${path}/assistant`, undefined, peter.cookie)).status, 404)
+  await share(mary, story.memory, peter, 'DELETE')
+  assert.doesNotMatch(JSON.stringify([await page(peter), await get(peter, `/asks/${id}`)]), /Так было/)
+})
+
 test('a listener may only listen', async () => {
   const { mary, peter } = await family()
   const story = await tell(mary.cookie)

@@ -105,7 +105,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /asks` | U | Questions to me and from me |
 | `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
 | `POST /asks/voice?to&about&duration_ms` | U | Ask with the voice: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to two minutes in the application. The program writes the words down later |
-| `GET /asks/{id}` | U | One question on a page of its own: who, about what, and whether there is an answer; `recording` is the answer if I may hear it. The one who asked learns of it only after the story is opened to them |
+| `GET /asks/{id}` | U | One question on a page of its own: who, about what, and whether there is an answer; `recording` is the answer with its text (`words`) if I may hear it. The one who asked learns of it only after the story is opened to them |
 | `GET /asks/{id}/voice` | U | Hear the question; only the one who asked and the one who was asked |
 | `POST /asks/own` | U | Keep a question for myself, for example from a conversation with an AI |
 | `DELETE /asks/{id}` | U | Take a question away; either side may do it |
@@ -118,7 +118,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 |---|---|---|
 | `POST /memories` | U | Create a draft; `client_id` from the device protects against duplicates, `language` is the language of the story |
 | `GET /memories` | U | My archive; `?deleted=true` shows what can still be restored, `?shared=true` what others opened to me |
-| `GET /memories/{id}` | A | One memory with its facts |
+| `GET /memories/{id}` | A | One memory. Someone it is open to gets the text of every recording too: `words` (as corrected by the author, if it was; `null` if there is no text) |
 | `PATCH /memories/{id}` | O | Correct the title, description, `when` (when it happened, in one’s own words: “1956”, “the 50s”, “I was 8”), or facts |
 | `GET /memories/{id}/access` | O | Who may listen, who has listened, and who is waiting for this answer |
 | `PUT`, `DELETE /memories/{id}/access/{person}` | O | Open the memory to someone close, or close it |
@@ -134,7 +134,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `POST /uploads/{id}/complete` | O | Put the parts together, check the original, and save the memory; repeating is safe |
 | `GET /memories/{id}/media/{media_id}` | A | Listen or watch; supports partial requests |
 | `GET /memories/{id}/media/{media_id}/listening` | A | The copy for listening, which can be moved to any moment at once; it appears soon after the recording, and `listening` in the memory then holds its length and long pauses |
-| `POST /memories/{id}/heard` | A | A listener pressed “play”; the owner sees it |
+| `POST /memories/{id}/heard` | A | A listener pressed “play” or said that they have read it; the owner sees it |
 | `PUT /memories/{id}/sign` | A | A listener’s sign of warmth, one of six, or `null`; only the owner sees it |
 
 ### Assistant

@@ -12,7 +12,7 @@ A level is chosen separately for each recording:
 
 There is no public section ("for everyone"): Vestigia is a private space for family and legacy, while plenty of other platforms already exist for public statements. If the community ever wants to revisit public sharing, it remains purely a topic for future discussion.
 
-In the first version the owner opens a memory to particular close people, one by one, and can close it again. They hear the recording but not the text, facts, or notes, and the owner sees who has listened.
+In the first version the owner opens a memory to particular close people, one by one, and can close it again. They hear the recording and can read its text if there is one, because listening is hard for some people. Facts and notes stay with the owner, who sees who has listened or read.
 
 Access answers the question "who can see it." Consents answer the question "what can it be used for." Sharing a story with close people never clears it for science or AI training.
 

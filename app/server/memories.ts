@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import type { Request } from 'express'
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
-import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, type Opening } from './assistant.ts'
+import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, textsOf, type Opening } from './assistant.ts'
 import { newId, sha256 } from './crypto.ts'
 import { SPEECH } from './ai/speech.ts'
 import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
@@ -51,7 +51,7 @@ async function openToHear(s: Member, memoryId: unknown, statuses: Memory['status
   return memory
 }
 
-/** What a listener sees. Descriptions, facts, and texts stay with the owner. */
+/** What a listener sees. Descriptions and facts stay with the owner. */
 export async function showShared(s: Member, list: Memory[]) {
   const owners = await s.db.users.find({ _id: { $in: list.map((m) => m.owner_id) } }, { projection: { display_name: 1 } }).toArray()
   const media = await s.db.media.find({ memory_id: { $in: list.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
@@ -340,7 +340,9 @@ export const memoryRoutes: Route[] = [
     method: 'get', path: '/memories/:id', who: 'member',
     async run(s) {
       const memory = await openToHear(s, s.req.params.id, ['saved', 'deleted'])
-      return { memory: memory.owner_id === s.auth.user._id ? await showOne(s, memory) : (await showShared(s, [memory]))[0] }
+      if (memory.owner_id === s.auth.user._id) return { memory: await showOne(s, memory) }
+      const [[shared], words] = await Promise.all([showShared(s, [memory]), textsOf(s, memory)])
+      return { memory: { ...shared!, media: shared!.media.map((f) => ({ ...f, words: words.get(f.id) ?? null })) } }
     },
   },
   {

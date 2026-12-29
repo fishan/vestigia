@@ -6,7 +6,7 @@ import { agentsFor, removeAgents } from './agents.ts'
 import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
-import { plan } from './assistant.ts'
+import { plan, textsOf } from './assistant.ts'
 import { checkSent, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveKeeping } from './legacy.ts'
@@ -133,7 +133,7 @@ async function oneAsk(s: Member) {
     ...view(ask, person), mine, answer: seen(ask.answer),
     // The one who asked learns only about an answer that has been opened to them.
     answered: Boolean(ask.answer) && (!mine || Boolean(story)),
-    recording: file ? { id: file._id, kind: file.kind, duration_ms: file.duration_ms, listening: listeningOf(file) } : null,
+    recording: file ? { id: file._id, kind: file.kind, duration_ms: file.duration_ms, listening: listeningOf(file), words: (await textsOf(s, story!)).get(file._id) ?? null } : null,
   }
 }
 

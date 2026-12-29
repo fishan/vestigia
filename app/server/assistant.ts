@@ -273,6 +273,10 @@ export async function heard(s: Core, memory: Memory): Promise<Heard[]> {
   })
 }
 
+/** The text of every recording for those who may listen to it: some people hear badly and read instead. */
+export const textsOf = async (s: Core, memory: Memory) =>
+  new Map((await heard(s, memory)).map((h) => [h.media_id, { corrected: h.kind === 'corrected', segments: h.segments }]))
+
 // ---- Thinking about the story
 
 export type Thoughts = { title: string; facts: Fact[]; question: { id: string; text: string } | null; asked: string[]; enough: boolean; /** One question follows another until the person has had enough. */ talk?: boolean; /** Lines about single recordings, for the model only and only while the conversation lasts. Up to `upto` they stand for the recordings. */ notes?: { upto: string | null; lines: Record<string, string> } | undefined }

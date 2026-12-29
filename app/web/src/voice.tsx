@@ -16,7 +16,7 @@ export const originalOf = (memory: string, media: string) => `${voiceOf(memory, 
 /** A question asked with the voice can be heard as it was asked. */
 export const AskVoice = ({ t, ask, ms = null, big }: { t: Text; ask: string; ms?: number | null; big?: boolean }) => <Voice t={t} src={`/api/v1/asks/${ask}/voice`} ms={ms} label={t.people.hearQuestion} big={big} />
 
-type Recording = Pick<Memory['media'][number], 'id' | 'kind' | 'duration_ms' | 'listening'>
+export type Recording = Pick<Memory['media'][number], 'id' | 'kind' | 'duration_ms' | 'listening'>
 const STEP = 15
 /** Shorter recordings are easy to hear once more from the beginning. */
 const LONG_MS = 60_000

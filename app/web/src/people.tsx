@@ -10,7 +10,8 @@ import { recordShort, type Spoken } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason, Tell } from './tell.tsx'
 import type { Language, Text } from './text.ts'
-import { AskVoice, Player } from './voice.tsx'
+import { AskVoice } from './voice.tsx'
+import { Recorded } from './words.tsx'
 
 // ---- An invitation that has just been opened
 
@@ -424,7 +425,7 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
       )}
 
       <h2 className="later">{t.people.mayHear}</h2>
-      {mine.length === 0 ? <p>{t.memories.empty}</p> : <p>{t.people.mayHearLead}</p>}
+      {mine.length === 0 ? <p>{t.memories.empty}</p> : <p>{t.people.mayHearLead} {t.people.textToo}</p>}
       <ul className="list">
         {shown.map((m) => (
           <li key={m.id} className="pick">
@@ -470,7 +471,7 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
       {ask.voice && <p><AskVoice t={t} ask={ask.id} ms={ask.voice.duration_ms} big /></p>}
       <section className="block">
         <h2>{ask.answered ? t.people.theAnswer : t.people.waiting}</h2>
-        {recording && <Player t={t} memory={answer!.id} file={recording} onPlay={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
+        {recording && <Recorded t={t} memory={answer!.id} file={recording} words={recording.words} onPlay={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
         {!ask.answered && (mine ? <p>{t.people.waitingLead}</p> : <div className="big"><a className="main button" href={`#/reply/${ask.id}`}>{t.assistant.answer}</a></div>)}
         {tale && <p>{answer ? t.people.answerIn : t.people.questionAbout} <a className="link" href={`#/memory/${tale.id}`}>«{tale.title || t.memories.untitled}»</a></p>}
       </section>
@@ -608,6 +609,7 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
   return (
     <section className="facts">
       <h2>{t.people.whoHears}</h2>
+      {people.length > 0 && <p>{t.people.textToo}</p>}
       {people.length === 0 && <p>{t.people.onlyYou} <a className="link" href="#/people">{t.people.invite}</a></p>}
       <ul className="list">
         {people.map((p) => (

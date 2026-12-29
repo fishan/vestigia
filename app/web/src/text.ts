@@ -89,7 +89,7 @@ const en = {
     name: 'Shall we call this story so?', rightTitle: 'Is this right?', rightLead: 'This is how the assistant understood you. Please correct it if something is wrong.', known: 'In this story', right: 'Everything is right',
     kinds: { person: 'People', place: 'Places', date: 'Dates' }, fields: { person: 'Name', place: 'Place', date: 'Date or year' }, add: { person: 'Add a person', place: 'Add a place', date: 'Add a date' },
     relation: 'Who is it to you?', relationExample: 'father', fix: 'Correct', drop: 'Remove', addMore: 'Add something',
-    words: 'The story in words', wordsHint: 'Written down by a program, so there may be mistakes. The recording always remains as it was.', fixWords: 'Correct the text', passage: 'Passage', noWords: 'No words were heard here.',
+    words: 'The story in words', wordsHint: 'Written down by a program, so there may be mistakes. The recording always remains as it was.', fixWords: 'Correct the text', passage: 'Passage', noWords: 'No words were heard here.', readOn: 'Read on',
     setting: 'The assistant listens to new stories', settings: { ask: 'Ask me every time', always: 'Yes, to all of them', never: 'No' },
   },
   talk: {
@@ -163,8 +163,8 @@ const en = {
     onVideo: 'Answer on video', dropQuestion: 'Put the question away', moreQuestions: 'More questions', noQuestion: 'This question is no longer here. Perhaps you have already answered it.',
     myQuestions: 'My questions', youAsk: 'Your question for', theAnswer: 'The answer', waitingLead: 'As soon as an answer is opened to you, you will hear it here.', answerIn: 'The whole story:', questionAbout: 'About the story', toPerson: 'To the page of', questionGone: 'This question is no longer here.', waiting: 'No answer yet', hear: 'Listen', shared: 'Opened to me', fresh: 'New',
     waitsForStory: 'is waiting for this story', yesOpen: 'Yes, let them listen', notYet: 'Not yet', savedShared: 'The story is in your archive. Those you have opened it to can hear it.', addsToShared: 'This story is open to people close to you. They will hear the addition too.',
-    whoHears: 'Who may listen', onlyYou: 'For now only you.', openTo: 'People it is open to', heard: 'has listened', notHeard: 'has not listened yet',
-    tells: 'Told by', heardHint: 'The storyteller will see that you have listened.', askAbout: 'Ask about this story',
+    whoHears: 'Who may listen', onlyYou: 'For now only you.', openTo: 'People it is open to', heard: 'has listened or read', notHeard: 'has not listened yet',
+    tells: 'Told by', heardHint: 'The storyteller will see that you have listened. If you have read the story instead, press the button.', haveRead: 'I have read the story', toldHint: 'The storyteller will see that you know this story now.', textToo: 'The text of a story opens together with the voice, for those who find it easier to read.', askAbout: 'Ask about this story',
   },
   profile: {
     title: 'Profile', displayName: 'Name others will see', newName: 'If you have a paper card, write the new name on it: you will need it to sign in with the digits.', name: 'Your full name', nameHint: 'Only you can see it. You may leave it empty.',
@@ -314,7 +314,7 @@ const ru: Text = {
     name: 'Назовём рассказ так?', rightTitle: 'Всё верно?', rightLead: 'Так вас понял помощник. Поправьте, если что-то не так.', known: 'В этом рассказе', right: 'Всё верно',
     kinds: { person: 'Люди', place: 'Места', date: 'Даты' }, fields: { person: 'Имя', place: 'Место', date: 'Дата или год' }, add: { person: 'Добавить человека', place: 'Добавить место', date: 'Добавить дату' },
     relation: 'Кем вам приходится?', relationExample: 'отец', fix: 'Исправить', drop: 'Убрать', addMore: 'Добавить что-нибудь',
-    words: 'Рассказ словами', wordsHint: 'Записано программой, поэтому возможны ошибки. Сама запись всегда остаётся такой, какой была.', fixWords: 'Исправить текст', passage: 'Отрывок', noWords: 'Слов здесь не слышно.',
+    words: 'Рассказ словами', wordsHint: 'Записано программой, поэтому возможны ошибки. Сама запись всегда остаётся такой, какой была.', fixWords: 'Исправить текст', passage: 'Отрывок', noWords: 'Слов здесь не слышно.', readOn: 'Читать дальше',
     setting: 'Помощник слушает новые рассказы', settings: { ask: 'Спрашивать каждый раз', always: 'Да, все', never: 'Нет' },
   },
   talk: {
@@ -388,8 +388,8 @@ const ru: Text = {
     onVideo: 'Ответить на видео', dropQuestion: 'Убрать вопрос', moreQuestions: 'Ещё вопросы', noQuestion: 'Этого вопроса здесь больше нет. Возможно, вы на него уже ответили.',
     myQuestions: 'Мои вопросы', youAsk: 'Ваш вопрос. Кому:', theAnswer: 'Ответ', waitingLead: 'Как только для вас откроют ответ, его можно будет послушать здесь.', answerIn: 'Весь рассказ:', questionAbout: 'Вопрос о рассказе', toPerson: 'На страницу:', questionGone: 'Этого вопроса здесь больше нет.', waiting: 'Ответа пока нет', hear: 'Послушать', shared: 'Открыто мне', fresh: 'Новое',
     waitsForStory: 'ждёт этот рассказ', yesOpen: 'Да, пусть послушает', notYet: 'Пока нет', savedShared: 'Рассказ в вашем архиве. Его слышат те, кому вы его открыли.', addsToShared: 'Этот рассказ открыт вашим близким. Дополнение они тоже услышат.',
-    whoHears: 'Кто может слушать', onlyYou: 'Пока только вы.', openTo: 'Открыт близким', heard: 'уже слушали', notHeard: 'ещё не слушали',
-    tells: 'Рассказывает', heardHint: 'Рассказчик увидит, что вы послушали.', askAbout: 'Спросить об этом рассказе',
+    whoHears: 'Кто может слушать', onlyYou: 'Пока только вы.', openTo: 'Открыт близким', heard: 'уже слушали или читали', notHeard: 'ещё не слушали',
+    tells: 'Рассказывает', heardHint: 'Рассказчик увидит, что вы послушали. Если вы не слушали, а читали, нажмите кнопку.', haveRead: 'Рассказ прочитан', toldHint: 'Рассказчик увидит, что вы теперь знаете этот рассказ.', textToo: 'Вместе с голосом открывается и текст рассказа, для тех, кому легче читать.', askAbout: 'Спросить об этом рассказе',
   },
   profile: {
     title: 'Профиль', displayName: 'Имя, которое видят другие', newName: 'Если у вас есть бумажная карточка, впишите в неё новое имя: оно понадобится для входа по цифрам.', name: 'Полное имя', nameHint: 'Его видите только вы. Можно не заполнять.',

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Memory, type Sign, type User } from './api.ts'
-import { AssistantPart } from './assistant.tsx'
+import { api, type Assistant, type Memory, type Sign, type User } from './api.ts'
+import { AssistantPart, useAssistant } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners } from './people.tsx'
 import { InCollections } from './life.tsx'
 import { Donate, TakeAll } from './own.tsx'
-import { AskVoice, originalOf, Player } from './voice.tsx'
+import { AskVoice, originalOf } from './voice.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
 import type { Language, Text } from './text.ts'
+import { Recorded } from './words.tsx'
 
 /** Two other ways to look at the same stories. */
 export const OtherViews = ({ t }: { t: Text }) => <p className="row views"><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a><a className="quiet button" href="#/legacy">{t.legacy.title}</a></p>
@@ -95,12 +96,14 @@ export function Memories({ t, language, user }: { t: Text; language: Language; u
   )
 }
 
-function Recordings({ t, memory, onPlay }: { t: Text; memory: Memory; onPlay?: () => void }) {
+/** The author has the texts from the assistant, together with the right to correct them. */
+function Recordings({ t, memory, onPlay, own }: { t: Text; memory: Memory; onPlay?: () => void; own?: { state: Assistant | null; onChange: (s: Assistant) => void } }) {
+  const textOf = (media: string) => own?.state?.transcript.find((x) => x.media_id === media)
   return memory.media.map((f, i) => (
-    <div key={f.id}>
+    <div key={f.id} className="recorded">
       {(f.question || i > 0) && <h3>{f.question ?? t.assistant.addition}</h3>}
       {f.question_voice && <AskVoice t={t} ask={f.question_voice} />}
-      <Player t={t} memory={memory.id} file={f} onPlay={onPlay} />
+      <Recorded t={t} memory={memory.id} file={f} words={own ? textOf(f.id) : f.words} onPlay={onPlay} fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }} />
     </div>
   ))
 }
@@ -133,7 +136,10 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
       <h1>{nameOf(t, memory)}</h1>
       <p>{t.people.tells} <a className="link" href={`#/person/${owner.id}`}><b>{owner.name}</b></a><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
       <Recordings t={t} memory={memory} onPlay={heard} />
-      <p className="hint after">{t.people.heardHint}</p>
+      <div className="having-read">
+        <p className="hint after" role="status">{told ? t.people.toldHint : t.people.heardHint}</p>
+        {!told && memory.media.some((f) => f.words?.segments.length) && <button className="quiet" onClick={heard}>{t.people.haveRead}</button>}
+      </div>
       <Warmth t={t} memory={memory} name={owner.name} />
       <p className="big later"><a className="main button" href={`#/ask/${owner.id}/${memory.id}`}>{t.people.askAbout}</a></p>
       <AskedAbout t={t} memory={memory.id} />
@@ -151,10 +157,11 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
   const [shared, setShared] = useState(0)
   const { busy, error, run } = useAction(t)
   const { stories, problem, arrived } = useStories()
-  const put = (m: Memory) => { setMemory(m); setTitle(m.title); setWhen(m.when ?? '') }
-  useEffect(() => { run(async () => put((await api<{ memory: Memory }>('GET', `/memories/${id}`)).memory)) }, [id])
   // An answer has arrived: a name the person is typing at the moment stays as it is.
   const latest = Object.values(arrived).findLast((m) => m.id === id)
+  const [helper, setHelper] = useAssistant(memory && !memory.owner ? id : undefined, latest)
+  const put = (m: Memory) => { setMemory(m); setTitle(m.title); setWhen(m.when ?? '') }
+  useEffect(() => { run(async () => put((await api<{ memory: Memory }>('GET', `/memories/${id}`)).memory)) }, [id])
   useEffect(() => { if (latest) setMemory(latest) }, [latest])
   const back = <p className="links"><a className="link" href="#/memories">{t.memories.back}</a></p>
   const file = memory?.media[0]
@@ -168,11 +175,11 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
     <section className="card wide">
       <h1>{nameOf(t, memory)}</h1>
       <p>{memory.when && <><b>{memory.when}</b><br /></>}{memory.when && `${t.life.recorded} `}{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
-      <Recordings t={t} memory={memory} />
+      <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper }} />
       {waiting && <p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p>}
       {/* Those who are close come before the assistant. */}
       <AskedYou t={t} video={video} memory={id} changed={latest} />
-      <AssistantPart t={t} memory={memory} news={latest} onName={save} />
+      <AssistantPart t={t} memory={memory} state={helper} setState={setHelper} onName={save} />
       <Listeners key={gathered} t={t} memory={memory.id} onChange={setShared} />
       <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />
       <Donate t={t} language={language} memory={memory.id} />

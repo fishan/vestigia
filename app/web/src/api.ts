@@ -29,7 +29,7 @@ export type Memory = {
   owner?: { id: string; name: string }
   heard?: boolean
   sign?: Sign | null
-  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening }[]
+  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening; /** Only in a memory of someone else; the author has it from the assistant. */ words?: Words | null }[]
 }
 /** The copy for listening. Its long pauses may be skipped. */
 export type Listening = { duration_ms: number; pauses: [from_ms: number, to_ms: number][] } | null
@@ -54,7 +54,10 @@ type Spoken = { duration_ms: number } | null
 export type Ask = { id: string; own: boolean; ai: { sees_new: boolean } | null; text: string; voice: Spoken; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
 export type AskState = { to_me: Ask[]; from_me: (Ask & { answer: { id: string; title: string } | null })[] }
 /** One question on a page of its own. The recording is there if this person may hear the answer. */
-export type AskOne = AskState['from_me'][number] & { mine: boolean; answered: boolean; recording: { id: string; kind: 'audio' | 'video'; duration_ms: number | null; listening: Listening } | null }
+export type AskOne = AskState['from_me'][number] & { mine: boolean; answered: boolean; recording: { id: string; kind: 'audio' | 'video'; duration_ms: number | null; listening: Listening; words: Words | null } | null }
+export type Segment = { start_ms: number; end_ms: number; text: string }
+/** What was said in a recording. */
+export type Words = { corrected: boolean; segments: Segment[] }
 export type Fact = { id: string; kind: 'person' | 'place' | 'date'; value: string; note: string; confirmed_by_author: boolean }
 export type Assistant = {
   available: boolean
@@ -67,7 +70,7 @@ export type Assistant = {
   title: string
   facts: Fact[]
   confirmed_at: string | null
-  transcript: { media_id: string; version: number; corrected: boolean; segments: { start_ms: number; end_ms: number; text: string }[] }[]
+  transcript: (Words & { media_id: string; version: number })[]
 }
 export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; agent?: string; fields?: string[]; /** Why the operator did it. */ reason?: string }; at: string }
 export type Device = { id: string; device: string; created_at: string; current: boolean }

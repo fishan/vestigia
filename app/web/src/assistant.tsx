@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Assistant, type Fact, type Memory } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
-import { Player, Voice } from './voice.tsx'
-import { clock } from './tell.tsx'
 
 /** What the assistant is doing with one story. While it works, the page looks every few seconds; `news` asks to look now. */
 export function useAssistant(memory: string | undefined, news: unknown = null, pace = 2500) {
@@ -102,57 +100,8 @@ function Facts({ t, state, memory, onChange }: { t: Text; state: Assistant; memo
   )
 }
 
-function Words({ t, state, memory, files, onChange }: { t: Text; state: Assistant; memory: string; files: Memory['media']; onChange: (s: Assistant) => void }) {
-  const [draft, setDraft] = useState<{ media: string; version: number; texts: string[] } | null>(null)
-  const [from, setFrom] = useState<{ media: string; ms: number } | null>(null)
-  const { busy, error, run } = useAction(t)
-  if (!state.transcript.length) return null
-  const save = () => run(async () => {
-    onChange(await api<Assistant>('PUT', `/memories/${memory}/transcript`, { media_id: draft!.media, version: draft!.version, texts: draft!.texts }))
-    setDraft(null)
-  })
-  return (
-    <details>
-      <summary>{t.assistant.words}</summary>
-      <p className="hint after">{t.assistant.wordsHint}</p>
-      {state.transcript.map((part) => {
-        const file = files.find((f) => f.id === part.media_id)
-        const question = file?.question
-        const mine = draft?.media === part.media_id ? draft : null
-        return (
-          <div key={part.media_id} className="words">
-            {question && <h3>{question}</h3>}
-            {file?.kind === 'audio' && (from?.media === file.id
-              ? <div className="beside"><Player t={t} memory={memory} file={file} at={from} /></div>
-              : <Voice t={t} ms={file.duration_ms}><Player t={t} memory={memory} file={file} autoPlay /></Voice>)}
-            {!part.segments.length && <p>{t.assistant.noWords}</p>}
-            {mine ? (
-              <Form onSubmit={save}>
-                {mine.texts.map((text, i) => (
-                  <textarea key={i} aria-label={`${t.assistant.passage} ${i + 1}`} maxLength={5000} rows={Math.ceil(text.length / 36) + 1} value={text}
-                    onChange={(e) => setDraft({ ...mine, texts: mine.texts.map((x, n) => (n === i ? e.target.value : x)) })} />
-                ))}
-                <Problem>{error}</Problem>
-                <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button><button type="button" className="link" onClick={() => setDraft(null)}>{t.confirm.cancel}</button></p>
-              </Form>
-            ) : (
-              <>
-                {part.segments.map((s, i) => s.text && (
-                  <p key={i}>{file?.kind === 'audio' && part.segments.length > 1 && <button type="button" className="link moment" aria-label={`${t.listening.from} ${clock(s.start_ms)}`} onClick={() => setFrom({ media: file.id, ms: s.start_ms })}>▶ {clock(s.start_ms)}</button>}{s.text}</p>
-                ))}
-                {part.segments.length > 0 && !draft && <button className="link" onClick={() => setDraft({ media: part.media_id, version: part.version, texts: part.segments.map((s) => s.text) })}>{t.assistant.fixWords}</button>}
-              </>
-            )}
-          </div>
-        )
-      })}
-    </details>
-  )
-}
-
 /** Everything the assistant shows on the page of a story. `onName` offers the title it has thought of. */
-export function AssistantPart({ t, memory, news, onName }: { t: Text; memory: Memory; news: unknown; onName: (title: string) => void }) {
-  const [state, setState] = useAssistant(memory.id, news)
+export function AssistantPart({ t, memory, state, setState, onName }: { t: Text; memory: Memory; state: Assistant | null; setState: (s: Assistant) => void; onName: (title: string) => void }) {
   const { busy, error, run } = useAction(t)
   const send = useCallback((work: () => Promise<Assistant>) => run(async () => setState(await work())), [run, setState])
   if (!state) return null
@@ -180,7 +129,6 @@ export function AssistantPart({ t, memory, news, onName }: { t: Text; memory: Me
         <div className="panel"><p>{t.assistant.name}</p><button className="provider" onClick={() => onName(state.title)}>{state.title}</button></div>
       )}
       <Facts t={t} state={state} memory={memory.id} onChange={setState} />
-      <Words t={t} state={state} memory={memory.id} files={memory.media} onChange={setState} />
       <p className="row links">
         <a className="link" href={`#/answer/${memory.id}`}>{t.assistant.more}</a>
         {state.available && state.asked_before && (state.allowed
