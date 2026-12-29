@@ -35,6 +35,17 @@ These are separate fields in the model; none is derived from another.
 
 The minimum is the 3–2–1 rule: three copies, two types of storage, one copy in a different physical location. A copy on another disk of the same server does not count as a backup.
 
+How it works now:
+
+- **What is copied.** The same encrypted files that lie on the server, and a sealed copy of the database. The master key is not in the cloud, so nothing can be read there, not even by the owner of the cloud.
+- **When.** A new recording goes to the cloud within five minutes, followed at once by a copy of the database with its key. Copies of the database are all kept for two days, then one for each day, for no more than 30 days.
+- **Checks.** Once a month every recording is read whole in both places and compared with its SHA-256. A damaged copy is replaced with the good one.
+- **Deletion.** What is erased on the server is erased in the cloud. An empty or damaged database cannot erase the copy: only what is named one by one is removed.
+- **Access.** Only a separate program, `server/copier.ts`, has the key of the cloud. The server itself does not know it.
+- **The way back.** `npm run restore -- a/new/folder` brings back the database and the recordings, and every recording is compared with its SHA-256. It needs the keys of the cloud and the file with the master key, which is kept apart. The working folder is not touched.
+
+Any storage that speaks S3 will do. This is the second copy; the third, on another kind of medium, is still ahead. The settings are described in `app/.env.example`.
+
 Further ahead: another country, another continent, independent providers, offline copies, and erasure coding across independent nodes as an additional layer.
 
 ## Storage tiers

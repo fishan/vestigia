@@ -49,7 +49,8 @@ Status: draft v0.1.
 - [x] Two separate ticks on every story: for science and for AI
 - [x] Collections: put stories together and open them to someone close as a whole
 - [ ] A copy prepared for quick seeking, with long pauses removed
-- [ ] A second copy of the originals and regular checks
+- [x] A second copy in another place, a monthly check of both copies, and a way back from it
+- [ ] Connect the cloud for the second copy on the live server and bring the archive back from it once
 
 ## Status of stage 3
 

@@ -211,7 +211,7 @@ interface Upload {
   updated_at: Time
 }
 
-interface Erasure { _id: string }   // a file whose key is destroyed and which still has to be removed
+interface Erasure { _id: string; here?: boolean }  // файл, ключ которого уничтожен, но который ещё надо удалить; here: здесь удалён, остался во второй копии
 
 interface Transcript {
   _id: Id

@@ -30,6 +30,12 @@ const schema = z.object({
   // Opens the keys of all memories: 32 random bytes in base64. If it is lost, every recording is lost.
   MASTER_KEY: z.base64().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes in base64').optional(),
   FILES_DIR: z.string().default(join(import.meta.dirname, '../.data/files')),
+  // The second copy in another place, for example a bucket of Cloudflare R2: its address together with the bucket, and a key limited to it.
+  // Only server/copier.ts gets the key. The server itself knows no more than that a copy exists (SECOND_COPY=on).
+  COPY_URL: z.url().optional(),
+  COPY_KEY_ID: z.string().optional(),
+  COPY_SECRET: z.string().optional(),
+  SECOND_COPY: z.enum(['on', 'off']).default('off'),
   // Ready pages. The live application has its own, so that work on the code does not show there by accident.
   WEB_DIR: z.string().default(join(import.meta.dirname, '../web/dist')),
   // The assistant. TEXT_MODEL_URL is for a stronger server of ours; without it a model works on this computer. TEXT_MODEL is its name there.
@@ -84,6 +90,8 @@ export type Config = {
   secret: string
   masterKey: Buffer
   filesDir: string
+  secondCopy: boolean
+  cloud: { url: string; keyId: string; secret: string } | null
   webDir: string
   resendKey: string | undefined
   mailFrom: string
@@ -132,6 +140,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     secret: e.APP_SECRET ?? 'development-only-secret-do-not-use',
     masterKey: e.MASTER_KEY ? Buffer.from(e.MASTER_KEY, 'base64') : createHash('sha256').update('development-only').digest(),
     filesDir: e.FILES_DIR,
+    secondCopy: e.SECOND_COPY === 'on',
+    cloud: e.COPY_URL && e.COPY_KEY_ID && e.COPY_SECRET ? { url: e.COPY_URL, keyId: e.COPY_KEY_ID, secret: e.COPY_SECRET } : null,
     webDir: e.WEB_DIR,
     resendKey: e.RESEND_API_KEY,
     mailFrom: e.MAIL_FROM,

@@ -244,10 +244,12 @@ async function dropUpload(s: Services, upload: Upload) {
 
 /** Removes files that no longer have a key. The list is kept until each one is really gone. */
 export async function removeErasedFiles(s: Services) {
-  for await (const { _id: path } of s.db.erasures.find()) {
+  for await (const { _id: path } of s.db.erasures.find({ here: { $ne: true } })) {
     try {
       await s.storage.remove(path)
-      await s.db.erasures.deleteOne({ _id: path })
+      // The second copy goes next; server/copies.ts takes care of it. Parts of unfinished recordings are only here.
+      if (s.config.secondCopy && !path.startsWith('uploads/')) await s.db.erasures.updateOne({ _id: path }, { $set: { here: true } })
+      else await s.db.erasures.deleteOne({ _id: path })
     } catch (error) {
       console.error('An erased file was not removed yet:', error instanceof Error ? error.message : 'unknown error')
     }

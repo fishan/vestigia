@@ -1,5 +1,5 @@
-import { createReadStream } from 'node:fs'
-import { mkdir, open, rename, rm, statfs } from 'node:fs/promises'
+import { createReadStream, openAsBlob } from 'node:fs'
+import { mkdir, open, rename, rm, stat, statfs } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 /** Keeps encrypted files. It never sees keys or content, so another provider can take its place. */
@@ -14,6 +14,9 @@ export type Storage = {
   free(): Promise<number>
 }
 
+/** Files on this computer can also be taken whole, as they lie there. */
+export type LocalStorage = Storage & { file(path: string): Promise<Blob> }
+
 /** Windows refuses for a moment if the same file is being replaced or read by someone else. */
 async function replace(from: string, to: string) {
   for (let attempt = 1; ; attempt++) {
@@ -26,7 +29,7 @@ async function replace(from: string, to: string) {
   }
 }
 
-export function localStorage(folder: string): Storage {
+export function localStorage(folder: string): LocalStorage {
   const place = (path: string) => {
     if (!/^[\w-]+(\/[\w-]+)*$/.test(path)) throw new Error('Unexpected path')
     return join(folder, path)
@@ -49,6 +52,11 @@ export function localStorage(folder: string): Storage {
         await rm(draft, { force: true })
         throw error
       }
+    },
+    async file(path) {
+      // A missing file is said by its name, as everywhere else.
+      await stat(place(path))
+      return openAsBlob(place(path))
     },
     read: (path, start, end) => createReadStream(place(path), { start, end }),
     async free() {

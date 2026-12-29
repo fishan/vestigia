@@ -51,7 +51,7 @@ const credentials = join(tunnelHome, 'credentials.json')
 const place = join(tunnelHome, 'tunnel.json')
 const program = join(live, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared')
 // All its files stay in the folder of the project.
-const tunnelEnv = { ...process.env, HOME: tunnelHome, USERPROFILE: tunnelHome }
+const tunnelEnv = { ...process.env, HOME: tunnelHome, USERPROFILE: tunnelHome, COPY_SECRET: undefined }
 const cloudflared = (...args: string[]) => execFileSync(program, args, { env: tunnelEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 
 mkdirSync(join(tunnelHome, '.cloudflared'), { recursive: true })
@@ -92,10 +92,11 @@ writeFileSync(settings, [
 console.log('Preparing the pages')
 await build({ root: join(root, 'web'), logLevel: 'error', build: { outDir: join(live, 'web') } })
 const mongo = await startMongo(join(live, 'mongo'), 27019)
-const { RELAY_KEY: _key, RELAY_URL: _url, PHONE_ORIGIN: _phone, ...shared } = process.env
+const { RELAY_KEY: _key, RELAY_URL: _url, PHONE_ORIGIN: _phone, COPY_URL, COPY_KEY_ID, COPY_SECRET, ...shared } = process.env
+const cloud = COPY_URL && COPY_KEY_ID && COPY_SECRET ? { COPY_URL, COPY_KEY_ID, COPY_SECRET } : null
 const env = {
   ...shared, ...parseEnv(readFileSync(secrets, 'utf8')), NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(PORT), APP_ORIGIN: origin,
-  MONGO_URL: mongo.url, FILES_DIR: join(live, 'files'), WEB_DIR: join(live, 'web'), TRUST_PROXY: '1', REGISTRATION: 'invited', QUOTA_GB: process.env.QUOTA_GB || '1',
+  MONGO_URL: mongo.url, FILES_DIR: join(live, 'files'), WEB_DIR: join(live, 'web'), TRUST_PROXY: '1', REGISTRATION: 'invited', QUOTA_GB: process.env.QUOTA_GB || '1', SECOND_COPY: cloud ? 'on' : 'off',
 }
 
 let stopping = false
@@ -144,6 +145,9 @@ if (!(await until(`http://127.0.0.1:${PORT}`, 60))) {
   await stop(1)
 }
 keep('The assistant', process.execPath, ['server/worker.ts'], env)
+// Only this program gets the keys of the cloud.
+if (cloud) keep('The second copy', process.execPath, ['server/copier.ts'], { ...env, ...cloud })
+else console.log('All recordings are only on this computer: the second copy is not set up yet (COPY_URL in app/.env).')
 keep('The tunnel', program, ['tunnel', '--no-autoupdate', '--loglevel', 'error', '--config', settings, 'run'], tunnelEnv)
 
 const db = await openDb({ mongoUrl: mongo.url, mongoDb: 'vestigia' })

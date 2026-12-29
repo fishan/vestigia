@@ -249,7 +249,7 @@ export type Collected = { _id: string; owner_id: string; title: string; memory_i
 export type Device = { _id: string; user_id: string; session_id: string; endpoint: string }
 /** A question from one person to another; the text is sealed with its own key.
  * A question asked with the voice has a recording. Its text is written down later by the program and is empty until then. */
-export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string }; wrapped_key: string; sealed: string; created_at: Date }
+export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> }; wrapped_key: string; sealed: string; created_at: Date }
 /** What people tell about themselves. Those close to them see it only if `shown`. */
 export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; updated_at: Date }
 export type Event = {
@@ -300,10 +300,14 @@ export type Db = {
   friendCards: Collection<FriendCard>
   friendRequests: Collection<FriendRequest>
   /** Files whose keys are destroyed and which still have to be removed. */
-  erasures: Collection<{ _id: string }>
+  erasures: Collection<{ _id: string; /** Gone from this computer; the second copy is still to go. */ here?: boolean }>
   events: Collection<Event>
   chains: Collection<Chain>
   limits: Collection<Limit>
+  /** Every document as it was at one moment, for a copy. */
+  everything(except: string[]): AsyncGenerator<{ name: string; doc: object }>
+  /** Puts documents back from a copy. */
+  fill(name: string, docs: object[]): Promise<void>
   transaction<T>(work: (tx: ClientSession) => Promise<T>): Promise<T>
   close(): Promise<void>
 }
@@ -347,6 +351,16 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     events: base.collection('events'),
     chains: base.collection('chains'),
     limits: base.collection('limits'),
+    async *everything(except) {
+      const session = client.startSession({ snapshot: true })
+      try {
+        const names = (await base.listCollections({ type: 'collection' }, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !n.startsWith('system.') && !except.includes(n)).sort()
+        for (const name of names) for await (const doc of base.collection(name).find({}, { session })) yield { name, doc }
+      } finally {
+        await session.endSession()
+      }
+    },
+    fill: async (name, docs) => { await base.collection(name).insertMany(docs) },
     transaction: (work) => client.withSession((s) => s.withTransaction(() => work(s))),
     close: () => client.close(),
   }

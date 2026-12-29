@@ -69,6 +69,9 @@ export async function putFile(storage: Storage, key: Buffer, path: string, sourc
   return { size, sha256: hash.digest('hex') }
 }
 
+/** The size of the original bytes, from the size of the encrypted file. */
+export const plainSize = (sealed: number) => (sealed <= SALT ? 0 : sealed - SALT - Math.ceil((sealed - SALT) / (FRAME + TAG)) * TAG)
+
 async function readAll(source: AsyncIterable<Buffer>) {
   const pieces: Buffer[] = []
   for await (const piece of source) pieces.push(piece)
