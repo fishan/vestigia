@@ -70,7 +70,7 @@ Original → Conversation → Transcript → Extracted facts → Uncertain facts
 User
   id, name, display_name, created_at
   identity_status, death_status
-  designated_executor, backup_executor, posthumous_policy
+  legacy (keepers, wishes)
   archive_preferences, governance_preferences
 
 Memory

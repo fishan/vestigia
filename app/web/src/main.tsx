@@ -9,6 +9,7 @@ import { Agents, ConnectScreen, keptConnect, takeConnectFromAddress } from './ai
 import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from './chat.tsx'
 import { KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
 import { AskPage, InviteBanner, InviteScreen, People, PersonPage, QuestionPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
+import { LegacyPage } from './legacy.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
 import { CollectionPage, CollectionsPage, LifePage, SharedCollections } from './life.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
@@ -334,7 +335,7 @@ function App() {
         {user?.display_name && card && <nav><button className="link out" onClick={() => signOut()}>{t.home.signOut}</button></nav>}
         {user?.display_name && !card && (
           <nav>
-            <a className="link" href="#/memories" aria-current={['memories', 'life', 'collections', 'collection'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
+            <a className="link" href="#/memories" aria-current={['memories', 'life', 'collections', 'collection', 'legacy'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
             <a className="link" href="#/people" aria-current={['people', 'person', 'question'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/about" aria-current={page.name === 'about' ? 'page' : undefined}>{t.about.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
@@ -368,6 +369,7 @@ function App() {
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
+              : page.name === 'legacy' ? <LegacyPage t={t} user={user} />
               : page.name === 'life' ? <LifePage t={t} language={language} />
               : page.name === 'collections' ? <CollectionsPage t={t} />
               : page.name === 'collection' ? <CollectionPage key={page.detail} t={t} language={language} id={page.detail} />

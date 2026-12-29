@@ -70,7 +70,7 @@ This is an overview. The exact fields are in [DATA_MODEL.md](DATA_MODEL.md), the
 User
   id, name, display_name, created_at
   identity_status, death_status
-  designated_executor, backup_executor, posthumous_policy
+  legacy (keepers, wishes)
   archive_preferences, governance_preferences
 
 Memory

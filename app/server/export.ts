@@ -4,6 +4,7 @@ import { aboutOf } from './about.ts'
 import { donationsOf, heard, thoughtsOf } from './assistant.ts'
 import type { Ask, Language, MediaFile } from './db.ts'
 import { record, userChain } from './events.ts'
+import { legacyOf } from './legacy.ts'
 import { limit, type Member, type Route } from './http.ts'
 import { EXTENSIONS, keyOf, originalPath, questionOf, whenOf } from './memories.ts'
 import { askKey, askPath, askWords } from './people.ts'
@@ -96,9 +97,11 @@ async function gather(s: Member) {
   const collections = collected.map((c) => ({ id: c._id, title: c.title, open_to: c.people.map(nameOf), stories: c.memory_ids.filter((x) => memories.some((m) => m._id === x)) }))
   const grouped = collections.length ? `<h2>${t.collections}</h2>${collections.map((c) => `<h3>${html(c.title)}</h3><ul>${c.stories.map((x) => `<li><a href="#${x}">${html(memories.find((m) => m._id === x)!.title || t.untitled)}</a></li>`).join('')}</ul>`).join('')}` : ''
 
+  const wishes = await legacyOf(s, me)
   const json = {
     format: 'vestigia-archive', version: 1, made_at: s.now(), source: 'https://github.com/fishan/vestigia',
     person: { display_name: user.display_name, name: user.name, email: user.email, language: user.language, speech_language: user.speech_language ?? user.language, joined_at: user.created_at, about },
+    wishes: { ...wishes, keepers: wishes.keepers.map((k) => ({ name: k.name, contact: k.contact, answer: k.answer })) },
     stories, collections, questions, events: events.map((e) => ({ type: e.type, at: e.at, data: e.data })),
   }
   const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length ? `<h2>${t.about}</h2><ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}</li>`).join('')}</ul>` : ''}${grouped}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`

@@ -3,7 +3,7 @@ import { api, type User } from './api.ts'
 import { Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 
-export type NewsItem = { id: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card'; text: string; memory: { id: string; title: string } | null; collection: { id: string; title: string } | null }
+export type NewsItem = { id: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free'; text: string; memory: { id: string; title: string } | null; collection: { id: string; title: string } | null }
 type News = { items: NewsItem[] }
 
 const TITLE = document.title
@@ -32,7 +32,7 @@ export function useNews(user: string | undefined) {
 
 /** On the main page. Questions, requests, and the card have places of their own there, so they are only counted. */
 export function NewsList({ t, items, onSeen }: { t: Text; items: NewsItem[]; onSeen: (ids: string[]) => void }) {
-  const others = items.filter((n) => ['question', 'friend', 'card'].includes(n.kind)).map((n) => n.id).join()
+  const others = items.filter((n) => ['question', 'friend', 'card', 'keeper'].includes(n.kind)).map((n) => n.id).join()
   useEffect(() => {
     if (!others) return
     const look = () => { if (document.visibilityState === 'visible') timer = setTimeout(() => onSeen(others.split(',')), 4000) }
@@ -41,11 +41,12 @@ export function NewsList({ t, items, onSeen }: { t: Text; items: NewsItem[]; onS
     document.addEventListener('visibilitychange', look)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look) }
   }, [others, onSeen])
-  return items.filter((n) => ['story', 'collection', 'friends', 'heard', 'sign'].includes(n.kind)).map((n) => (
+  return items.filter((n) => ['story', 'collection', 'friends', 'heard', 'sign', 'keeper_yes', 'keeper_no', 'keeper_free'].includes(n.kind)).map((n) => (
     <section key={n.id} className="panel ask notice news">
       <p><b>{n.text}</b>{n.memory && ` · ${n.memory.title || t.memories.untitled}`}{n.collection && ` · ${n.collection.title}`}</p>
       {n.collection && <div className="big"><a className="main button" href={`#/collection/${n.collection.id}`} onClick={() => onSeen([n.id])}>{t.people.hear}</a></div>}
       {n.kind === 'story' && <div className="big"><a className="main button" href={`#/memory/${n.memory!.id}`} onClick={() => onSeen([n.id])}>{t.people.hear}</a></div>}
+      {(n.kind === 'keeper_no' || n.kind === 'keeper_free') && <div className="big"><a className="main button" href="#/legacy" onClick={() => onSeen([n.id])}>{t.news.look}</a></div>}
       <p className="links"><button className="link" onClick={() => onSeen([n.id])}>{n.kind === 'story' || n.collection ? t.card.later : t.news.good}</button></p>
     </section>
   ))

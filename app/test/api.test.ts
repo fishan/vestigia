@@ -29,6 +29,7 @@ import { overviewRoutes } from '../server/overview.ts'
 import { aboutRoutes } from '../server/about.ts'
 import { exportRoutes } from '../server/export.ts'
 import { collectionRoutes } from '../server/collections.ts'
+import { legacyRoutes } from '../server/legacy.ts'
 import { lifeRoutes, yearsOf } from '../server/life.ts'
 import { newsRoutes } from '../server/news.ts'
 import { createProviders } from '../server/providers.ts'
@@ -39,7 +40,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...lifeRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -81,7 +82,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.legacies, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -2379,6 +2380,47 @@ test('the line of life holds what the author has written or confirmed, in order'
   await share(mary, garden.memory, peter)
   assert.equal((await get(peter, `/memories/${garden.memory}`)).memory.when, undefined)
   assert.deepEqual((await get(peter, '/life')).placed, [])
+})
+
+test('wishes for the archive are only written down, and nobody becomes a keeper without agreeing', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('x@example.com', 'Чужой')
+  const story = await tell(mary.cookie)
+  const { id: grouped } = (await call('POST', '/collections', { title: 'Внукам', memory: story.memory }, mary.cookie)).body
+  const put = (change: object = {}, who = mary) => call('PUT', '/me/legacy', { mode: 'selected_collections', collections: [grouped], keepers: [{ person: peter.id }, { name: 'Ольга Белова', contact: 'соседка, дом 5' }], letter: 'Сохраните яблоню', donations: true, ...change }, who.cookie)
+  assert.equal((await get(mary, '/me/legacy')).mode, null)
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(0) } })
+  assert.equal((await put()).status, 403, 'an open telephone is not enough')
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  assert.deepEqual([(await put({ keepers: [{ person: stranger.id }] })).status, (await put({}, stranger)).status, (await put({ keepers: [{ person: peter.id }, { person: peter.id }] })).status, (await put({ mode: 'open_everything' })).status], [404, 404, 400, 400])
+  await db.news.deleteMany({})
+  const wishes = (await put()).body
+  assert.deepEqual([wishes.mode, wishes.collections, wishes.letter, wishes.donations, wishes.keepers], ['selected_collections', [grouped], 'Сохраните яблоню', true, [{ person: peter.id, name: 'Пётр', contact: '', answer: 'waiting' }, { person: null, name: 'Ольга Белова', contact: 'соседка, дом 5', answer: 'outside' }]])
+  assert.doesNotMatch(JSON.stringify(await db.legacies.find().toArray()), /яблон|Ольга|соседка|selected/)
+
+  // The keeper is asked, and is told nothing but the request. Nothing opens.
+  assert.equal((await get(peter, '/news')).items[0].kind, 'keeper')
+  assert.deepEqual((await get(peter, '/keeping')).items, [{ id: mary.id, name: 'Мария', agreed: false }])
+  assert.equal((await call('POST', `/keeping/${mary.id}`, {}, stranger.cookie)).status, 404)
+  assert.equal((await call('POST', `/keeping/${mary.id}`, {}, peter.cookie)).body.items[0].agreed, true)
+  assert.deepEqual([(await get(mary, '/news')).items[0].kind, (await get(peter, '/news')).items.length, (await listen(peter.cookie, story)).status, (await get(peter, '/me/legacy')).mode], ['keeper_yes', 0, 404, null])
+  // The answer survives a change of the letter, and the keeper is not asked again.
+  assert.equal((await put({ letter: 'И скамейку' })).body.keepers[0].answer, 'yes')
+  assert.equal((await get(peter, '/news')).items.length, 0)
+  // One may step back at any time.
+  assert.deepEqual((await call('DELETE', `/keeping/${mary.id}`, {}, peter.cookie)).body.items, [])
+  assert.deepEqual([(await get(mary, '/me/legacy')).keepers[0].answer, (await get(mary, '/news')).items[0].kind], ['no', 'keeper_no'])
+  assert.equal((await call('POST', `/keeping/${mary.id}`, {}, peter.cookie)).status, 404, 'only the owner may ask again')
+
+  // After parting the place is free, and the owner learns about it.
+  await put({ keepers: [] })
+  await put({ keepers: [{ person: peter.id }] })
+  await call('DELETE', `/people/${mary.id}`, {}, peter.cookie)
+  assert.deepEqual([(await get(mary, '/me/legacy')).keepers, (await get(peter, '/keeping')).items, (await get(mary, '/news')).items.map((n: any) => n.kind)], [[], [], ['keeper_free']])
+  assert.equal(await findDamage(db, userChain(mary.id)), null)
+  // The wishes go away together with the account.
+  await call('DELETE', '/me', {}, mary.cookie)
+  assert.equal(await db.legacies.countDocuments(), 0)
 })
 
 test('the whole archive can be taken away at any time and needs no Vestigia', async () => {

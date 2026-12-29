@@ -65,7 +65,10 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 |---|---|---|
 | `GET /me` | U | Profile, settings, used storage. `features.speech` lists the languages in which stories can be told on this server |
 | `PATCH /me` | U | Change the name, `language` (of the pages), `speech_language` (of the stories), or preferences |
-| `PUT /me/posthumous-policy` | C | Name executors and record wishes |
+| `GET /me/legacy` | U | My wishes for the archive in the future |
+| `PUT /me/legacy` | C | Write them down: `mode`, `collections`, up to two keepers (`person`, or `name` and `contact`), `letter`, `donations`. Nothing is carried out |
+| `GET /keeping` | U | Who trusts me with their archive; I see neither the wishes nor the letter |
+| `POST`, `DELETE /keeping/{person}` | U | Agree to be a keeper, or step back on any day |
 | `POST /me/alive` | U | Answer “I am alive” to a report of death |
 | `GET /me/events` | U | My event log |
 | `GET`, `PUT /me/about` | U | What I tell about myself: `items` (`kind`, `text`, `when`) and `shown`, whether close people see it |

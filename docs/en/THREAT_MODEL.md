@@ -75,6 +75,7 @@ The API trusts neither the device nor the content of files. Processing receives 
 | No. | Threat | Protection | What remains |
 |---|---|---|---|
 | T18 | A living person is reported dead | A report changes nothing by itself; the person is notified and can answer “I am alive”; verification needs a document and two reviewers; a waiting period | Forged documents |
+| T30 | Somebody picks up another person’s telephone, or talks an older person into naming them as the keeper | A change needs the person to confirm who they are and is seen in the log; a keeper gets no rights and learns nothing while the rules are not checked; everything can be changed on any day | Persuasion by telephone or in person |
 
 ### With later modules
 

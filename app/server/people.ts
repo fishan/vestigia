@@ -9,6 +9,7 @@ import { ApiError, limit, type Core, type Guest, type Member, type Route } from 
 import { plan } from './assistant.ts'
 import { checkSent, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
+import { leaveKeeping } from './legacy.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
 /**
@@ -233,6 +234,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
     await s.db.collections.updateMany({ owner_id: owner, people: other }, { $pull: { people: other } }, { session: tx })
     await dropAsks(s, tx, { from: owner, to: other })
     await untell(s, tx, { from: owner, to: other })
+    await leaveKeeping(s, tx, owner, other)
   }
   return deletedCount > 0
 }

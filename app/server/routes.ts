@@ -388,6 +388,7 @@ async function removeAccount(s: Member) {
     for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs, s.db.topics, s.db.hearings, s.db.collections] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
     await s.db.consents.deleteMany({ user_id: id }, { session: tx })
     await s.db.abouts.deleteOne({ _id: id }, { session: tx })
+    await s.db.legacies.deleteOne({ _id: id }, { session: tx })
     await leaveEveryone(s, tx, id)
     // Whoever only looked in may come back with the same invitation.
     await s.db.invites.updateMany({ for: id }, { $set: { for: null } }, { session: tx })

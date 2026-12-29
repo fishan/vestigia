@@ -11,7 +11,7 @@ import { clock, delayed } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 
 /** Two other ways to look at the same stories. */
-export const OtherViews = ({ t }: { t: Text }) => <p className="row views"><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a></p>
+export const OtherViews = ({ t }: { t: Text }) => <p className="row views"><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a><a className="quiet button" href="#/legacy">{t.legacy.title}</a></p>
 
 const day = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
 const nameOf = (t: Text, m: { title: string }) => m.title || t.memories.untitled

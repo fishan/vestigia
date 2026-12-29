@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, type AskOne, type AskState, type Close, type Listener, type Memory, type Person, type PersonPage as Between, type User } from './api.ts'
 import { Qr } from './card.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
+import { Keeping } from './legacy.tsx'
 import { SharedCollections } from './life.tsx'
 import { AboutLines } from './own.tsx'
 import { recordShort, type Spoken } from './recorder.ts'
@@ -332,6 +333,7 @@ export function People({ t, user }: { t: Text; user: User }) {
       <h1>{t.people.title}</h1>
       <p className="lead">{t.people.lead}</p>
       <FriendRequests t={t} onAccept={() => run(async () => setPeople(await api('GET', '/people')))} />
+      <Keeping t={t} all />
       {people?.items.length === 0 && <p>{t.people.nobody}</p>}
       <ul className="list memories">
         {people?.items.map((p) => (

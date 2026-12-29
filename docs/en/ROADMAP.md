@@ -63,6 +63,13 @@ Status: draft v0.1.
 - [x] A conversation in Vestigia: a question, an answer with the voice, the next question
 - [ ] Processing in an isolated environment without network access on the real server
 
+## Status of stage 6
+
+- [x] A keeper of the archive and a second one, with their consent
+- [x] Wishes: what to keep, what to pass on, a letter to the keeper
+- [ ] A report of death, “I am alive”, checking documents
+- [ ] The mode “keep only what is open to everyone” (together with publishing)
+
 ## After the MVP
 
 The order has not been set:

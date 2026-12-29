@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Close, type Methods, type User } from './api.ts'
 import { Choice, OnTheWay } from './memories.tsx'
+import { Keeping } from './legacy.tsx'
 import { KnockOffer, NewsList, type Knocking, type NewsItem } from './news.tsx'
 import { AskedYou, FriendRequests, useFresh } from './people.tsx'
 import { useStories } from './stories.ts'
@@ -36,6 +37,7 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
       <OnTheWay t={t} />
       <NewsList t={t} items={news} onSeen={onSeen} />
       <FriendRequests t={t} />
+      <Keeping t={t} />
       <AskedYou t={t} video={user.features.video} />
       <Choice t={t} video={user.features.video} />
       {all?.talk && (
