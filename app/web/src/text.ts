@@ -45,7 +45,7 @@ const en = {
     title: 'News from close people', good: 'Good', look: 'Look',
     offer: 'Shall we tell you when someone close asks a question or opens a story to you? The message will appear on this device even when Vestigia is closed.', yes: 'Yes, tell me', no: 'No, thank you', stop: 'Do not tell me here',
     on: 'This device will tell you when something new comes, even when Vestigia is closed.', off: 'Now you will see news only when you open Vestigia.', refused: 'Notifications from this page are forbidden in the settings of the browser. To allow them, press the sign to the left of the address.',
-    home: 'On an iPhone or iPad first add Vestigia to the Home Screen: press “Share”, then “Add to Home Screen”, and open it from there.', impossible: 'This browser cannot show messages. You will see news when you open Vestigia.',
+    home: 'On an iPhone or iPad first put Vestigia on the screen, as shown above, and open it from its icon.', impossible: 'This browser cannot show messages. You will see news when you open Vestigia.',
   },
   friends: {
     card: 'Be friends with me', cardLead: 'You can show or give this card to anyone. It does not let anyone into your archive: people can only ask you to be friends, and you decide.', show: 'Show the card',
@@ -68,7 +68,7 @@ const en = {
   },
   tell: {
     audio: 'Tell your story', video: 'Tell your story on camera', lead: 'Speak as you would to someone dear to you. Take your time: pauses are fine, and you can stop and go on.',
-    start: 'Start recording', back: 'Not now', pause: 'Pause', resume: 'Go on', finish: 'Finish', listening: 'We are listening', paused: 'Paused. Rest as long as you like.',
+    start: 'Start recording', back: 'Not now', pause: 'Pause', resume: 'Go on', finish: 'Finish', listening: 'We are listening', paused: 'Paused. Rest as long as you like.', taken: 'The telephone has taken the microphone for a while. What you have said is safe. As soon as it is back, we will go on.',
     quiet: 'We can hardly hear you. Please come closer or speak a little louder.', another: 'Another idea',
     thanks: 'Thank you for the story', sending: 'The story is safe on this device and is on its way to your archive.', saved: 'The story is in your archive. Only you can hear it.',
     waiting: 'The story is safe on this device. We will send it as soon as we can.', name: 'What shall we call it?', nameExample: 'Grandmother’s garden', nameHint: 'You may leave it empty and name it later.', done: 'Done',
@@ -136,6 +136,14 @@ const en = {
     letter: 'Words for the keeper', letterLead: 'For now only you can see them.', letterExample: 'What is dear to you, what to take care of, what should never be opened to anyone', donations: 'Ticks for science and for AI stay in force', donationsHint: 'Only those that you have placed on your stories yourself.',
     save: 'Save my wishes', honest: 'For now Vestigia only writes your wishes down with care. The rules for carrying them out, and for how long stories are kept, still have to be checked with lawyers. We will write about it here. No archive opens by itself.',
     asks: 'asks you to be the keeper of an archive.', asksLead: 'A keeper is someone whom a person trusts with their stories for the future. There is nothing to do now, and no stories open because of it. You can step back on any day.', agree: 'Yes, I agree', refuse: 'No, I cannot', entrusted: 'You are trusted with an archive', stepBack: 'Step back',
+  },
+  install: {
+    title: 'Vestigia on your screen', lead: 'Put Vestigia among the other icons of your telephone. Then it opens with one touch, and is always up to date.', button: 'Put it on the screen', show: 'Show me how',
+    apple: ['Press “Share”. If you do not see it, first press “…” next to the address.', 'Scroll down and choose “Add to Home Screen”.', 'Press “Add”.'],
+    android: ['Press the three dots next to the address.', 'Choose “Install app” or “Add to Home screen”.', 'Agree.'],
+    signIn: 'If the icon asks you to sign in, sign in the same way as here. If you use a card, keep it at hand.',
+    openSafari: 'This page is open inside another application. Open it in Safari: there it can be put on the screen.', openChrome: 'This page is open inside another application. Open it in the browser: there it can be put on the screen.',
+    done: 'Done. The icon of Vestigia is among the others.', installed: 'You have opened Vestigia from its icon. Nothing more is needed.', computer: 'Open this page on your telephone, and you will see how to do it.',
   },
   takeAll: { title: 'Take everything with you', lead: 'All your stories with voices and texts in one file. It opens on any computer without Vestigia and without the internet, and it is always free.', button: 'Download the whole archive', begun: 'The archive is being put together and will appear among your downloads. A large one takes several minutes.' },
   people: {
@@ -245,7 +253,7 @@ const ru: Text = {
     title: 'Новое от близких', good: 'Хорошо', look: 'Посмотреть',
     offer: 'Сообщать вам, когда близкие зададут вопрос или откроют рассказ? Сообщение появится на этом устройстве, даже если Vestigia закрыта.', yes: 'Да, сообщать', no: 'Нет, спасибо', stop: 'Не сообщать здесь',
     on: 'Это устройство сообщит, когда придёт новое, даже если Vestigia закрыта.', off: 'Сейчас новое видно, только когда вы открываете Vestigia.', refused: 'Уведомления этой страницы запрещены в настройках браузера. Чтобы разрешить, нажмите на значок слева от адреса.',
-    home: 'На iPhone и iPad сначала добавьте Vestigia на экран «Домой»: нажмите «Поделиться», потом «На экран „Домой“», и открывайте её оттуда.', impossible: 'Этот браузер не умеет показывать сообщения. Новое будет видно, когда вы откроете Vestigia.',
+    home: 'На iPhone и iPad сначала поставьте Vestigia на экран, как показано выше, и откройте её со значка.', impossible: 'Этот браузер не умеет показывать сообщения. Новое будет видно, когда вы откроете Vestigia.',
   },
   friends: {
     card: 'Подружиться со мной', cardLead: 'Эту карточку можно показывать и дарить кому угодно. В архив по ней не войти: человек только попросит о дружбе, а решаете вы.', show: 'Показать карточку',
@@ -268,7 +276,7 @@ const ru: Text = {
   },
   tell: {
     audio: 'Расскажите свою историю', video: 'Расскажите свою историю на видео', lead: 'Говорите так, как рассказали бы близкому человеку. Не торопитесь: молчать можно, прерваться и продолжить тоже.',
-    start: 'Начать запись', back: 'Не сейчас', pause: 'Пауза', resume: 'Продолжить', finish: 'Закончить', listening: 'Мы вас слушаем', paused: 'Пауза. Отдыхайте сколько нужно.',
+    start: 'Начать запись', back: 'Не сейчас', pause: 'Пауза', resume: 'Продолжить', finish: 'Закончить', listening: 'Мы вас слушаем', paused: 'Пауза. Отдыхайте сколько нужно.', taken: 'Телефон ненадолго забрал микрофон. Всё сказанное сохранено. Как только он вернётся, продолжим.',
     quiet: 'Вас почти не слышно. Подвиньтесь ближе или говорите чуть громче.', another: 'Другая мысль',
     thanks: 'Спасибо за рассказ', sending: 'Рассказ сохранён на этом устройстве и отправляется в ваш архив.', saved: 'Рассказ в вашем архиве. Его слышите только вы.',
     waiting: 'Рассказ сохранён на этом устройстве. Отправим его, как только получится.', name: 'Как его назовём?', nameExample: 'Бабушкин сад', nameHint: 'Можно оставить пустым и назвать потом.', done: 'Готово',
@@ -336,6 +344,14 @@ const ru: Text = {
     letter: 'Слова хранителю', letterLead: 'Сейчас их видите только вы.', letterExample: 'Что вам дорого, о чём позаботиться, чего никогда никому не открывать', donations: 'Отметки «для науки» и «для нейросетей» остаются в силе', donationsHint: 'Только те, которые вы сами поставили у рассказов.',
     save: 'Сохранить пожелания', honest: 'Пока Vestigia только бережно записывает ваши пожелания. Правила, по которым они исполняются, и сроки хранения ещё нужно проверить с юристами. Мы напишем об этом здесь. Сам собой архив никому не откроется.',
     asks: 'просит вас стать хранителем архива.', asksLead: 'Хранитель — это тот, кому человек доверяет свои рассказы на будущее. Сейчас делать ничего не нужно, и рассказы от этого не открываются. Отказаться можно в любой день.', agree: 'Да, согласие даю', refuse: 'Нет, не смогу', entrusted: 'Вам доверили архив', stepBack: 'Отказаться',
+  },
+  install: {
+    title: 'Vestigia на экране телефона', lead: 'Поставьте Vestigia рядом с другими значками телефона. Тогда она открывается одним касанием и всегда самая свежая.', button: 'Поставить на экран', show: 'Показать, как',
+    apple: ['Нажмите «Поделиться». Если её не видно, сначала нажмите «…» рядом с адресом.', 'Прокрутите список вниз и выберите «На экран „Домой“».', 'Нажмите «Добавить».'],
+    android: ['Нажмите три точки рядом с адресом.', 'Выберите «Установить приложение» или «Добавить на главный экран».', 'Согласитесь.'],
+    signIn: 'Если значок попросит войти, войдите так же, как здесь. Если у вас карточка, держите её под рукой.',
+    openSafari: 'Эта страница открыта внутри другого приложения. Откройте её в Safari: там её можно поставить на экран.', openChrome: 'Эта страница открыта внутри другого приложения. Откройте её в браузере: там её можно поставить на экран.',
+    done: 'Готово. Значок Vestigia стоит среди остальных.', installed: 'Вы открыли Vestigia со значка. Больше ничего не нужно.', computer: 'Откройте эту страницу на телефоне, и там будет показано, как это сделать.',
   },
   takeAll: { title: 'Забрать всё с собой', lead: 'Все ваши рассказы с голосом и текстом в одном файле. Он открывается на любом компьютере без Vestigia и без интернета. Это всегда бесплатно.', button: 'Скачать весь архив', begun: 'Архив собирается и появится в загрузках. Большой архив займёт несколько минут.' },
   people: {

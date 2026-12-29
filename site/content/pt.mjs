@@ -128,6 +128,7 @@ export default {
     items: [
       ['Já posso gravar uma história?', 'Ainda não: acabámos de começar a escrever o programa. Por favor, não nos envie gravações por e-mail; ainda não as sabemos proteger devidamente.'],
       ['Preciso de e-mail?', 'Não. Poderá começar com um único botão e voltar com um cartão de papel que tem um número. Qualquer pessoa pode ajudar: a família, um vizinho, a biblioteca.'],
+      ['Há uma aplicação para o telemóvel?', 'Não é preciso procurá-la na App Store nem no Google Play. A Vestigia abre no navegador, e a partir daí pode pôr o ícone no ecrã do telemóvel: no iPhone com «Partilhar» e «Adicionar ao ecrã principal», no Android com um só botão. Depois abre como qualquer aplicação e está sempre atualizada.'],
       ['Vai custar dinheiro?', 'Cada pessoa terá 1 GB gratuito, cerca de 33 horas de voz. O espaço adicional e outras comodidades serão pagos: é assim que a empresa que mantém o serviço paga os servidores e o trabalho. O arquivo em si continua sem fins lucrativos, e descarregar as suas histórias é sempre gratuito. Neste momento não recolhemos dinheiro de forma nenhuma.'],
       ['Isto é uma rede social?', 'Não. Não haverá anúncios, classificações nem um feed que decida o que deve ver. As histórias são ouvidas apenas pelos entes queridos a quem as abre. Aqui não há páginas públicas.'],
       ['A minha vida é comum. A quem interessa?', 'Aos seus filhos, netos e bisnetos. As histórias sobre a casa, a natureza, o trabalho e as pessoas formam a história da sua família, que não vem em nenhum manual.'],

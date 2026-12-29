@@ -55,6 +55,9 @@ form + .panel, .panel form { margin-top: 0.8rem; }
 .steps { padding-left: 1.4rem; }
 .steps li { margin-bottom: 0.8rem; }
 .steps .address { margin: 0.5rem 0 0.9rem; }
+.big-steps { font-size: 1.1rem; margin: 0 0 1rem; }
+.big-steps li::marker { font-weight: 700; }
+.sign { width: 1.7rem; height: 1.7rem; margin-left: 0.6rem; vertical-align: -0.45rem; }
 .face { font-size: 1.5rem; line-height: 1; }
 .warmth { margin-top: 1.8rem; }
 .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.6rem; margin-bottom: 0.8rem; }

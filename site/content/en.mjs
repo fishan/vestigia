@@ -128,6 +128,7 @@ export default {
     items: [
       ['Can I record a story already?', 'Not yet; we have only just begun to write the software. Please do not email us recordings: we cannot protect them properly yet.'],
       ['Do I need email?', 'No. You will be able to start with one button and return with a paper card that has a number on it. Anyone can help: family, a neighbour, a librarian.'],
+      ['Is there an app for my phone?', 'You do not need to look for one in the App Store or Google Play. Vestigia opens in the browser, and from there you can put its icon on the screen of your phone: on an iPhone through “Share” and “Add to Home Screen”, on Android with one button. After that it opens like any other app and is always up to date.'],
       ['Will it cost money?', 'Everyone gets 1 GB for free, which is about 33 hours of voice. More space and extra conveniences will be paid for: this is how the company that runs the service covers the servers and the work. The archive itself stays non-profit, and downloading your stories is always free. Right now we are not collecting money in any form.'],
       ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Stories are heard only by the close people you open them to. There are no public pages here.'],
       ['My life is ordinary. Who would care?', 'Your children, grandchildren, and great-grandchildren. Stories about home, nature, work, and people add up to the history of your family, which is in no textbook.'],

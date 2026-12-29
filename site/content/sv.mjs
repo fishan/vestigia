@@ -128,6 +128,7 @@ export default {
     items: [
       ['Kan jag spela in en berättelse redan nu?', 'Inte än, vi har precis börjat skriva programmet. Skicka gärna inga inspelningar med e-post: vi kan inte skydda dem ordentligt ännu.'],
       ['Behöver jag e-post?', 'Nej. Du kommer att kunna börja med en enda knapp och komma tillbaka med ett papperskort som har ett nummer. Vem som helst kan hjälpa till: familjen, en granne, biblioteket.'],
+      ['Finns det en app för telefonen?', 'Du behöver inte leta efter den i App Store eller på Google Play. Vestigia öppnas i webbläsaren, och därifrån kan du lägga ikonen på telefonens skärm: på iPhone med ”Dela” och ”Lägg till på hemskärmen”, på Android med en enda knapp. Sedan öppnas den som vilken app som helst och är alltid uppdaterad.'],
       ['Kommer det att kosta något?', 'Alla får 1 GB gratis, ungefär 33 timmar röst. Mer utrymme och extra bekvämligheter kommer att kosta: så betalar företaget som driver tjänsten för servrar och arbete. Själva arkivet förblir ideellt, och det är alltid gratis att ladda ner sina berättelser. Just nu samlar vi inte in pengar i någon form.'],
       ['Är det ett socialt nätverk?', 'Nej. Det blir ingen reklam, inga topplistor och inget flöde som bestämmer vad du ska se. Berättelserna hörs bara av de närstående som du öppnar dem för. Här finns inga offentliga sidor.'],
       ['Mitt liv är vanligt. Vem bryr sig?', 'Dina barn, barnbarn och barnbarnsbarn. Berättelser om hemmet, naturen, arbetet och människorna blir din familjs historia, som inte står i någon lärobok.'],

@@ -43,6 +43,7 @@ Status: draft v0.1.
 - [x] Recording voice in the browser, with pauses
 - [x] Recording video: ready, turned off on the server until the community decides
 - [x] Parts are kept on the device and sent while the person speaks; a dead battery or a lost connection does not lose the story
+- [x] On a phone: an icon on the screen, a screen that stays awake during a story, and a recording that waits when the phone takes the microphone away
 - [x] Original with SHA-256, encrypted with its own key
 - [x] My memories: listen, name, download, delete, restore
 - [x] The whole archive in one file that opens without Vestigia

@@ -128,6 +128,7 @@ export default {
     items: [
       ['Czy można już nagrać opowieść?', 'Jeszcze nie, dopiero zaczęliśmy pisać program. Prosimy nie wysyłać nam nagrań e-mailem: nie umiemy ich jeszcze należycie chronić.'],
       ['Czy potrzebny jest e-mail?', 'Nie. Będzie można zacząć jednym przyciskiem i wrócić dzięki papierowej karcie z numerem. Pomóc może każdy: rodzina, sąsiad, biblioteka.'],
+      ['Czy jest aplikacja na telefon?', 'Nie trzeba jej szukać w App Store ani w Google Play. Vestigia otwiera się w przeglądarce i stamtąd można umieścić jej ikonę na ekranie telefonu: na iPhonie przez „Udostępnij” i „Do ekranu początkowego”, na Androidzie jednym przyciskiem. Potem otwiera się jak każda inna aplikacja i jest zawsze aktualna.'],
       ['Czy to będzie płatne?', 'Każdy dostanie 1 GB za darmo, czyli około 33 godzin głosu. Dodatkowe miejsce i udogodnienia będą płatne: tak firma, która prowadzi serwis, opłaca serwery i pracę. Samo archiwum pozostaje non profit, a swoje opowieści zawsze można pobrać za darmo. Teraz nie zbieramy pieniędzy w żadnej formie.'],
       ['Czy to serwis społecznościowy?', 'Nie. Nie będzie reklam, rankingów ani strumienia, który decyduje, co oglądać. Opowieści słuchają tylko bliscy, którym autor je otworzył. Publicznych stron tu nie ma.'],
       ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Dzieci, wnuki i prawnuki. Z opowieści o domu, przyrodzie, pracy i ludziach powstaje historia rodziny, której nie ma w żadnym podręczniku.'],

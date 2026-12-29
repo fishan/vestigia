@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Close, type Methods, type User } from './api.ts'
 import { Choice, OnTheWay } from './memories.tsx'
+import { InstallOffer } from './install.tsx'
 import { Keeping } from './legacy.tsx'
 import { KnockOffer, NewsList, type Knocking, type NewsItem } from './news.tsx'
 import { AskedYou, FriendRequests, useFresh } from './people.tsx'
@@ -48,6 +49,8 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
         </section>
       )}
       <KnockOffer t={t} knocking={knocking} />
+      {/* One request at a time. */}
+      {knocking.state !== 'ask' && <InstallOffer t={t} />}
 
       <section className="block">
         <h2>{t.home.yourArchive}</h2>

@@ -128,6 +128,7 @@ export default {
     items: [
       ['Pot înregistra deja o poveste?', 'Încă nu, abia am început să scriem programul. Vă rugăm să nu ne trimiteți înregistrări prin e-mail: nu știm încă să le protejăm cum se cuvine.'],
       ['Am nevoie de e-mail?', 'Nu. Veți putea începe cu un singur buton și vă veți putea întoarce cu un card de hârtie care are un număr. Oricine poate ajuta: familia, un vecin, biblioteca.'],
+      ['Există o aplicație pentru telefon?', 'Nu trebuie să o căutați în App Store sau în Google Play. Vestigia se deschide în browser, iar de acolo îi puteți pune pictograma pe ecranul telefonului: pe iPhone prin „Partajați” și „Adăugați la ecranul principal”, pe Android cu un singur buton. Apoi se deschide ca orice aplicație și este mereu la zi.'],
       ['Va costa ceva?', 'Fiecare va avea 1 GB gratuit, cam 33 de ore de voce. Spațiul suplimentar și alte înlesniri vor fi plătite: așa plătește compania care întreține serviciul serverele și munca. Arhiva în sine rămâne nonprofit, iar descărcarea poveștilor dumneavoastră este mereu gratuită. Acum nu strângem bani sub nicio formă.'],
       ['Este o rețea socială?', 'Nu. Nu vor exista reclame, clasamente sau un flux care să hotărască la ce să vă uitați. Poveștile sunt ascultate doar de cei dragi cărora le deschideți. Aici nu există pagini publice.'],
       ['Viața mea este obișnuită. Pe cine ar interesa?', 'Pe copii, nepoți și strănepoți. Din povești despre casă, natură, muncă și oameni se alcătuiește istoria familiei dumneavoastră, care nu este în niciun manual.'],

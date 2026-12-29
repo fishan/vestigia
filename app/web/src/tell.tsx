@@ -3,6 +3,7 @@ import { Invite, useAssistant } from './assistant.tsx'
 import { api, type Assistant, type Memory, type User } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import { record, type Recording } from './recorder.ts'
+import { useAwake } from './awake.ts'
 import { OfferToShare } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
 import { AskVoice } from './voice.tsx'
@@ -26,11 +27,12 @@ export const reason = (t: Text, e: unknown, kind: Kind) => {
   return t.tell.cannotRecord
 }
 
-export function Live({ t, recording, paused, kind }: { t: Text; recording: Pick<Recording, 'stream' | 'elapsed' | 'loudness'>; paused: boolean; kind: Kind }) {
+export function Live({ t, recording, paused, kind }: { t: Text; recording: Pick<Recording, 'stream' | 'elapsed' | 'loudness' | 'taken'>; paused: boolean; kind: Kind }) {
   const bar = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const [time, setTime] = useState('0:00')
   const [quiet, setQuiet] = useState(false)
+  const [taken, setTaken] = useState(false)
   useEffect(() => { if (video.current) video.current.srcObject = recording.stream }, [recording])
   useEffect(() => {
     let heard = performance.now()
@@ -40,6 +42,7 @@ export function Live({ t, recording, paused, kind }: { t: Text; recording: Pick<
       if (bar.current) bar.current.style.transform = `scaleX(${level ?? 0})`
       setTime(clock(recording.elapsed()))
       setQuiet(performance.now() - heard > 8000)
+      setTaken(recording.taken())
     }, 100)
     return () => clearInterval(tick)
   }, [recording, paused])
@@ -48,7 +51,7 @@ export function Live({ t, recording, paused, kind }: { t: Text; recording: Pick<
       {kind === 'video' && <video ref={video} className="mirror" autoPlay muted playsInline />}
       <p className="time" role="timer">{time}</p>
       <div className="loudness" aria-hidden="true"><div ref={bar} /></div>
-      <p className="center" role="status">{paused ? t.tell.paused : quiet ? t.tell.quiet : t.tell.listening}</p>
+      <p className="center" role="status">{paused ? t.tell.paused : taken ? t.tell.taken : quiet ? t.tell.quiet : t.tell.listening}</p>
     </>
   )
 }
@@ -61,16 +64,12 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
   const { busy, error, run } = useAction(t)
   const live = useRef<Recording | null>(null)
   useEffect(() => () => { live.current?.stop() }, [])
+  useAwake(recording !== null)
   useEffect(() => {
     if (!recording) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     addEventListener('beforeunload', warn)
-    // Keeps the screen from going dark in the middle of a story.
-    let awake: WakeLockSentinel | undefined
-    const stay = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((l) => { awake = l }, () => {}) }
-    stay()
-    document.addEventListener('visibilitychange', stay)
-    return () => { removeEventListener('beforeunload', warn); document.removeEventListener('visibilitychange', stay); awake?.release().catch(() => {}) }
+    return () => removeEventListener('beforeunload', warn)
   }, [recording])
   const finished = (id: string) => { live.current = null; setRecording(null); onStory(id) }
   return {

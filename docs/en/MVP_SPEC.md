@@ -60,7 +60,7 @@ Vestigia is a private space for family and legacy, not a public broadcasting pla
 
 - parliament and voting on archive rules ([GOVERNANCE.md](GOVERNANCE.md) — postponed until after the MVP, once a real community exists);
 - premium convenience modules (daily journal mode, annual highlights reel, printed books);
-- mobile apps;
+- separate applications for the App Store and Google Play: on a phone Vestigia works in the browser and is put on the screen as an icon;
 - blockchain, P2P storage, glass media;
 - a custom AI model;
 - reputation and vote delegation;

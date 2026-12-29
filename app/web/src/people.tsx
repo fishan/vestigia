@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, type AskOne, type AskState, type Close, type Listener, type Memory, type Person, type PersonPage as Between, type User } from './api.ts'
 import { Qr } from './card.tsx'
+import { useAwake } from './awake.ts'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { Keeping } from './legacy.tsx'
 import { SharedCollections } from './life.tsx'
@@ -525,6 +526,7 @@ function AskAloud({ t, to, about, onSent }: { t: Text; to: string; about?: strin
   const [problem, setProblem] = useState('')
   const { busy, error, run } = useAction(t)
   useEffect(() => () => live?.stop(), [live])
+  useAwake(live !== null)
   useEffect(() => () => { if (spoken) URL.revokeObjectURL(spoken.url) }, [spoken])
   const start = () => run(async () => {
     setProblem('')

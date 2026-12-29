@@ -15,6 +15,8 @@ export type Recording = {
   elapsed(): number
   /** From 0 to 1, or null if the browser does not let us measure it. */
   loudness(): number | null
+  /** The telephone has taken the microphone away for a while, for example for a call. The recording waits by itself. */
+  taken(): boolean
   pause(): void
   resume(): void
   stop(): Promise<Story>
@@ -31,6 +33,7 @@ function meter(stream: MediaStream) {
   context.createMediaStreamSource(stream).connect(analyser)
   const samples = new Float32Array(analyser.fftSize)
   return {
+    wake: () => { context.resume().catch(() => {}) },
     close: () => { context.close().catch(() => {}) },
     loudness() {
       if (context.state !== 'running') return null
@@ -42,7 +45,7 @@ function meter(stream: MediaStream) {
 
 export type Spoken = { sound: Blob; mime: string; duration_ms: number }
 /** A few words, such as a question. They stay in the memory of the page until they are sent. `onEnd` is called when the time is up or the microphone is taken away. */
-export async function recordShort(longest: number, onEnd: (spoken: Spoken) => void): Promise<Pick<Recording, 'stream' | 'elapsed' | 'loudness'> & { stop(): void }> {
+export async function recordShort(longest: number, onEnd: (spoken: Spoken) => void): Promise<Pick<Recording, 'stream' | 'elapsed' | 'loudness' | 'taken'> & { stop(): void }> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE })
   const release = () => { for (const track of stream.getTracks()) track.stop() }
   try {
@@ -65,7 +68,7 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
       onEnd({ sound: new Blob(pieces, { type: mime }), mime, duration_ms })
     }
     recorder.start()
-    return { stream, elapsed, loudness: level.loudness, stop }
+    return { stream, elapsed, loudness: level.loudness, taken: () => stream.getAudioTracks()[0]!.muted, stop }
   } catch (error) {
     release()
     throw error
@@ -98,6 +101,13 @@ export async function record(kind: Kind, user: string, language: string, answer:
     const hold = () => { before = elapsed(); since = 0 }
 
     const level = meter(stream)
+    const pause = () => { if (recorder.state === 'recording') { recorder.pause(); hold(); recorder.requestData() } }
+    const resume = () => { level.wake(); if (recorder.state === 'paused') { recorder.resume(); since = performance.now() } }
+    // Otherwise minutes of silence would stand in the middle of a story. What has been said is already kept.
+    let taken = false
+    const [voice] = stream.getAudioTracks()
+    voice!.addEventListener('mute', () => { if (recorder.state === 'recording') { taken = true; pause() } })
+    voice!.addEventListener('unmute', () => { if (taken) { taken = false; resume() } })
 
     // Parts are written strictly one after another.
     let writing = Promise.resolve()
@@ -134,8 +144,10 @@ export async function record(kind: Kind, user: string, language: string, answer:
       stream,
       elapsed,
       loudness: level.loudness,
-      pause() { if (recorder.state === 'recording') { recorder.pause(); hold(); recorder.requestData() } },
-      resume() { if (recorder.state === 'paused') { recorder.resume(); since = performance.now() } },
+      taken: () => taken,
+      // A pause made by the person lasts until the person ends it.
+      pause() { taken = false; pause() },
+      resume,
       stop() { asked = true; if (recorder.state !== 'inactive') recorder.stop(); return ended },
     }
   } catch (error) {

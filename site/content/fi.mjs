@@ -128,6 +128,7 @@ export default {
     items: [
       ['Voinko jo äänittää tarinan?', 'Et vielä, olemme vasta alkaneet kirjoittaa ohjelmaa. Älä lähetä meille äänitteitä sähköpostilla: emme osaa vielä suojata niitä kunnolla.'],
       ['Tarvitsenko sähköpostin?', 'Et. Voit aloittaa yhdellä painikkeella ja palata paperikortilla, jossa on numero. Kuka tahansa voi auttaa: perhe, naapuri, kirjasto.'],
+      ['Onko puhelimelle sovellusta?', 'Sitä ei tarvitse etsiä App Storesta eikä Google Playsta. Vestigia avautuu selaimessa, ja sieltä sen kuvakkeen voi laittaa puhelimen näytölle: iPhonessa valinnoilla ”Jaa” ja ”Lisää Koti-valikkoon”, Androidissa yhdellä painikkeella. Sen jälkeen se avautuu kuten mikä tahansa sovellus ja on aina ajan tasalla.'],
       ['Maksaako se jotain?', 'Jokainen saa ilmaiseksi 1 Gt tilaa, noin 33 tuntia puhetta. Lisätila ja lisäpalvelut tulevat maksullisiksi: niillä palvelua ylläpitävä yritys maksaa palvelimet ja työn. Itse arkisto pysyy voittoa tavoittelemattomana, ja omien tarinoiden lataaminen on aina ilmaista. Juuri nyt emme kerää rahaa missään muodossa.'],
       ['Onko tämä sosiaalinen verkosto?', 'Ei. Täällä ei ole mainoksia, suosituimmuuslistoja eikä syötettä, joka päättää, mitä katsot. Tarinat kuulevat vain ne läheiset, joille avaat ne. Julkisia sivuja täällä ei ole.'],
       ['Elämäni on tavallinen. Ketä se kiinnostaa?', 'Lapsiasi, lapsenlapsiasi ja heidän lapsiaan. Kertomuksista kodista, luonnosta, työstä ja ihmisistä syntyy perheesi historia, jota ei ole missään oppikirjassa.'],

@@ -9,6 +9,7 @@ import { Agents, ConnectScreen, keptConnect, takeConnectFromAddress } from './ai
 import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from './chat.tsx'
 import { KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
 import { AskPage, InviteBanner, InviteScreen, People, PersonPage, QuestionPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
+import { InstallSetting } from './install.tsx'
 import { LegacyPage } from './legacy.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
 import { CollectionPage, CollectionsPage, LifePage, SharedCollections } from './life.tsx'
@@ -395,6 +396,7 @@ function App() {
               <div>
                 <Ways t={t} user={user} onChange={setUser} onLog={noteChange} onCard={setCard} />
                 <Agents t={t} language={language} onLog={noteChange} />
+                <InstallSetting t={t} />
                 <KnockSetting t={t} knocking={knocking} />
                 <Devices t={t} language={language} onSignOut={() => signOut()} />
                 <Log t={t} language={language} version={`${user.version}-${changes}`} />

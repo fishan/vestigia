@@ -92,6 +92,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | On the pages the executor of an archive is called its keeper. A keeper is chosen from close people and has to agree, or is described in words. Being chosen opens nothing, and a keeper learns neither the wishes nor the letter |
 | 2026-12-29 | Wishes for the archive are only written down for now, after the person has confirmed who they are. They will be carried out after a legal check |
 | 2026-12-29 | The second copy is kept in a cloud that speaks S3 (Cloudflare R2, stored in the EU): only encrypted files and a sealed copy of the database, without the master key. Only the copying program has the key of the cloud |
+| 2026-12-29 | There will be no separate applications for the App Store and Google Play during the MVP and for at least the first year. On a phone Vestigia works in the browser and is put on the screen as an icon: no commission of the shops on payments, no review of every update, and no extra steps for an older person |
 
 ## The name
 
