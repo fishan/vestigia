@@ -55,7 +55,7 @@ npm test         # server tests with a temporary database
 npm run check    # types
 ```
 
-`npm run live` has its own database in `app/.data/live` and its own keys in `app/.env.live`. Keep a copy of the keys elsewhere: without them the recordings cannot be opened. New people come only by invitation; the link for the first one is printed in the terminal. Another address can be set in `LIVE_ORIGIN`, and its domain must be on Cloudflare.
+`npm run live` has its own database in `app/.data/live` and its own keys in `app/.env.live`. Keep a copy of the keys elsewhere: without them the recordings cannot be opened. New people come only by invitation; the link for the first one is printed in the terminal. While it is running, `npm run operator -- you@example.com` opens the [operator panel](docs/en/ADMIN.md) to that account. Another address can be set in `LIVE_ORIGIN`, and its domain must be on Cloudflare.
 
 The development database is kept in `app/.data`. To turn on sign-in with Google, Microsoft, Facebook, Telegram, or Yahoo, copy `app/.env.example` to `app/.env` and fill it in. The website is in `site/`, the application in `app/`.
 

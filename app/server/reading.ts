@@ -171,7 +171,7 @@ export function createReading(s: Services) {
     const user = reading && (await s.db.users.findOne({ _id: reading.user_id }))
     const t = SAY[user?.language ?? 'ru']
     const nothing = (status: number) => void res.status(status).type('html').send(page(user?.language ?? 'ru', 'Vestigia', user ? `<p>${escape(t.gone)}</p>` : `<p>${escape(SAY.ru.gone)}</p>\n<p>${escape(SAY.en.gone)}</p>`))
-    if (!reading || !user) return nothing(404)
+    if (!reading || !user || user.blocked_at) return nothing(404)
     if ((await countAttempt(s, 'reading-open', reading._id, 3_600_000)).count > 200) return nothing(429)
     const { count, text, notes } = await compose(s, user.language, await own(s, user._id, reading.memories))
     const parts = inParts(text)

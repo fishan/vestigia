@@ -27,6 +27,10 @@ export type User = {
   }
   quota_bytes: number
   used_bytes: number
+  /** Set by the operator with a reason: new stories are accepted, but not turned into text. */
+  listening_paused?: boolean
+  /** Set by the operator with a reason: the person can still come in, take their archive away, and leave. */
+  blocked_at?: Date | null
   version: number
   created_at: Date
 }
@@ -36,6 +40,8 @@ export type Session = {
   user_id: string
   device: string
   confirmed_at: Date
+  /** The last request to the operator panel from this device; see panel.ts. */
+  panel_at?: Date
   created_at: Date
   expires_at: Date
 }
@@ -87,6 +93,8 @@ export type MediaFile = {
   /** A copy that plays everywhere and can be moved to any moment at once; see server/listening.ts. */
   listening?: { version: number; mime: string; size: number; duration_ms: number; /** Long pauses, which a listener may skip. */ pauses: [from_ms: number, to_ms: number][] }
   listening_tries?: number
+  /** One technical word about the last failure. */
+  listening_error?: string
   storage_version: number
   created_at: Date
 }
@@ -137,8 +145,12 @@ export type Job = {
   urgent?: boolean
   /** This person has sent very much today, so others go first; see fair.ts. */
   later?: boolean
+  /** The operator has paused this person's transcription. */
+  held?: boolean
   ticket: string
   attempts: number
+  /** One technical word about the last failure, never the text of it. */
+  error?: string
   run_at: Date
   locked_until: Date | null
 }
@@ -213,6 +225,8 @@ export type Invite = {
   for?: string | null
   expires_at: Date
 }
+/** An invitation from the project itself. It outlives the invitation, so that the operator sees what became of it, but not who came. */
+export type Issued = { _id: string; hash: string; note: string; by: string; at: Date; expires_at: Date; used_at: Date | null; revoked_at: Date | null }
 /** The card "Be friends with me" may be shown to anyone. It opens nothing: it only lets others ask. */
 export type FriendCard = { _id: string; token_hash: string; turn: number }
 /** A refused request stays until it expires, so that the same person does not ask again and again. */
@@ -259,6 +273,8 @@ export type Death = {
   at: Date
   /** When the person was last asked whether they are well. */
   told_at: Date
+  /** How many times. */
+  asked?: number
   closed_at: Date | null
   document: { id: string; mime: string; size: number; sha256: string; wrapped_key: string; at: Date } | null
   /** Who has looked at this document and agreed. */
@@ -288,6 +304,8 @@ export type Event = {
   hash: string
 }
 export type Chain = { _id: string; seq: number; hash: string }
+/** How often something happened in one hour, or since the beginning if there is no hour; see tally.ts. */
+export type Counter = { _id: string; name: string; hour: Date | null; count: number; ms: number; expires_at?: Date }
 export type Limit = { _id: string; count: number; expires_at: Date }
 
 export type Db = {
@@ -307,6 +325,7 @@ export type Db = {
   jobs: Collection<Job>
   bonds: Collection<Bond>
   invites: Collection<Invite>
+  issued: Collection<Issued>
   asks: Collection<Ask>
   abouts: Collection<About>
   collections: Collection<Collected>
@@ -329,6 +348,9 @@ export type Db = {
   events: Collection<Event>
   chains: Collection<Chain>
   limits: Collection<Limit>
+  counters: Collection<Counter>
+  /** Bytes on the disk, with the indexes. */
+  size(): Promise<number>
   /** Every document as it was at one moment, for a copy. */
   everything(except: string[]): AsyncGenerator<{ name: string; doc: object }>
   /** Puts documents back from a copy. */
@@ -357,6 +379,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     jobs: base.collection('jobs'),
     bonds: base.collection('bonds'),
     invites: base.collection('invites'),
+    issued: base.collection('issued_invites'),
     asks: base.collection('asks'),
     abouts: base.collection('abouts'),
     collections: base.collection('collections'),
@@ -378,6 +401,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     events: base.collection('events'),
     chains: base.collection('chains'),
     limits: base.collection('limits'),
+    counters: base.collection('counters'),
+    size: async () => Number((await base.command({ dbStats: 1 })).totalSize ?? 0),
     async *everything(except) {
       const session = client.startSession({ snapshot: true })
       try {
@@ -460,6 +485,9 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.codes.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.events.createIndex({ chain: 1, seq: 1 }, { unique: true }),
     db.limits.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    db.counters.createIndex({ hour: 1 }),
+    db.counters.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    db.issued.createIndex({ hash: 1 }, { unique: true }),
   ])
   return db
 }

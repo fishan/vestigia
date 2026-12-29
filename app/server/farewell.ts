@@ -7,6 +7,7 @@ import { ApiError, limit, type Core, type Member, type Route, type Services } fr
 import { aliveLetter } from './mail.ts'
 import { checkSent, readBody, sendRecording } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
+import { act, reason } from './panel.ts'
 import { newKey, openKey, putFile } from './vault.ts'
 
 /**
@@ -90,7 +91,7 @@ async function askThePerson(s: Services, d: Death) {
 export async function askAgain(s: Services) {
   const now = s.now().getTime()
   for (const d of await s.db.deaths.find({ status: 'open', told_at: { $lt: new Date(now - AGAIN_MS) }, at: { $gt: new Date(now - WAIT_MS - AGAIN_MS) } }).toArray()) {
-    const { modifiedCount } = await s.db.deaths.updateOne({ _id: d._id, told_at: d.told_at }, { $set: { told_at: s.now() } })
+    const { modifiedCount } = await s.db.deaths.updateOne({ _id: d._id, told_at: d.told_at }, { $set: { told_at: s.now() }, $inc: { asked: 1 } })
     if (modifiedCount) await askThePerson(s, d)
   }
 }
@@ -108,7 +109,7 @@ async function report(s: Member) {
   await limit(s, 'death', me, 4, WAIT_MS)
   if ((await s.db.deaths.countDocuments({ by: me, status: 'false' })) >= MAX_FALSE) throw new ApiError('no_more_reports', 'Two such messages turned out to be wrong.')
   const at = s.now()
-  const d: Death = { _id: newId(at.getTime()), user_id: owner, by: me, status: 'open', at, told_at: at, closed_at: null, document: null, checks: [] }
+  const d: Death = { _id: newId(at.getTime()), user_id: owner, by: me, status: 'open', at, told_at: at, asked: 1, closed_at: null, document: null, checks: [] }
   const fresh = await s.db.transaction(async (tx) => {
     // Touching the person makes two reports at the same moment follow one another.
     await s.db.users.updateOne({ _id: owner }, { $set: { death_status: 'DEATH_REPORTED' } }, { session: tx })
@@ -173,24 +174,22 @@ async function alive(s: Member) {
 
 // ---- Two people look at the document
 
-/** Set with scripts/checker.ts. Others do not even learn that there is such a page. */
-function mustCheck(s: Member) {
-  if (s.auth.user.role === 'participant') throw missing()
-}
 /** Nobody checks a report about themselves or one that they have written. */
 const others = (me: string) => ({ user_id: { $ne: me }, by: { $ne: me } })
 
-async function toCheck(s: Member) {
-  mustCheck(s)
+/** For the panel. There are no names here: whoever opens the document gets the name to compare with, and not before. */
+export async function deathQueue(s: Member) {
   const me = s.auth.user._id
-  const list = await s.db.deaths.find({ status: 'open', document: { $ne: null }, ...others(me) }).sort({ at: 1 }).limit(100).toArray()
-  const users = await s.db.users.find({ _id: { $in: list.flatMap((d) => [d.user_id, d.by]) } }).toArray()
-  const nameOf = (x: string) => { const u = users.find((y) => y._id === x); return [u?.name, u?.display_name].filter(Boolean).join(' · ') }
-  return { items: list.map((d) => ({ id: d._id, person: nameOf(d.user_id), by: nameOf(d.by), at: d.at, from: checkableFrom(d), mime: d.document!.mime, checked: d.checks.includes(me), others: d.checks.filter((x) => x !== me).length })) }
+  const list = await s.db.deaths.find({ ...OPEN, ...others(me) }).sort({ at: 1 }).limit(100).toArray()
+  return {
+    items: list.map((d) => ({
+      id: d._id, status: d.status, at: d.at, from: checkableFrom(d), days_left: Math.max(0, Math.ceil((checkableFrom(d).getTime() - s.now().getTime()) / DAY)), reminders: d.asked ?? 1,
+      document: d.document ? { at: d.document.at, mime: d.document.mime } : null, checks: d.checks.length, mine: d.checks.includes(me),
+    })),
+  }
 }
 
 async function oneToCheck(s: Member) {
-  mustCheck(s)
   const d = await s.db.deaths.findOne({ _id: id.parse(s.req.params.id), status: 'open', document: { $ne: null }, ...others(s.auth.user._id) })
   if (!d?.document) throw missing()
   // Until then nobody needs to see it: one answer of the person destroys it unseen.
@@ -198,9 +197,18 @@ async function oneToCheck(s: Member) {
   return { ...d, document: d.document }
 }
 
-async function check(s: Member) {
-  // The check is of the very document that was on the screen.
-  const { good, sha256 } = z.strictObject({ good: z.boolean(), sha256: z.string() }).parse(s.req.body)
+/** Every look is written down before a single byte is sent. */
+export async function openDocument(s: Member) {
+  const d = await oneToCheck(s)
+  const person = await s.db.users.findOne({ _id: d.user_id })
+  await s.db.transaction((tx) => act(s, tx, 'DeathDocumentOpened', d.user_id, { report: d._id }))
+  s.res.set({ 'X-Document': d.document.sha256, 'X-Person': encodeURIComponent([person?.name, person?.display_name].filter(Boolean).join(' · ')) })
+  await sendRecording(s, openKey(s.config.masterKey, d._id, d.document.wrapped_key), documentPath(d, d.document), d.document, d.document.mime === 'application/pdf' ? 'document.pdf' : undefined)
+}
+
+export async function decide(s: Member) {
+  // The decision is about the very document that was on the screen.
+  const { good, sha256, reason: why } = z.strictObject({ good: z.boolean(), sha256: z.string(), reason }).parse(s.req.body)
   const d = await oneToCheck(s)
   const me = s.auth.user._id
   if (d.document.sha256 !== sha256) throw new ApiError('version_conflict', 'There is a newer document.')
@@ -210,13 +218,13 @@ async function check(s: Member) {
       const { matchedCount } = await s.db.deaths.updateOne(same, { $set: { document: null, checks: [] } }, { session: tx })
       if (!matchedCount) throw missing()
       await dropDocument(s, tx, d)
-      await event(s, tx, d, 'DeathDocumentRefused', { kind: 'admin', id: me })
+      await act(s, tx, 'DeathDocumentRefused', d.user_id, { report: d._id, reason: why })
       await tell(s, tx, d.by, 'death_document', d.user_id)
       return true
     }
     const now = await s.db.deaths.findOneAndUpdate(same, { $addToSet: { checks: me } }, { returnDocument: 'after', session: tx })
     if (!now) throw missing()
-    await event(s, tx, d, 'DeathDocumentChecked', { kind: 'admin', id: me })
+    await act(s, tx, 'DeathDocumentChecked', d.user_id, { report: d._id, reason: why })
     if (now.checks.length < CHECKERS) return false
     await s.db.deaths.updateOne({ _id: d._id }, { $set: { status: 'verified' } }, { session: tx })
     await s.db.users.updateOne({ _id: d.user_id }, { $set: { death_status: 'DEATH_VERIFIED' } }, { session: tx })
@@ -225,24 +233,14 @@ async function check(s: Member) {
     return true
   })
   if (told) knock(s, d.by)
-  return toCheck(s)
+  return deathQueue(s)
 }
 
 export const farewellRoutes: Route[] = [
-  { method: 'post', path: '/me/alive', who: 'member', run: alive },
+  { method: 'post', path: '/me/alive', who: 'member', blocked: true, run: alive },
   { method: 'get', path: '/keeping/:person/death', who: 'member', run: async (s) => { const owner = await entrustedBy(s); return { name: (await s.db.users.findOne({ _id: owner }))?.display_name ?? '', report: await reportFor(s, owner, s.auth.user._id) } } },
   // Whoever picks up an open telephone must not say such a thing.
   { method: 'post', path: '/keeping/:person/death', who: 'confirmed', run: report },
   { method: 'delete', path: '/keeping/:person/death', who: 'member', run: withdraw },
   { method: 'put', path: '/keeping/:person/death/document', who: 'member', run: addDocument },
-  { method: 'get', path: '/checks', who: 'member', run: toCheck },
-  { method: 'post', path: '/checks/:id', who: 'confirmed', run: check },
-  {
-    method: 'get', path: '/checks/:id/document', who: 'member',
-    async run(s) {
-      const d = await oneToCheck(s)
-      s.res.set('X-Document', d.document.sha256)
-      await sendRecording(s, openKey(s.config.masterKey, d._id, d.document.wrapped_key), documentPath(d, d.document), d.document, d.document.mime === 'application/pdf' ? 'document.pdf' : undefined)
-    },
-  },
 ]

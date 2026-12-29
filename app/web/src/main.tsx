@@ -1,4 +1,4 @@
-import { StrictMode, useCallback, useEffect, useState } from 'react'
+import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/rubik/index.css'
 import './style.css'
@@ -12,9 +12,9 @@ import { AskPage, InviteBanner, InviteScreen, People, PersonPage, QuestionPage, 
 import { InstallSetting } from './install.tsx'
 import { Menu, ThemeSwitch } from './menu.tsx'
 import { LegacyPage } from './legacy.tsx'
-import { AreYouWell, ChecksPage, FarewellPage, type Reported } from './farewell.tsx'
+import { AreYouWell, FarewellPage, type Reported } from './farewell.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
-import { Foot, isPaper, PaperPage } from './papers.tsx'
+import { Foot, isPaper, PaperPage, siteOf } from './papers.tsx'
 import { CollectionPage, CollectionsPage, LifePage, SharedCollections } from './life.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { speechList } from './speech.tsx'
@@ -25,6 +25,9 @@ import { Answer, Tell } from './tell.tsx'
 import { texts, type Language, type Text } from './text.ts'
 import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 
+/** Only a few people ever need it, so the others do not load it. */
+const AdminPage = lazy(() => import('./admin.tsx'))
+
 // What came back from Google or Microsoft. The address is cleaned so that a reload does not repeat the message.
 const arrived = new URLSearchParams(location.search).get('sign_in')
 if (arrived) history.replaceState(null, '', location.pathname)
@@ -34,7 +37,8 @@ takeConnectFromAddress()
 takeFriendFromAddress()
 takeQuestionFromAddress()
 // These answers concern the ways to sign in, so the person returns to the page they came from.
-if (['linked', 'linked_elsewhere', 'confirmed', 'other_account'].includes(arrived ?? '')) history.replaceState(null, '', '#/settings')
+if (['linked', 'linked_elsewhere', 'confirmed', 'other_account'].includes(arrived ?? '')) history.replaceState(null, '', (arrived === 'confirmed' && sessionStorage.getItem('confirming')) || '#/settings')
+sessionStorage.removeItem('confirming')
 
 /** The page is kept in the address, so the Back button of the phone works as people expect. */
 function usePage() {
@@ -253,7 +257,7 @@ function Log({ t, language, version }: { t: Text; language: Language; version: s
       <h2>{t.log.title}</h2>
       <p>{t.log.lead}</p>
       <ol className="list">
-        {items.map((e) => <li key={e.id}><span><b>{t.log.types[e.type] ?? e.type}</b>{(e.data.device ?? e.data.agent) && `: ${e.data.device ?? e.data.agent}`}<small>{when(language, e.at)}</small></span></li>)}
+        {items.map((e) => <li key={e.id}><span><b>{t.log.types[e.type] ?? e.type}</b>{(e.data.device ?? e.data.agent ?? e.data.reason) && `: ${e.data.device ?? e.data.agent ?? e.data.reason}`}<small>{when(language, e.at)}</small></span></li>)}
       </ol>
       <Problem>{error}</Problem>
       {cursor && <button className="quiet" disabled={busy} onClick={more}>{t.log.more}</button>}
@@ -346,13 +350,15 @@ function App() {
             <ThemeSwitch t={t} />
           </nav>
         )}
-        {user?.display_name && card && <nav className="few"><button className="link" onClick={() => signOut()}>{t.home.signOut}</button><ThemeSwitch t={t} /></nav>}
-        {user?.display_name && !card && (
+        {user?.display_name && (card || user.features.blocked) && <nav className="few"><button className="link" onClick={() => signOut()}>{t.home.signOut}</button><ThemeSwitch t={t} /></nav>}
+        {user?.display_name && !card && !user.features.blocked && (
           <Menu t={t} place={`${page.name}/${page.detail}`}>
             <a className="link" href="#/memories" aria-current={['memories', 'life', 'collections', 'collection', 'legacy'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
             <a className="link" href="#/people" aria-current={['people', 'person', 'question'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/about" aria-current={page.name === 'about' ? 'page' : undefined}>{t.about.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
+            {user.features.panel && <a className="link" href="#/admin" aria-current={page.name === 'admin' ? 'page' : undefined}>{t.home.panel}</a>}
+            <a className="link" href={siteOf(language)} target="_blank" rel="noreferrer">{t.home.website}</a>
             <ThemeSwitch t={t} />
             <button className="link" onClick={() => signOut()}>{t.home.signOut}</button>
           </Menu>
@@ -369,9 +375,17 @@ function App() {
         {user === null && connect && <p className="good" role="status">{t.ai.signInFirst}</p>}
         {user === null && question && <p className="good" role="status">{t.chat.signInFirst}</p>}
         {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} />}
-        {user && !user.display_name && <Welcome t={t} user={user} onChange={setUser} onLeave={() => signOut()} />}
+        {user && !user.display_name && !user.features.blocked && <Welcome t={t} user={user} onChange={setUser} onLeave={() => signOut()} />}
         {user?.display_name && card && <CardScreen t={t} user={user} card={card} leaving={leaving} onDone={() => { setCard(null); setLeaving(false); noteChange() }} onLeave={signOut} />}
-        {user?.display_name && !card && (
+        {user?.features.blocked && (
+          <>
+            {reported && <AreYouWell t={t} language={language} reported={reported} onDone={() => setReported(null)} />}
+            <h1>{t.blocked.title}</h1>
+            <p>{t.blocked.lead} <a href="mailto:vestigia.men@gmail.com">vestigia.men@gmail.com</a></p>
+            <div className="stack"><TakeAll t={t} user={user} /><Log t={t} language={language} version={`${changes}`} /><Remove t={t} user={user} onLeave={leave} onLog={noteChange} /></div>
+          </>
+        )}
+        {user?.display_name && !user.features.blocked && !card && (
           <>
             {reported && <AreYouWell t={t} language={language} reported={reported} onDone={() => setReported(null)} />}
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
@@ -387,7 +401,7 @@ function App() {
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
               : page.name === 'farewell' ? <FarewellPage key={page.detail} t={t} user={user} language={language} person={page.detail} />
-              : page.name === 'checks' ? <ChecksPage t={t} user={user} language={language} />
+              : page.name === 'admin' && user.features.panel ? <Suspense><AdminPage t={t} user={user} language={language} part={page.detail} /></Suspense>
               : page.name === 'legacy' ? <LegacyPage t={t} user={user} />
               : page.name === 'life' ? <LifePage t={t} language={language} />
               : page.name === 'collections' ? <CollectionsPage t={t} />

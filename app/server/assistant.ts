@@ -8,6 +8,7 @@ import { beginWith, gistOf, nameFor, nextQuestion, noteOn, readAhead, suggest, t
 import { AGREEMENT_VERSION } from './agreements.ts'
 import { newId } from './crypto.ts'
 import { PAUSE_MS, paceOf } from './fair.ts'
+import { codeOf, MAX_ATTEMPTS, tally } from './tally.ts'
 import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript, Upload } from './db.ts'
 import { record, userChain } from './events.ts'
 import { englishName, wordsOf, type Speech } from './ai/speech.ts'
@@ -18,7 +19,6 @@ import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
 const MINUTE = 60_000
 const LOCK_MS = 60 * MINUTE
-const MAX_ATTEMPTS = 3
 /** The assistant is a listener, not an interviewer. */
 const MAX_QUESTIONS = 3
 /** Which wording the person agreed to; see `assist` in web/src/text.ts. */
@@ -46,13 +46,15 @@ export const donationsOf = async (s: Core, memory: Memory) => ({ science: await 
 // ---- Work to do
 
 export async function plan(s: Core, tx: ClientSession | undefined, memory: Pick<Memory, '_id' | 'owner_id'>, kind: Job['kind'], mediaId: string | null, urgent = false) {
-  const pace = kind === 'listen' || kind === 'follow' ? await paceOf(s, memory.owner_id, tx) : 'usual'
-  if (pace === 'paused' && kind === 'follow') return
+  const listens = kind === 'listen' || kind === 'follow'
+  const pace = listens ? await paceOf(s, memory.owner_id, tx) : 'usual'
+  const held = listens && Boolean(await s.db.users.countDocuments({ _id: memory.owner_id, listening_paused: true }, { session: tx }))
+  if ((held || pace === 'paused') && kind === 'follow') return
   const run_at = pace === 'paused' ? new Date(s.now().getTime() + PAUSE_MS) : s.now()
   // A new request while the old one is being worked on changes `ticket`, so the work is repeated with the new material.
   await s.db.jobs.updateOne(
     { memory_id: memory._id, kind, media_id: mediaId },
-    { $set: { ticket: randomUUID(), attempts: 0, run_at, urgent: urgent && pace === 'usual', later: pace !== 'usual' }, $setOnInsert: { _id: newId(s.now().getTime()), owner_id: memory.owner_id, locked_until: null } },
+    { $set: { ticket: randomUUID(), attempts: 0, run_at, urgent: urgent && pace === 'usual', later: pace !== 'usual', held }, $unset: { error: true }, $setOnInsert: { _id: newId(s.now().getTime()), owner_id: memory.owner_id, locked_until: null } },
     { upsert: true, session: tx },
   )
 }
@@ -86,7 +88,7 @@ export async function followRecording(s: Core, memory: Memory, upload: Upload) {
 async function takeJob(s: Core, kinds?: Job['kind'][]) {
   const now = s.now()
   return s.db.jobs.findOneAndUpdate(
-    { ...(kinds ? { kind: { $in: kinds } } : {}), run_at: { $lte: now }, attempts: { $lt: MAX_ATTEMPTS }, $or: [{ locked_until: null }, { locked_until: { $lt: now } }] },
+    { ...(kinds ? { kind: { $in: kinds } } : {}), run_at: { $lte: now }, held: { $ne: true }, attempts: { $lt: MAX_ATTEMPTS }, $or: [{ locked_until: null }, { locked_until: { $lt: now } }] },
     { $set: { locked_until: new Date(now.getTime() + LOCK_MS) }, $inc: { attempts: 1 } },
     { sort: { urgent: -1, later: 1, run_at: 1 }, returnDocument: 'after' },
   )
@@ -100,6 +102,7 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
   const job = await takeJob(s, kinds)
   if (!job) return false
   const mine = { _id: job._id, ticket: job.ticket }
+  const began = performance.now()
   try {
     // One that is awake may already have read half of an answer, and must not be distracted from it.
     if (job.kind === 'wake' && ai.mind && !ai.mind.stayAwake()) await warmUp(ai.mind, job.media_id as Speech)
@@ -116,10 +119,11 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
     await s.db.jobs.deleteOne(mine)
     // If the ticket has changed meanwhile, the job stays and is taken again.
     await s.db.jobs.updateOne({ _id: job._id }, { $set: { locked_until: null } })
+    await tally(s, `job:${job.kind}`, performance.now() - began)
   } catch (error) {
     // Never the content: only what went wrong.
     console.error(`The assistant could not finish "${job.kind}" (attempt ${job.attempts}):`, error instanceof Error ? error.message : 'unknown error')
-    await s.db.jobs.updateOne(mine, { $set: { locked_until: null, run_at: new Date(s.now().getTime() + job.attempts * MINUTE) } })
+    await s.db.jobs.updateOne(mine, { $set: { locked_until: null, error: codeOf(error), run_at: new Date(s.now().getTime() + job.attempts * MINUTE) } })
   }
   return true
 }

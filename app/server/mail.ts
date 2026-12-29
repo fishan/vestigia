@@ -36,6 +36,20 @@ export function aliveLetter(language: Language, name: string, address: string): 
       }
 }
 
+/** To those who look after the server, when their panel is opened on a device for the first time. */
+export function panelLetter(language: Language, device: string, at: Date, address: string): Omit<Mail, 'to'> {
+  const when = new Intl.DateTimeFormat(language, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(at)
+  return language === 'ru'
+    ? {
+        subject: 'Вход в панель оператора Vestigia с нового устройства',
+        text: `С вашим аккаунтом вошли в панель оператора с нового устройства: ${device}, ${when} (UTC).\n\nЕсли это вы, делать ничего не нужно. Если нет, откройте ${address}, в настройках завершите чужой вход и проверьте свои способы входа.`,
+      }
+    : {
+        subject: 'The operator panel of Vestigia was opened on a new device',
+        text: `Your account has entered the operator panel on a new device: ${device}, ${when} (UTC).\n\nIf it was you, there is nothing to do. If not, open ${address}, end the unknown session in the settings, and check your ways to sign in.`,
+      }
+}
+
 export function codeLetter(language: Language, code: string): Omit<Mail, 'to'> {
   return language === 'ru'
     ? {

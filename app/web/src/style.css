@@ -257,6 +257,21 @@ footer a { padding: 0.4rem 0; }
 .paper-text.whole { max-height: 22rem; overflow: auto; background: var(--paper); border-radius: 0.8rem; padding: 0.4rem 1.1rem; margin: 1rem 0; font-size: 0.92rem; }
 .paper-text.whole h3 { font-size: 1.15rem; } .paper-text.whole h4 { font-size: 1rem; margin: 1.2rem 0 0.4rem; }
 .alive { background: var(--mint); }
+footer .site { padding: 0.4rem 1.1rem; border-radius: 999px; background: var(--sky); font-weight: 600; text-decoration: none; }
+.parts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.4rem 0 2rem; }
+.parts [aria-current] { background: var(--ink); color: var(--paper); }
+.lines { margin: 0 0 1.2rem; }
+.lines > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 1.5rem; padding: 0.55rem 0; border-bottom: 2px solid var(--sky); }
+.lines dd { margin: 0; font-weight: 600; text-align: right; }
+.line-of { display: block; }
+.id { font-size: 0.85rem; font-variant-numeric: tabular-nums; user-select: all; font-weight: 400; }
+.tile.bad { background: var(--coral); }
+.state { background: var(--coral); } .state.fine { background: var(--mint); } .state p { margin: 0; }
+meter { display: block; width: 100%; height: 1.1rem; margin-bottom: 0.7rem; }
+.because { flex: 1 1 100%; margin: 0.6rem 0; }
+.acts { align-items: flex-start; margin: 1rem 0; }
+.account { margin-top: 1.6rem; }
+.stack { display: grid; gap: 3rem; margin-top: 3rem; }
 .file { position: relative; display: inline-block; cursor: pointer; }
 .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 .file:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }

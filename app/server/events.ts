@@ -3,6 +3,8 @@ import { newId, sha256 } from './crypto.ts'
 import type { Db, Event } from './db.ts'
 
 export const userChain = (userId: string) => `user:${userId}`
+/** What those who look after the server have done; see panel.ts. */
+export const STAFF = 'staff'
 
 const digest = (e: Omit<Event, 'hash'>) =>
   sha256(JSON.stringify([e._id, e.chain, e.seq, e.type, e.actor, e.subject, e.data, e.at.toISOString(), e.prev_hash]))

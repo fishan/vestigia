@@ -7,6 +7,7 @@ import type { Mailer } from './mail.ts'
 import type { Providers } from './providers.ts'
 import type { Push } from './push.ts'
 import type { Storage } from './storage.ts'
+import { tally } from './tally.ts'
 
 const STATUS = {
   invalid_request: 400,
@@ -20,6 +21,9 @@ const STATUS = {
   wrong_card: 401,
   wrong_secret: 401,
   confirmation_required: 403,
+  staff_only: 403,
+  panel_closed: 403,
+  account_blocked: 403,
   secret_needed: 403,
   invite_needed: 403,
   no_more_reports: 403,
@@ -70,7 +74,7 @@ export const isConfirmed = (s: Member) => s.now().getTime() - s.auth.session.con
 /** Every route must say who may call it. There is no default that lets a request through. */
 export type Route =
   | { method: 'get' | 'post' | 'put' | 'patch' | 'delete'; path: string; who: 'anyone'; run: (c: Guest) => Promise<unknown> }
-  | { method: 'get' | 'post' | 'put' | 'patch' | 'delete'; path: string; who: 'member' | 'confirmed'; run: (c: Member) => Promise<unknown> }
+  | { method: 'get' | 'post' | 'put' | 'patch' | 'delete'; path: string; who: 'member' | 'confirmed'; /** Also for those whom the operator has blocked: to be told, to take the archive away, and to leave. */ blocked?: true; run: (c: Member) => Promise<unknown> }
 
 export const sessionCookie = (c: Config) => (c.production ? '__Host-session' : 'session')
 
@@ -117,7 +121,10 @@ export async function countAttempt(s: Services, name: string, key: string, windo
 
 export async function limit(s: Services, name: string, key: string, max: number, windowMs: number) {
   const attempt = await countAttempt(s, name, key, windowMs)
-  if (attempt.count > max) throw new ApiError('too_many_requests', 'Too many attempts. Please try again later.')
+  if (attempt.count > max) {
+    await tally(s, `refused:${name}`)
+    throw new ApiError('too_many_requests', 'Too many attempts. Please try again later.')
+  }
   return attempt
 }
 
@@ -152,6 +159,7 @@ export function createApi(services: Services, routes: Route[]) {
         result = await route.run(context)
       } else {
         if (!auth) throw new ApiError('sign_in_required', 'Please sign in.')
+        if (auth.user.blocked_at && !route.blocked) throw new ApiError('account_blocked', 'This account is blocked. The archive can still be downloaded.')
         if (route.who === 'confirmed' && !isConfirmed({ ...context, auth })) {
           throw new ApiError('confirmation_required', 'Please confirm that it is you.')
         }

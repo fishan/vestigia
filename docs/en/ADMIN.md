@@ -1,6 +1,6 @@
 # Operator Panel (Admin Panel)
 
-Status: draft v0.1.
+Status: v1 is done (`server/admin.ts`, `server/panel.ts`, the page `#/admin` of the application). Section 5 and whatever else belongs to v2 is still a plan.
 
 The panel exists so the operator can keep servers healthy, monitor backups, stop abuse, and carry out death-document verification — **without ever gaining access to the contents of people's memories**.
 
@@ -85,6 +85,18 @@ Metrics exist for capacity planning and budgeting, never for tracking individual
 - user impersonation ("sign in as user") or admin-initiated export of another person's archive;
 - editing or deleting someone's stories outside formal procedures;
 - deleting or altering entries in the admin audit log.
+
+## How v1 works
+
+- **An operator is made only at the computer of the server:** `npm run operator -- email`. A reviewer can be made there too (`npm run checker -- email`) or in the panel. The panel can neither appoint, dismiss, nor block another operator.
+- **Entering.** To come in, to change anything, and to open a death document, identity must have been confirmed within the last 30 minutes. Looking works as long as less than an hour passes between requests. A letter is sent when the panel is first opened from a new sign-in.
+- **Every action needs a reason.** The person sees it in their own log. When an action concerns nobody else's account (entering, an invitation), the second entry goes to the operator's own log. Looking up an account changes nothing and is written only to the admin audit log.
+- **A blocked person** can sign in, confirm their identity, download the whole archive, answer “I am alive and well,” read their log, and delete the account. Their links for chats and their connected AI stop working.
+- **Pausing transcription** does not stop recording: the voice is kept and the work waits in the queue.
+- **Bursts of attempts** are shown as the number of refusals by each limit, without addresses: network addresses are kept only as hashes.
+- **Deleted accounts and refusals** are counted from the installation of v1; there were no such counters before.
+- **No names in the queue of reports.** The reviewer sees the name to compare with only together with the opened document, and never sees the name of the keeper.
+- **The log is hash-chained**, and the panel checks all of it when it is opened. This makes tampering visible, not impossible: whoever controls both the server and the database could rewrite the whole chain. An independent copy of the last hash will protect against that.
 
 ## Rollout order
 

@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream/promises'
 import type { MediaFile } from './db.ts'
 import type { Core } from './http.ts'
 import { keyOf, listeningPath, originalPath } from './memories.ts'
+import { codeOf, MAX_TRIES } from './tally.ts'
 import { getFile, putFile } from './vault.ts'
 
 /**
@@ -15,7 +16,6 @@ import { getFile, putFile } from './vault.ts'
  */
 export const LISTENING = { version: 1, mime: 'audio/mpeg' }
 const BYTES_PER_SECOND = 64_000 / 8
-const MAX_TRIES = 3
 /** More than a copy of a whole day of speech. */
 const SPARE = 1024 ** 3
 
@@ -90,7 +90,7 @@ function convert(ffmpeg: string, original: AsyncIterable<Buffer>) {
   })
   const ended = new Promise<void>((yes, no) => {
     program.once('error', no)
-    program.once('close', (code) => (code === 0 ? yes() : no(new Error(`The recording could not be read: ${complaint.trim() || code}`))))
+    program.once('close', (code) => (code === 0 ? yes() : no(Object.assign(new Error(`The recording could not be read: ${complaint.trim() || code}`), { code: `FFMPEG_${code}` }))))
   })
   const levels = levelsOf(program.stdio[3] as Readable)
   for (const p of [feeding, ended, levels]) p.catch(() => {})
@@ -103,7 +103,7 @@ function convert(ffmpeg: string, original: AsyncIterable<Buffer>) {
 }
 
 /** What failed before a new start may succeed after it. */
-export const tryAgain = (s: Core) => s.db.media.updateMany({ listening_tries: { $exists: true } }, { $unset: { listening_tries: true } })
+export const tryAgain = (s: Core) => s.db.media.updateMany({ listening_tries: { $exists: true } }, { $unset: { listening_tries: true, listening_error: true } })
 
 /** Makes one copy that is still missing, the newest first. Returns false if there is nothing to do. */
 export async function prepareOne(s: Core, ffmpeg: string): Promise<boolean> {
@@ -121,14 +121,15 @@ export async function prepareOne(s: Core, ffmpeg: string): Promise<boolean> {
   const work = convert(ffmpeg, getFile(s.storage, keyOf(s, memory), originalPath(media), media.size))
   try {
     const { size } = await putFile(s.storage, keyOf(s, memory), path, work.sound)
-    if (!size) throw new Error('There is no sound in the recording')
+    if (!size) throw Object.assign(new Error('There is no sound in the recording'), { code: 'NO_SOUND' })
     const duration_ms = Math.round((size / BYTES_PER_SECOND) * 1000)
     const listening: MediaFile['listening'] = { ...LISTENING, size, duration_ms, pauses: longPauses(await work.levels) }
-    const { matchedCount } = await s.db.media.updateOne({ _id: media._id }, { $set: { listening }, $unset: { listening_tries: true } })
+    const { matchedCount } = await s.db.media.updateOne({ _id: media._id }, { $set: { listening }, $unset: { listening_tries: true, listening_error: true } })
     // The story was erased while its copy was being made.
     if (!matchedCount) await s.storage.remove(`memories/${media.memory_id}`)
   } catch (error) {
     work.stop()
+    await s.db.media.updateOne({ _id: media._id }, { $set: { listening_error: codeOf(error) } })
     console.error('A copy for listening was not made:', error instanceof Error ? error.message : 'unknown error')
   }
   return true

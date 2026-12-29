@@ -76,7 +76,7 @@ Status: draft v0.1.
 ## Status of stage 7
 
 - [x] The page [Where the money goes](https://vestigia.men/money/) with a calculator of long preservation
-- [ ] Operator panel v1 ([ADMIN.md](ADMIN.md)): server and backup health, aggregates, invitations, quotas, `fair-use` abuse signals, death-document review queue, audit log
+- [x] Operator panel v1 ([ADMIN.md](ADMIN.md)): server and backup health, aggregates, invitations, quotas, `fair-use` abuse signals, death-document review queue, audit log
 - [ ] Prices, payment, and the reserve in the account: after the company and the fund are set up
 
 ## After the MVP

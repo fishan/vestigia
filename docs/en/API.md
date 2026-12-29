@@ -23,6 +23,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | A | close people to whom the owner has given access |
 | C | identity must have been confirmed within the last 10 minutes |
 | M | a moderator; every action is logged |
+| Op | the operator (`admin`) |
 
 ## Requests
 
@@ -187,10 +188,25 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /checks` | M | Documents that wait for a check |
-| `GET /checks/{id}/document` | M | One document; `X-Document` holds its hash. For the first 30 days after the report the answer is `too_early`, and nothing can be decided about the document either |
-| `POST /checks/{id}` | M, C | `good` or not, for exactly the document with this `sha256` |
+| `POST /admin/enter` | M | Enter the panel; identity confirmed within the last 30 minutes |
+| `GET /admin/health` | M | Disk, database, second copy, queues, letters; the list of failures only for the operator |
+| `POST /admin/work/{id}/repeat` | Op | Repeat work that has failed |
+| `GET /admin/statistics` | Op | Numbers without names |
+| `GET /admin/invites`, `POST /admin/invites` | Op | Invitations from the project; the link is shown once |
+| `DELETE /admin/invites/{id}` | Op | Take back an unused one |
+| `GET /admin/signals` | Op | Unusual use in 7 days |
+| `POST /admin/accounts/find` | Op | One account by its exact `id` or `email`; service fields only |
+| `PUT /admin/accounts/{id}/quota` | Op | Space: `quota_bytes` |
+| `PUT /admin/accounts/{id}/pause` | Op | Pause transcription: `paused` |
+| `PUT /admin/accounts/{id}/block` | Op | Block: `blocked` |
+| `PUT /admin/accounts/{id}/role` | Op | `participant` or `moderator` |
+| `GET /admin/deaths` | M | Reports of death, without names |
+| `GET /admin/deaths/{id}/document` | M | The document; `X-Document` holds its hash and `X-Person` the name to compare with. Every look is written down. For the first 30 days after the report the answer is `too_early` |
+| `POST /admin/deaths/{id}` | M | `good` or not, for exactly the document with this `sha256` |
+| `GET /admin/journal` | Op | The log of actions and a check that it is whole |
 | `GET /funding` | — | Where the money goes |
+
+Every `/admin/*` request that changes something needs a `reason` in its body (for an invitation it is the `note`) and goes to two logs: the one of the staff and the one of the person. The rules of the panel: [ADMIN.md](ADMIN.md).
 
 ## Recording a memory, step by step
 
@@ -275,6 +291,9 @@ An AI may offer the link `/#question=…`. Vestigia shows this question, and the
 | 400 | `invalid_request` | The request is malformed |
 | 401 | `sign_in_required` | Sign-in is needed |
 | 403 | `confirmation_required` | Identity must be confirmed again |
+| 403 | `staff_only` | Only for those who look after the server |
+| 403 | `panel_closed` | The panel has closed after an hour without requests |
+| 403 | `account_blocked` | The account is blocked; the archive can still be downloaded |
 | 404 | `not_found` | It does not exist or is not open to you |
 | 409 | `version_conflict` | The object has changed in the meantime |
 | 409 | `email_taken` | The address belongs to another account |

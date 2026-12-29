@@ -117,7 +117,7 @@ export const exportRoutes: Route[] = [
   {
     // Nobody is held here: everything can be taken away at any time, for nothing, in a form that needs no Vestigia.
     // It is a whole life in one file, so whoever picks up an open telephone must not get it.
-    method: 'get', path: '/me/export', who: 'confirmed',
+    method: 'get', path: '/me/export', who: 'confirmed', blocked: true,
     async run(s) {
       const me = s.auth.user._id
       await limit(s, 'export', me, 20, DAY)

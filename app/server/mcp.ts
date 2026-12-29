@@ -331,7 +331,7 @@ export function createMcp(s: Services) {
     const key = token && (await s.db.agentKeys.findOne({ _id: sha256(token), kind: 'access', expires_at: { $gt: s.now() } }))
     const agent = key && (await s.db.agents.findOne({ _id: key.agent_id, expires_at: null }))
     const user = agent && (await s.db.users.findOne({ _id: agent.user_id }))
-    return agent && user ? { agent, user } : null
+    return agent && user && !user.blocked_at ? { agent, user } : null
   }
 
   router.post('/mcp', async (req, res, next) => {

@@ -12,6 +12,8 @@ export type Storage = {
   remove(path: string): Promise<void>
   /** Bytes that can still be written. */
   free(): Promise<number>
+  /** Of the whole disk, where there is one. */
+  total?(): Promise<number>
 }
 
 /** Files on this computer can also be taken whole, as they lie there. */
@@ -63,6 +65,11 @@ export function localStorage(folder: string): LocalStorage {
       await mkdir(folder, { recursive: true })
       const disk = await statfs(folder)
       return disk.bavail * disk.bsize
+    },
+    async total() {
+      await mkdir(folder, { recursive: true })
+      const disk = await statfs(folder)
+      return disk.blocks * disk.bsize
     },
     remove: (path) => rm(place(path), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
   }

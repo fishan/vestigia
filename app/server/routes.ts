@@ -13,6 +13,7 @@ import { ApiError, CONFIRMATION_MS, countAttempt, isConfirmed, limit, readCookie
 import { removeErasedFiles } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveEveryone } from './people.ts'
+import { tallyForever } from './tally.ts'
 import { codeLetter } from './mail.ts'
 import type { Account } from './providers.ts'
 import { newKey, open, openKey, seal } from './vault.ts'
@@ -44,7 +45,7 @@ const secretName = z.object({ secret: z.string().max(200).default('') })
 
 const showUser = (s: Pick<Services, 'config'>, u: User) => ({
   // Whatever was chosen before stays on the list, even if nobody here understands it at the moment.
-  features: { video: s.config.video, checks: u.role !== 'participant', speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
+  features: { video: s.config.video, panel: u.role === 'participant' ? null : u.role, blocked: Boolean(u.blocked_at), speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
   id: u._id,
   email: u.email,
   name: u.name,
@@ -102,6 +103,7 @@ async function createUser(s: Services, invite: string | null, start: Pick<User, 
     if (s.config.registration === 'invited') {
       const { matchedCount } = invite ? await s.db.invites.updateOne({ _id: invite, for: null, expires_at: { $gt: at } }, { $set: { for: user._id } }, { session: tx }) : { matchedCount: 0 }
       if (!matchedCount) throw new ApiError('invite_needed', 'For now new people come by invitation only.')
+      await s.db.issued.updateOne({ hash: invite! }, { $set: { used_at: at } }, { session: tx })
     }
     await s.db.users.insertOne(user, { session: tx })
     await also?.(user._id, at, tx)
@@ -397,6 +399,8 @@ async function removeAccount(s: Member) {
     await leaveEveryone(s, tx, id)
     await s.db.uses.deleteMany({ user_id: id }, { session: tx })
     // Whoever only looked in may come back with the same invitation.
+    const returned = await s.db.invites.find({ for: id }, { session: tx }).toArray()
+    await s.db.issued.updateMany({ hash: { $in: returned.map((x) => x._id) } }, { $set: { used_at: null } }, { session: tx })
     await s.db.invites.updateMany({ for: id }, { $set: { for: null } }, { session: tx })
     await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
     if (s.auth.user.email) {
@@ -405,6 +409,7 @@ async function removeAccount(s: Member) {
     }
     await s.db.events.deleteMany({ chain: userChain(id) }, { session: tx })
     await s.db.chains.deleteOne({ _id: userChain(id) }, { session: tx })
+    await tallyForever(s, tx, 'accounts-removed')
   })
   await removeErasedFiles(s)
   setCookie(s, s.res, sessionCookie(s.config), '', 0)
@@ -653,7 +658,7 @@ export const routes: Route[] = [
     },
   },
   {
-    method: 'post', path: '/auth/confirm', who: 'member',
+    method: 'post', path: '/auth/confirm', who: 'member', blocked: true,
     async run(s) {
       const body = z.union([z.object({ code }), z.object({ last_digits: z.string().regex(/^\d{4}$/) }), wholeCard]).parse(s.req.body)
       if ('last_digits' in body) {
@@ -706,7 +711,7 @@ export const routes: Route[] = [
     },
   },
   {
-    method: 'post', path: '/auth/confirm/:provider', who: 'member',
+    method: 'post', path: '/auth/confirm/:provider', who: 'member', blocked: true,
     async run(s) {
       const linked = await s.db.identities.findOne({ user_id: s.auth.user._id, provider: providerName.parse(s.req.params.provider) })
       if (!linked) throw new ApiError('not_found', 'Not found.')
@@ -714,7 +719,7 @@ export const routes: Route[] = [
     },
   },
   {
-    method: 'get', path: '/auth/methods', who: 'member',
+    method: 'get', path: '/auth/methods', who: 'member', blocked: true,
     run: methodsOf,
   },
   {
@@ -754,14 +759,14 @@ export const routes: Route[] = [
     },
   },
   {
-    method: 'get', path: '/auth/sessions', who: 'member',
+    method: 'get', path: '/auth/sessions', who: 'member', blocked: true,
     async run(s) {
       const list = await s.db.sessions.find({ user_id: s.auth.user._id, expires_at: { $gt: s.now() } }).sort({ created_at: -1 }).toArray()
       return { items: list.map((x) => ({ id: x._id, device: x.device, created_at: x.created_at, expires_at: x.expires_at, current: x._id === s.auth.session._id })) }
     },
   },
   {
-    method: 'delete', path: '/auth/sessions/:id', who: 'member',
+    method: 'delete', path: '/auth/sessions/:id', who: 'member', blocked: true,
     async run(s) {
       const id = s.req.params.id === 'current' ? s.auth.session._id : String(s.req.params.id)
       const me = s.auth.user._id
@@ -782,7 +787,7 @@ export const routes: Route[] = [
     },
   },
   {
-    method: 'get', path: '/me', who: 'member',
+    method: 'get', path: '/me', who: 'member', blocked: true,
     async run(s) {
       return { user: showUser(s, s.auth.user), reported: await reportedTo(s, s.auth.user._id), confirmed_until: new Date(s.auth.session.confirmed_at.getTime() + CONFIRMATION_MS) }
     },
@@ -807,7 +812,7 @@ export const routes: Route[] = [
     },
   },
   {
-    method: 'get', path: '/me/events', who: 'member',
+    method: 'get', path: '/me/events', who: 'member', blocked: true,
     async run(s) {
       const q = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20), cursor: z.coerce.number().int().positive().optional() }).parse(s.req.query)
       const list = await s.db.events
@@ -823,7 +828,7 @@ export const routes: Route[] = [
     },
   },
   {
-    method: 'delete', path: '/me', who: 'confirmed',
+    method: 'delete', path: '/me', who: 'confirmed', blocked: true,
     async run(s) {
       await mustBeHere(s)
       await removeAccount(s)

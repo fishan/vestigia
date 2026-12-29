@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import express from 'express'
 import { createApi, type Services } from './http.ts'
 import { assistantRoutes } from './assistant.ts'
+import { adminRoutes } from './admin.ts'
 import { memoryRoutes } from './memories.ts'
 import { aboutRoutes } from './about.ts'
 import { agentRoutes } from './agents.ts'
@@ -40,7 +41,7 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...exportRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...exportRoutes, ...adminRoutes]))
   app.use(createReading(services))
   app.use(createMcp(services))
 
@@ -51,6 +52,8 @@ export function createApp(services: Services) {
       next()
     })
     app.use(express.static(web))
+    // The panel is a page of the application, but people type its address.
+    app.get('/admin', (_req, res) => res.redirect(302, '/#/admin'))
     app.get('/', (_req, res) => res.sendFile(join(web, 'index.html')))
   }
   return app

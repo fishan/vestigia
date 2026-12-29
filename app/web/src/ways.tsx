@@ -98,7 +98,7 @@ export function Confirm({ t, user, onDone, onCancel, onLost }: { t: Text; user: 
         </Form>
       ) : (
         <p className="row">
-          {linked.map((name) => <button key={name} className="provider" disabled={busy} onClick={() => run(() => go(`/auth/confirm/${name}`))}><Logo name={name} />{t.confirm.with} {PROVIDER_NAMES[name]}</button>)}
+          {linked.map((name) => <button key={name} className="provider" disabled={busy} onClick={() => run(() => { sessionStorage.setItem('confirming', location.hash); return go(`/auth/confirm/${name}`) })}><Logo name={name} />{t.confirm.with} {PROVIDER_NAMES[name]}</button>)}
           {user.email && <button className="provider" disabled={busy} onClick={send}>{t.confirm.byEmail}</button>}
         </p>
       )}

@@ -40,6 +40,8 @@ interface User {
   }
   quota_bytes: number
   used_bytes: number
+  listening_paused?: boolean    // set by the operator with a reason: recordings are kept, their text waits
+  blocked_at?: Time | null      // set by the operator with a reason: only the archive can be taken away
   version: number
   created_at: Time
   deleted_at: Time | null
@@ -384,7 +386,7 @@ interface DeathReport {
 ```ts
 interface Event {
   _id: Id
-  chain: string                 // "public" or "user:<id>"
+  chain: string                 // "public", "staff", or "user:<id>"
   seq: number
   type: string                  // MemoryCreated, VoteCast, AdminAccessed...
   actor: { kind: 'user' | 'system' | 'admin' | 'agent'; id: Id | null }
@@ -398,7 +400,7 @@ interface Event {
 interface Chain { _id: string; seq: number; hash: string }   // the last event of each chain
 ```
 
-The public chain holds governance events. Each person’s chain is visible only to them. `prev_hash` links the records, so a missing or altered event is noticeable.
+The public chain holds governance events. Each person’s chain is visible only to them. The `staff` chain holds everything the operator and the reviewers have done; each such action also stands in the chain of the person it concerns. `prev_hash` links the records, so a missing or altered event is noticeable.
 
 ## Service collections
 
@@ -414,6 +416,8 @@ interface Job {
 }
 
 interface Export { _id: Id; owner_id: Id; status: 'waiting' | 'ready' | 'expired'; size: number | null; expires_at: Time | null }
+interface IssuedInvite { _id: Id; hash: string; note: string; by: Id; at: Time; expires_at: Time; used_at: Time | null; revoked_at: Time | null }   // from the project; who came with it is not kept here
+interface Counter { _id: string; name: string; hour: Time | null; count: number; ms: number; expires_at?: Time }   // how often something happened, never to whom; kept for 8 days
 interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; amount_cents: number; currency: string; month: string }
 ```
 

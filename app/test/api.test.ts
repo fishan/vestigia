@@ -22,10 +22,13 @@ import { assistantRoutes, checkFacts, thoughtsOf, workOnce } from '../server/ass
 import { readConfig } from '../server/config.ts'
 import { newId } from '../server/crypto.ts'
 import { openDb, type Db, type Segment } from '../server/db.ts'
-import { findDamage, record, userChain } from '../server/events.ts'
+import { findDamage, record, STAFF, userChain } from '../server/events.ts'
 import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
 import { eraseMemory, memoryRoutes, removeErasedFiles, tidyUp } from '../server/memories.ts'
+import { adminRoutes } from '../server/admin.ts'
+import { FRESH_MS, IDLE_MS } from '../server/panel.ts'
+import { counted } from '../server/tally.ts'
 import { agentRoutes } from '../server/agents.ts'
 import { inParts, readingRoutes } from '../server/reading.ts'
 import { overviewRoutes } from '../server/overview.ts'
@@ -46,7 +49,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...adminRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -68,7 +71,7 @@ before(async () => {
   for (const name of ['google', 'microsoft'] as const) config.providers[name] = { issuer: `${provider.url}/${name}`, clientId: 'client', clientSecret: 'secret' }
   db = await openDb(config)
   const mailer = async (m: Mail) => { if (!mailWorks) throw new Error('down'); letters.push(m) }
-  services = { db, config, mailer, providers: createProviders(config), push: { key: 'key', knock: async (e) => { knocks.push(e); return e.endsWith('gone') ? 'gone' : 'sent' } }, storage: localStorage(files), now: () => new Date(clock) }
+  services = counted({ db, config, mailer, providers: createProviders(config), push: { key: 'key', knock: async (e) => { knocks.push(e); return e.endsWith('gone') ? 'gone' : 'sent' } }, storage: localStorage(files), now: () => new Date(clock) })
   server = createApp(services).listen(0, '127.0.0.1')
   await new Promise((r) => server.once('listening', r))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`
@@ -88,7 +91,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.legacies, db.deaths, db.uses, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.legacies, db.deaths, db.uses, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings, db.counters, db.issued].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -2604,17 +2607,22 @@ test('a document is agreed with by two people, after a month, and even then the 
   await sendPaper(peter.cookie, mary.id)
   for (const f of allFiles().filter((x) => x.includes('deaths'))) assert.ok(!readFileSync(f).includes('%PDF'))
 
-  for (const c of checkers) assert.equal((await call('GET', '/checks', undefined, c.cookie)).status, 404, 'nobody even learns of this page')
+  for (const c of checkers) assert.equal((await call('GET', '/admin/deaths', undefined, c.cookie)).status, 403)
   await db.users.updateMany({ _id: { $in: [...checkers.map((c) => c.id), peter.id, mary.id] } }, { $set: { role: 'moderator' } })
-  assert.deepEqual([(await get(peter, '/checks')).items, (await get(mary, '/checks')).items], [[], []], 'nobody checks their own case')
-  const [item] = (await get(checkers[0]!, '/checks')).items
-  assert.match(item.person, /Мария/)
-  const look = () => fetch(`${base}/checks/${item.id}/document`, { headers: { Cookie: checkers[0]!.cookie } })
+  const letIn = async () => { for (const c of [...checkers, peter, mary]) assert.equal((await call('POST', '/admin/enter', {}, c.cookie)).status, 200) }
+  await letIn()
+  assert.deepEqual([(await get(peter, '/admin/deaths')).items, (await get(mary, '/admin/deaths')).items], [[], []], 'nobody checks their own case')
+  const queue = await get(checkers[0]!, '/admin/deaths')
+  const [item] = queue.items
+  assert.deepEqual([item.status, item.days_left, item.reminders, item.checks, item.mine], ['open', 30, 1, 0, false])
+  assert.ok(!/Мария|Пётр|example\.com/.test(JSON.stringify(queue)), 'there are no names before the document may be opened')
+  const look = () => fetch(`${base}/admin/deaths/${item.id}/document`, { headers: { Cookie: checkers[0]!.cookie } })
   let sha256 = (await db.deaths.findOne({}))!.document!.sha256
-  const say = (who: { cookie: string }, good = true, of = sha256) => call('POST', `/checks/${item.id}`, { good, sha256: of }, who.cookie)
+  const say = (who: { cookie: string }, good = true, of = sha256, reason = 'Имя и даты сверены') => call('POST', `/admin/deaths/${item.id}`, { good, sha256: of, reason }, who.cookie)
   // While the person may still answer, nobody opens the document and nobody decides about it.
   clock += WAIT_MS - 60_000
   await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  await letIn()
   const early = await look()
   assert.deepEqual([early.status, early.headers.get('x-document'), ((await early.json()) as { error: { code: string } }).error.code], [409, null, 'too_early'])
   assert.deepEqual([(await say(checkers[0]!)).body.error.code, (await say(checkers[0]!, false)).body.error.code], ['too_early', 'too_early'])
@@ -2622,6 +2630,10 @@ test('a document is agreed with by two people, after a month, and even then the 
   const seen = await look()
   sha256 = seen.headers.get('x-document')!
   assert.ok(Buffer.from(await seen.arrayBuffer()).equals(PAPER))
+  assert.match(decodeURIComponent(seen.headers.get('x-person')!), /Мария/)
+  const opened = async (chain: string) => db.events.countDocuments({ chain, type: 'DeathDocumentOpened' })
+  assert.deepEqual([await opened(STAFF), await opened(userChain(mary.id))], [1, 1], 'every look is written down, and a refused one is no look')
+  assert.equal((await say(checkers[0]!, true, sha256, '')).status, 400, 'a reason is needed')
 
   // A document that does not fit is destroyed, and another one is asked for.
   assert.equal((await say(checkers[0]!, false)).status, 200)
@@ -2637,6 +2649,9 @@ test('a document is agreed with by two people, after a month, and even then the 
   assert.equal((await db.deaths.findOne({}))!.status, 'open', 'one person is not two')
   await say(checkers[1]!)
   assert.deepEqual([(await db.deaths.findOne({}))!.status, (await db.users.findOne({ _id: mary.id }))!.death_status, (await get(peter, '/news')).items[0].kind], ['verified', 'DEATH_VERIFIED', 'death_checked'])
+  assert.deepEqual((await db.events.find({ chain: STAFF, type: /^DeathDocument/ }).sort({ seq: 1 }).toArray()).map((e) => [e.type, e.actor.id === checkers[0]!.id, e.data.reason ?? null]), [
+    ['DeathDocumentOpened', true, null], ['DeathDocumentRefused', true, 'Имя и даты сверены'], ['DeathDocumentChecked', true, 'Имя и даты сверены'], ['DeathDocumentChecked', true, 'Имя и даты сверены'], ['DeathDocumentChecked', false, 'Имя и даты сверены'],
+  ])
   assert.equal((await get(peter, '/memories?shared=true')).items.length, 0, 'still nothing opens')
   assert.equal((await call('POST', '/me/alive', {}, mary.cookie)).status, 200)
   assert.deepEqual([(await db.deaths.findOne({}))!.status, (await db.users.findOne({ _id: mary.id }))!.death_status], ['false', 'ALIVE'])
@@ -2830,4 +2845,261 @@ test('the first page counts only what is mine and confirmed, and tells nothing a
   const { _id: _, ...someone } = (await db.users.findOne({ _id: peter.id }))!
   await db.users.insertMany(Array.from({ length: 8 }, (_x, i) => ({ ...someone, _id: randomUUID(), email: `n${i}@example.com`, email_key: `n${i}` }) as never))
   assert.deepEqual([(await get(mary, '/overview')).project.totals.people, (await get(mary, '/overview')).project.totals.stories], [10, 3])
+})
+
+// ---- The operator panel
+
+/** Someone who looks after the server and has entered the panel. */
+async function crew(email: string, role: 'admin' | 'moderator') {
+  const who = await named(email, role === 'admin' ? 'Оператор' : 'Проверяющий')
+  await db.users.updateOne({ _id: who.id }, { $set: { role } })
+  assert.equal((await call('POST', '/admin/enter', {}, who.cookie)).status, 200)
+  return who
+}
+const adminCall = (r: (typeof adminRoutes)[number], cookie: string, body: object = {}) => call(r.method.toUpperCase(), r.path.replace(':id', randomUUID()), r.method === 'get' ? undefined : body, cookie)
+const FOR_CHECKERS = ['/admin/enter', '/admin/health', '/admin/deaths', '/admin/deaths/:id/document', '/admin/deaths/:id']
+
+test('the panel lets in only those who look after the server, for a short time, and says so by letter', async () => {
+  const [mary, admin, checker] = [await named('mary@example.com', 'Мария'), await crew('admin@example.com', 'admin'), await crew('checker@example.com', 'moderator')]
+  for (const r of adminRoutes) {
+    assert.deepEqual([(await adminCall(r, mary.cookie)).status, (await adminCall(r, mary.cookie)).body.error.code], [403, 'staff_only'], r.path)
+    if (!FOR_CHECKERS.includes(r.path)) assert.equal((await adminCall(r, checker.cookie)).body.error.code, 'staff_only', `a checker may not use ${r.path}`)
+    else assert.notEqual((await adminCall(r, checker.cookie)).body.error?.code, 'staff_only', r.path)
+  }
+  assert.deepEqual([(await get(mary, '/me')).user.features.panel, (await get(checker, '/me')).user.features.panel, (await get(admin, '/me')).user.features.panel], [null, 'moderator', 'admin'])
+  assert.ok(!('failures' in (await get(checker, '/admin/health'))) && 'failures' in (await get(admin, '/admin/health')))
+
+  // A letter comes for every new device, and only once for each.
+  const panelLetters = () => letters.filter((l) => /panel/.test(l.subject)).map((l) => l.to)
+  assert.deepEqual(panelLetters(), ['admin@example.com', 'checker@example.com'])
+  await call('POST', '/admin/enter', {}, admin.cookie)
+  assert.equal(panelLetters().length, 2)
+  const second = await signIn('admin@example.com')
+  assert.equal((await call('GET', '/admin/health', undefined, second.cookie)).body.error.code, 'panel_closed', 'each device enters by itself')
+  await call('POST', '/admin/enter', {}, second.cookie)
+  assert.equal(panelLetters().length, 3)
+  // A letter that does not go out does not stop the work, and it is counted.
+  clock += 61_000
+  const third = await signIn('admin@example.com')
+  mailWorks = false
+  assert.equal((await call('POST', '/admin/enter', {}, third.cookie)).status, 200)
+  assert.equal((await get(admin, '/admin/health')).letters.failed, 1)
+
+  // After half an hour only looking is left; after an hour without a request nothing is.
+  clock += FRESH_MS + 1
+  for (const r of adminRoutes.filter((x) => !['get'].includes(x.method) && x.path !== '/admin/accounts/find')) {
+    assert.deepEqual([(await adminCall(r, admin.cookie)).status, (await adminCall(r, admin.cookie)).body.error.code], [403, 'confirmation_required'], r.path)
+  }
+  assert.equal((await call('GET', `/admin/deaths/${randomUUID()}/document`, undefined, admin.cookie)).body.error.code, 'confirmation_required')
+  assert.equal((await call('GET', '/admin/health', undefined, admin.cookie)).status, 200)
+  clock += IDLE_MS + 1
+  for (const r of adminRoutes.filter((x) => x.method === 'get' && !x.path.endsWith('/document'))) assert.equal((await adminCall(r, admin.cookie)).body.error.code, 'panel_closed', r.path)
+  assert.equal((await call('POST', '/admin/enter', {}, admin.cookie)).body.error.code, 'confirmation_required')
+  // Whoever loses the role loses the panel at once.
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  await call('POST', '/admin/enter', {}, checker.cookie)
+  await call('POST', '/admin/enter', {}, admin.cookie)
+  assert.equal((await call('PUT', `/admin/accounts/${checker.id}/role`, { role: 'participant', reason: 'Больше не проверяет' }, admin.cookie)).status, 200)
+  assert.equal((await call('GET', '/admin/health', undefined, checker.cookie)).body.error.code, 'staff_only')
+  // There is a limit of its own.
+  await db.limits.deleteMany({})
+  const many = await Promise.all(Array.from({ length: 130 }, () => call('POST', '/admin/invites', {}, admin.cookie)))
+  assert.ok(many.some((r) => r.status === 429))
+})
+
+test('the panel is blind: no name, title, word, or key ever comes out of it', async () => {
+  for (const file of ['admin', 'panel', 'tally']) {
+    const source = readFileSync(join(import.meta.dirname, `../server/${file}.ts`), 'utf8')
+    assert.ok(!/from '\.\/(vault|memories|assistant|listening|export|reading|legacy|about|people|collections)\.ts'|masterKey|wrapped_key|storage\.(read|write)/.test(source), `${file}.ts`)
+  }
+  assert.ok(!adminRoutes.some((r) => /impersonat|sign-in|export|memor/.test(r.path)))
+
+  const { mary, peter } = await family()
+  const story = await tell(mary.cookie)
+  await call('PATCH', `/memories/${story.memory}`, { version: story.saved.version, title: 'Бабушкин сад' }, mary.cookie)
+  await allow(mary.cookie, story.memory)
+  await work()
+  await call('PUT', `/memories/${story.memory}/donations`, { science: true, ai_training: true, version: AGREEMENT_VERSION }, mary.cookie)
+  await ask(peter, mary, 'Каким был прадедушка?')
+  await call('PUT', '/me/about', { shown: true, items: [{ kind: 'born', text: 'Елатьма', when: '1948' }] }, mary.cookie)
+  await call('POST', '/collections', { title: 'Внукам', memory: story.memory }, mary.cookie)
+  await call('PUT', '/me/legacy', { mode: 'archive_all', collections: [], keepers: [{ person: peter.id }], letter: 'Берегите яблоню', donations: false }, mary.cookie)
+  await call('POST', `/keeping/${mary.id}`, {}, peter.cookie)
+  await call('POST', `/keeping/${mary.id}/death`, {}, peter.cookie)
+  await sendPaper(peter.cookie, mary.id)
+  await db.jobs.insertOne({ _id: randomUUID(), memory_id: story.memory, owner_id: mary.id, kind: 'listen', media_id: story.upload, ticket: 'secret-ticket', attempts: 3, error: 'ENOENT', run_at: new Date(clock), locked_until: null })
+  await countUse(services, undefined, mary.id, { sent: services.config.dayBytes, dropped: services.config.dayBytes })
+  const admin = await crew('admin@example.com', 'admin')
+  const hashes = [...(await db.sessions.find().toArray()).map((x) => x.token_hash), ...(await db.memories.find().toArray()).map((x) => x.wrapped_key)]
+
+  // While the panel is being looked at, neither the main key nor a file can be touched.
+  const [key, read] = [services.config.masterKey, services.storage.read]
+  const touched: string[] = []
+  Object.defineProperty(services.config, 'masterKey', { configurable: true, get: () => { touched.push('key'); return key } })
+  services.storage.read = (...a) => { touched.push('file'); return read(...a) }
+  try {
+    const replies = [
+      ...(await Promise.all(adminRoutes.filter((r) => r.method === 'get' && !r.path.includes(':id')).map((r) => adminCall(r, admin.cookie)))),
+      await call('POST', '/admin/accounts/find', { email: 'mary@example.com' }, admin.cookie), await call('POST', '/admin/accounts/find', { id: mary.id }, admin.cookie),
+      await call('PUT', `/admin/accounts/${mary.id}/quota`, { quota_bytes: 5e9, reason: 'Тестовая семья' }, admin.cookie),
+      await call('GET', '/admin/journal', undefined, admin.cookie),
+    ]
+    assert.deepEqual(replies.map((r) => r.status), replies.map(() => 200))
+    const all = JSON.stringify(replies.map((r) => r.body))
+    for (const secret of ['Бабушкин', 'Сосновка', 'Иван Петрович', 'прадедушка', 'Елатьма', 'Внукам', 'яблоню', 'Мария', 'Пётр', 'example.com', 'secret-ticket', 'wrapped', 'sealed', 'hash', story.memory, story.upload, peter.id, ...hashes]) assert.ok(!all.includes(secret), secret)
+    assert.deepEqual(touched, [])
+    const [found] = replies.filter((r) => r.body.account)
+    assert.deepEqual(Object.keys(found!.body.account).sort(), ['blocked', 'created_at', 'death_status', 'fair_use', 'id', 'paused', 'quota_bytes', 'role', 'second_copy', 'stories', 'used_bytes'])
+  } finally {
+    Object.defineProperty(services.config, 'masterKey', { configurable: true, writable: true, value: key })
+    services.storage.read = read
+  }
+  assert.equal((await listen(admin.cookie, story)).status, 404, 'an operator hears no more than a stranger')
+  // Only whole addresses and whole ids: there is nothing to look through.
+  for (const part of [{ email: 'mary' }, { email: 'm@example.com' }, { id: mary.id.slice(0, 8) }, {}, { email: 'mary@example.com', id: mary.id }]) assert.ok([400, 404].includes((await call('POST', '/admin/accounts/find', part, admin.cookie)).status))
+})
+
+test('what the operator does to an account needs a reason and stands in both logs', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const admin = await crew('admin@example.com', 'admin')
+  const other = await crew('other@example.com', 'admin')
+  const put = (what: string, body: object, who = mary.id) => call('PUT', `/admin/accounts/${who}/${what}`, body, admin.cookie)
+  for (const [what, body] of [['quota', { quota_bytes: 1 }], ['pause', { paused: true }], ['block', { blocked: true }], ['role', { role: 'moderator' }]] as const) {
+    for (const why of [{}, { reason: '' }, { reason: '  a ' }]) assert.equal((await put(what, { ...body, ...why })).status, 400, what)
+  }
+  assert.equal(await db.events.countDocuments({ chain: userChain(mary.id), 'actor.kind': 'admin' }), 0)
+  assert.equal((await put('role', { role: 'admin', reason: 'Повысить' })).status, 400, 'an operator is not made on a page')
+  for (const who of [admin.id, other.id]) for (const [what, body] of [['block', { blocked: true }], ['role', { role: 'participant' }]] as const) assert.equal((await put(what, { ...body, reason: 'Проверка' }, who)).status, 404)
+
+  // More space.
+  assert.equal((await put('quota', { quota_bytes: 5 * 1024 ** 3, reason: 'Тестовая семья' })).body.account.quota_bytes, 5 * 1024 ** 3)
+  // The words wait, the voice does not.
+  const reason = 'Очень много записей подряд'
+  assert.equal((await put('pause', { paused: true, reason })).body.account.paused, true)
+  const story = await tell(mary.cookie)
+  await allow(mary.cookie, story.memory)
+  assert.equal((await work()).got.sound.length, 0)
+  assert.equal((await db.jobs.findOne({ kind: 'listen' }))!.held, true)
+  assert.equal((await put('pause', { paused: false, reason: 'Всё в порядке' })).body.account.paused, false)
+  assert.equal((await work()).got.sound.length, 1)
+  // Paused while a recording already waits.
+  const next = await tell(mary.cookie)
+  await allow(mary.cookie, next.memory)
+  await put('pause', { paused: true, reason })
+  assert.equal((await work()).got.sound.length, 0)
+  await put('pause', { paused: false, reason })
+
+  // A blocked person tells nothing and hears nothing here, but may take everything away, say that they are alive, and leave.
+  assert.equal((await put('block', { blocked: true, reason: 'Рассылка рекламы' })).body.account.blocked, true)
+  assert.equal((await get(mary, '/me')).user.features.blocked, true)
+  for (const [method, path] of [['GET', '/memories'], ['POST', '/memories'], ['GET', '/people'], ['POST', '/invites'], ['PATCH', '/me']]) assert.equal((await call(method!, path!, method === 'GET' ? undefined : {}, mary.cookie)).body.error.code, 'account_blocked')
+  const taken = await fetch(`${base}/me/export`, { headers: { Cookie: mary.cookie } })
+  assert.equal(taken.status, 200)
+  const archive = unzip(Buffer.from(await taken.arrayBuffer()))
+  assert.ok([...archive.values()].some((f) => f.equals(story.whole)))
+  assert.equal((await call('POST', '/me/alive', {}, mary.cookie)).status, 200)
+  assert.equal((await signIn('mary@example.com')).body.is_new, false)
+  assert.equal((await put('block', { blocked: false, reason: 'Ошибка' })).body.account.blocked, false)
+  assert.equal((await get(mary, '/memories')).items.length, 2)
+  await put('role', { role: 'moderator', reason: 'Помогает проверять' })
+
+  // The same lines, with the same reasons, for the staff and for the person.
+  const lines = async (chain: string) => (await db.events.find({ chain, 'actor.kind': 'admin', 'subject.id': mary.id }).sort({ seq: 1 }).toArray()).map((e) => [e.type, e.data.reason])
+  const expected = [['QuotaChanged', 'Тестовая семья'], ['ListeningPaused', reason], ['ListeningResumed', 'Всё в порядке'], ['ListeningPaused', reason], ['ListeningResumed', reason], ['AccountBlocked', 'Рассылка рекламы'], ['AccountUnblocked', 'Ошибка'], ['RoleChanged', 'Помогает проверять']]
+  assert.deepEqual(await lines(STAFF), expected)
+  assert.deepEqual(await lines(userChain(mary.id)), expected)
+  const seen = (await get(mary, '/me/events?limit=100')).items.filter((e: any) => e.actor === 'admin')
+  assert.deepEqual([seen.length, seen[0].data.reason, JSON.stringify(seen).includes(admin.id)], [8, 'Помогает проверять', false])
+
+  // The log of the staff cannot be changed quietly.
+  const journal = await get(admin, '/admin/journal')
+  assert.deepEqual([journal.damaged_at, journal.items[0].type, journal.items[0].user_id, journal.items[0].mine, journal.items[0].data.reason], [null, 'RoleChanged', mary.id, true, 'Помогает проверять'])
+  assert.ok(!routes.some((r) => /journal/.test(r.path) && r.method !== 'get'))
+  assert.equal(await findDamage(db, userChain(mary.id)), null)
+  const line = journal.items.find((e: any) => e.type === 'AccountBlocked').seq
+  await db.events.updateOne({ chain: STAFF, seq: line }, { $set: { 'data.reason': 'Другое' } })
+  assert.equal((await get(admin, '/admin/journal')).damaged_at, line)
+})
+
+test('an invitation from the project lets in one person, and can be taken back', async () => {
+  const admin = await crew('admin@example.com', 'admin')
+  services.config.registration = 'invited'
+  try {
+    const issue = async (note: string) => { const r = await call('POST', '/admin/invites', { note }, admin.cookie); return { ...r.body, token: r.body.link?.split('/#invite=')[1] } }
+    assert.equal((await call('POST', '/admin/invites', {}, admin.cookie)).status, 400, 'a note is needed')
+    const first = await issue('тестовая семья №4')
+    assert.ok(!JSON.stringify(await db.issued.find().toArray()).includes(first.token))
+    assert.deepEqual((await call('POST', '/invites/look', { token: first.token })).body, { name: '', state: 'open' })
+    const guest = await call('POST', '/auth/start', { language: 'ru', invite: first.token })
+    assert.equal(guest.status, 200)
+    assert.equal((await call('POST', '/auth/start', { language: 'ru', invite: first.token })).status, 403)
+    clock += 1000
+    const second = await issue('соседка')
+    assert.deepEqual(second.items.map((x: any) => [x.note, x.state]), [['соседка', 'waiting'], ['тестовая семья №4', 'used']])
+    assert.ok(!JSON.stringify(second.items).includes(guest.body.user.id), 'who came with it is not said')
+    // Taken back.
+    assert.equal((await call('DELETE', `/admin/invites/${second.items[0].id}`, {}, admin.cookie)).status, 400)
+    assert.equal((await call('DELETE', `/admin/invites/${second.items[0].id}`, { reason: 'Передумали' }, admin.cookie)).body.items[0].state, 'revoked')
+    assert.equal((await call('POST', '/auth/start', { language: 'ru', invite: second.token })).status, 403)
+    assert.equal((await call('DELETE', `/admin/invites/${second.items[1].id}`, { reason: 'Поздно' }, admin.cookie)).body.error.code, 'invite_used')
+    // Whoever only looked in may come back with it.
+    await call('DELETE', '/me', {}, guest.cookie)
+    assert.equal((await get(admin, '/admin/invites')).items[1].state, 'waiting')
+    clock += 15 * 24 * 3_600_000
+    await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+    await call('POST', '/admin/enter', {}, admin.cookie)
+    assert.equal((await get(admin, '/admin/invites')).items[1].state, 'expired')
+    for (const chain of [STAFF, userChain(admin.id)]) assert.equal(await db.events.countDocuments({ chain, type: /^Invite(Issued|Revoked)$/ }), 3)
+  } finally { services.config.registration = 'open' }
+})
+
+test('the operator sees how the server is doing: in numbers, and in one word for each failure', async () => {
+  const { mary, peter } = await family()
+  const [story, second] = [await tell(mary.cookie), await tell(mary.cookie)]
+  await allow(mary.cookie, story.memory)
+  for (let i = 0; i < 3; i++) { await work(helpers({ fail: true })); clock += 5 * 60_000 }
+  await db.media.updateOne({ _id: second.upload }, { $set: { listening_tries: 3, listening_error: 'FFMPEG_1' }, $push: { copies: { provider: 'cloud', path: 'x', checked_at: new Date(clock), ok: false } } })
+  await db.erasures.insertMany([{ _id: 'memories/a' }, { _id: 'memories/b', here: true }])
+  const admin = await crew('admin@example.com', 'admin')
+  let page = await get(admin, '/admin/health')
+  assert.ok(page.disk.free > 0 && page.disk.total > page.disk.free && page.database_bytes > 0)
+  assert.equal(page.files_bytes, story.whole.length + second.whole.length)
+  assert.deepEqual([page.second_copy.copied, page.second_copy.waiting, page.second_copy.damaged, page.second_copy.checked_at, page.erasures], [1, 1, 1, null, { here: 1, cloud: 1 }])
+  assert.equal(page.work.failed, 2)
+  assert.deepEqual(page.failures.map((f: any) => [f.kind, f.attempts, Object.keys(f).length]), [['listen', 3, 5], ['copy', 3, 5]])
+  assert.ok(page.failures.every((f: any) => /^[\w-]{1,40}$/.test(f.error)))
+  // Repeating is written down too.
+  for (const f of page.failures) assert.equal((await call('POST', `/admin/work/${f.id}/repeat`, { reason: 'Повтор после сбоя' }, admin.cookie)).status, 200)
+  assert.equal((await call('POST', `/admin/work/${page.failures[0].id}/repeat`, { reason: 'Повтор после сбоя' }, admin.cookie)).status, 404, 'what is fine already is left alone')
+  await work()
+  page = await get(admin, '/admin/health')
+  assert.deepEqual([page.work.failed, page.failures, page.work.done.find((x: any) => x.kind === 'listen').count], [0, [], 1])
+  for (const chain of [STAFF, userChain(mary.id)]) assert.equal(await db.events.countDocuments({ chain, type: 'WorkRepeated' }), 2)
+  const free = services.config.minFreeBytes
+  services.config.minFreeBytes = Number.MAX_SAFE_INTEGER
+  try { assert.equal((await get(admin, '/admin/health')).disk.state, 'stopped') } finally { services.config.minFreeBytes = free }
+
+  // The numbers about people name nobody.
+  await call('PUT', `/memories/${story.memory}/donations`, { science: true, ai_training: false, version: AGREEMENT_VERSION }, mary.cookie)
+  await ask(peter, mary)
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  await fetch(`${base}/me/export`, { headers: { Cookie: mary.cookie } }).then((r) => r.arrayBuffer())
+  const leaving = await call('POST', '/auth/start', { language: 'ru' })
+  let numbers = await get(admin, '/admin/statistics')
+  assert.deepEqual(numbers.people.ways, { email: 3, only_card: 1 })
+  assert.equal(numbers.people.total, 4)
+  await call('DELETE', '/me', {}, leaving.cookie)
+  numbers = await get(admin, '/admin/statistics')
+  assert.deepEqual([numbers.people.total, numbers.people.new_7, numbers.people.active_7, numbers.people.removed, numbers.people.terms], [3, 3, 3, 1, [{ version: TERMS_VERSION, people: 3 }]])
+  const bytes = story.whole.length + second.whole.length
+  assert.deepEqual([numbers.volume.stories, numbers.volume.voice_ms, numbers.volume.bytes, numbers.volume.p95_bytes, numbers.volume.grown_7, numbers.volume.languages], [2, 24_000, bytes, bytes, bytes, [{ language: 'ru', stories: 2, voice_ms: 24_000 }]])
+  assert.deepEqual(numbers.family, { bonds: 1, questions: 1, answered: 0, keepers: 0, exports: 1 })
+  assert.deepEqual(numbers.corpus, { science: [{ language: 'ru', version: AGREEMENT_VERSION, stories: 1, voice_ms: 12_000 }], ai_training: [] })
+
+  // Whoever takes the texts and deletes the voices is seen by number only.
+  assert.deepEqual((await get(admin, '/admin/signals')).people, [])
+  await countUse(services, undefined, mary.id, { sent: 200 * 1024 ** 2, dropped: 180 * 1024 ** 2 })
+  assert.deepEqual((await get(admin, '/admin/signals')).people.map((x: any) => [x.user_id, x.full_days]), [[mary.id, 0]])
+  await Promise.all(Array.from({ length: 11 }, () => call('POST', '/auth/start', { language: 'ru' })))
+  assert.ok((await get(admin, '/admin/signals')).refused.some((x: any) => x.what === 'start-address'))
 })

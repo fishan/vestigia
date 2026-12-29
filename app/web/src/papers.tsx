@@ -62,12 +62,15 @@ export function PaperPage({ t, name, language }: { t: Text; name: PaperName; lan
   )
 }
 
+export const siteOf = (language: Language) => `https://vestigia.men/${language === 'en' ? '' : `${language}/`}`
+
 export function Foot({ t, language }: { t: Text; language: Language }) {
   return (
     <footer>
+      <a className="site" href={siteOf(language)} target="_blank" rel="noreferrer">{t.papers.site}</a>
       <a href="#/terms">{t.papers.terms}</a>
       <a href="#/agreement">{t.papers.agreement}</a>
-      <a href={`https://vestigia.men/${language === 'en' ? '' : `${language}/`}privacy/`} target="_blank" rel="noreferrer">{t.papers.privacy}</a>
+      <a href={`${siteOf(language)}privacy/`} target="_blank" rel="noreferrer">{t.papers.privacy}</a>
     </footer>
   )
 }

@@ -1,6 +1,6 @@
 export type User = {
   /** What is turned on at this server. */
-  features: { video: boolean; /** This person looks at the documents that keepers send. */ checks: boolean; speech: string[] }
+  features: { video: boolean; /** For those who look after the server. */ panel: 'moderator' | 'admin' | null; /** The operator has closed the account: only the archive can be taken away. */ blocked: boolean; speech: string[] }
   id: string
   email: string | null
   name: string | null
@@ -69,7 +69,7 @@ export type Assistant = {
   confirmed_at: string | null
   transcript: { media_id: string; version: number; corrected: boolean; segments: { start_ms: number; end_ms: number; text: string }[] }[]
 }
-export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; agent?: string; fields?: string[] }; at: string }
+export type LogEntry = { id: string; seq: number; type: string; data: { device?: string; agent?: string; fields?: string[]; /** Why the operator did it. */ reason?: string }; at: string }
 export type Device = { id: string; device: string; created_at: string; current: boolean }
 
 export type Provider = 'google' | 'microsoft' | 'facebook' | 'telegram' | 'yahoo'

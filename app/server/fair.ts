@@ -6,7 +6,7 @@ import type { Core } from './http.ts'
  * as a free factory of transcripts: upload, take the text, delete, repeat. A story is never refused for it: its words only come later.
  */
 const DAY = 24 * 3_600_000
-const MB = 1024 ** 2
+export const MB = 1024 ** 2
 /** About eight hours of voice. From then on the words of others come first. */
 const MUCH_TODAY = 230 * MB
 /** About five hours in a week, deleted soon after their words had been written down. */

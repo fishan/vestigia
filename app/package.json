@@ -14,7 +14,8 @@
     "start:worker": "node --env-file-if-exists=.env server/worker.ts",
     "live": "node --env-file-if-exists=.env scripts/live.ts",
     "restore": "node --env-file-if-exists=.env scripts/restore.ts",
-    "checker": "node scripts/checker.ts",
+    "operator": "node scripts/staff.ts admin",
+    "checker": "node scripts/staff.ts moderator",
     "models": "node --env-file-if-exists=.env scripts/models.ts",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts"

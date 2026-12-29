@@ -178,7 +178,7 @@ export async function bringBack(s: Copying, chosen?: string) {
   }
   for (const [name, list] of waiting) if (list.length) await s.db.fill(name, list)
   // Copies for listening are not kept there and are made anew.
-  await s.db.media.updateMany({}, { $unset: { listening: true, listening_tries: true } })
+  await s.db.media.updateMany({}, { $unset: { listening: true, listening_tries: true, listening_error: true } })
   const lost: string[] = []
   let whole = 0
   async function one(f: Kept) {
