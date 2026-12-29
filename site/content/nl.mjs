@@ -4,7 +4,7 @@ export default {
   path: '/nl/',
   title: 'Vestigia: een levend archief van menselijke verhalen',
   description:
-    'Herinneringen, gedachten, dromen en goede woorden voor onderweg, verteld met de eigen stem. Vestigia wordt een open archief zonder winstoogmerk, geleid door de mensen die eraan meedoen.',
+    'Herinneringen, gedachten, dromen en goede woorden voor onderweg, verteld met de eigen stem. Vestigia is een open archief waarin herinneringen toebehoren aan wie ze vertelt.',
   skip: 'Naar de inhoud',
   nav: { plan: 'Wat we bouwen', manifesto: 'Manifest', constitution: 'Grondwet', contact: 'Doe mee' },
   languageLabel: 'Taal',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'Wat we bouwen',
-    text: 'Twee helften van één project: een archief van verhalen en een gemeenschap die beslist hoe dat archief moet leven.',
+    text: 'Een archief van verhalen die toebehoren aan wie ze vertelt. Zodra het draait, beslissen de deelnemers samen hoe het verder moet leven.',
     groups: [
       ['Uw archief', [
         'Uw stem opnemen met één grote knop',
@@ -93,7 +93,7 @@ export default {
         'Verschillende versies van één gebeurtenis staan naast elkaar, en niemand kiest de enige juiste',
         'Latere generaties kunnen horen hoe we leefden, wat we zagen en waarvan we droomden',
       ]],
-      ['Samen beslissen', [
+      ['Later: samen beslissen', [
         'Iedere deelnemer kan een idee voorstellen of op een risico wijzen',
         'Stemmingen zijn open: u ziet wie wat koos, en waarom',
         'Een kleine groep kan niet voor iedereen beslissen, want een stemming heeft een quorum nodig',
@@ -117,8 +117,8 @@ export default {
     heading: 'Hoe we daar komen',
     stages: [
       ['Nu', 'We beginnen te bouwen', ['Het manifest, een ontwerp van de grondwet en een plan zijn klaar', 'De eerste proefversie herkent mensen ook zonder e-mail en neemt hun stem op', 'Een assistent luistert, schrijft het verhaal op en stelt een warme vraag', 'Een kleinkind kan oma naar overgrootvader vragen en haar antwoord horen', 'We zoeken mensen die dit idee delen']],
-      ['Eerste versie', 'U kunt vertellen', ['Opname en assistent', 'Eigen archief en downloaden', 'Verhalen publiceren', 'Voorstellen en stemmingen', 'Het archief doorgeven aan dierbaren', 'Een pagina ‘Waar het geld naartoe gaat’']],
-      ['Daarna', 'We groeien', ['Uw eigen AI-agent', 'Familiearchief: foto’s en brieven van voorouders', 'Toegang voor onderzoekers', 'Een archieffonds en bewaring op lange termijn']],
+      ['Eerste versie', 'U kunt vertellen', ['Opname en assistent', 'Eigen archief en downloaden', 'Verhalen publiceren', '1 GB gratis, ongeveer 33 uur stem', 'Het archief doorgeven aan dierbaren', 'Een pagina ‘Waar het geld naartoe gaat’']],
+      ['Daarna', 'We groeien', ['Uw eigen AI-agent', 'Familiearchief: foto’s en brieven van voorouders', 'Toegang voor onderzoekers', 'Een archieffonds en bewaring op lange termijn', 'Voorstellen en stemmingen over het archief']],
     ],
     link: 'Uitgebreid plan op GitHub (in het Engels)',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Kan ik al een verhaal opnemen?', 'Nog niet, we zijn nog maar net begonnen met het programma. Stuur ons alstublieft geen opnamen per e-mail: we kunnen ze nog niet goed beschermen.'],
       ['Heb ik e-mail nodig?', 'Nee. U kunt straks met één knop beginnen en terugkomen met een papieren kaart waarop een nummer staat. Iedereen kan helpen: familie, een buur, de bibliotheek.'],
-      ['Gaat het geld kosten?', 'Het project heeft geen winstoogmerk en zal van giften leven. Iedereen krijgt basisruimte; voor heel grote persoonlijke archieven moet de extra ruimte worden betaald. Op dit moment zamelen we op geen enkele manier geld in.'],
+      ['Gaat het geld kosten?', 'Iedereen krijgt 1 GB gratis, ongeveer 33 uur stem. Extra ruimte en extra gemak gaan geld kosten: zo betaalt het bedrijf dat de dienst onderhoudt de servers en het werk. Het archief zelf blijft zonder winstoogmerk, en uw verhalen downloaden is altijd gratis. Op dit moment zamelen we op geen enkele manier geld in.'],
       ['Is dit een sociaal netwerk?', 'Nee. Er komen geen advertenties, ranglijsten of tijdlijn die bepaalt wat u moet bekijken. Later kunt u misschien nieuwe verhalen van een verteller volgen en die persoon schrijven, als die dat wil.'],
       ['Mijn leven is heel gewoon. Wie zit daarop te wachten?', 'Uw kleinkinderen en achterkleinkinderen, en ooit iedereen die onze tijd wil begrijpen. Verhalen over thuis, de natuur, het werk en mensen vormen samen een geschiedenis die niet in de schoolboeken staat.'],
-      ['Wat als het project stopt?', 'U kunt uw eigen archief altijd downloaden. Volgens de grondwet gaat al het andere naar een andere organisatie zonder winstoogmerk en niet naar een particuliere eigenaar. Eeuwige bewaring beloven we niet; dat kan niemand.'],
-      ['Wie is hier de baas?', 'Voorlopig zet de oprichter het project op. Het doel is dat de deelnemers de regels maken en dat niemand alleen de macht heeft, ook de oprichter niet.'],
+      ['Wat als het project stopt?', 'U kunt uw hele archief altijd downloaden. De code en het formaat zijn open, zodat anderen het werk kunnen voortzetten. Volgens de grondwet gaan het archief en het bewaarfonds naar een organisatie zonder winstoogmerk en niet naar een particuliere koper. Eeuwige bewaring beloven we niet; dat kan niemand.'],
+      ['Wie is hier de baas?', 'Voorlopig zet de oprichter het project op. Herinneringen zijn van wie ze vertelt, niet van het bedrijf dat de dienst onderhoudt. Na de eerste versie beslissen de deelnemers samen over het archief, ook over wie het onderhoudt. Niemand mag alleen de macht hebben, ook de oprichter niet.'],
     ],
   },
 

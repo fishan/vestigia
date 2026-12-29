@@ -17,15 +17,27 @@ Access answers the question "who can see it." Consents answer the question "what
 
 ## Consents
 
-Each consent is separate. There is no single "I agree" button:
+Each consent is separate. There is no single "I agree" button.
 
+For processing and recording assistance:
 - AI transcription;
-- AI structuring;
-- scientific research;
-- AI training;
-- transfer to licensed research organizations.
+- AI structuring.
 
-A consent can carry conditions: non-commercial use only, only after death, or only an anonymized transcript without the voice. Permissions are stored in machine-readable form.
+For **each individual story**, the author may separately and voluntarily tick two independent checkboxes (both off by default):
+- **Provide this story for science** — non-commercial scientific, historical, sociological, and linguistic research;
+- **Provide this story for AI / neural networks** — training and improving AI models under a non-exclusive license.
+
+Both options are voluntary and are never required to store a story or use the archive. A consent may carry additional conditions (such as only after death, or only an anonymized transcript without the voice). Permissions are stored in machine-readable form.
+
+### Data Contribution Agreement
+
+Enabling "for science" or "for AI" requires accepting a clear **Data Contribution Agreement**, ensuring that contributed data is legally and technically clean. The agreement defines rights and obligations:
+
+- **Authenticity of authorship:** the author confirms the recording is their own genuine spoken testimony, not someone else's work or AI-generated content.
+- **Cleaning and red line:** before release into any research or AI corpus, materials undergo screening and redaction of personal and sensitive information (addresses, phone numbers, financial details, and private information about third parties or children).
+- **No sale of private data and no exclusivity:** only explicitly checked stories are included, strictly on a non-exclusive basis; ownership remains with the author.
+- **Transparency and revocation:** authors see the terms under which the corpus is used; consent can be revoked at any time so the story is excluded from all future corpus releases (already published datasets cannot technically be recalled, which is stated clearly in advance).
+- **Use of proceeds:** revenue from licensing the open corpus funds the maintenance and long-term preservation of the archive.
 
 ## Profile visibility
 

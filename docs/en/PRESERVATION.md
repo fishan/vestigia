@@ -43,38 +43,66 @@ Further ahead: another country, another continent, independent providers, offlin
 |---|---|
 | Hot | opened often |
 | Warm / Cold | opened rarely |
-| Deep archive | may not be opened for decades: tape, optical media, glass |
-| Permanent | several independent copies of especially important objects |
+| Deep archive | low-cost digital cold storage (multiple independent providers, tape) |
+| Physical glass archive | zero-power optical glass media (5D optical glass) designed for multi-millennium preservation |
+| Permanent | several geographically separated independent copies of especially important objects |
 
-## If the money runs out
+## Long-term horizon: 5D optical glass storage
+
+The project aims not to depend forever on monthly cloud server rent. As the target physical medium for deep archiving, Vestigia tracks 5D optical data storage in quartz and borosilicate glass:
+
+- **Microsoft Project Silica (borosilicate glass):** in 2026, demonstrated 4.8 TB written across 301 layers inside a 12×12 cm, 2 mm thick glass plate with read speeds of 25.6–65.9 Mbit/s and conservative accelerated lifetime ratings of 10,000+ years.
+- **5D Memory Crystal (University of Southampton / SPhotonix, fused quartz glass):** projected capacity of up to 250–360 TB per disc with extraordinary room-temperature stability.
+
+In Vestigia voice terms (64 kbit/s ≈ 30 MB/hour), **a single 4.8 TB glass plate holds roughly 160,000 hours of human speech** — equivalent to the full 1 GB life archives of nearly 4,800 people etched onto one palm-sized piece of glass requiring zero electricity.
+
+As these technologies reach commercial, affordable availability, the Preservation Fund plans to periodically batch-write sealed archives (in open format, together with SHA-256 checksums, Merkle roots, and open decoding specifications) onto multiple geographically separated glass plates.
+
+## Preservation horizon calculator
+
+Rather than offering a vague promise of "forever," the project gives each participant a **transparent mathematical calculation**:
+
+- how much has been accumulated in their personal or family preservation reserve;
+- the **minimum funded horizon in years** that this reserve covers for their current archive volume at prevailing cold-storage rates;
+- when their reserve reaches the **self-sustaining threshold** (where conservative yield covers ongoing cold storage and migration costs) and qualifies for future physical glass-plate archiving.
+
+## If payments stop or the owner dies
 
 ```text
-FUNDED → LOW RESERVE → UNFUNDED
+FUNDED → LOW RESERVE → DEEP ARCHIVE → UNFUNDED
 ```
 
-Speed of access degrades first, not the content. The archive moves to a cheaper tier, where retrieval may take 24–72 hours. If the shortage becomes critical, a decision is made: preserve it at the fund's expense, pass it to an heir, or export it to external media. Deletion is the last resort, and only if both the established rules and the owner's wishes allow it.
+Speed of access degrades first, not the content. If a person finishes saying everything they wanted to leave behind and stops paying for active service (or after the death of the owner of a large archive), recordings are not deleted: the archive moves from fast storage (`Hot`) to low-cost cold storage (`Deep Archive`), where retrieval takes 24–72 hours. Cold storage (and future etching onto 5D glass) is funded by the **dedicated preservation reserve** accumulated from the owner's own payments ([FUNDING.md](FUNDING.md)), without shifting the cost onto other participants.
+
+If the reserve becomes critically low, a decision is made: preserve it at the archive fund's expense, pass it to an heir, or export it to external media. Deletion is the last resort, and only if both the established rules and the owner's wishes allow it.
+
+## Premium features and preservation
+
+Paid options may unlock convenience features — such as daily journal mode, an annual highlights reel of the past year, extended storage, video recording, or family plans. **Declining or cancelling premium features never degrades the integrity or preservation of already recorded memories** and never restricts full archive export.
 
 ## Personal storage and the shared archive
 
-The goal is not to miss what is valuable, and not to use shared funds to pay for someone's free cloud drive. Content is not censored; resources are separated:
+The goal is to preserve the history of millions of ordinary people without using shared funds to pay for someone's free cloud drive. Content is not censored; resources are separated:
 
 | Layer | Who pays |
 |---|---|
-| Personal storage | the person's quota; they pay for anything beyond it |
-| Community archive | the project |
-| Preservation archive | the project, with stronger protection for irreplaceable material |
+| Base personal quota (1 GB) | included for every participant |
+| Personal storage above quota | the person or family (+ automatic contribution to the preservation reserve) |
+| Community archive | the archive fund |
+| Preservation archive | the archive fund, with stronger protection for irreplaceable material |
 
-Small everyday entries are welcome and are gathered into a personal diary. In a hundred years they may prove valuable. They are not all sent to the public archive.
+Small everyday entries are welcome and can be recorded in personal daily journal mode. In a hundred years they may prove valuable. They are not all sent to the public archive.
 
 ## Preservation priority
 
 `Archive Priority` shows how much of the shared resources it is reasonable to spend on an object. It is not a rating of the person or a judgment of their life. Criteria: uniqueness, first-hand origin, context, irreplaceability, representativeness, and long-term significance.
 
-## Quota
+## Storage quota and abuse protection
 
-- Base quota: provisionally 10 GB ([question 12](OPEN_QUESTIONS.md)).
-- The quota grows when a person voluntarily publishes material.
-- View counts do not affect the quota; otherwise people would start making recordings for views.
+- **Base storage quota:** 1 GB ([question 12](OPEN_QUESTIONS.md)). At 64 kbit/s (~0.5 MB per minute), this holds roughly **33 hours of recorded speech** — enough to record a thorough life story.
+- **No AI minutes counter.** Built-in open models are not billed per minute and do not show a ticking meter: people should be able to speak calmly at their own pace.
+- **Protection against transcription farming (fair use).** To prevent abuse as a free bulk transcription loop ("upload → export text → delete → repeat"), the free tier applies quiet limits invisible to ordinary users: daily upload caps and queue deprioritization or temporary throttling of automatic transcription if freshly transcribed recordings are systematically deleted.
+- View counts and raw volume of published recordings do not automatically grant extra quota, so spam or synthetic flooding is never rewarded.
 
 ## Export
 

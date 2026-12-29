@@ -4,7 +4,7 @@ export default {
   path: '/ro/',
   title: 'Vestigia: o arhivă vie a poveștilor oamenilor',
   description:
-    'Amintiri, gânduri, visuri și vorbe bune de drum, povestite cu propria voce. Vestigia va fi o arhivă deschisă și nonprofit, condusă de oamenii care iau parte la ea.',
+    'Amintiri, gânduri, visuri și vorbe bune de drum, povestite cu propria voce. Vestigia este o arhivă deschisă în care amintirile aparțin celor care le povestesc.',
   skip: 'Mergi la conținut',
   nav: { plan: 'Ce construim', manifesto: 'Manifest', constitution: 'Constituție', contact: 'Participă' },
   languageLabel: 'Limba',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'Ce construim',
-    text: 'Două jumătăți ale aceluiași proiect: o arhivă de povești și o comunitate care hotărăște cum trebuie să trăiască arhiva.',
+    text: 'O arhivă de povești care aparțin celor care le povestesc. După ce va porni, participanții vor hotărî împreună cum trebuie să trăiască.',
     groups: [
       ['Arhiva dumneavoastră', [
         'Înregistrați vocea cu un singur buton mare',
@@ -93,7 +93,7 @@ export default {
         'Versiuni diferite ale aceleiași întâmplări stau una lângă alta și nimeni nu o alege pe singura corectă',
         'Generațiile viitoare vor putea auzi cum am trăit, ce am văzut și la ce am visat',
       ]],
-      ['Hotărâm împreună', [
+      ['Mai târziu: hotărâm împreună', [
         'Orice participant poate propune o idee sau poate semnala un risc',
         'Voturile sunt deschise: se vede cine ce a ales și de ce',
         'Un grup mic nu poate hotărî pentru toți, fiindcă votul are nevoie de cvorum',
@@ -117,8 +117,8 @@ export default {
     heading: 'Cum ajungem acolo',
     stages: [
       ['Acum', 'Începem să construim', ['Manifestul, un proiect de constituție și un plan sunt gata', 'Prima versiune de probă îi recunoaște pe oameni chiar și fără e-mail și le înregistrează vocea', 'Un asistent ascultă, așterne povestea în scris și pune o întrebare caldă', 'Un nepot o poate întreba pe bunica despre străbunic și îi poate auzi răspunsul', 'Căutăm oameni care împărtășesc ideea']],
-      ['Prima versiune', 'Se poate povesti', ['Înregistrarea și asistentul', 'Arhiva personală și descărcarea ei', 'Publicarea poveștilor', 'Propuneri și voturi', 'Transmiterea arhivei celor dragi', 'O pagină „Unde se duc banii”']],
-      ['După aceea', 'Creștem', ['Propriul agent AI', 'Arhiva familiei: fotografiile și scrisorile strămoșilor', 'Acces pentru cercetători', 'Un fond al arhivei și păstrare pe termen lung']],
+      ['Prima versiune', 'Se poate povesti', ['Înregistrarea și asistentul', 'Arhiva personală și descărcarea ei', 'Publicarea poveștilor', '1 GB gratuit, cam 33 de ore de voce', 'Transmiterea arhivei celor dragi', 'O pagină „Unde se duc banii”']],
+      ['După aceea', 'Creștem', ['Propriul agent AI', 'Arhiva familiei: fotografiile și scrisorile strămoșilor', 'Acces pentru cercetători', 'Un fond al arhivei și păstrare pe termen lung', 'Propuneri și voturi despre arhivă']],
     ],
     link: 'Planul detaliat pe GitHub (în engleză)',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Pot înregistra deja o poveste?', 'Încă nu, abia am început să scriem programul. Vă rugăm să nu ne trimiteți înregistrări prin e-mail: nu știm încă să le protejăm cum se cuvine.'],
       ['Am nevoie de e-mail?', 'Nu. Veți putea începe cu un singur buton și vă veți putea întoarce cu un card de hârtie care are un număr. Oricine poate ajuta: familia, un vecin, biblioteca.'],
-      ['Va costa ceva?', 'Proiectul este nonprofit și va trăi din donații. Fiecare va avea un spațiu de bază, iar pentru arhivele personale foarte mari spațiul suplimentar va fi plătit. Acum nu strângem bani sub nicio formă.'],
+      ['Va costa ceva?', 'Fiecare va avea 1 GB gratuit, cam 33 de ore de voce. Spațiul suplimentar și alte înlesniri vor fi plătite: așa plătește compania care întreține serviciul serverele și munca. Arhiva în sine rămâne nonprofit, iar descărcarea poveștilor dumneavoastră este mereu gratuită. Acum nu strângem bani sub nicio formă.'],
       ['Este o rețea socială?', 'Nu. Nu vor exista reclame, clasamente sau un flux care să hotărască la ce să vă uitați. Mai târziu veți putea, poate, să urmăriți poveștile noi ale unui povestitor și să îi scrieți, dacă dorește.'],
       ['Viața mea este obișnuită. Pe cine ar interesa?', 'Pe nepoți și strănepoți, iar într-o zi pe oricine va vrea să înțeleagă timpul nostru. Din povești despre casă, natură, muncă și oameni se alcătuiește o istorie care nu este în manuale.'],
-      ['Ce se întâmplă dacă proiectul se închide?', 'Vă veți putea descărca arhiva oricând. Potrivit constituției, tot restul trece la o altă organizație nonprofit, nu la un proprietar privat. Nu promitem păstrare veșnică: nimeni nu poate.'],
-      ['Cine conduce?', 'Deocamdată fondatorul pornește proiectul. Scopul este ca participanții să facă regulile și ca nimeni să nu dețină singur controlul, nici măcar fondatorul.'],
+      ['Ce se întâmplă dacă proiectul se închide?', 'Vă veți putea descărca oricând toată arhiva. Codul și formatul sunt deschise, așa că altcineva poate duce munca mai departe. Potrivit constituției, arhiva și fondul ei de păstrare trec la o organizație nonprofit, nu la un cumpărător privat. Nu promitem păstrare veșnică: nimeni nu poate.'],
+      ['Cine conduce?', 'Deocamdată fondatorul pornește proiectul. Amintirile aparțin celor care le povestesc, nu companiei care întreține serviciul. După prima versiune, participanții vor hotărî împreună despre arhivă, inclusiv cine o întreține. Nimeni nu trebuie să dețină singur controlul, nici măcar fondatorul.'],
     ],
   },
 

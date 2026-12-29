@@ -7,14 +7,13 @@ Status: draft v0.1.
 | Stage | Result | Criteria from [MVP_SPEC.md](MVP_SPEC.md) |
 |---|---|---|
 | 0. Groundwork | constitution, manifesto, data model, threat model | — |
-| 1. Identity | registration, profile | 1 |
-| 2. Recording | audio, original, SHA-256, event log | 2, 3, 19 |
-| 3. AI assistant | conversation, transcription, structure, human review | 4, 5, 16 |
-| 4. Personal archive | my memories, collections, access, export, deletion | 6, 7, 8, 17 |
-| 5. Public memory | publishing an individual recording, quota | 9 |
-| 6. Governance | initiatives, discussions, open votes, decisions, notifications | 10–14, 18 |
-| 7. Posthumous wishes | executors, wishes, basic statuses | 15 |
-| 8. Finances | accounting and the "Where the money goes" page | outside the criteria |
+| 1. Identity | registration, profile, notification settings | 1, 13 |
+| 2. Recording | audio, original, SHA-256, event log | 2, 3, 14 |
+| 3. AI assistant | conversation, transcription, structure, human review | 4, 5, 11 |
+| 4. Personal archive | my memories, collections, access, full export, deletion | 6, 7, 8, 12 |
+| 5. Public memory and consents | publishing an individual recording, 1 GB quota, "for science" and "for AI" checkboxes | 9 |
+| 6. Posthumous wishes | executors, wishes, basic statuses | 10 |
+| 7. Sustainability and finances | pay-for-work and storage-based billing, prepaying ahead, preservation horizon calculator, optional solidarity slider, fair-use AI protection, "Where the money goes" page | outside the criteria |
 
 ## Status of stage 0
 
@@ -64,6 +63,8 @@ Status: draft v0.1.
 
 The order has not been set:
 
+- governance of the non-profit archive layer (initiatives, discussions, open votes, choosing or replacing the service operator);
+- premium features: daily journal mode, annual highlights reel, printed books, family and gift plans;
 - groups and parallel options;
 - distributed storage and publication of a Merkle root;
 - family archive and ancestors' materials;
@@ -71,6 +72,6 @@ The order has not been set:
 - [following and conversation](COMMUNITY.md);
 - testimony module;
 - councils, auditors, vote delegation;
-- archive fund;
-- research access;
-- partnerships with AI companies.
+- archive fund, long-term preservation endowment, and batch migration of sealed archives onto 5D optical glass media (Project Silica / 5D Memory Crystal or equivalent as commercial availability matures);
+- pre-allocated future quotas and preservation reserves for children and family;
+- cleaned research and AI corpus (strictly by per-story author checkboxes and agreement).

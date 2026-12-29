@@ -4,7 +4,7 @@ export default {
   path: '/',
   title: 'Vestigia: a living archive of human stories',
   description:
-    'Memories, thoughts, dreams, and words of guidance, told in your own voice. Vestigia will be an open, non-profit archive run by the people who take part in it.',
+    'Memories, thoughts, dreams, and words of guidance, told in your own voice. Vestigia is an open archive in which memories belong to the people who tell them.',
   skip: 'Skip to content',
   nav: { plan: 'What we’re building', manifesto: 'Manifesto', constitution: 'Constitution', contact: 'Take part' },
   languageLabel: 'Language',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'What we’re building',
-    text: 'Two halves of one project: an archive of stories, and a community that decides how the archive should live.',
+    text: 'An archive of stories that belong to the people who tell them. Once it is up and running, its participants will decide together how it should live.',
     groups: [
       ['Your archive', [
         'Record your voice with one big button',
@@ -93,7 +93,7 @@ export default {
         'Different versions of one event stand side by side, and no one picks the only correct one',
         'Future generations will be able to hear how we lived, what we saw, and what we dreamed about',
       ]],
-      ['Deciding together', [
+      ['Later: deciding together', [
         'Any participant can propose an idea or point out a risk',
         'Voting is open: you can see who chose what, and why',
         'A small group cannot decide for everyone, because votes need a quorum',
@@ -117,8 +117,8 @@ export default {
     heading: 'How we get there',
     stages: [
       ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'The first test version can sign people in without email and record their voice', 'An assistant listens, writes the story down, and asks a warm question', 'A grandson can ask Grandmother about his great-grandfather and hear her answer', 'We are looking for people who share the idea']],
-      ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'Publishing stories', 'Proposals and voting', 'Passing the archive on to loved ones', 'A “Where the money goes” page']],
-      ['After that', 'Growing', ['Your own AI agent', 'Family archive: ancestors’ photos and letters', 'Access for researchers', 'Archive fund and long-term storage']],
+      ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'Publishing stories', '1 GB of free space, about 33 hours of voice', 'Passing the archive on to loved ones', 'A “Where the money goes” page']],
+      ['After that', 'Growing', ['Your own AI agent', 'Family archive: ancestors’ photos and letters', 'Access for researchers', 'Archive fund and long-term storage', 'Proposals and voting about the archive']],
     ],
     link: 'Detailed roadmap on GitHub',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Can I record a story already?', 'Not yet; we have only just begun to write the software. Please do not email us recordings: we cannot protect them properly yet.'],
       ['Do I need email?', 'No. You will be able to start with one button and return with a paper card that has a number on it. Anyone can help: family, a neighbour, a librarian.'],
-      ['Will it cost money?', 'The project is non-profit and will live on donations. Everyone will have basic storage, and people with very large personal archives will need to pay for the extra space. Right now we are not collecting money in any form.'],
+      ['Will it cost money?', 'Everyone gets 1 GB for free, which is about 33 hours of voice. More space and extra conveniences will be paid for: this is how the company that runs the service covers the servers and the work. The archive itself stays non-profit, and downloading your stories is always free. Right now we are not collecting money in any form.'],
       ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Later you may be able to follow a storyteller’s new stories and write to them, if they want that.'],
       ['My life is ordinary. Who would care?', 'Your grandchildren and great-grandchildren, and one day anyone who wants to understand our time. Stories about home, nature, work, and people add up to a history that is not in the textbooks.'],
-      ['What if the project closes?', 'You will be able to download your own archive at any time. Under the constitution, everything else passes to another non-profit, not to a private owner. We do not promise eternal storage; no one can.'],
-      ['Who is in charge?', 'For now, the founder is getting the project started. The goal is for participants to make the rules, and for no one to have sole control, including the founder.'],
+      ['What if the project closes?', 'You will be able to download your whole archive at any time. The code and the format are open, so someone else can carry the work on. Under the constitution, the archive and its preservation fund pass to a non-profit, not to a private buyer. We do not promise eternal storage; no one can.'],
+      ['Who is in charge?', 'For now, the founder is getting the project started. Memories belong to the people who tell them, and the company that runs the service will not own them. After the first version, participants will decide about the archive together, including who runs it. No one should have sole control, including the founder.'],
     ],
   },
 

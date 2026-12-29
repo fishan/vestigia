@@ -21,7 +21,7 @@ Status: draft, not adopted.
 
 **P4. AI is not an author.** It helps people remember, record, and organize. The line between what a person said and what AI inferred is always preserved.
 
-**P5. Memories are not for sale.** The following are prohibited: selling memories, archives, profiles, voices, images, or biometric features; advertising; passing data to advertising companies; and granting an exclusive license to any single organization.
+**P5. Private memories are not for sale.** The following are prohibited: selling personal archives, profiles, voices, images, or biometric features without consent; advertising; passing data to advertising companies; and granting an exclusive license to any single organization. Using individual stories for science or AI training is permitted only with explicit per-story consent from the author under transparent terms of the Data Contribution Agreement.
 
 **P6. A majority cannot make private material public.** The owner sets the access level. Private recordings are not used without the owner's permission, including for AI training.
 
@@ -39,15 +39,15 @@ Status: draft, not adopted.
 
 **P13. A minority does not have to lose.** Options that are compatible with security and these principles exist in parallel.
 
-**P14. No one gains sole control of the archive:** no person, company, donor, or organization, and not the founder.
+**P14. No one gains sole control of the archive and its data:** no person, operating company, donor, or organization, and not the founder. Users cannot be held hostage by an operator: the code and data format are open, full export is always available, and the archive community has the right to replace the service operator.
 
-**P15. The end of the organization does not destroy the archive.** The archive passes to a non-profit entity designated in advance, not to a private owner.
+**P15. The end of the operator or organization does not destroy the archive.** The archive and the preservation reserve fund pass to a non-profit steward designated in advance, never to a private buyer.
 
-**P16. The project is non-profit and open.** The code, data format, governance rules, and finances are open. Governance is subject to independent audit.
+**P16. The archive and its data are non-profit and open.** The code, data format, archive rules, and archive fund finances are open. Infrastructure operation, engineering, and optional convenience features may be provided by a commercial operating company under transparent paid terms, without owning people's memories or restricting full export. Archive governance is subject to independent audit.
 
 **P17. The project does not promise eternal storage.** It provides a mechanism for long-term preservation: integrity checks, redundancy, and migration to new media.
 
-**P18. Shared resources are allocated by rules, not by judging people.** Everyone may keep personal memories regardless of their presumed historical value, but this does not grant unlimited, indefinite use of shared funds. Material that matters to society can be preserved at shared expense whether or not its author can pay.
+**P18. Shared resources are allocated by rules, not by judging people.** Everyone may keep personal memories within the base quota regardless of their presumed historical value, but this does not grant unlimited, indefinite use of shared funds. Large archives fund their own long-term preservation through dedicated reserves or family support rather than shifting costs onto other users. Material that matters to society can be preserved at shared expense whether or not its author can pay.
 
 **P19. People's safety is not put to a vote.** It is forbidden to publish addresses, phone numbers, passwords, bank details, intimate material, medical information, children's data, or information that creates a direct threat to a person. See [PRIVACY.md](PRIVACY.md).
 

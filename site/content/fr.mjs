@@ -4,7 +4,7 @@ export default {
   path: '/fr/',
   title: 'Vestigia : une archive vivante des histoires humaines',
   description:
-    'Souvenirs, pensées, rêves et paroles à transmettre, racontés de votre propre voix. Vestigia sera une archive ouverte et sans but lucratif, gérée par celles et ceux qui y participent.',
+    'Souvenirs, pensées, rêves et paroles à transmettre, racontés de votre propre voix. Vestigia est une archive ouverte où les souvenirs appartiennent à celles et ceux qui les racontent.',
   skip: 'Aller au contenu',
   nav: { plan: 'Ce que nous construisons', manifesto: 'Manifeste', constitution: 'Constitution', contact: 'Participer' },
   languageLabel: 'Langue',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'Ce que nous construisons',
-    text: 'Deux moitiés d’un même projet : une archive d’histoires, et une communauté qui décide de la façon dont cette archive doit vivre.',
+    text: 'Une archive d’histoires qui appartiennent à celles et ceux qui les racontent. Une fois qu’elle fonctionnera, les participants décideront ensemble de la façon dont elle doit vivre.',
     groups: [
       ['Votre archive', [
         'Enregistrer sa voix avec un seul grand bouton',
@@ -93,7 +93,7 @@ export default {
         'Les différentes versions d’un même événement se côtoient, et personne ne désigne la seule vraie',
         'Les générations futures pourront entendre comment nous vivions, ce que nous voyions et ce dont nous rêvions',
       ]],
-      ['Décider ensemble', [
+      ['Plus tard : décider ensemble', [
         'Chaque participant peut proposer une idée ou signaler un risque',
         'Les votes sont publics : on voit qui a choisi quoi, et pourquoi',
         'Un petit groupe ne peut pas décider pour tous, car un vote exige un quorum',
@@ -117,8 +117,8 @@ export default {
     heading: 'Comment nous y arriverons',
     stages: [
       ['Maintenant', 'Nous commençons à construire', ['Le manifeste, un projet de constitution et un plan sont prêts', 'La première version d’essai reconnaît les gens même sans e-mail et enregistre leur voix', 'Un assistant écoute, met l’histoire par écrit et pose une question bienveillante', 'Un petit-fils peut interroger sa grand-mère sur l’arrière-grand-père et entendre sa réponse', 'Nous cherchons des personnes qui partagent cette idée']],
-      ['Première version', 'On peut raconter', ['L’enregistrement et l’assistant', 'L’archive personnelle et son téléchargement', 'La publication des histoires', 'Les propositions et les votes', 'La transmission de l’archive aux proches', 'Une page « Où va l’argent »']],
-      ['Ensuite', 'Nous grandissons', ['Votre propre agent IA', 'L’archive familiale : photos et lettres des ancêtres', 'L’accès pour les chercheurs', 'Un fonds d’archives et la conservation à long terme']],
+      ['Première version', 'On peut raconter', ['L’enregistrement et l’assistant', 'L’archive personnelle et son téléchargement', 'La publication des histoires', '1 Go gratuit, soit environ 33 heures de voix', 'La transmission de l’archive aux proches', 'Une page « Où va l’argent »']],
+      ['Ensuite', 'Nous grandissons', ['Votre propre agent IA', 'L’archive familiale : photos et lettres des ancêtres', 'L’accès pour les chercheurs', 'Un fonds d’archives et la conservation à long terme', 'Les propositions et les votes sur l’archive']],
     ],
     link: 'Le plan détaillé sur GitHub (en anglais)',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Peut-on déjà enregistrer une histoire ?', 'Pas encore : nous venons à peine de commencer le logiciel. Merci de ne pas nous envoyer d’enregistrements par e-mail, nous ne savons pas encore bien les protéger.'],
       ['Faut-il une adresse e-mail ?', 'Non. Vous pourrez commencer avec un seul bouton et revenir grâce à une carte en papier portant un numéro. Tout le monde peut aider : la famille, un voisin, une bibliothécaire.'],
-      ['Est-ce que ce sera payant ?', 'Le projet est sans but lucratif et vivra de dons. Chacun disposera d’un espace de base ; les très grandes archives personnelles devront payer la place supplémentaire. Pour l’instant, nous ne collectons aucun argent.'],
+      ['Est-ce que ce sera payant ?', 'Chacun reçoit 1 Go gratuitement, soit environ 33 heures de voix. L’espace supplémentaire et certains services en plus seront payants : c’est ainsi que l’entreprise qui gère le service paie les serveurs et le travail. L’archive elle-même reste sans but lucratif, et télécharger vos histoires est toujours gratuit. Pour l’instant, nous ne collectons aucun argent.'],
       ['Est-ce un réseau social ?', 'Non. Il n’y aura ni publicité, ni classement, ni fil qui décide de ce que vous devez regarder. Plus tard, vous pourrez peut-être suivre les nouvelles histoires d’une personne et lui écrire, si elle le souhaite.'],
       ['Ma vie est ordinaire. Qui cela peut-il intéresser ?', 'Vos petits-enfants et arrière-petits-enfants, et un jour tous ceux qui voudront comprendre notre époque. Les récits sur la maison, la nature, le travail et les gens forment une histoire qu’on ne trouve pas dans les manuels.'],
-      ['Et si le projet s’arrête ?', 'Vous pourrez télécharger votre archive à tout moment. Selon la constitution, tout le reste passe à une autre organisation sans but lucratif et non à un propriétaire privé. Nous ne promettons pas une conservation éternelle : personne ne le peut.'],
-      ['Qui dirige ?', 'Pour l’instant, le fondateur lance le projet. Le but est que les participants fixent les règles et que personne n’ait seul le contrôle, pas même le fondateur.'],
+      ['Et si le projet s’arrête ?', 'Vous pourrez télécharger toute votre archive à tout moment. Le code et le format sont ouverts, d’autres peuvent donc poursuivre le travail. Selon la constitution, l’archive et son fonds de conservation passent à une organisation sans but lucratif et non à un acheteur privé. Nous ne promettons pas une conservation éternelle : personne ne le peut.'],
+      ['Qui dirige ?', 'Pour l’instant, le fondateur lance le projet. Les souvenirs appartiennent à celles et ceux qui les racontent, et l’entreprise qui gère le service n’en est pas propriétaire. Après la première version, les participants décideront ensemble de l’archive, y compris de qui la gère. Personne ne doit avoir seul le contrôle, pas même le fondateur.'],
     ],
   },
 

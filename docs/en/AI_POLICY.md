@@ -62,25 +62,31 @@ Three states are distinguished: stated by the person, inferred by AI, and unknow
 
 Technical pauses are removed only in a derived version. Both the cleaned and the original versions are available.
 
-## AI training
+## Science, AI training, and corpus licensing
 
-- This is not the goal of the project. A person first leaves a memory to people, and only with that person's permission does it become part of shared knowledge.
-- Separate consent is required ([PRIVACY.md](PRIVACY.md)).
-- Private recordings are not used for training.
+- Collecting data for AI is not the goal of the project. A person first leaves memories for themselves and loved ones, and only by explicit choice may an individual story become part of shared knowledge.
+- Each story has two separate optional checkboxes (off by default): **"for science"** and **"for AI / neural networks"**, confirmed under the Data Contribution Agreement ([PRIVACY.md](PRIVACY.md)).
+- Private and unchecked recordings are never used for research or AI training.
+- Before inclusion in any external corpus, materials pass automated and sampled review: redaction of personal and third-party data and authenticity screening for genuine human speech.
+- Licenses are always non-exclusive, terms and outcomes are public, and proceeds fund the maintenance and long-term preservation of the archive.
 
-## Partnerships with AI companies
+## Protecting built-in AI from abuse
 
-An idea for the future: discounts on AI for users, and funding in return for the use of materials people have provided.
+The built-in open models run locally on the project's servers (and in time partly on the user's own device), so there is **no ticking AI minutes counter or per-minute billing** — a person should never feel a taxi meter running while telling a story. At the same time, server capacity and the open corpus are protected from abuse:
 
-Conditions:
+- **Fair-use safeguards.** Gentle daily upload and assistant rate limits apply, invisible to normal human use. Systematic abuse (such as looping "upload → export text → delete" for free bulk transcription) triggers lower queue priority or temporary throttling of automatic transcription.
+- **Defenses against AI-generated stories and spam:**
+  - a memory is grounded in a genuine voice recording (the original is primary, P3);
+  - no automatic quota bonuses or payouts are given for volume;
+  - recordings failing authenticity screening (signs of synthetic TTS speech, repetitive spam, empty noise, or bot-like account behavior) are excluded from public archives and licensed corpora.
 
-- only materials people have consented to share;
-- no exclusivity and no sale of personal archives;
-- terms and results are public;
-- the company funds the archive, and part of the money goes to preserving the corpus;
-- users can see what access was granted for.
+## Optional convenience features (premium)
 
-One proposal is to give people something in return for consent, such as extra quota or free AI tools. This may conflict with consent being freely given: [question 13](OPEN_QUESTIONS.md).
+Paid features may run on top of untouched originals without ever gating preservation:
+
+- **Daily journal mode:** short daily voice entries with gentle prompts gathered into a personal diary;
+- **Annual highlights reel:** a curated summary and compilation of the past year's standout stories and moments;
+- structured memory-book preparation.
 
 ## A conversation
 

@@ -4,7 +4,7 @@ export default {
   path: '/de/',
   title: 'Vestigia: ein lebendiges Archiv menschlicher Geschichten',
   description:
-    'Erinnerungen, Gedanken, Träume und gute Worte für den Weg, erzählt mit der eigenen Stimme. Vestigia wird ein offenes, gemeinnütziges Archiv, das von den Menschen geführt wird, die daran teilnehmen.',
+    'Erinnerungen, Gedanken, Träume und gute Worte für den Weg, erzählt mit der eigenen Stimme. Vestigia ist ein offenes Archiv, in dem Erinnerungen denen gehören, die sie erzählen.',
   skip: 'Zum Inhalt springen',
   nav: { plan: 'Was wir bauen', manifesto: 'Manifest', constitution: 'Verfassung', contact: 'Mitmachen' },
   languageLabel: 'Sprache',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'Was wir bauen',
-    text: 'Zwei Hälften eines Projekts: ein Archiv der Geschichten und eine Gemeinschaft, die entscheidet, wie das Archiv leben soll.',
+    text: 'Ein Archiv der Geschichten, die denen gehören, die sie erzählen. Sobald es läuft, entscheiden die Teilnehmenden gemeinsam, wie es weiterleben soll.',
     groups: [
       ['Ihr Archiv', [
         'Die Stimme mit einer großen Taste aufnehmen',
@@ -93,7 +93,7 @@ export default {
         'Verschiedene Sichtweisen auf ein Ereignis stehen nebeneinander, und niemand bestimmt die einzig richtige',
         'Künftige Generationen können hören, wie wir gelebt, was wir gesehen und wovon wir geträumt haben',
       ]],
-      ['Gemeinsam entscheiden', [
+      ['Später: gemeinsam entscheiden', [
         'Alle Teilnehmenden können Ideen einbringen oder auf Risiken hinweisen',
         'Abstimmungen sind offen: Man sieht, wer was gewählt hat und warum',
         'Eine kleine Gruppe kann nicht für alle entscheiden, denn Abstimmungen brauchen eine Mindestbeteiligung',
@@ -117,8 +117,8 @@ export default {
     heading: 'Wie wir dorthin kommen',
     stages: [
       ['Jetzt', 'Wir fangen an zu bauen', ['Manifest, Verfassungsentwurf und Plan sind fertig', 'Die erste Testversion erkennt Menschen auch ohne E-Mail wieder und nimmt ihre Stimme auf', 'Ein Assistent hört zu, schreibt die Geschichte auf und stellt eine freundliche Frage', 'Ein Enkel kann Großmutter nach dem Urgroßvater fragen und ihre Antwort hören', 'Wir suchen Menschen, die diese Idee teilen']],
-      ['Erste Version', 'Man kann erzählen', ['Aufnahme und Assistent', 'Eigenes Archiv und Download', 'Geschichten veröffentlichen', 'Vorschläge und Abstimmungen', 'Das Archiv an Angehörige weitergeben', 'Eine Seite „Wohin das Geld fließt“']],
-      ['Danach', 'Wir wachsen', ['Eigener KI-Agent', 'Familienarchiv: Fotos und Briefe der Vorfahren', 'Zugang für die Forschung', 'Archivfonds und langfristige Aufbewahrung']],
+      ['Erste Version', 'Man kann erzählen', ['Aufnahme und Assistent', 'Eigenes Archiv und Download', 'Geschichten veröffentlichen', '1 GB kostenlos, das sind etwa 33 Stunden Stimme', 'Das Archiv an Angehörige weitergeben', 'Eine Seite „Wohin das Geld fließt“']],
+      ['Danach', 'Wir wachsen', ['Eigener KI-Agent', 'Familienarchiv: Fotos und Briefe der Vorfahren', 'Zugang für die Forschung', 'Archivfonds und langfristige Aufbewahrung', 'Vorschläge und Abstimmungen über das Archiv']],
     ],
     link: 'Ausführlicher Plan auf GitHub (Englisch)',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Kann ich schon eine Geschichte aufnehmen?', 'Noch nicht, wir haben gerade erst mit dem Programm begonnen. Bitte schicken Sie uns keine Aufnahmen per E-Mail: Wir können sie noch nicht richtig schützen.'],
       ['Brauche ich eine E-Mail-Adresse?', 'Nein. Sie werden mit einem Knopfdruck beginnen und mit einer Papierkarte zurückkehren können, auf der eine Nummer steht. Helfen kann jeder: Familie, Nachbarn, die Bibliothek.'],
-      ['Wird es etwas kosten?', 'Das Projekt ist gemeinnützig und wird von Spenden leben. Alle bekommen einen Grundspeicher, sehr große persönliche Archive werden den zusätzlichen Platz bezahlen müssen. Zurzeit sammeln wir keinerlei Geld.'],
+      ['Wird es etwas kosten?', 'Alle bekommen 1 GB kostenlos, das sind etwa 33 Stunden Stimme. Mehr Platz und zusätzliche Annehmlichkeiten werden etwas kosten: So bezahlt das Unternehmen, das den Dienst betreibt, die Server und die Arbeit. Das Archiv selbst bleibt gemeinnützig, und das Herunterladen Ihrer Geschichten ist immer kostenlos. Zurzeit sammeln wir keinerlei Geld.'],
       ['Ist das ein soziales Netzwerk?', 'Nein. Es gibt keine Werbung, keine Ranglisten und keinen Feed, der entscheidet, was Sie sehen sollen. Später können Sie vielleicht neuen Geschichten eines Erzählers folgen und ihm schreiben, wenn er das möchte.'],
       ['Mein Leben ist ganz gewöhnlich. Wen interessiert das?', 'Ihre Enkel und Urenkel, und eines Tages alle, die unsere Zeit verstehen möchten. Aus Erzählungen über Zuhause, Natur, Arbeit und Menschen entsteht eine Geschichte, die in keinem Schulbuch steht.'],
-      ['Was passiert, wenn das Projekt endet?', 'Ihr eigenes Archiv können Sie jederzeit herunterladen. Alles Übrige geht laut Verfassung an eine andere gemeinnützige Organisation und nicht an einen privaten Eigentümer. Ewige Aufbewahrung versprechen wir nicht, das kann niemand.'],
-      ['Wer bestimmt hier?', 'Im Moment bringt der Gründer das Projekt auf den Weg. Ziel ist, dass die Teilnehmenden die Regeln machen und niemand allein bestimmt, auch der Gründer nicht.'],
+      ['Was passiert, wenn das Projekt endet?', 'Ihr ganzes Archiv können Sie jederzeit herunterladen. Code und Format sind offen, sodass andere die Arbeit fortführen können. Laut Verfassung gehen das Archiv und sein Erhaltungsfonds an eine gemeinnützige Organisation und nicht an einen privaten Käufer. Ewige Aufbewahrung versprechen wir nicht, das kann niemand.'],
+      ['Wer bestimmt hier?', 'Im Moment bringt der Gründer das Projekt auf den Weg. Erinnerungen gehören denen, die sie erzählen, und nicht dem Unternehmen, das den Dienst betreibt. Nach der ersten Version entscheiden die Teilnehmenden gemeinsam über das Archiv, auch darüber, wer es betreibt. Niemand soll allein bestimmen, auch der Gründer nicht.'],
     ],
   },
 

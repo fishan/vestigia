@@ -4,7 +4,7 @@ export default {
   path: '/pt/',
   title: 'Vestigia: um arquivo vivo de histórias humanas',
   description:
-    'Memórias, pensamentos, sonhos e boas palavras para o caminho, contados com a própria voz. A Vestigia será um arquivo aberto e sem fins lucrativos, conduzido pelas pessoas que nele participam.',
+    'Memórias, pensamentos, sonhos e boas palavras para o caminho, contados com a própria voz. A Vestigia é um arquivo aberto em que as memórias pertencem a quem as conta.',
   skip: 'Ir para o conteúdo',
   nav: { plan: 'O que construímos', manifesto: 'Manifesto', constitution: 'Constituição', contact: 'Participar' },
   languageLabel: 'Língua',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'O que construímos',
-    text: 'Duas metades de um só projeto: um arquivo de histórias e uma comunidade que decide como o arquivo deve viver.',
+    text: 'Um arquivo de histórias que pertencem a quem as conta. Quando estiver a funcionar, os participantes decidirão em conjunto como deve viver.',
     groups: [
       ['O seu arquivo', [
         'Gravar a voz com um único botão grande',
@@ -93,7 +93,7 @@ export default {
         'Versões diferentes do mesmo acontecimento ficam lado a lado, e ninguém escolhe a única certa',
         'As gerações futuras poderão ouvir como vivíamos, o que víamos e com que sonhávamos',
       ]],
-      ['Decidir em conjunto', [
+      ['Mais tarde: decidir em conjunto', [
         'Qualquer participante pode propor uma ideia ou apontar um risco',
         'As votações são abertas: vê-se quem escolheu o quê, e porquê',
         'Um grupo pequeno não pode decidir por todos, porque as votações exigem quórum',
@@ -117,8 +117,8 @@ export default {
     heading: 'Como lá chegamos',
     stages: [
       ['Agora', 'Começamos a construir', ['O manifesto, um rascunho da constituição e um plano estão prontos', 'A primeira versão de teste reconhece as pessoas mesmo sem e-mail e grava a sua voz', 'Um assistente ouve, passa a história a escrito e faz uma pergunta calorosa', 'Um neto pode perguntar à avó pelo bisavô e ouvir a resposta dela', 'Procuramos pessoas que partilhem esta ideia']],
-      ['Primeira versão', 'Já se pode contar', ['A gravação e o assistente', 'O arquivo pessoal e a sua transferência', 'A publicação de histórias', 'As propostas e as votações', 'A passagem do arquivo aos entes queridos', 'Uma página «Para onde vai o dinheiro»']],
-      ['Depois', 'Crescemos', ['O seu próprio agente de IA', 'O arquivo de família: fotografias e cartas dos antepassados', 'Acesso para investigadores', 'Um fundo para o arquivo e conservação a longo prazo']],
+      ['Primeira versão', 'Já se pode contar', ['A gravação e o assistente', 'O arquivo pessoal e a sua transferência', 'A publicação de histórias', '1 GB gratuito, cerca de 33 horas de voz', 'A passagem do arquivo aos entes queridos', 'Uma página «Para onde vai o dinheiro»']],
+      ['Depois', 'Crescemos', ['O seu próprio agente de IA', 'O arquivo de família: fotografias e cartas dos antepassados', 'Acesso para investigadores', 'Um fundo para o arquivo e conservação a longo prazo', 'As propostas e as votações sobre o arquivo']],
     ],
     link: 'Plano detalhado no GitHub (em inglês)',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Já posso gravar uma história?', 'Ainda não: acabámos de começar a escrever o programa. Por favor, não nos envie gravações por e-mail; ainda não as sabemos proteger devidamente.'],
       ['Preciso de e-mail?', 'Não. Poderá começar com um único botão e voltar com um cartão de papel que tem um número. Qualquer pessoa pode ajudar: a família, um vizinho, a biblioteca.'],
-      ['Vai custar dinheiro?', 'O projeto não tem fins lucrativos e viverá de donativos. Todos terão um espaço básico, e nos arquivos pessoais muito grandes o espaço adicional será pago. Neste momento não recolhemos dinheiro de forma nenhuma.'],
+      ['Vai custar dinheiro?', 'Cada pessoa terá 1 GB gratuito, cerca de 33 horas de voz. O espaço adicional e outras comodidades serão pagos: é assim que a empresa que mantém o serviço paga os servidores e o trabalho. O arquivo em si continua sem fins lucrativos, e descarregar as suas histórias é sempre gratuito. Neste momento não recolhemos dinheiro de forma nenhuma.'],
       ['Isto é uma rede social?', 'Não. Não haverá anúncios, classificações nem um feed que decida o que deve ver. Mais tarde talvez possa seguir as novas histórias de uma pessoa e escrever-lhe, se ela assim quiser.'],
       ['A minha vida é comum. A quem interessa?', 'Aos seus netos e bisnetos, e um dia a quem quiser compreender o nosso tempo. As histórias sobre a casa, a natureza, o trabalho e as pessoas formam uma história que não vem nos manuais.'],
-      ['E se o projeto acabar?', 'Poderá descarregar o seu arquivo a qualquer momento. Segundo a constituição, tudo o resto passa para outra organização sem fins lucrativos e não para um dono privado. Não prometemos guardar para sempre: ninguém o pode fazer.'],
-      ['Quem manda aqui?', 'Por agora, o fundador está a pôr o projeto em marcha. O objetivo é que os participantes façam as regras e que ninguém tenha o controlo sozinho, nem o fundador.'],
+      ['E se o projeto acabar?', 'Poderá descarregar todo o seu arquivo a qualquer momento. O código e o formato são abertos, por isso outros podem continuar o trabalho. Segundo a constituição, o arquivo e o seu fundo de conservação passam para uma organização sem fins lucrativos e não para um comprador privado. Não prometemos guardar para sempre: ninguém o pode fazer.'],
+      ['Quem manda aqui?', 'Por agora, o fundador está a pôr o projeto em marcha. As memórias pertencem a quem as conta, não à empresa que mantém o serviço. Depois da primeira versão, os participantes decidirão em conjunto sobre o arquivo, incluindo quem o mantém. Ninguém deve ter o controlo sozinho, nem o fundador.'],
     ],
   },
 

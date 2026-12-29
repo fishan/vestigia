@@ -4,7 +4,7 @@ export default {
   path: '/pl/',
   title: 'Vestigia: żywe archiwum ludzkich opowieści',
   description:
-    'Wspomnienia, myśli, marzenia i dobre słowa na drogę, opowiedziane własnym głosem. Vestigia będzie otwartym archiwum non profit, prowadzonym przez ludzi, którzy biorą w nim udział.',
+    'Wspomnienia, myśli, marzenia i dobre słowa na drogę, opowiedziane własnym głosem. Vestigia to otwarte archiwum, w którym wspomnienia należą do tych, którzy je opowiadają.',
   skip: 'Przejdź do treści',
   nav: { plan: 'Co budujemy', manifesto: 'Manifest', constitution: 'Konstytucja', contact: 'Dołącz' },
   languageLabel: 'Język',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'Co budujemy',
-    text: 'Dwie połowy jednego projektu: archiwum opowieści i społeczność, która decyduje, jak to archiwum ma żyć.',
+    text: 'Archiwum opowieści, które należą do tych, którzy je opowiadają. Gdy zacznie działać, uczestnicy wspólnie zdecydują, jak ma żyć dalej.',
     groups: [
       ['Własne archiwum', [
         'Nagrywanie głosu jednym dużym przyciskiem',
@@ -93,7 +93,7 @@ export default {
         'Różne wersje tego samego wydarzenia stoją obok siebie i nikt nie wskazuje jedynej słusznej',
         'Przyszłe pokolenia usłyszą, jak żyliśmy, co widzieliśmy i o czym marzyliśmy',
       ]],
-      ['Wspólne decyzje', [
+      ['Później: wspólne decyzje', [
         'Każdy uczestnik może zgłosić pomysł albo wskazać ryzyko',
         'Głosowania są jawne: widać, kto co wybrał i dlaczego',
         'Mała grupa nie zdecyduje za wszystkich, bo głosowanie wymaga kworum',
@@ -117,8 +117,8 @@ export default {
     heading: 'Jak tam dojdziemy',
     stages: [
       ['Teraz', 'Zaczynamy budować', ['Manifest, projekt konstytucji i plan są gotowe', 'Pierwsza wersja próbna rozpoznaje ludzi nawet bez e-maila i nagrywa ich głos', 'Asystent słucha, zapisuje opowieść i zadaje ciepłe pytanie', 'Wnuk może zapytać babcię o pradziadka i usłyszeć jej odpowiedź', 'Szukamy ludzi, którym ta myśl jest bliska']],
-      ['Pierwsza wersja', 'Można opowiadać', ['Nagrywanie i asystent', 'Osobiste archiwum i jego pobieranie', 'Publikowanie opowieści', 'Propozycje i głosowania', 'Przekazanie archiwum bliskim', 'Strona „Na co idą pieniądze”']],
-      ['Potem', 'Rośniemy', ['Własny agent AI', 'Archiwum rodzinne: zdjęcia i listy przodków', 'Dostęp dla badaczy', 'Fundusz archiwum i długie przechowywanie']],
+      ['Pierwsza wersja', 'Można opowiadać', ['Nagrywanie i asystent', 'Osobiste archiwum i jego pobieranie', 'Publikowanie opowieści', '1 GB za darmo, czyli około 33 godzin głosu', 'Przekazanie archiwum bliskim', 'Strona „Na co idą pieniądze”']],
+      ['Potem', 'Rośniemy', ['Własny agent AI', 'Archiwum rodzinne: zdjęcia i listy przodków', 'Dostęp dla badaczy', 'Fundusz archiwum i długie przechowywanie', 'Propozycje i głosowania w sprawie archiwum']],
     ],
     link: 'Szczegółowy plan na GitHubie (po angielsku)',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Czy można już nagrać opowieść?', 'Jeszcze nie, dopiero zaczęliśmy pisać program. Prosimy nie wysyłać nam nagrań e-mailem: nie umiemy ich jeszcze należycie chronić.'],
       ['Czy potrzebny jest e-mail?', 'Nie. Będzie można zacząć jednym przyciskiem i wrócić dzięki papierowej karcie z numerem. Pomóc może każdy: rodzina, sąsiad, biblioteka.'],
-      ['Czy to będzie płatne?', 'Projekt jest non profit i będzie utrzymywał się z darowizn. Każdy dostanie podstawowe miejsce, a za bardzo duże archiwa osobiste trzeba będzie dopłacić. Teraz nie zbieramy pieniędzy w żadnej formie.'],
+      ['Czy to będzie płatne?', 'Każdy dostanie 1 GB za darmo, czyli około 33 godzin głosu. Dodatkowe miejsce i udogodnienia będą płatne: tak firma, która prowadzi serwis, opłaca serwery i pracę. Samo archiwum pozostaje non profit, a swoje opowieści zawsze można pobrać za darmo. Teraz nie zbieramy pieniędzy w żadnej formie.'],
       ['Czy to serwis społecznościowy?', 'Nie. Nie będzie reklam, rankingów ani strumienia, który decyduje, co oglądać. Być może później będzie można śledzić nowe opowieści danej osoby i do niej napisać, jeśli sama tego zechce.'],
       ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Wnuki i prawnuki, a kiedyś każdego, kto zechce zrozumieć nasze czasy. Z opowieści o domu, przyrodzie, pracy i ludziach powstaje historia, której nie ma w podręcznikach.'],
-      ['A jeśli projekt się skończy?', 'Własne archiwum będzie można pobrać w każdej chwili. Zgodnie z konstytucją cała reszta przejdzie do innej organizacji non profit, a nie do prywatnego właściciela. Nie obiecujemy przechowywania na zawsze, bo tego nie może nikt.'],
-      ['Kto tu rządzi?', 'Na razie projekt uruchamia jego założyciel. Celem jest, by zasady ustalali uczestnicy i by nikt nie rządził sam, także założyciel.'],
+      ['A jeśli projekt się skończy?', 'Całe swoje archiwum będzie można pobrać w każdej chwili. Kod i format są otwarte, więc ktoś inny może kontynuować tę pracę. Zgodnie z konstytucją archiwum i fundusz jego zachowania przejdą do organizacji non profit, a nie do prywatnego nabywcy. Nie obiecujemy przechowywania na zawsze, bo tego nie może nikt.'],
+      ['Kto tu rządzi?', 'Na razie projekt uruchamia jego założyciel. Wspomnienia należą do tych, którzy je opowiadają, a nie do firmy, która prowadzi serwis. Po pierwszej wersji uczestnicy będą wspólnie decydować o archiwum, także o tym, kto je prowadzi. Nikt nie powinien rządzić sam, także założyciel.'],
     ],
   },
 

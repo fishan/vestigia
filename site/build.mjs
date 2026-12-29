@@ -68,8 +68,9 @@ function layout(t, { page, title, description, body, main = '' }) {
   const alternates = (page ? documents : languages)
     .map((l) => `<link rel="alternate" hreflang="${l.code}" href="${SITE}${url(l)}">`)
     .join('\n')
-  // By name, as people look for their own: first the Latin letters, then the Cyrillic ones.
-  const switcher = [...languages].sort((a, b) => a.name.localeCompare(b.name, 'en'))
+  // By name. Those in Cyrillic letters stand where they would be if written in Latin ones.
+  const place = (l) => ({ ru: 'Russian', uk: 'Ukrainian' })[l.code] ?? l.name
+  const switcher = [...languages].sort((a, b) => place(a).localeCompare(place(b), 'en'))
     .map((l) =>
       l === t
         ? `<li><span aria-current="true" lang="${l.code}">${l.name}</span></li>`

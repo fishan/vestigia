@@ -14,7 +14,7 @@ Entities and events are described first, database schemas later.
 | AI | assistant, transcription, information extraction |
 | Archive | hashes, versions, copies, export |
 | Governance | initiatives, discussions, votes, decisions |
-| Funding | donations, expenses, reporting |
+| Funding | payments for space and conveniences, the preservation reserve, donations, reporting |
 
 Later: Family, Evidence, Inheritance, Research, AI-partnerships.
 

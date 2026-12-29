@@ -4,8 +4,8 @@ Status: draft v0.1.
 
 ## What the MVP must prove
 
-1. A person can leave a digital testimony of their life, keep the original, structure it, and pass it to the future on their own terms.
-2. People can govern the rules of the archive together without turning it into a social network.
+1. A person can leave a digital testimony of their life, keep the original, structure it with an assistant, and pass it to the future on their own terms.
+2. The service can sustain itself through a transparent paid model without turning into a social network or making users hostages of the operator.
 
 ## Readiness criteria
 
@@ -16,20 +16,15 @@ A person can:
 3. keep the original;
 4. get a transcript;
 5. correct the metadata;
-6. choose an access level;
+6. choose an access level and optionally tick "for science" and/or "for AI" for an individual story;
 7. have their own archive;
 8. download the entire archive;
 9. publish an individual memory;
-10. create an initiative;
-11. discuss an initiative;
-12. vote;
-13. see the full result of a vote;
-14. set up notifications;
-15. record their posthumous wishes;
-16. tell a memory to an assistant that fills in the fields itself;
-17. delete their own recording;
-18. give a reason for their vote and see the history of decisions;
-19. see the event log.
+10. record their posthumous wishes;
+11. tell a memory to an assistant that fills in the fields itself;
+12. delete their own recording;
+13. set up notifications;
+14. see their private event log.
 
 ## Main flow
 
@@ -52,8 +47,6 @@ The form exists for checking the result, not for initial input.
 | Memory | original, transcript, information with its source, access, download, delete |
 | Export | download the entire archive |
 | Public memories | published recordings |
-| Project governance | initiatives, discussions, upcoming votes |
-| Initiative | description, risks, discussion, votes with reasons, result |
 | Notifications | categories |
 | Posthumous wishes | executors, storage mode |
 
@@ -65,6 +58,8 @@ There are no scores, ratings, or "best memories of the month." The number of vie
 
 ## Not in the MVP
 
+- parliament and voting on archive rules ([GOVERNANCE.md](GOVERNANCE.md) — postponed until after the MVP, once a real community exists);
+- premium convenience modules (daily journal mode, annual highlights reel, printed books);
 - mobile apps;
 - blockchain, P2P storage, glass media;
 - a custom AI model;

@@ -4,7 +4,7 @@ export default {
   path: '/no/',
   title: 'Vestigia: et levende arkiv over menneskers historier',
   description:
-    'Minner, tanker, drømmer og gode ord på veien, fortalt med ens egen stemme. Vestigia blir et åpent, ideelt arkiv som styres av dem som deltar i det.',
+    'Minner, tanker, drømmer og gode ord på veien, fortalt med ens egen stemme. Vestigia er et åpent arkiv der minnene tilhører dem som forteller dem.',
   skip: 'Gå til innholdet',
   nav: { plan: 'Hva vi bygger', manifesto: 'Manifest', constitution: 'Grunnlov', contact: 'Bli med' },
   languageLabel: 'Språk',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'Hva vi bygger',
-    text: 'To halvdeler av ett prosjekt: et arkiv av historier og et fellesskap som bestemmer hvordan arkivet skal leve.',
+    text: 'Et arkiv av historier som tilhører dem som forteller dem. Når det er i gang, bestemmer deltakerne sammen hvordan det skal leve.',
     groups: [
       ['Ditt arkiv', [
         'Ta opp stemmen med én stor knapp',
@@ -93,7 +93,7 @@ export default {
         'Ulike versjoner av samme hendelse står side om side, og ingen velger den eneste riktige',
         'Kommende generasjoner kan få høre hvordan vi levde, hva vi så, og hva vi drømte om',
       ]],
-      ['Bestemme sammen', [
+      ['Senere: bestemme sammen', [
         'Alle deltakere kan foreslå en idé eller peke på en risiko',
         'Avstemningene er åpne: Man ser hvem som valgte hva, og hvorfor',
         'En liten gruppe kan ikke bestemme for alle, for avstemninger krever at mange nok deltar',
@@ -117,8 +117,8 @@ export default {
     heading: 'Slik kommer vi dit',
     stages: [
       ['Nå', 'Vi begynner å bygge', ['Manifestet, et utkast til grunnlov og en plan er klare', 'Den første prøveversjonen kjenner igjen folk også uten e-post og tar opp stemmen deres', 'En assistent lytter, skriver ned historien og stiller et varmt spørsmål', 'Et barnebarn kan spørre mormor om oldefar og høre svaret hennes', 'Vi ser etter mennesker som deler ideen']],
-      ['Første versjon', 'Man kan fortelle', ['Opptak og assistent', 'Eget arkiv og nedlasting', 'Publisering av historier', 'Forslag og avstemninger', 'Å gi arkivet videre til sine nærmeste', 'En side om hvor pengene går']],
-      ['Deretter', 'Vi vokser', ['Din egen KI-agent', 'Familiearkiv: forfedrenes bilder og brev', 'Tilgang for forskere', 'Et arkivfond og langsiktig bevaring']],
+      ['Første versjon', 'Man kan fortelle', ['Opptak og assistent', 'Eget arkiv og nedlasting', 'Publisering av historier', '1 GB gratis, omtrent 33 timer med stemme', 'Å gi arkivet videre til sine nærmeste', 'En side om hvor pengene går']],
+      ['Deretter', 'Vi vokser', ['Din egen KI-agent', 'Familiearkiv: forfedrenes bilder og brev', 'Tilgang for forskere', 'Et arkivfond og langsiktig bevaring', 'Forslag og avstemninger om arkivet']],
     ],
     link: 'Den detaljerte planen på GitHub (på engelsk)',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Kan jeg ta opp en historie allerede nå?', 'Ikke ennå, vi har bare så vidt begynt å skrive programmet. Vennligst ikke send oss opptak på e-post: Vi kan ikke beskytte dem godt nok ennå.'],
       ['Trenger jeg e-post?', 'Nei. Du vil kunne begynne med én knapp og komme tilbake med et papirkort som har et nummer. Hvem som helst kan hjelpe: familien, en nabo, biblioteket.'],
-      ['Kommer det til å koste noe?', 'Prosjektet er ideelt og skal leve av gaver. Alle får en grunnleggende lagringsplass, og svært store personlige arkiver må betale for den ekstra plassen. Akkurat nå samler vi ikke inn penger i noen form.'],
+      ['Kommer det til å koste noe?', 'Alle får 1 GB gratis, omtrent 33 timer med stemme. Mer plass og ekstra bekvemmeligheter kommer til å koste noe: Slik betaler selskapet som driver tjenesten, for servere og arbeid. Selve arkivet forblir ideelt, og det er alltid gratis å laste ned historiene sine. Akkurat nå samler vi ikke inn penger i noen form.'],
       ['Er dette et sosialt nettverk?', 'Nei. Det blir ingen reklame, rangering eller strøm som bestemmer hva du skal se. Senere kan du kanskje følge nye historier fra en forteller og skrive til vedkommende, hvis han eller hun ønsker det.'],
       ['Livet mitt er helt vanlig. Hvem bryr seg?', 'Barnebarna og oldebarna dine, og en dag alle som vil forstå vår tid. Historier om hjemmet, naturen, arbeidet og menneskene blir til en historie som ikke står i lærebøkene.'],
-      ['Hva om prosjektet legges ned?', 'Du kan laste ned ditt eget arkiv når som helst. Etter grunnloven går alt annet til en annen ideell organisasjon og ikke til en privat eier. Vi lover ikke evig lagring; det kan ingen.'],
-      ['Hvem bestemmer?', 'Akkurat nå er det grunnleggeren som får prosjektet i gang. Målet er at deltakerne lager reglene, og at ingen bestemmer alene, heller ikke grunnleggeren.'],
+      ['Hva om prosjektet legges ned?', 'Du kan laste ned hele arkivet ditt når som helst. Koden og formatet er åpne, så andre kan føre arbeidet videre. Etter grunnloven går arkivet og bevaringsfondet til en ideell organisasjon og ikke til en privat kjøper. Vi lover ikke evig lagring; det kan ingen.'],
+      ['Hvem bestemmer?', 'Akkurat nå er det grunnleggeren som får prosjektet i gang. Minnene tilhører dem som forteller dem, og ikke selskapet som driver tjenesten. Etter den første versjonen bestemmer deltakerne sammen over arkivet, også hvem som driver det. Ingen skal bestemme alene, heller ikke grunnleggeren.'],
     ],
   },
 

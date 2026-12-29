@@ -10,9 +10,9 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2 | This is a place to leave one's humanity, not a chat |
 | 3 | People can choose to make recordings open, including for training neural networks |
 | 4 | Smart recording: remove pauses, add tags, take older people into account |
-| 5 | The project is non-profit, funded by donations, fully open, and governed by voting |
+| 5 | ~~The project is non-profit, funded by donations, fully open, and governed by voting~~ *(superseded 2026-12-29: the archive and data are non-profit, while a commercial operator runs the service)* |
 | 6 | People own their memories; exploiting them for profit is ruled out |
-| 7 | Voting and the discussion of proposals and risks are the second half of the project |
+| 7 | ~~Voting and the discussion of proposals and risks are the second half of the project~~ *(refined 2026-12-29: applies to the non-profit archive layer and is postponed until after the MVP)* |
 | 8 | Voting is open, with comments; decisions and discussions are memory too |
 | 9 | Those who disagree are given the conditions they prefer, not forbidden them or pushed into conflict |
 | 10 | Mentions of people are testimony; falsehood and interpretation are handled by voting and profile settings (tentative) |
@@ -21,7 +21,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 13 | Protection against false reports of death is needed |
 | 14 | Do not lose what is valuable, but do not pay for someone's cloud storage with shared funds |
 | 15 | Storing the data of people who have died must not consume all the funds |
-| 16 | Quotas can be increased for publicly available memories (tentative) |
+| 16 | ~~Quotas can be increased for publicly available memories (tentative)~~ *(superseded 2026-12-29: volume of publications does not automatically grant extra quota, to prevent spam)* |
 | 17 | Ancestors' materials are for the future |
 | 18 | Cooperation with AI companies is possible: discounts and funding (tentative) |
 | 19 | An AI assistant fills in the fields through conversation from the first version (tentative) |
@@ -76,6 +76,13 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | A voice is recorded at 64 kbit/s, about 0.5 MB a minute, instead of 128. On a sample of read speech recognition stayed practically the same. Earlier recordings are not changed |
 | 2026-12-29 | The language of the stories is chosen separately from the language of the pages, before a recording and in the settings, and the assistant asks in that language. Gemma listens to languages that Parakeet does not know only on a fast server (`GEMMA_LISTENS=on`) |
 | 2026-12-29 | In a long conversation the model reads the latest answers word for word and only its own short notes, one for each answer, on the earlier ones. The notes are internal: they never enter the archive or an export, and they disappear with the conversation |
+| 2026-12-29 | The non-profit layer (data, archive rules, user guarantees, archive fund) is separated from a commercial operating company (engineering, servers, paid subscriptions, and premium features). Participants can replace the operator and can always export their entire archive |
+| 2026-12-29 | Parliament and voting apply strictly to the non-profit archive layer and are postponed until after the MVP |
+| 2026-12-29 | The base free storage quota is 1 GB (~33 hours of speech at 64 kbit/s). There is no ticking minutes counter or per-minute billing for built-in local AI models; quiet fair-use limits (daily caps and queue deprioritization on cyclic upload-delete abuse) protect against transcription farming |
+| 2026-12-29 | Each individual story gets two separate optional checkboxes — "for science" and "for AI / neural networks" — backed by a Data Contribution Agreement covering data cleanliness, PII redaction, and authenticity screening |
+| 2026-12-29 | Premium convenience features (such as a daily journal mode and an annual highlights reel) fund ongoing operations without ever affecting preservation; a share of paid storage fees flows into a ring-fenced preservation reserve so large archives move to cold Deep Archive after death and self-fund without burdening other users |
+| 2026-12-29 | Billing is based on actual work and stored volume, prioritizing the self-sufficiency of the user's own archive (participants can prepay ahead for themselves and their children, and stop anytime with their accumulated archive already funded for cold/glass preservation); helping others is a strictly optional contribution on top of one's own needs. The free tier states plainly that voluntary contributions from other participants fund it |
+| 2026-12-29 | The long-term preservation roadmap includes zero-power 5D optical glass storage (such as Microsoft Project Silica and 5D Memory Crystal) so the Preservation Fund can batch-write sealed archives onto multiple geographically separated glass plates once commercially accessible |
 
 ## The name
 

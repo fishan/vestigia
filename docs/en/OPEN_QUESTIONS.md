@@ -44,13 +44,13 @@ Default: protected; quotas and the interface are ordinary. Quorum percentages an
 ## Can be decided later
 
 **12. What should the base quota be?**
-Default: 10 GB, as a configurable parameter.
+Provisionally decided: 1 GB of storage (about 33 hours of speech at 64 kbit/s), as a configurable parameter. There is no built-in AI minutes counter; instead, quiet fair-use limits protect against bulk abuse ([PRESERVATION.md](PRESERVATION.md)).
 
-**13. Should people receive bonuses for consenting to AI training?** Consent given in exchange for a benefit may not count as freely given under the GDPR. Legal review is needed.
-Default: a bonus only for publishing, none for consenting to training.
+**13. Should people receive bonuses for consenting to science or AI training?** Consent given in exchange for a benefit may not count as freely given under the GDPR. Legal review is needed.
+Default: no automatic quota bonuses for consenting; each story has two independent optional checkboxes ("for science" and "for AI"), confirmed under the Data Contribution Agreement ([PRIVACY.md](PRIVACY.md)).
 
-**14. Is training commercial models acceptable if the author agrees?** The project is non-profit, but partnerships would involve funding from AI companies.
-Default: in the MVP, no materials are handed to anyone for training; the consent is only recorded.
+**14. Is licensing materials for commercial AI models acceptable if the author agrees?**
+Default: yes, strictly for individual stories where the author explicitly ticked "for AI" under the Data Contribution Agreement, strictly non-exclusively, and only after speech authenticity screening and PII redaction. In the MVP no materials are handed to anyone — consent is only recorded.
 
 **15. Can children register?**
 Default: adults only.

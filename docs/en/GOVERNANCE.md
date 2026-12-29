@@ -1,8 +1,10 @@
-# Project Governance
+# Archive Governance
 
-Status: draft v0.1.
+Status: draft v0.2 (postponed until after the MVP).
 
-This is the second half of the project. People do not discuss one another; together they govern a shared archive. It is neither a forum nor a social network.
+This module applies specifically to the **non-profit layer of the project — the data itself, preservation rules, the archive fund, and the choice or replacement of the service operator**, not the day-to-day commercial operations of a service provider. People do not discuss one another; together they govern the shared archive and ensure users never become hostages of a single operator. It is neither a forum nor a social network.
+
+Initiatives and voting are postponed until a real community exists after the MVP launch ([ROADMAP.md](ROADMAP.md)).
 
 ## Open voting
 

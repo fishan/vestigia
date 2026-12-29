@@ -4,7 +4,7 @@ export default {
   path: '/it/',
   title: 'Vestigia: un archivio vivo di storie umane',
   description:
-    'Ricordi, pensieri, sogni e parole da lasciare, raccontati con la propria voce. Vestigia sarà un archivio aperto e senza scopo di lucro, guidato dalle persone che vi partecipano.',
+    'Ricordi, pensieri, sogni e parole da lasciare, raccontati con la propria voce. Vestigia è un archivio aperto in cui i ricordi appartengono a chi li racconta.',
   skip: 'Vai al contenuto',
   nav: { plan: 'Che cosa costruiamo', manifesto: 'Manifesto', constitution: 'Costituzione', contact: 'Partecipa' },
   languageLabel: 'Lingua',
@@ -78,7 +78,7 @@ export default {
 
   plan: {
     heading: 'Che cosa costruiamo',
-    text: 'Due metà di un solo progetto: un archivio di storie e una comunità che decide come l’archivio deve vivere.',
+    text: 'Un archivio di storie che appartengono a chi le racconta. Quando sarà in funzione, i partecipanti decideranno insieme come deve vivere.',
     groups: [
       ['Il suo archivio', [
         'Registrare la voce con un solo grande pulsante',
@@ -93,7 +93,7 @@ export default {
         'Versioni diverse dello stesso evento stanno una accanto all’altra, e nessuno sceglie l’unica giusta',
         'Le generazioni future potranno sentire come vivevamo, che cosa vedevamo e che cosa sognavamo',
       ]],
-      ['Decidere insieme', [
+      ['Più avanti: decidere insieme', [
         'Chiunque partecipi può proporre un’idea o segnalare un rischio',
         'Le votazioni sono aperte: si vede chi ha scelto che cosa e perché',
         'Un piccolo gruppo non può decidere per tutti, perché le votazioni richiedono un quorum',
@@ -117,8 +117,8 @@ export default {
     heading: 'Come ci arriveremo',
     stages: [
       ['Adesso', 'Cominciamo a costruire', ['Il manifesto, una bozza di costituzione e un piano sono pronti', 'La prima versione di prova riconosce le persone anche senza e-mail e registra la loro voce', 'Un assistente ascolta, mette per iscritto la storia e fa una domanda gentile', 'Un nipote può chiedere alla nonna del bisnonno e ascoltare la sua risposta', 'Cerchiamo persone che condividano l’idea']],
-      ['Prima versione', 'Si può raccontare', ['La registrazione e l’assistente', 'L’archivio personale e il download', 'La pubblicazione delle storie', 'Le proposte e le votazioni', 'Il passaggio dell’archivio ai propri cari', 'Una pagina «Dove va il denaro»']],
-      ['Poi', 'Cresciamo', ['Il proprio agente IA', 'L’archivio di famiglia: foto e lettere degli antenati', 'L’accesso per i ricercatori', 'Un fondo per l’archivio e la conservazione a lungo termine']],
+      ['Prima versione', 'Si può raccontare', ['La registrazione e l’assistente', 'L’archivio personale e il download', 'La pubblicazione delle storie', '1 GB gratuito, circa 33 ore di voce', 'Il passaggio dell’archivio ai propri cari', 'Una pagina «Dove va il denaro»']],
+      ['Poi', 'Cresciamo', ['Il proprio agente IA', 'L’archivio di famiglia: foto e lettere degli antenati', 'L’accesso per i ricercatori', 'Un fondo per l’archivio e la conservazione a lungo termine', 'Le proposte e le votazioni sull’archivio']],
     ],
     link: 'Il piano dettagliato su GitHub (in inglese)',
   },
@@ -128,11 +128,11 @@ export default {
     items: [
       ['Si può già registrare una storia?', 'Non ancora: abbiamo appena cominciato a scrivere il programma. Per favore non ci mandi registrazioni per e-mail, non sappiamo ancora proteggerle a dovere.'],
       ['Serve un indirizzo e-mail?', 'No. Si potrà cominciare con un solo pulsante e tornare con una tessera di carta che porta un numero. Chiunque può aiutare: la famiglia, un vicino, la biblioteca.'],
-      ['Sarà a pagamento?', 'Il progetto è senza scopo di lucro e vivrà di donazioni. Tutti avranno uno spazio di base; per gli archivi personali molto grandi lo spazio in più sarà a pagamento. Al momento non raccogliamo denaro in nessuna forma.'],
+      ['Sarà a pagamento?', 'Ognuno avrà 1 GB gratuito, circa 33 ore di voce. Lo spazio in più e altre comodità saranno a pagamento: così l’azienda che gestisce il servizio paga i server e il lavoro. L’archivio resta senza scopo di lucro, e scaricare le proprie storie è sempre gratuito. Al momento non raccogliamo denaro in nessuna forma.'],
       ['È un social network?', 'No. Non ci saranno pubblicità, classifiche né un flusso che decide che cosa guardare. Forse più avanti si potranno seguire le nuove storie di una persona e scriverle, se lo desidera.'],
       ['La mia vita è normale. A chi può interessare?', 'Ai suoi nipoti e pronipoti, e un giorno a chiunque voglia capire il nostro tempo. I racconti sulla casa, la natura, il lavoro e le persone formano una storia che nei libri di scuola non c’è.'],
-      ['E se il progetto chiude?', 'Potrà scaricare il suo archivio in qualsiasi momento. Secondo la costituzione, tutto il resto passa a un’altra organizzazione senza scopo di lucro e non a un proprietario privato. Non promettiamo una conservazione eterna: nessuno può farlo.'],
-      ['Chi comanda qui?', 'Per ora il fondatore sta avviando il progetto. L’obiettivo è che siano i partecipanti a fare le regole e che nessuno abbia il controllo da solo, nemmeno il fondatore.'],
+      ['E se il progetto chiude?', 'Potrà scaricare tutto il suo archivio in qualsiasi momento. Il codice e il formato sono aperti, quindi altri possono continuare il lavoro. Secondo la costituzione, l’archivio e il suo fondo di conservazione passano a un’organizzazione senza scopo di lucro e non a un acquirente privato. Non promettiamo una conservazione eterna: nessuno può farlo.'],
+      ['Chi comanda qui?', 'Per ora il fondatore sta avviando il progetto. I ricordi appartengono a chi li racconta, non all’azienda che gestisce il servizio. Dopo la prima versione i partecipanti decideranno insieme sull’archivio, anche su chi lo gestisce. Nessuno deve avere il controllo da solo, nemmeno il fondatore.'],
     ],
   },
 
