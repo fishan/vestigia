@@ -33,6 +33,7 @@ It is not a social network, a public broadcasting platform, a cloud drive, or a 
 | [Organization and funding](docs/en/FUNDING.md) | foundation, donations, reporting |
 | [Terms of use](docs/en/TERMS.md) | rules for using the service |
 | [Data contribution agreement](docs/en/DATA_AGREEMENT.md) | terms for the "for science" and "for AI" checkboxes |
+| [Operator panel](docs/en/ADMIN.md) | "blind admin": server health, quotas, audit |
 | [Following and conversation](docs/en/COMMUNITY.md) | an optional module for later |
 | [Decision log](docs/en/DECISIONS.md) | what has been decided |
 | [Open questions](docs/en/OPEN_QUESTIONS.md) | what is undecided, and the current defaults |

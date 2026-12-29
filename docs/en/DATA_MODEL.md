@@ -439,7 +439,7 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 
 ## Encryption and deletion
 
-1. Each memory has its own key. The key is stored encrypted with a master key that is kept outside the database.
+1. Each memory has its own random 256-bit key; files, transcripts, and extracted details are encrypted with symmetric **AES-256-GCM** (considered resistant to quantum computers under current NIST/CNSA 2.0 standards). Each memory's key is stored encrypted with a master key kept outside the database. Network transport is protected by TLS. Modern browsers agree on TLS 1.3 with hybrid post-quantum key exchange (X25519MLKEM768); with older ones the connection is protected in the ordinary way, so we cannot promise this protection to everyone.
 2. A deleted memory disappears for everyone at once and can be restored for 14 days.
 3. Then its files, transcripts, facts, and key are destroyed. Old backups become unreadable without the key; the keys’ own backups are kept for no more than 30 days.
 4. If an account is deleted, its votes and comments remain without a name ([question 6](OPEN_QUESTIONS.md)).
