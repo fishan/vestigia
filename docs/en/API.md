@@ -188,7 +188,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | Request | Who | What it does |
 |---|---|---|
 | `GET /checks` | M | Documents that wait for a check |
-| `GET /checks/{id}/document` | M | One document; `X-Document` holds its hash |
+| `GET /checks/{id}/document` | M | One document; `X-Document` holds its hash. For the first 30 days after the report the answer is `too_early`, and nothing can be decided about the document either |
 | `POST /checks/{id}` | M, C | `good` or not, for exactly the document with this `sha256` |
 | `GET /funding` | — | Where the money goes |
 

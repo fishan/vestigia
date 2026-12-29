@@ -2609,11 +2609,19 @@ test('a document is agreed with by two people, after a month, and even then the 
   assert.deepEqual([(await get(peter, '/checks')).items, (await get(mary, '/checks')).items], [[], []], 'nobody checks their own case')
   const [item] = (await get(checkers[0]!, '/checks')).items
   assert.match(item.person, /Мария/)
-  const look = await fetch(`${base}/checks/${item.id}/document`, { headers: { Cookie: checkers[0]!.cookie } })
-  const sha256 = look.headers.get('x-document')
-  assert.ok(Buffer.from(await look.arrayBuffer()).equals(PAPER))
+  const look = () => fetch(`${base}/checks/${item.id}/document`, { headers: { Cookie: checkers[0]!.cookie } })
+  let sha256 = (await db.deaths.findOne({}))!.document!.sha256
   const say = (who: { cookie: string }, good = true, of = sha256) => call('POST', `/checks/${item.id}`, { good, sha256: of }, who.cookie)
-  assert.equal((await say(checkers[0]!)).body.error.code, 'too_early')
+  // While the person may still answer, nobody opens the document and nobody decides about it.
+  clock += WAIT_MS - 60_000
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  const early = await look()
+  assert.deepEqual([early.status, early.headers.get('x-document'), ((await early.json()) as { error: { code: string } }).error.code], [409, null, 'too_early'])
+  assert.deepEqual([(await say(checkers[0]!)).body.error.code, (await say(checkers[0]!, false)).body.error.code], ['too_early', 'too_early'])
+  clock += 60_001
+  const seen = await look()
+  sha256 = seen.headers.get('x-document')!
+  assert.ok(Buffer.from(await seen.arrayBuffer()).equals(PAPER))
 
   // A document that does not fit is destroyed, and another one is asked for.
   assert.equal((await say(checkers[0]!, false)).status, 200)
@@ -2622,8 +2630,7 @@ test('a document is agreed with by two people, after a month, and even then the 
   await removeErasedFiles(services)
   assert.equal(allFiles().filter((f) => f.includes('deaths')).length, 1, 'only the new one is left')
 
-  clock += WAIT_MS + 1
-  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  clock += 60_000
   assert.equal((await say(checkers[0]!, true, 'another')).status, 409)
   await say(checkers[0]!)
   await say(checkers[0]!)

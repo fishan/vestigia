@@ -88,12 +88,11 @@ function OneCheck({ t, language, item, onDecide }: { t: Text; language: Language
   return (
     <li className="check">
       <span><b>{item.person}</b><small>{t.farewell.from}: {item.by} · {day(language, item.at)}</small><small>{t.farewell.agreed}: {item.others + (item.checked ? 1 : 0)} / 2</small></span>
-      {!seen ? <button className="quiet" disabled={busy} onClick={look}>{t.farewell.look}</button> : (
+      {early ? <p>{t.farewell.early} {until(language, item.from)}</p> : !seen ? <button className="quiet" disabled={busy} onClick={look}>{t.farewell.look}</button> : (
         <div>
           {item.mime === 'application/pdf' ? <p><a className="quiet button" href={seen.url} download="document.pdf">{t.farewell.save}</a></p> : <img src={seen.url} alt={t.farewell.documentName} />}
-          {early && <p>{t.farewell.early} {until(language, item.from)}</p>}
           <p className="row">
-            <button className="main" disabled={early || item.checked} onClick={() => onDecide(true, seen.sha256)}>{t.farewell.good}</button>
+            <button className="main" disabled={item.checked} onClick={() => onDecide(true, seen.sha256)}>{t.farewell.good}</button>
             <button className="quiet" onClick={() => onDecide(false, seen.sha256)}>{t.farewell.bad}</button>
           </p>
         </div>

@@ -14,7 +14,7 @@ import { newKey, openKey, putFile } from './vault.ts'
  * carrying out the wishes waits for the lawyers. The person is asked again and again, and one press of theirs ends everything.
  */
 const DAY = 24 * 3_600_000
-/** The person has this long to answer before anybody may agree with the document. */
+/** The person has this long to answer before anybody may look at the document. */
 export const WAIT_MS = 30 * DAY
 const AGAIN_MS = 7 * DAY
 const MAX_FALSE = 2
@@ -193,6 +193,8 @@ async function oneToCheck(s: Member) {
   mustCheck(s)
   const d = await s.db.deaths.findOne({ _id: id.parse(s.req.params.id), status: 'open', document: { $ne: null }, ...others(s.auth.user._id) })
   if (!d?.document) throw missing()
+  // Until then nobody needs to see it: one answer of the person destroys it unseen.
+  if (checkableFrom(d) > s.now()) throw new ApiError('too_early', 'The person still has time to answer.')
   return { ...d, document: d.document }
 }
 
@@ -202,7 +204,6 @@ async function check(s: Member) {
   const d = await oneToCheck(s)
   const me = s.auth.user._id
   if (d.document.sha256 !== sha256) throw new ApiError('version_conflict', 'There is a newer document.')
-  if (good && checkableFrom(d) > s.now()) throw new ApiError('too_early', 'The person still has time to answer.')
   const told = await s.db.transaction(async (tx) => {
     const same = { _id: d._id, status: 'open' as const, 'document.sha256': sha256 }
     if (!good) {
