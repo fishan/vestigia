@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { Ears } from './ai/ears.ts'
 import type { Mind } from './ai/mind.ts'
 import { fitting } from './ai/questions.ts'
-import { beginWith, nameFor, nextQuestion, readAhead, suggest, warmUp } from './ai/talk.ts'
+import { beginWith, gistOf, nameFor, nextQuestion, noteOn, readAhead, suggest, tooMuch, warmUp } from './ai/talk.ts'
 import { newId } from './crypto.ts'
 import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript, Upload } from './db.ts'
 import { record, userChain } from './events.ts'
@@ -84,7 +84,7 @@ async function takeJob(s: Core, kinds?: Job['kind'][]) {
 }
 
 /** Listening does not wait for thinking: while one model is still waking up, the other already writes down the words. */
-export const LINES: Job['kind'][][] = [['follow', 'listen'], ['wake', 'topic', 'read', 'think']]
+export const LINES: Job['kind'][][] = [['follow', 'listen'], ['wake', 'topic', 'read', 'think', 'note']]
 
 /** Does one piece of work. Returns false if there is nothing to do. */
 export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, kinds?: Job['kind'][]): Promise<boolean> {
@@ -97,6 +97,7 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
     if (job.kind === 'topic') await openTopic(s, ai.mind, job.memory_id)
     if (job.kind === 'follow') await follow(s, ai.ears, job)
     if (job.kind === 'read' && ai.mind) await readWhile(s, ai.mind, job)
+    if (job.kind === 'note' && ai.mind) await takeNote(s, ai.mind, job.memory_id)
     const memory = (job.kind === 'listen' || job.kind === 'think') && (await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' }))
     if (memory && (await agreed(s, memory._id, job.kind === 'listen' ? 'ai_transcription' : 'ai_structuring'))) {
       if (job.kind === 'listen') await listen(s, ai.ears, memory, job.media_id!)
@@ -155,13 +156,50 @@ async function readWhile(s: Core, mind: Mind, job: Job) {
   const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }))
   if (!talk && !thoughts.talk) return
   const question = thoughts.question?.id === upload.question_id ? thoughts.question?.text : talk?.opening
-  await readAhead(mind, memory.language, [...(await toldIn(s, memory)), { question: question ?? null, text: segments.map((x) => x.text).join(' ') }], memory.title || talk?.title).catch(() => {})
+  const { told, gist } = sinceNotes(await toldIn(s, memory), thoughts)
+  await readAhead(mind, memory.language, [...told, { question: question ?? null, text: segments.map((x) => x.text).join(' ') }], memory.title || talk?.title, gist).catch(() => {})
 }
 
 /** The conversation so far, as the text model reads it. */
 async function toldIn(s: Core, memory: Memory, story?: Heard[]) {
   const [parts, media] = [story ?? (await heard(s, memory)), await s.db.media.find({ memory_id: memory._id }).toArray()]
-  return parts.map((p) => ({ question: questionOf(s, memory, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
+  return parts.map((p) => ({ media_id: p.media_id, question: questionOf(s, memory, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
+}
+
+/** Of what was said long ago the model reads only its own notes. */
+function sinceNotes<T extends { media_id: string; question: string | null; text: string }>(all: T[], { notes }: Thoughts): { told: T[]; gist: string } {
+  const last = notes ? all.findIndex((x) => x.media_id === notes.upto) + 1 : 0
+  return { told: all.slice(last), gist: gistOf(all.slice(0, last).map((x) => ({ ...x, note: notes?.lines[x.media_id] }))) }
+}
+
+/** While the person thinks about the question, the model writes down a line about their last answer.
+ *  When the conversation has grown long, such lines take the place of its beginning. */
+async function takeNote(s: Core, mind: Mind, memoryId: string) {
+  const began = s.now()
+  const memory = await s.db.memories.findOne({ _id: memoryId, status: 'saved' })
+  if (!memory || !(await agreed(s, memory._id, 'ai_structuring'))) return
+  const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }))
+  const all = await toldIn(s, memory)
+  const { told, gist } = sinceNotes(all, thoughts)
+  const last = told.at(-1)
+  // Without a question the person has already answered, and the next question matters more.
+  if (!thoughts.talk || !thoughts.question || !last) return
+  const line = thoughts.notes?.lines[last.media_id] ?? (await noteOn(mind, memory.language, told, memory.title, gist, thoughts.question.text).catch(() => ''))
+  const count = tooMuch(told)
+  const notes = { upto: count ? told[count - 1]!.media_id : (thoughts.notes?.upto ?? null), lines: { ...thoughts.notes?.lines, ...(line ? { [last.media_id]: line } : {}) } }
+  const kept = await s.db.transaction(async (tx) => {
+    const current = await s.db.memories.findOne({ _id: memory._id, status: 'saved' }, { session: tx })
+    const now = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
+    // Words corrected in the meantime must not live on in the notes.
+    const corrected = await s.db.transcripts.countDocuments({ memory_id: memory._id, kind: 'corrected', created_at: { $gte: began } }, { session: tx })
+    if (!current || !now.talk || corrected || !(await agreed(s, memory._id, 'ai_structuring', tx))) return false
+    await keepThoughts(s, tx, memory, { ...now, notes })
+    return true
+  })
+  if (!kept || !count) return
+  // The new beginning is read at once, not when the person is waiting.
+  const now = sinceNotes(all, { ...thoughts, notes })
+  await readAhead(mind, memory.language, now.told, memory.title, now.gist).catch(() => {})
 }
 
 async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
@@ -204,7 +242,7 @@ export async function heard(s: Core, memory: Memory): Promise<Heard[]> {
 
 // ---- Thinking about the story
 
-export type Thoughts = { title: string; facts: Fact[]; question: { id: string; text: string } | null; asked: string[]; enough: boolean; /** One question follows another until the person has had enough. */ talk?: boolean }
+export type Thoughts = { title: string; facts: Fact[]; question: { id: string; text: string } | null; asked: string[]; enough: boolean; /** One question follows another until the person has had enough. */ talk?: boolean; /** Lines about single recordings, for the model only and only while the conversation lasts. Up to `upto` they stand for the recordings. */ notes?: { upto: string | null; lines: Record<string, string> } | undefined }
 const NO_THOUGHTS: Thoughts = { title: '', facts: [], question: null, asked: [], enough: false }
 
 export const thoughtsOf = (s: Core, memory: Memory, insight: Insight | null): Thoughts =>
@@ -218,6 +256,14 @@ async function keepThoughts(s: Core, tx: ClientSession, memory: Memory, thoughts
     { $set: { owner_id: memory.owner_id, sealed: seal(keyOf(s, memory), `insight:${memory._id}`, thoughts), updated_at: s.now(), ...extra }, $setOnInsert: { ...('confirmed_at' in extra ? {} : { confirmed_at: null }) } },
     { upsert: true, session: tx },
   )
+}
+
+/** The notes must not remember what the person has corrected or no longer allows. */
+async function forgetNotes(s: Core, tx: ClientSession, memory: Memory, mediaId?: string) {
+  const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
+  if (!thoughts.notes) return
+  const lines = Object.fromEntries(Object.entries(thoughts.notes.lines).filter(([id]) => id !== mediaId))
+  await keepThoughts(s, tx, memory, { ...thoughts, notes: mediaId ? { ...thoughts.notes, lines } : undefined })
 }
 
 const text = { type: 'string' }
@@ -300,11 +346,13 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
   if (before.talk) {
     // Names and places wait until the conversation is over: now the person is waiting for the next question.
     if (before.question) return
-    const told = await toldIn(s, memory, story)
-    const skipped = before.asked.slice(before.asked.findLastIndex((q) => told.some((x) => x.question === q)) + 1)
-    const asked = [...before.asked, ...told.flatMap((x) => x.question ?? [])]
-    const text = await nextQuestion(mind, memory.language, told, asked, skipped, memory.title)
+    const all = await toldIn(s, memory, story)
+    const skipped = before.asked.slice(before.asked.findLastIndex((q) => all.some((x) => x.question === q)) + 1)
+    const asked = [...before.asked, ...all.flatMap((x) => x.question ?? [])]
+    const { told, gist } = sinceNotes(all, before)
+    const text = await nextQuestion(mind, memory.language, told, asked, skipped, memory.title, gist)
     await save({ question: { id: randomUUID(), text } })
+    if (mind) await plan(s, undefined, memory, 'note', null)
     // The person is already reading the question. Meanwhile the conversation gets a name, which they can change.
     if (!mind || memory.title || before.title || plain(words).split(' ').length < 5) return
     const name = await nameFor(mind, memory.language, told, memory.title, text).catch(() => '')
@@ -462,7 +510,7 @@ export const assistantRoutes: Route[] = [
           // The name was before the person's eyes all the time, and they could change it.
           const { modifiedCount } = thoughts.title ? await s.db.memories.updateOne({ _id: memory._id, title: '' }, { $set: { title: thoughts.title, updated_at: s.now() }, $inc: { version: 1 } }, { session: tx }) : { modifiedCount: 0 }
           if (modifiedCount) await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { fields: ['title'] }, at: s.now() })
-          await keepThoughts(s, tx, memory, { ...thoughts, talk: false, enough: true, question: null, asked: thoughts.question ? [...thoughts.asked, thoughts.question.text] : thoughts.asked })
+          await keepThoughts(s, tx, memory, { ...thoughts, notes: undefined, talk: false, enough: true, question: null, asked: thoughts.question ? [...thoughts.asked, thoughts.question.text] : thoughts.asked })
           if (await agreed(s, memory._id, 'ai_structuring', tx)) await plan(s, tx, memory, 'think', null)
           return
         }
@@ -496,6 +544,7 @@ export const assistantRoutes: Route[] = [
         if (!body.assistant) {
           await s.db.jobs.deleteMany({ memory_id: memory._id }, { session: tx })
           await s.db.hearings.deleteMany({ memory_id: memory._id }, { session: tx })
+          await forgetNotes(s, tx, memory)
           return
         }
         const heardAlready = await s.db.transcripts.distinct('media_id', { memory_id: memory._id }, { session: tx })
@@ -556,6 +605,7 @@ export const assistantRoutes: Route[] = [
       const segments = current.segments.map((x, i) => ({ ...x, text: body.texts[i]! }))
       await s.db.transaction(async (tx) => {
         await s.db.transcripts.insertOne({ _id, memory_id: memory._id, owner_id: memory.owner_id, media_id: body.media_id, kind: 'corrected', language: memory.language, engine: null, sealed: seal(keyOf(s, memory), _id, segments), version: current.version + 1, created_at: s.now() }, { session: tx })
+        await forgetNotes(s, tx, memory, body.media_id)
         await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'TranscriptCorrected', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
       }).catch((error: { code?: number }) => { throw error.code === 11000 ? new ApiError('version_conflict', 'The text was changed on another device. Please reload it.') : error })
       return stateOf(s, memory)

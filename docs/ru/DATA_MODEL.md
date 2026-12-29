@@ -229,7 +229,7 @@ interface Transcript {
 interface Insight {             // one for a memory
   _id: Id                       // the id of the memory
   owner_id: Id
-  sealed: string                // title, facts, the current question, questions already asked
+  sealed: string                // title, facts, the current question, questions already asked; во время беседы ещё и заметки модели для себя
   engine: { name: string; version: string } | null
   confirmed_at: Time | null
   updated_at: Time
@@ -239,7 +239,7 @@ interface Job {                 // work for the assistant; holds no content
   _id: Id
   memory_id: Id
   owner_id: Id
-  kind: 'listen' | 'think' | 'wake' /* belongs to no story: the models get ready for a conversation */
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
   urgent?: boolean              // someone is waiting for it in a conversation
   media_id: Id | null
   ticket: string

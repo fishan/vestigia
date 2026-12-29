@@ -75,6 +75,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-28 | Speech becomes text with Parakeet v3 (25 European languages) while the person is still speaking. On samples of read Russian speech cut at pauses it was as accurate as GigaAM, which knows only Russian and English and has therefore been removed. Gemma stays as a reserve on the server for languages that Parakeet does not know |
 | 2026-12-29 | A voice is recorded at 64 kbit/s, about 0.5 MB a minute, instead of 128. On a sample of read speech recognition stayed practically the same. Earlier recordings are not changed |
 | 2026-12-29 | The language of the stories is chosen separately from the language of the pages, before a recording and in the settings, and the assistant asks in that language. Gemma listens to languages that Parakeet does not know only on a fast server (`GEMMA_LISTENS=on`) |
+| 2026-12-29 | In a long conversation the model reads the latest answers word for word and only its own short notes, one for each answer, on the earlier ones. The notes are internal: they never enter the archive or an export, and they disappear with the conversation |
 
 ## The name
 

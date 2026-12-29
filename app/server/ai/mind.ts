@@ -10,13 +10,15 @@ export type Mind = {
   name: string
   version: string
   answer(task: string, text: string, form: object, maxTokens: number): Promise<unknown>
-  next(task: string, turns: Turn[], maxTokens: number): Promise<string>
+  next(task: string, turns: Turn[], maxTokens: number, form?: object): Promise<string>
   /** Turns a phrase of at most 30 seconds, as a WAV file, into text. */
   hear?(wav: Buffer, language: string): Promise<string>
   /** Puts off falling asleep. False if it is asleep already. */
   stayAwake(): boolean
   rest(): void
 }
+
+const strictly = (form: object) => ({ temperature: 0.2, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: form } } })
 
 const IDLE_MS = 3 * 60_000
 /** A long story takes minutes on a home computer. Nobody waits for it in front of the screen. */
@@ -115,10 +117,8 @@ export function localMind(c: AiConfig): Mind {
       if (awake) sleepLater()
       return awake
     },
-    answer: async (task, text, form, maxTokens) => JSON.parse(await say([{ role: 'system', content: task }, { role: 'user', content: text }], {
-      temperature: 0.2, max_tokens: maxTokens, response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: form } },
-    })),
+    answer: async (task, text, form, maxTokens) => JSON.parse(await say([{ role: 'system', content: task }, { role: 'user', content: text }], { max_tokens: maxTokens, ...strictly(form) })),
     // The model remembers the beginning it has already read, so every next turn costs only the new words.
-    next: (task, turns, maxTokens) => say([{ role: 'system', content: task }, ...turns], { temperature: 0.6, max_tokens: maxTokens }),
+    next: (task, turns, maxTokens, form) => say([{ role: 'system', content: task }, ...turns], { temperature: 0.6, max_tokens: maxTokens, ...(form ? strictly(form) : {}) }),
   }
 }

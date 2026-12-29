@@ -93,6 +93,7 @@ A person can talk with the built-in assistant: it asks, they answer with their v
 - The page says that this is a program and that it will listen. Beginning the conversation is the consent for this story.
 - The assistant listens during the answer: finished phrases are written down every 10 to 15 seconds, cut at pauses, so the next question comes sooner. What has been heard is encrypted with the key of the story and is erased together with it.
 - Every answer is kept in its original voice, together with the question. The conversation is one story in the archive.
+- So that a long conversation stays quick and its beginning is not forgotten, the program writes a short note for itself about every answer, using only the words that were said. The notes are encrypted, nobody sees them, they do not become part of the story, and they are deleted when the person ends the conversation.
 - The assistant is a companion: it responds with a short phrase, asks one question, and keeps to the subject. A new subject comes from the person. Asked who it is, it says that it is a program.
 - What it says is shown only if it is a short response with one question, without links and not about passwords, documents, or money. Otherwise it tries once more, and then a question written by people is asked.
 - The person can ask for another question or end the conversation at any moment, and go on with it another day.

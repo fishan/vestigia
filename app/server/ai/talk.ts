@@ -7,7 +7,7 @@ import { englishName, wordsOf, type Speech } from './speech.ts'
  * A conversation: the person answers with their voice, and the model responds to what it has just heard and asks the next question.
  * Here the model finds the words itself, so everything it says is checked before the person sees it.
  */
-type Talk = { task: string; hello: string; ask: string; begin: string; subject: string; told: string; suggest: string; not: string; name: string; about: string; again: string; other: string; silence: string; openings: string[] }
+type Talk = { task: string; hello: string; ask: string; begin: string; subject: string; told: string; suggest: string; not: string; name: string; about: string; again: string; other: string; silence: string; note: string; sofar: string; openings: string[] }
 export const TALK: Record<Language, Talk> = {
   ru: {
     task: `Ты собеседник в архиве воспоминаний Vestigia. Человек, часто пожилой, голосом рассказывает о своей жизни. Ты слушаешь и помогаешь ему вспоминать.
@@ -21,6 +21,7 @@ export const TALK: Record<Language, Talk> = {
 Человек: «Тётя Люба пироги пекла, вся улица сбегалась». Ты: «Представляю этот запах на всю улицу! С чем были её пироги?»
 Человек: «Собаку мою Дружком звали, он старый уже был, умер зимой». Ты: «Жалко Дружка. Какие проделки за ним водились, пока он был молодым?»`,
     hello: 'Здравствуйте.', ask: 'О чём вам хочется поговорить?', begin: 'С чего бы вы начали этот рассказ?', subject: 'Хочу поговорить о таком:', told: 'Я уже рассказывал здесь:', suggest: 'Предложите, о чём нам поговорить сегодня: выберите одного человека, место или случай из моей жизни и спросите о нём.', not: 'Об этом меня уже спрашивали:', name: 'Как коротко назвать то, о чём я рассказываю? Напишите только название, от 2 до 5 слов.', about: 'Мой рассказ называется', again: 'Задайте, пожалуйста, другой вопрос о том же.', other: 'Давайте поговорим о чём-нибудь другом из моей жизни.', silence: 'Сейчас мне нечего сказать, спросите иначе.',
+    note: 'АРХИВ, не рассказчик: запиши для памяти одной строкой, до 12 слов, главное из последнего ответа: кто, где, когда, что было. Только сказанное, словами рассказчика.', sofar: 'Заметка от архива, раньше в этой беседе уже рассказано:',
     openings: ['Что вы помните самым первым?', 'Какими были ваши родители, когда вы были маленькими?', 'В какие игры вы играли в детстве?', 'Кого из друзей детства вы вспоминаете чаще других?', 'Как в вашей семье отмечали праздники?', 'Какой была ваша первая работа?', 'О чём вы мечтали в молодости?', 'Какой день вы с радостью прожили бы ещё раз?'],
   },
   en: {
@@ -35,6 +36,7 @@ Person: "In the evenings Father mended nets by the stove." You: "Those must have
 Person: "Aunt Lucy baked pies, and the whole street came running." You: "I can imagine that smell all down the street! What was in her pies?"
 Person: "My dog was called Buddy, he was old, he died that winter." You: "Poor Buddy. What tricks did he get up to when he was young?"`,
     hello: 'Hello.', ask: 'What would you like to talk about?', begin: 'Where would you begin this story?', subject: 'I would like to talk about this:', told: 'I have already told here:', suggest: 'Suggest what we could talk about today: choose one person, place, or event from my life and ask about it.', not: 'I have already been asked about this:', name: 'What would be a short name for what I am telling about? Write only the name, 2 to 5 words.', about: 'My story is called', again: 'Please ask me another question about the same thing.', other: 'Let us talk about something else in my life.', silence: 'I have nothing to say right now, please ask in another way.',
+    note: '(A note from the archive, not from the person.) What did the person tell in the latest answer? One line of up to 12 words with the names and places, in the words of the person.', sofar: 'A note from the archive, already told earlier in this conversation:',
     openings: ['What is the very first thing you remember?', 'What were your parents like when you were small?', 'What games did you play as a child?', 'Which childhood friend do you think of most often?', 'How did your family celebrate holidays?', 'What was your first job like?', 'What did you dream of when you were young?', 'Which day would you gladly live through once more?'],
   },
 }
@@ -45,7 +47,8 @@ export function talkOf(language: Speech): Talk {
   if (!own) return TALK[language as Language]
   const { ask, begin, openings, english } = own
   const name = `(A note from the archive, not from the person.) Write a short title in ${english} for what the person has told, 2 to 5 words. Only the title, no question.`
-  return { ...TALK.en, ask, begin, openings, name, task: `${TALK.en.task}\nThe person speaks ${english}. Write only in ${english}, simply and correctly, with the polite form of address, whatever language you are written to in.` }
+  const note = `${TALK.en.note} Write in ${english}.`
+  return { ...TALK.en, ask, begin, openings, name, note, task: `${TALK.en.task}\nThe person speaks ${english}. Write only in ${english}, simply and correctly, with the polite form of address, whatever language you are written to in.` }
 }
 
 const plain = (v: string) => v.toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -56,11 +59,24 @@ const LONG = 2700
 const START = 600
 const PIECE = 900
 const brief = (v: string) => (v.length <= LONG ? v : `${v.slice(0, START)} … ${v.slice(START + PIECE * Math.ceil((v.length - LONG) / PIECE))}`)
-const MAX = 6000
-const KEPT = 1500
-/** `skipped`: questions put aside since the last answer. When the conversation grows long, its beginning is dropped
- *  in large pieces and not a little every time: otherwise the model would read everything anew before each question. */
-export function turnsOf(language: Speech, told: { question: string | null; text: string }[], skipped: string[] = [], title = ''): Turn[] {
+const MAX = 8000
+const KEPT = 1800
+const CROWDED = 5000
+export type Told = { question: string | null; text: string }
+const sizeOf = (x: Told) => (x.question?.length ?? 0) + brief(x.text).length
+
+/** When a conversation grows long, its beginning gives way to notes. Returns how many of the first answers that is; 0 while there is room.
+ *  The latest answers, from one to three of them, stay word for word. */
+export function tooMuch(told: Told[]): number {
+  if (told.reduce((n, x) => n + sizeOf(x), 0) <= CROWDED) return 0
+  let start = told.length - 1
+  for (let size = sizeOf(told[start]!); start > 0 && told.length - start < 3 && (size += sizeOf(told[start - 1]!)) <= KEPT;) start--
+  return start
+}
+
+/** `skipped`: questions put aside since the last answer. `gist`: notes on what was said before `told`.
+ *  If there are no notes, the beginning is dropped in large pieces and not a little every time: otherwise the model would read everything anew before each question. */
+export function turnsOf(language: Speech, told: Told[], skipped: string[] = [], title = '', gist = ''): Turn[] {
   const t = talkOf(language)
   const all = told.map((x) => ({ question: x.question ?? t.ask, text: plain(x.text) ? brief(x.text) : t.silence }))
   let start = 0
@@ -73,7 +89,7 @@ export function turnsOf(language: Speech, told: { question: string | null; text:
     while (start > 0 && size + all[start - 1]!.question.length + all[start - 1]!.text.length <= KEPT) { start--; size += all[start]!.question.length + all[start]!.text.length }
   })
   return [
-    { role: 'user', content: title ? `${t.hello} ${t.about} «${title}».` : t.hello },
+    { role: 'user', content: [t.hello, title && `${t.about} «${title}».`, gist && `(${t.sofar} ${gist})`].filter(Boolean).join(' ') },
     ...all.slice(start).flatMap((x): Turn[] => [{ role: 'assistant', content: x.question }, { role: 'user', content: x.text }]),
     // Another question is still about the same thing. Only after the second one is the person tired of it.
     ...skipped.flatMap((q, i): Turn[] => [{ role: 'assistant', content: q }, { role: 'user', content: i ? t.other : t.again }]),
@@ -101,10 +117,10 @@ export function goodReply(raw: string, asked: string[]): string | null {
 const inLanguage = (language: Speech, text: string) => language === 'en' || (!/\b(the|you|your|what|did)\b/i.test(text) && /\p{Script=Cyrillic}/u.test(text) === ['ru', 'uk', 'kk'].includes(language))
 const replyIn = (language: Speech, raw: string, asked: string[]) => { const text = goodReply(raw, asked); return text && inLanguage(language, text) ? text : null }
 
-export async function nextQuestion(mind: Mind | null, language: Speech, told: { question: string | null; text: string }[], asked: string[], skipped: string[], title = ''): Promise<string> {
+export async function nextQuestion(mind: Mind | null, language: Speech, told: Told[], asked: string[], skipped: string[], title = '', gist = ''): Promise<string> {
   // A second try costs a few seconds, and a question out of place costs the conversation.
   for (let i = 0; mind && i < 2; i++) {
-    const said = await mind.next(talkOf(language).task, turnsOf(language, told, skipped, title), 90).catch(() => null)
+    const said = await mind.next(talkOf(language).task, turnsOf(language, told, skipped, title, gist), 90).catch(() => null)
     if (said === null) break
     const own = replyIn(language, said, asked)
     if (own) return own
@@ -116,7 +132,7 @@ export async function nextQuestion(mind: Mind | null, language: Speech, told: { 
 }
 
 /** The model reads the unfinished answer, so that later it has only the last words left to read. */
-export const readAhead = (mind: Mind, language: Speech, told: { question: string | null; text: string }[], title = '') => mind.next(talkOf(language).task, turnsOf(language, told, [], title), 1)
+export const readAhead = (mind: Mind, language: Speech, told: Told[], title = '', gist = '') => mind.next(talkOf(language).task, turnsOf(language, told, [], title, gist), 1)
 
 /** The model reads its instructions beforehand, so the first question comes as quickly as the others. */
 export const warmUp = (mind: Mind, language: Speech) => mind.next(talkOf(language).task, [{ role: 'user', content: talkOf(language).hello }], 1)
@@ -139,7 +155,35 @@ export async function suggest(mind: Mind | null, language: Speech, told: string[
 }
 
 /** A name for the conversation, asked for inside it: so the model does not have to read everything anew. */
-export async function nameFor(mind: Mind, language: Speech, told: { question: string | null; text: string }[], title: string, question: string): Promise<string> {
+export async function nameFor(mind: Mind, language: Speech, told: Told[], title: string, question: string): Promise<string> {
   const said = await mind.next(talkOf(language).task, [...turnsOf(language, told, [], title), { role: 'assistant', content: question }, { role: 'user', content: talkOf(language).name }], 24)
   return said.trim().split('\n')[0]!.replace(/^[\s«"“*]+|[\s»"”*.]+$/g, '').slice(0, 80)
 }
+
+const NOTE = { type: 'object', properties: { told: { type: 'string', maxLength: 130 } }, required: ['told'], additionalProperties: false }
+const cut = (v: string, max: number) => (v.length <= max ? v : `${v.slice(0, max).replace(/\s+\S*$/, '').replace(/[\s,;:–-]+$/, '')}…`)
+
+/** The model may invent things. A note is good if its numbers and most of its words are in what was said. */
+export function goodNote(raw: string, said: string): string {
+  // Endings change, so the beginnings of the words are compared.
+  const stems = (v: string) => plain(v).split(' ').filter((w) => w.length > 3 || /\d/.test(w)).map((w) => (/\d/.test(w) ? w : w.slice(0, 4)))
+  const known = new Set(stems(said))
+  const words = stems(raw)
+  const found = words.filter((w) => known.has(w) || (/^(1[89]|20)\d\d$/.test(w) && known.has(w.slice(2))))
+  if (!words.length || raw.includes('?') || found.length < words.length * 0.6 || words.some((w) => /\d/.test(w) && !found.includes(w))) return ''
+  return cut(raw.trim().replace(/\s+/g, ' '), 120)
+}
+
+/** A line about the latest answer, for the model itself: later it stands for the whole answer, so that a long conversation stays quick and is not forgotten.
+ *  Asked for inside the conversation, which the model has just read, and in a strict form, or else it goes on chatting. Empty if it did not turn out well. */
+export async function noteOn(mind: Mind, language: Speech, told: Told[], title: string, gist: string, question: string): Promise<string> {
+  const t = talkOf(language)
+  const last = told.at(-1)!
+  if (last.text.length < 100) return ''
+  const said = await mind.next(t.task, [...turnsOf(language, told, [], title, gist), { role: 'assistant', content: question }, { role: 'user', content: t.note }], 80, NOTE)
+  const note = goodNote((JSON.parse(said) as { told: string }).told, `${last.question ?? ''} ${last.text}`)
+  return note && inLanguage(language, note) ? note : ''
+}
+
+/** The notes together. An answer without a note is represented by its first words; the oldest ones of a very long conversation fall away. */
+export const gistOf = (told: (Told & { note?: string | undefined })[]) => told.slice(-20).flatMap((x) => (plain(x.text) ? cut(x.note || x.text, 120) : [])).map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(' ')

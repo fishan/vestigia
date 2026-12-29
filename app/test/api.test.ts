@@ -13,8 +13,8 @@ import { peopleRoutes } from '../server/people.ts'
 import { SPEECH, speechHere, wordsOf } from '../server/ai/speech.ts'
 import type { Since } from '../server/ai/ears.ts'
 import { fitting, QUESTIONS } from '../server/ai/questions.ts'
-import { goodReply, TALK, turnsOf } from '../server/ai/talk.ts'
-import { assistantRoutes, checkFacts, workOnce } from '../server/assistant.ts'
+import { gistOf, goodNote, goodReply, TALK, tooMuch, turnsOf } from '../server/ai/talk.ts'
+import { assistantRoutes, checkFacts, thoughtsOf, workOnce } from '../server/assistant.ts'
 import { readConfig } from '../server/config.ts'
 import { newId } from '../server/crypto.ts'
 import { openDb, type Db, type Segment } from '../server/db.ts'
@@ -979,8 +979,8 @@ const SAID = ['Меня зовут Мария, я родилась в 1948 го�
 const spoken = (texts = SAID): Segment[] => texts.map((text, i) => ({ start_ms: i * 5000, end_ms: i * 5000 + 4000, text }))
 const GARDEN = 'Что ещё росло в саду? Кто за ним ухаживал?'
 /** Stand-ins for the models: they say what the test tells them and remember what they were given. */
-function helpers(options: { said?: string[]; question?: string; facts?: object; next?: string[]; during?: () => Promise<unknown>; fail?: boolean; awake?: boolean } = {}) {
-  const got = { sound: [] as Buffer[], since: [] as (Since | undefined)[], spoken: [] as string[], texts: [] as string[], tasks: [] as string[], turns: [] as string[][] }
+function helpers(options: { said?: string[]; question?: string; facts?: object; next?: string[]; note?: (last: string) => string; during?: () => Promise<unknown>; fail?: boolean; awake?: boolean } = {}) {
+  const got = { sound: [] as Buffer[], since: [] as (Since | undefined)[], spoken: [] as string[], texts: [] as string[], tasks: [] as string[], turns: [] as string[][], noted: [] as string[][] }
   return {
     got,
     ears: { of: () => ({ name: 'test', version: '1' }), async listen(audio: AsyncIterable<Buffer>, language: string, since?: Since) {
@@ -995,8 +995,10 @@ function helpers(options: { said?: string[]; question?: string; facts?: object; 
       if (since?.more) return { segments: [{ start_ms: since.from_ms, end_ms: since.from_ms + 12_000, text: `Фраза ${since.from_ms / 1000}.` }], upto_ms: since.from_ms + 12_000 }
       return { segments: spoken(options.said), upto_ms: 15_000 }
     } },
-    mind: { name: 'test', version: '1', rest() {}, stayAwake: () => Boolean(options.awake), async next(task: string, turns: { role: string; content: string }[], max: number) {
-      got.turns.push(turns.map((x) => x.content))
+    mind: { name: 'test', version: '1', rest() {}, stayAwake: () => Boolean(options.awake), async next(task: string, turns: { role: string; content: string }[], max: number, form?: object) {
+      const said = turns.map((x) => x.content)
+      if (form) { got.noted.push(said); return JSON.stringify({ told: options.note?.(said.at(-3)!) ?? '' }) }
+      got.turns.push(said)
       return max === 1 ? '' : options.next?.shift() ?? ''
     }, async answer(task: string, text: string, form: any) {
       got.tasks.push(task)
@@ -2069,13 +2071,70 @@ test('a conversation keeps to its subject', async () => {
   assert.equal(now, 'Синяя скамейка под яблоней. Кто на ней сидел по вечерам?', 'the second try counts')
 })
 
+test('the beginning of a long conversation lives on in short notes, which nobody else sees', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const story = (i: number) => `Случай ${i} был у реки. ${`Мы плыли на лодке с дедом Матвеем и пели номер ${i}. `.repeat(14)}`
+  let n = 0
+  // One note is invented; the first words of the answer stand in for it.
+  const options = { said: [story(0)], next: [] as string[], note: (last: string) => { const i = Number(last.match(/Случай (\d+)/)![1]); return i === 1 ? 'Космонавты прилетели 12 апреля' : `Случай ${i} у реки с дедом Матвеем` } }
+  const h = helpers(options)
+  const { memory } = await converse(mary, { opening: 'Что вы помните?', title: 'Река' })
+  options.next.push('Каким был берег?')
+  await work(h)
+  const thoughts = async () => { const m = (await db.memories.findOne({ _id: memory }))!; return thoughtsOf(services, m, await db.insights.findOne({ _id: memory })) }
+  const go = async (question: string) => {
+    options.said = [story(++n)]
+    options.next.push(question)
+    const { saved } = await answer(mary, (await assistant(mary.cookie, memory)).question.id, memory)
+    await work(h)
+    return saved.media.at(-1).id as string
+  }
+  const second = await go('Чему он вас учил?')
+  assert.deepEqual([Object.values((await thoughts()).notes!.lines), (await thoughts()).notes!.upto], [['Случай 0 у реки с дедом Матвеем'], null])
+  for (const q of ['Что вы пели?', 'Кто сидел на вёслах?', 'Где была пристань?', 'Как звали лодку?', 'Откуда шли пароходы?', 'Когда замерзала вода?']) await go(q)
+  assert.ok((await thoughts()).notes!.upto)
+  const last = h.got.turns.at(-1)!
+  assert.match(last[0]!, /«Река».*уже рассказано: Случай 0 у реки с дедом Матвеем\. Случай 1 был у реки\. Мы плыли .*… Случай 2 у реки/)
+  assert.doesNotMatch(last.join(), /Космонавты/)
+  assert.ok(last.join('').length < 6500 && last.at(-1)!.startsWith('Случай 7'), 'the latest answer stays word for word')
+  assert.doesNotMatch(JSON.stringify([await assistant(mary.cookie, memory), await get(mary, `/memories/${memory}`), await db.insights.find().toArray()]), /у реки с дедом/)
+
+  // Corrected words replace the old ones, and with the conversation the notes are gone.
+  const wrong = (await assistant(mary.cookie, memory)).transcript.find((x: any) => x.media_id === second)
+  assert.equal((await call('PUT', `/memories/${memory}/transcript`, { media_id: second, version: wrong.version, texts: ['Это было на озере Неро, а не на реке, и пел нам дядя Коля.'] }, mary.cookie)).status, 200)
+  await go('О чём была песня?')
+  assert.match(h.got.turns.at(-1)![0]!, /озере Неро/)
+  assert.doesNotMatch(h.got.turns.at(-1)![0]!, /Случай 1 /)
+  await call('PUT', `/memories/${memory}/talk`, { on: false }, mary.cookie)
+  assert.equal((await thoughts()).notes, undefined)
+})
+
+test('a withdrawn permission takes the notes along', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const { memory } = await converse(mary, { opening: null, title: '' })
+  await work(helpers({ next: ['Кто ухаживал за садом?', 'Сад'], note: () => 'Отец Иван Петрович работал плотником' }))
+  const thoughts = async () => { const m = (await db.memories.findOne({ _id: memory }))!; return thoughtsOf(services, m, await db.insights.findOne({ _id: memory })) }
+  assert.equal(Object.keys((await thoughts()).notes!.lines).length, 1)
+  await allow(mary.cookie, memory, false)
+  assert.equal((await thoughts()).notes, undefined)
+})
+
+test('a note contains only what was said', () => {
+  const said = 'Бабушка Анна работала на почте в Елатьме, это было в 58 году.'
+  assert.equal(goodNote('Бабушку Анну помнят на почте в Елатьме, 1958', said), 'Бабушку Анну помнят на почте в Елатьме, 1958')
+  for (const bad of ['', 'Бабушка Анна работала на почте в 1961 году', 'Кем работала бабушка на почте?', 'Понимаю, вы просите меня сделать заметку']) assert.equal(goodNote(bad, said), '', bad)
+  const told = Array.from({ length: 50 }, (_, i) => ({ question: null, text: `Ответ ${i} ${'слово '.repeat(60)}` }))
+  assert.ok(gistOf(told).length < 2600 && gistOf(told).includes('Ответ 49') && !gistOf([{ question: null, text: ' ' }]))
+  assert.deepEqual([tooMuch(told.slice(0, 5)), tooMuch(told.slice(0, 20)), tooMuch([told[0]!])], [0, 17, 0])
+})
+
 test('a long conversation is shortened rarely and in large pieces', () => {
   const told = Array.from({ length: 60 }, (_, i) => ({ question: `Вопрос ${i}?`, text: `Ответ ${i} ${'слово '.repeat(60)}` }))
   let kept = 0
   let before: string[] = []
   for (let n = 1; n <= told.length; n++) {
     const turns = turnsOf('ru', told.slice(0, n)).map((x) => x.content)
-    assert.ok(turns.join('').length < 7000 && turns.at(-1)!.startsWith(`Ответ ${n - 1} `))
+    assert.ok(turns.join('').length < 9000 && turns.at(-1)!.startsWith(`Ответ ${n - 1} `))
     if (before.every((x, i) => x === turns[i])) kept++
     before = turns
   }
