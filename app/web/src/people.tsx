@@ -10,7 +10,7 @@ import { recordShort, type Spoken } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason, Tell } from './tell.tsx'
 import type { Language, Text } from './text.ts'
-import { AskVoice, voiceOf } from './voice.tsx'
+import { AskVoice, Player } from './voice.tsx'
 
 // ---- An invitation that has just been opened
 
@@ -463,7 +463,6 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
   const { person, answer, recording, mine } = ask
   const home = ask.own || ask.ai ? '#/people' : `#/person/${person.id}`
   const tale = answer ?? ask.about
-  const props = recording && { className: 'player', controls: true, preload: 'metadata', src: voiceOf(answer!.id, recording.id), onPlay: () => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) } } as const
   return (
     <section className="card wide">
       <p>{ask.own ? t.chat.ownQuestion : mine ? <>{t.people.youAsk} <b>{person.name}</b></> : <><b>{person.name}</b>{ask.ai && ` (${t.ai.ai})`} {t.people.asks}</>}<br />{new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(ask.at))}</p>
@@ -471,7 +470,7 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
       {ask.voice && <p><AskVoice t={t} ask={ask.id} ms={ask.voice.duration_ms} big /></p>}
       <section className="block">
         <h2>{ask.answered ? t.people.theAnswer : t.people.waiting}</h2>
-        {props && (recording!.kind === 'video' ? <video playsInline {...props} /> : <audio {...props} />)}
+        {recording && <Player t={t} memory={answer!.id} file={recording} onPlay={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
         {!ask.answered && (mine ? <p>{t.people.waitingLead}</p> : <div className="big"><a className="main button" href={`#/reply/${ask.id}`}>{t.assistant.answer}</a></div>)}
         {tale && <p>{answer ? t.people.answerIn : t.people.questionAbout} <a className="link" href={`#/memory/${tale.id}`}>«{tale.title || t.memories.untitled}»</a></p>}
       </section>

@@ -143,6 +143,8 @@ test('everything comes back into an empty place from the cloud and the master ke
   await db.users.insertOne({ _id: 'mary', display_name: 'Мария', used_bytes: 5_000_000_000, version: 1, created_at: new Date(clock) } as never)
   await db.sessions.insertOne({ _id: 'x', token_hash: 'x' } as never)
   await sendNew(s)
+  const listening = { version: 1, mime: 'audio/mpeg', size: 1, duration_ms: 1, pauses: [] }
+  await db.media.updateMany({}, { $set: { listening } })
   const mark = await copyDatabase(s)
   const name = [...kept.keys()].find((k) => k.startsWith('database/'))!
   assert.ok(!/Мария|mary|Сад/.test(kept.get(name)!.toString()))
@@ -155,7 +157,8 @@ test('everything comes back into an empty place from the cloud and the master ke
   const storage = localStorage(join(folder, 'back'))
   const back = await bringBack({ ...s, db: other, storage })
   assert.deepEqual([back.whole, back.lost, back.people, back.stories], [3, [], 1, 2])
-  assert.deepEqual(await other.media.find().sort({ _id: 1 }).toArray(), await db.media.find().sort({ _id: 1 }).toArray())
+  // The copy for listening is made anew: its file was never sent.
+  assert.deepEqual(await other.media.find().sort({ _id: 1 }).toArray(), (await db.media.find().sort({ _id: 1 }).toArray()).map(({ listening: _, ...m }) => m))
   assert.deepEqual([(await other.users.findOne())!.used_bytes, await other.sessions.countDocuments()], [5_000_000_000, 0])
   for (const path of [one.path, two.path, asked]) assert.ok(readFileSync(join(folder, 'back', path)).equals(readFileSync(here(path))))
   await assert.rejects(bringBack({ ...s, db: other, storage }), /not empty/)

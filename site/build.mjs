@@ -107,7 +107,7 @@ ${alternates}
 <body class="${page ? 'page-doc' : 'page-home'}">
 <a class="skip" href="#main">${t.skip}</a>
 <header class="top">
-<a class="mark" href="${t.path}" lang="la">Vestigia</a>
+<a class="mark" href="${t.path}" lang="la"><img src="/logo.svg" alt="Vestigia" width="108" height="25"></a>
 <nav><ul>${nav}<li><a href="${t.path}#contact" data-topic="application">${t.nav.contact}</a></li></ul></nav>
 <details class="langs"><summary><span class="hidden">${t.languageLabel}: </span>${t.name}</summary><ul>${switcher}</ul></details>
 </header>
@@ -262,7 +262,7 @@ write('404.html', `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · Vestigia</title><meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head>
-<body class="page-doc"><header class="top"><a class="mark" href="/" lang="la">Vestigia</a></header>
+<body class="page-doc"><header class="top"><a class="mark" href="/" lang="la"><img src="/logo.svg" alt="Vestigia" width="108" height="25"></a></header>
 <main class="missing"><h1>There is no page here</h1><p><a href="/">Go to the home page</a></p>
 <p lang="ru">Такой страницы нет. <a href="/ru/">На главную</a></p></main></body></html>
 `)

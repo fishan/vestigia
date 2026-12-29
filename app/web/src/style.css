@@ -4,7 +4,8 @@ html { font-size: 118.75%; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'Rubik Variable', system-ui, sans-serif; line-height: 1.5; overflow-wrap: anywhere; }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1.5rem; padding: 0.9rem var(--gutter); background: var(--sun); }
 header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.2rem; }
-.mark { color: var(--ink); text-decoration: none; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.mark { display: flex; align-items: center; color: var(--ink); text-decoration: none; font-weight: 800; }
+.mark img { display: block; width: auto; height: clamp(2.3rem, 9vw, 3rem); }
 main { padding: clamp(1.6rem, 5vw, 3.5rem) var(--gutter) 4rem; max-width: calc(46rem + 2 * var(--gutter)); margin: 0 auto; }
 main.broad { max-width: 76rem; }
 h1 { font-size: clamp(1.9rem, 5vw, 3rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 0.8rem; text-wrap: balance; }
@@ -140,6 +141,13 @@ a.tile:hover span { text-decoration: underline; }
 .subject { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; }
 .memories .plain { flex: 1; display: flex; align-items: center; gap: 1rem; padding: 0.9rem 0; background: none; border-radius: 0; text-align: left; font-weight: 400; }
 .told .player { margin: 0.6rem 0 0; }
+.listening { margin: 0.5rem 0 1.6rem; }
+.listening .player { margin: 0; }
+.listening .row { margin: 0.8rem 0 0; }
+.listening .tick { margin: 0.8rem 0 0; font-weight: 400; }
+.words p:has(.moment) { display: flex; align-items: baseline; gap: 0.8rem; }
+.moment { flex: none; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.beside { position: sticky; top: 0; z-index: 1; padding: 0.4rem 0; background: var(--paper); }
 .voice { font-size: 0.95rem; min-height: 2.4rem; }
 .turn .told { min-width: min(100%, 17rem); }
 .says.now { max-width: 100%; margin: 1.2rem 0; font-size: clamp(1.5rem, 5.5vw, 1.9rem); line-height: 1.3; }

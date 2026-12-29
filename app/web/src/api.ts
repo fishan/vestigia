@@ -29,8 +29,10 @@ export type Memory = {
   owner?: { id: string; name: string }
   heard?: boolean
   sign?: Sign | null
-  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The question can also be heard. */ question_voice?: string | null }[]
+  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening }[]
 }
+/** The copy for listening. Its long pauses may be skipped. */
+export type Listening = { duration_ms: number; pauses: [from_ms: number, to_ms: number][] } | null
 export type Person = { id: string; name: string; since: string }
 /** With what has passed between the two. */
 export type Close = Person & { stories: number; fresh: number; open: number; waiting: number; asks: number }
@@ -52,7 +54,7 @@ type Spoken = { duration_ms: number } | null
 export type Ask = { id: string; own: boolean; ai: { sees_new: boolean } | null; text: string; voice: Spoken; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
 export type AskState = { to_me: Ask[]; from_me: (Ask & { answer: { id: string; title: string } | null })[] }
 /** One question on a page of its own. The recording is there if this person may hear the answer. */
-export type AskOne = AskState['from_me'][number] & { mine: boolean; answered: boolean; recording: { id: string; kind: 'audio' | 'video'; duration_ms: number | null } | null }
+export type AskOne = AskState['from_me'][number] & { mine: boolean; answered: boolean; recording: { id: string; kind: 'audio' | 'video'; duration_ms: number | null; listening: Listening } | null }
 export type Fact = { id: string; kind: 'person' | 'place' | 'date'; value: string; note: string; confirmed_by_author: boolean }
 export type Assistant = {
   available: boolean

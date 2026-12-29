@@ -60,7 +60,7 @@ Three states are distinguished: stated by the person, inferred by AI, and unknow
 
 ## Audio processing
 
-Technical pauses are removed only in a derived version. Both the cleaned and the original versions are available.
+Long pauses are not cut out. In the copy for listening they are only marked, and the listener decides whether to skip or to hear them. A quiet voice, a sigh, laughter, or a song in the distance does not count as a pause. The original stays as it was recorded.
 
 ## Science, AI training, and corpus licensing
 

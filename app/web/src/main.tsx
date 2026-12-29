@@ -327,7 +327,7 @@ function App() {
   return (
     <>
       <header>
-        <a className="mark" href="#/" aria-label={`Vestigia. ${t.home.first}`}>Vestigia{user?.display_name && !card && news.items.length > 0 && <span className="count" aria-label={t.news.title}>{news.items.length}</span>}</a>
+        <a className="mark" href="#/" aria-label={`Vestigia. ${t.home.first}`}><img src="/logo.svg" alt="" width="108" height="25" />{user?.display_name && !card && news.items.length > 0 && <span className="count" aria-label={t.news.title}>{news.items.length}</span>}</a>
         {!user?.display_name && (
           <nav aria-label="Language">
             {Object.entries(texts).map(([k, v]) => <button key={k} className="link" lang={k} aria-pressed={k === language} onClick={() => setGuestLanguage(k as Language)}>{v.languageName}</button>)}

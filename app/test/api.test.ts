@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { get as httpGet, request as httpRequest } from 'node:http'
 import assert from 'node:assert/strict'
 import { createHash, createPublicKey, randomBytes, verify as checkSignature, randomUUID, generateKeyPairSync } from 'node:crypto'
@@ -15,6 +17,7 @@ import { SPEECH, speechHere, wordsOf } from '../server/ai/speech.ts'
 import type { Since } from '../server/ai/ears.ts'
 import { fitting, QUESTIONS } from '../server/ai/questions.ts'
 import { gistOf, goodNote, goodReply, TALK, tooMuch, turnsOf } from '../server/ai/talk.ts'
+import { longPauses, prepareOne } from '../server/listening.ts'
 import { assistantRoutes, checkFacts, thoughtsOf, workOnce } from '../server/assistant.ts'
 import { readConfig } from '../server/config.ts'
 import { newId } from '../server/crypto.ts'
@@ -22,7 +25,7 @@ import { openDb, type Db, type Segment } from '../server/db.ts'
 import { findDamage, record, userChain } from '../server/events.ts'
 import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
-import { memoryRoutes, tidyUp } from '../server/memories.ts'
+import { eraseMemory, memoryRoutes, removeErasedFiles, tidyUp } from '../server/memories.ts'
 import { agentRoutes } from '../server/agents.ts'
 import { inParts, readingRoutes } from '../server/reading.ts'
 import { overviewRoutes } from '../server/overview.ts'
@@ -1734,6 +1737,77 @@ test('an AI can read how to connect and behave, and the instruction keeps up wit
   for (const [i, t] of tools.entries()) assert.deepEqual([...table[i]![2]!.matchAll(/`(\w+)`/g)].map((m) => m[1]).sort(), Object.keys(t.inputSchema.properties).sort())
   const old = ((await (await mcp(access, 'initialize', { protocolVersion: 'x' })).json()) as any).result.protocolVersion
   assert.ok(text.includes(old))
+})
+
+// ---- Listening to long recordings
+
+const FFMPEG = createRequire(import.meta.url)('ffmpeg-static') as string
+/** A recording as a browser makes it: written straight into a stream, so it has neither a length nor a table of contents. */
+const recorded = (sound: string) => spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', sound, '-c:a', 'libopus', '-b:a', '64k', '-live', '1', '-f', 'webm', 'pipe:1'], { maxBuffer: 64 * 1024 ** 2 }).stdout
+
+test('a long recording gets a copy that can be moved to any moment, for the same listeners only', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('x@example.com', 'Чужой')
+  // 4 seconds of voice, 6 of silence, 5 of a very quiet voice, 5 of the usual one.
+  const sound = "aevalsrc='(if(between(t,4,10),0.0005,if(between(t,10,15),0.02,0.3)))*sin(600*t)*(0.6+0.4*sin(9*t))':d=20:s=48000"
+  const original = recorded(sound)
+  const story = await tell(mary.cookie, [original])
+  const before = await usedBytes(mary.cookie)
+  const show = async (who: Someone) => (await call('GET', `/memories/${story.memory}`, undefined, who.cookie)).body.memory?.media[0]
+  const copy = (who: Someone, range = '') => fetch(`${base}/memories/${story.memory}/media/${story.upload}/listening`, { headers: { Cookie: who.cookie, ...(range ? { Range: range } : {}) } })
+  assert.equal((await show(mary)).listening, null)
+  assert.equal((await copy(mary)).status, 404)
+
+  assert.deepEqual([await prepareOne(services, FFMPEG), await prepareOne(services, FFMPEG)], [true, false])
+  const { listening } = await show(mary)
+  assert.ok(Math.abs(listening.duration_ms - 20_000) < 200, String(listening.duration_ms))
+  assert.equal(listening.pauses.length, 1, JSON.stringify(listening.pauses))
+  const [[from, to]] = listening.pauses
+  assert.ok(from >= 4500 && from < 5000 && to > 9200 && to <= 9600, `${from} ${to}`)
+
+  const whole = await copy(mary)
+  const bytes = Buffer.from(await whole.arrayBuffer())
+  assert.deepEqual([whole.status, whole.headers.get('content-type'), whole.headers.get('accept-ranges')], [200, 'audio/mpeg', 'bytes'])
+  const some = await copy(mary, 'bytes=80000-80999')
+  assert.deepEqual([some.status, Buffer.from(await some.arrayBuffer()).equals(bytes.subarray(80_000, 81_000))], [206, true])
+  assert.equal((await copy(peter)).status, 404)
+  await share(mary, story.memory, peter)
+  assert.deepEqual([(await copy(peter)).status, (await copy(stranger)).status], [200, 404])
+  assert.deepEqual((await show(peter)).listening, listening)
+
+  // The original is untouched, the copy takes none of the person's space, and nothing of it can be read on the disk.
+  assert.ok((await listen(mary.cookie, story)).bytes.equals(original))
+  assert.equal(await usedBytes(mary.cookie), before)
+  assert.equal(allFiles().filter((f) => f.includes('listening')).length, 1)
+  assert.ok(!allFiles().some((f) => readFileSync(f).includes(bytes.subarray(1000, 1064))))
+  await eraseMemory(services, (await db.memories.findOne({ _id: story.memory }))!)
+  await removeErasedFiles(services)
+  assert.deepEqual(allFiles(), [])
+})
+
+test('a recording that cannot be read is left as it is, and one erased meanwhile leaves nothing behind', async () => {
+  const { cookie } = await signIn()
+  const broken = await tell(cookie)
+  for (let i = 0; i < 3; i++) assert.equal(await prepareOne(services, FFMPEG), true)
+  assert.equal(await prepareOne(services, FFMPEG), false)
+  assert.equal((await call('GET', `/memories/${broken.memory}`, undefined, cookie)).body.memory.media[0].listening, null)
+  assert.ok((await listen(cookie, broken)).bytes.equals(broken.whole))
+
+  const story = await tell(cookie, [recorded('sine=300:d=5')])
+  const memory = (await db.memories.findOne({ _id: story.memory }))!
+  const slow = { ...services, storage: { ...services.storage, async write(...a: Parameters<typeof services.storage.write>) { await eraseMemory(services, memory); await removeErasedFiles(services); await services.storage.write(...a) } } }
+  assert.equal(await prepareOne(slow, FFMPEG), true)
+  assert.ok(!allFiles().some((f) => f.includes(story.memory)))
+})
+
+test('only real silence counts as a pause', () => {
+  const run = (...parts: [level: number, seconds: number][]) => longPauses(parts.flatMap(([level, seconds]) => Array.from({ length: seconds * 20 }, (_, i) => level * (i % 5 ? 1 : 0.5))))
+  assert.deepEqual(run([0.1, 20], [0.001, 10], [0.1, 20]), [[20_700, 29_500]])
+  // A whisper, a room with a loud clock, a short silence, and silence at the end.
+  assert.deepEqual(run([0.1, 20], [0.012, 10], [0.1, 20]), [])
+  assert.deepEqual(run([0.1, 20], [0.03, 10], [0.1, 20]), [])
+  assert.deepEqual(run([0.1, 20], [0.001, 2], [0.1, 20], [0.001, 10]), [])
+  assert.deepEqual([run([0, 30]), run()], [[], []])
 })
 
 test('old and new clients of MCP are both understood', async () => {

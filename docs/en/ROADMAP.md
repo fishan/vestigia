@@ -48,7 +48,7 @@ Status: draft v0.1.
 - [x] The whole archive in one file that opens without Vestigia
 - [x] Two separate ticks on every story: for science and for AI
 - [x] Collections: put stories together and open them to someone close as a whole
-- [ ] A copy prepared for quick seeking, with long pauses removed
+- [x] A copy prepared for quick seeking; long pauses can be skipped, and listening can begin at any phrase
 - [x] A second copy in another place, a monthly check of both copies, and a way back from it
 - [x] The cloud is connected on the live server, and the whole archive has been brought back from it once (2026-12-29)
 

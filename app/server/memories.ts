@@ -28,6 +28,7 @@ const id = z.uuid()
 const title = z.string().trim().max(200)
 const missing = () => new ApiError('not_found', 'Not found.')
 export const originalPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/original/${m._id}`
+export const listeningPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/listening/${m._id}`
 export const partPath = (u: Pick<Upload, '_id'>, n: number, hash: string) => `uploads/${u._id}/${n}-${hash}`
 const uniqueViolation = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
@@ -61,6 +62,9 @@ export async function showShared(s: Member, list: Memory[]) {
 /** Which question a recording answers. */
 export const questionOf = (s: Core, m: Memory, f: MediaFile) => (f.question_sealed ? open(keyOf(s, m), f._id, f.question_sealed) as string : null)
 
+/** The copy for listening, if it is ready. */
+export const listeningOf = (f: MediaFile) => (f.listening ? { duration_ms: f.listening.duration_ms, pauses: f.listening.pauses } : null)
+
 /** When it happened, in the words of the author. */
 export const whenOf = (s: Core, m: Memory) => (m.when_sealed ? open(keyOf(s, m), 'when', m.when_sealed) as string : '')
 
@@ -76,7 +80,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   recorded_at: m.recorded_at,
   deleted_at: m.deleted_at,
   erased_after: m.deleted_at && new Date(m.deleted_at.getTime() + RESTORE_MS),
-  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f), question_voice: f.question_voice?.ask ?? null })),
+  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f), question_voice: f.question_voice?.ask ?? null, listening: listeningOf(f) })),
 })
 const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
 
@@ -500,6 +504,16 @@ export const memoryRoutes: Route[] = [
       if (!file) throw missing()
       const name = `vestigia-${memory.recorded_at.toISOString().slice(0, 10)}-${sha256(file._id).slice(0, 6)}.${EXTENSIONS[file.mime.split('/')[1]!]}`
       await sendRecording(s, keyOf(s, memory), originalPath(file), file, s.req.query.download === undefined ? undefined : name)
+    },
+  },
+  {
+    // Easier to play than the original, and for the same listeners.
+    method: 'get', path: '/memories/:id/media/:media/listening', who: 'member',
+    async run(s) {
+      const memory = await openToHear(s, s.req.params.id)
+      const file = await s.db.media.findOne({ _id: String(s.req.params.media), memory_id: memory._id })
+      if (!file?.listening) throw missing()
+      await sendRecording(s, keyOf(s, memory), listeningPath(file), file.listening)
     },
   },
 ]

@@ -4,7 +4,7 @@ import { AssistantPart } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners } from './people.tsx'
 import { InCollections } from './life.tsx'
 import { Donate, TakeAll } from './own.tsx'
-import { AskVoice, voiceOf } from './voice.tsx'
+import { AskVoice, originalOf, Player } from './voice.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
@@ -96,16 +96,13 @@ export function Memories({ t, language, user }: { t: Text; language: Language; u
 }
 
 function Recordings({ t, memory, onPlay }: { t: Text; memory: Memory; onPlay?: () => void }) {
-  return memory.media.map((f, i) => {
-    const props = { className: 'player', controls: true, preload: 'metadata', src: voiceOf(memory.id, f.id), onPlay } as const
-    return (
-      <div key={f.id}>
-        {(f.question || i > 0) && <h3>{f.question ?? t.assistant.addition}</h3>}
-        {f.question_voice && <AskVoice t={t} ask={f.question_voice} />}
-        {f.kind === 'video' ? <video playsInline {...props} /> : <audio {...props} />}
-      </div>
-    )
-  })
+  return memory.media.map((f, i) => (
+    <div key={f.id}>
+      {(f.question || i > 0) && <h3>{f.question ?? t.assistant.addition}</h3>}
+      {f.question_voice && <AskVoice t={t} ask={f.question_voice} />}
+      <Player t={t} memory={memory.id} file={f} onPlay={onPlay} />
+    </div>
+  ))
 }
 
 /** Thanks without a word to type. Pressing the same one again takes it back. */
@@ -193,7 +190,7 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
           {memory.media.map((f, i) => (
             <li key={f.id}>
               <span><b>{memory.media.length > 1 && `${i + 1}. `}{f.question ?? (i ? t.assistant.addition : t.memories.itself)}</b><small>{f.duration_ms ? `${clock(f.duration_ms)} · ` : ''}{weight(language, f.size)}</small></span>
-              <a className="quiet button" href={`${voiceOf(memory.id, f.id)}?download`} download>{t.memories.download}</a>
+              <a className="quiet button" href={originalOf(memory.id, f.id)} download>{t.memories.download}</a>
             </li>
           ))}
         </ul>

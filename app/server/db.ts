@@ -82,6 +82,9 @@ export type MediaFile = {
   sha256: string
   derived_from: string | null
   copies: { provider: string; path: string; checked_at: Date; ok: boolean }[]
+  /** A copy that plays everywhere and can be moved to any moment at once; see server/listening.ts. */
+  listening?: { version: number; mime: string; size: number; duration_ms: number; /** Long pauses, which a listener may skip. */ pauses: [from_ms: number, to_ms: number][] }
+  listening_tries?: number
   storage_version: number
   created_at: Date
 }
@@ -376,6 +379,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.memories.createIndex({ owner_id: 1, status: 1, _id: -1 }),
     db.memories.createIndex({ status: 1, deleted_at: 1 }),
     db.media.createIndex({ memory_id: 1 }),
+    db.media.createIndex({ 'listening.version': 1 }),
     db.uploads.createIndex({ memory_id: 1, client_id: 1 }, { unique: true }),
     db.transcripts.createIndex({ media_id: 1, version: 1 }, { unique: true }),
     db.transcripts.createIndex({ memory_id: 1 }),

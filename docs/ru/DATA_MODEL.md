@@ -184,7 +184,7 @@ interface MediaFile {
   question_sealed: string | null // the question this recording answers
   ask?: Id                      // на какой вопрос близкого человека отвечает запись
   question_voice?: { ask: Id; from: Id }   // вопрос был задан голосом, и двое могут его послушать
-  role: 'original' | 'cleaned'
+  role: 'original'
   part: number                  // a story can be recorded in several parts
   kind: 'audio' | 'video'
   mime: string
@@ -193,6 +193,8 @@ interface MediaFile {
   sha256: string                // of the file before encryption
   derived_from: Id | null       // null for originals
   copies: { provider: string; path: string; checked_at: Time; ok: boolean }[]
+  // копия для прослушивания: её всегда можно сделать заново
+  listening?: { version: number; mime: 'audio/mpeg'; size: number; duration_ms: number; pauses: [from_ms: number, to_ms: number][] }
   storage_version: number
   created_at: Time
 }

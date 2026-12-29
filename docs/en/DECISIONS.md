@@ -94,6 +94,8 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | The second copy is kept in a cloud that speaks S3 (Cloudflare R2, stored in the EU): only encrypted files and a sealed copy of the database, without the master key. Only the copying program has the key of the cloud |
 | 2026-12-29 | There will be no separate applications for the App Store and Google Play during the MVP and for at least the first year. On a phone Vestigia works in the browser and is put on the screen as an icon: no commission of the shops on payments, no review of every update, and no extra steps for an older person |
 | 2026-12-29 | Passkeys (signing in with a fingerprint or a face) are moved to the time after the MVP: a code by email, Google or Microsoft, and the paper card are enough at the start |
+| 2026-12-29 | Every voice recording has a copy for listening (MP3, 64 kbit/s): it plays on any device and can be moved to any moment at once. Long pauses are marked in it but not cut out: the listener decides whether to skip them. The original does not change; the copy takes none of the person’s space and is not sent to the cloud, because it can always be made again |
+| 2026-12-29 | The logo: four coloured bars of a voice and the name in italics. The letters are drawn after the typeface Courgette (Sorkin Type Co, SIL Open Font License 1.1) |
 
 ## The name
 

@@ -7,7 +7,7 @@ import { delayed, Live, useVoice } from './tell.tsx'
 import { useFresh } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
 import type { Text } from './text.ts'
-import { AskVoice, Voice, voiceOf } from './voice.tsx'
+import { AskVoice, Player, Voice } from './voice.tsx'
 
 const WAKE_MS = 2 * 60_000
 /** A page that was left open must not hold the memory of the computer. */
@@ -217,7 +217,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
             <div className="told">
               <p>{said || (said === '' ? t.assistant.noWords : t.talk.voiceOnly)}</p>
               {/* An old answer must not sound into the recording of a new one. */}
-              {!voice.recording && <Voice t={t} src={voiceOf(id!, m.id)} ms={m.duration_ms} />}
+              {!voice.recording && <Voice t={t} ms={m.duration_ms}><Player t={t} memory={id!} file={m} autoPlay /></Voice>}
             </div>
           </div>
         )

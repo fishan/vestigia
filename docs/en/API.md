@@ -128,6 +128,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `PUT /uploads/{id}/parts/{n}` | O | Send a part of up to 8 MB with its SHA-256 in `X-Part-SHA256`; repeating is safe |
 | `POST /uploads/{id}/complete` | O | Put the parts together, check the original, and save the memory; repeating is safe |
 | `GET /memories/{id}/media/{media_id}` | A | Listen or watch; supports partial requests |
+| `GET /memories/{id}/media/{media_id}/listening` | A | The copy for listening, which can be moved to any moment at once; it appears soon after the recording, and `listening` in the memory then holds its length and long pauses |
 | `POST /memories/{id}/heard` | A | A listener pressed “play”; the owner sees it |
 | `PUT /memories/{id}/sign` | A | A listener’s sign of warmth, one of six, or `null`; only the owner sees it |
 
