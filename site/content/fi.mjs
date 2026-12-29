@@ -6,7 +6,7 @@ export default {
   description:
     'Muistoja, ajatuksia, unelmia ja evästyksiä omalla äänellä kerrottuina. Vestigia on perheen yksityinen arkisto, jossa muistot kuuluvat kertojilleen.',
   skip: 'Siirry sisältöön',
-  nav: { plan: 'Mitä rakennamme', manifesto: 'Manifesti', constitution: 'Perussääntö', contact: 'Tule mukaan' },
+  nav: { enter: 'Kirjaudu', plan: 'Mitä rakennamme', manifesto: 'Manifesti', constitution: 'Perussääntö', contact: 'Tule mukaan' },
   languageLabel: 'Kieli',
   menu: { title: 'Valikko', dark: 'Tumma teema', light: 'Vaalea teema' },
   motion: { stop: 'Pysäytä liike', start: 'Käynnistä liike' },
@@ -185,6 +185,7 @@ export default {
     title: 'Mihin rahat menevät',
     description: 'Näin Vestigia rahoitetaan: kaksi erillistä kassaa, oma säilytysvaranto ja avoin laskelma.',
     note: 'Maksullisia tilauksia ei vielä ole: palvelu on varhaisessa kokeiluvaiheessa. Halutessaan projektia voi tukea vapaaehtoisella lahjoituksella. Se ei anna oikeuksia muiden äänitteisiin eikä valtaa arkistoon. Yritystä ja rahastoa, joista tässä kerrotaan, ei ole vielä perustettu. Näytämme kuitenkin jo etukäteen ja avoimesti, miten kaikki järjestetään, kun palvelu avautuu.',
+    support: ['Tue projektia', 'Rahastoa ei vielä ole, joten lahjoitukset saa projektin perustaja. Ne käytetään palvelimiin, varmuuskopioihin ja kehitykseen.'],
     idea: [
       'Mistä maksetaan',
       'Tämän päivän työstä ja siitä, että oma arkisto säilyy pitkään. Ei pilven loputtomasta vuokrasta eikä vieraista ihmisistä.',

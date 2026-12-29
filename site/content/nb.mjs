@@ -6,7 +6,7 @@ export default {
   description:
     'Minner, tanker, drømmer og gode ord på veien, fortalt med ens egen stemme. Vestigia er et privat familiearkiv der minnene tilhører dem som forteller dem.',
   skip: 'Gå til innholdet',
-  nav: { plan: 'Hva vi bygger', manifesto: 'Manifest', constitution: 'Grunnlov', contact: 'Bli med' },
+  nav: { enter: 'Logg inn', plan: 'Hva vi bygger', manifesto: 'Manifest', constitution: 'Grunnlov', contact: 'Bli med' },
   languageLabel: 'Språk',
   menu: { title: 'Meny', dark: 'Mørkt tema', light: 'Lyst tema' },
   motion: { stop: 'Stopp bevegelsen', start: 'Start bevegelsen' },
@@ -185,6 +185,7 @@ export default {
     title: 'Hvor pengene går',
     description: 'Slik skal Vestigia finansieres: to atskilte kasser, en personlig bevaringsreserve og en åpen utregning.',
     note: 'Det finnes ingen betalte abonnementer ennå: Tjenesten er i en tidlig utprøving. Den som vil, kan støtte prosjektet med en frivillig gave. Den gir ingen rett til andres opptak og ingen makt over arkivet. Selskapet og fondet som omtales her, finnes ikke ennå. Men vi viser allerede nå, åpent, hvordan alt skal ordnes når tjenesten åpner.',
+    support: ['Støtt prosjektet', 'Det finnes ikke noe fond ennå, så gavene går til prosjektets grunnlegger. De brukes til servere, sikkerhetskopier og utvikling.'],
     idea: [
       'Hva man betaler for',
       'For arbeidet i dag og for at ens eget arkiv skal bevares lenge. Ikke for evig leie av en sky, og ikke for fremmede.',

@@ -6,7 +6,7 @@ export default {
   description:
     'Herinneringen, gedachten, dromen en goede woorden voor onderweg, verteld met de eigen stem. Vestigia is een privéarchief voor de familie waarin herinneringen toebehoren aan wie ze vertelt.',
   skip: 'Naar de inhoud',
-  nav: { plan: 'Wat we bouwen', manifesto: 'Manifest', constitution: 'Grondwet', contact: 'Doe mee' },
+  nav: { enter: 'Inloggen', plan: 'Wat we bouwen', manifesto: 'Manifest', constitution: 'Grondwet', contact: 'Doe mee' },
   languageLabel: 'Taal',
   menu: { title: 'Menu', dark: 'Donker thema', light: 'Licht thema' },
   motion: { stop: 'Beweging stoppen', start: 'Beweging starten' },
@@ -185,6 +185,7 @@ export default {
     title: 'Waar het geld naartoe gaat',
     description: 'Hoe Vestigia gefinancierd wordt: twee gescheiden potten, een persoonlijke bewaarreserve en een open berekening.',
     note: 'Er zijn nog geen betaalde abonnementen: de dienst is in een vroege proeffase. Wie wil, kan het project steunen met een vrijwillige gift. Die geeft geen rechten op opnamen van anderen en geen macht over het archief. Het bedrijf en het fonds waarover het hier gaat, bestaan nog niet. Maar we laten nu al open zien hoe alles geregeld zal zijn wanneer de dienst opengaat.',
+    support: ['Het project steunen', 'Er is nog geen fonds, daarom gaan giften naar de oprichter van het project. Ze worden besteed aan servers, reservekopieën en ontwikkeling.'],
     idea: [
       'Waar men voor betaalt',
       'Voor het werk van vandaag en voor het lang bewaren van het eigen archief. Niet voor eindeloze huur van een cloud en niet voor vreemden.',

@@ -6,7 +6,7 @@ export default {
   description:
     'Souvenirs, pensées, rêves et paroles à transmettre, racontés de votre propre voix. Vestigia est une archive familiale privée où les souvenirs appartiennent à celles et ceux qui les racontent.',
   skip: 'Aller au contenu',
-  nav: { plan: 'Ce que nous construisons', manifesto: 'Manifeste', constitution: 'Constitution', contact: 'Participer' },
+  nav: { enter: 'Se connecter', plan: 'Ce que nous construisons', manifesto: 'Manifeste', constitution: 'Constitution', contact: 'Participer' },
   languageLabel: 'Langue',
   menu: { title: 'Menu', dark: 'Thème sombre', light: 'Thème clair' },
   motion: { stop: 'Arrêter l’animation', start: 'Lancer l’animation' },
@@ -185,6 +185,7 @@ export default {
     title: 'Où va l’argent',
     description: 'Comment Vestigia sera financée : deux caisses séparées, une réserve personnelle de conservation et un calcul ouvert.',
     note: 'Il n’y a pas encore de formules payantes : le service en est à ses premiers essais. Si vous le souhaitez, vous pouvez soutenir le projet par un don volontaire. Il ne donne aucun droit sur les enregistrements des autres ni aucun pouvoir sur l’archive. La société et le fonds dont il est question ici n’existent pas encore. Mais nous montrons ouvertement, dès maintenant, comment tout sera organisé à l’ouverture du service.',
+    support: ['Soutenir le projet', 'Le fonds n’existe pas encore : les dons vont donc au fondateur du projet et servent aux serveurs, aux copies de sauvegarde et au développement.'],
     idea: [
       'Ce que l’on paie',
       'Le travail d’aujourd’hui et la longue conservation de sa propre archive. Pas la location sans fin d’un nuage, ni l’archive d’inconnus.',

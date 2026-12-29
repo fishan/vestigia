@@ -29,6 +29,9 @@ const documentsOf = (t) => (documents.includes(t) ? t : en)
 const SITE = 'https://vestigia.men'
 const REPO = 'https://github.com/fishan/vestigia'
 const EMAIL = 'vestigia.men@gmail.com'
+/** Where people tell and listen to stories. */
+const APP = 'https://app.vestigia.men/'
+const SPONSORS = [['Buy Me a Coffee', 'https://buymeacoffee.com/fishan'], ['Patreon', 'https://www.patreon.com/AleksFishan'], ['PayPal', 'https://www.paypal.com/paypalme/aleksfishan']]
 /** Where the claims about glass can be checked, in the order of the texts. */
 const GLASS = [
   ['SPhotonix, 5D Memory Crystal', 'https://www.tomshardware.com/pc-components/storage/sphotonix-pushes-5d-glass-storage-toward-data-center-pilots'],
@@ -122,8 +125,9 @@ ${alternates}
 <header class="top">
 <a class="mark" href="${t.path}" lang="la"><img src="/logo.svg" alt="Vestigia" width="108" height="25"></a>
 <details class="langs"><summary><span class="hidden">${t.languageLabel}: </span><span class="long">${t.name}</span><span class="short" aria-hidden="true">${t.code.toUpperCase()}</span></summary><ul>${switcher}</ul></details>
+<a class="enter" href="${APP}">${t.nav.enter}</a>
 <button type="button" class="menu-button" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="closed" d="M4 7h16M4 12h16M4 17h16"/><path class="opened" d="M6 6l12 12M18 6L6 18"/></svg><span>${t.menu.title}</span></button>
-<nav id="menu"><ul>${nav}<li><a href="${t.path}#contact" data-topic="application">${t.nav.contact}</a></li><li class="switch"><button type="button" class="theme to-dark" title="${t.menu.dark}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg><span>${t.menu.dark}</span></button><button type="button" class="theme to-light" title="${t.menu.light}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg><span>${t.menu.light}</span></button></li></ul></nav>
+<nav id="menu"><ul><li class="narrow"><a href="${APP}">${t.nav.enter}</a></li>${nav}<li><a href="${t.path}#contact" data-topic="application">${t.nav.contact}</a></li><li class="switch"><button type="button" class="theme to-dark" title="${t.menu.dark}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg><span>${t.menu.dark}</span></button><button type="button" class="theme to-light" title="${t.menu.light}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg><span>${t.menu.light}</span></button></li></ul></nav>
 </header>
 <main id="main"${main}>
 ${body}
@@ -131,7 +135,7 @@ ${body}
 <footer>
 <p>${Object.entries(AT_BOTTOM).map(([k, name]) => `<a href="${texts.path}${k}/"${texts === t ? '' : ` hreflang="${texts.code}"`}>${t.footer[name]}</a>`).join(' · ')}</p>
 <p>${t.footer.license}</p>
-<p>${t.footer.privacy} <a href="${t.path}money/">${t.money.title}</a> · <a href="${REPO}">${t.footer.source}</a></p>
+<p>${t.footer.privacy} <a href="${t.path}money/">${t.money.title}</a> · <a href="${t.path}money/#support">${t.money.support[0]}</a> · <a href="${REPO}">${t.footer.source}</a></p>
 </footer>
 </body>
 </html>
@@ -226,7 +230,7 @@ ${waveform()}
 }
 
 function money(t) {
-  const { note, idea, wallets, pay, free, glass, never, report, more, calc } = t.money
+  const { note, support, idea, wallets, pay, free, glass, never, report, more, calc } = t.money
   const euro = (x) => new Intl.NumberFormat(t.code, { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(x) ? 0 : 2 }).format(x)
   const list = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
   // The parts of a payment have the same names and colours in the text and in the calculator.
@@ -237,6 +241,8 @@ function money(t) {
   return `<section class="money-top">
 <h1>${t.money.title}</h1>
 <p class="lead">${note}</p>
+<div class="support" id="support"><h2>${support[0]}</h2><p>${support[1]}</p>
+<p class="actions">${SPONSORS.map(([name, url]) => `<a class="sponsor" href="${url}" target="_blank" rel="noopener">${name}</a>`).join('')}</p></div>
 </section>
 
 <section>

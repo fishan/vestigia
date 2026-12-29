@@ -6,7 +6,7 @@ export default {
   description:
     'Memories, thoughts, dreams, and words of guidance, told in your own voice. Vestigia is a private family archive in which memories belong to the people who tell them.',
   skip: 'Skip to content',
-  nav: { plan: 'What we’re building', manifesto: 'Manifesto', constitution: 'Constitution', contact: 'Take part' },
+  nav: { enter: 'Sign in', plan: 'What we’re building', manifesto: 'Manifesto', constitution: 'Constitution', contact: 'Take part' },
   languageLabel: 'Language',
   menu: { title: 'Menu', dark: 'Dark theme', light: 'Light theme' },
   motion: { stop: 'Stop the motion', start: 'Start the motion' },
@@ -185,6 +185,7 @@ export default {
     title: 'Where the money goes',
     description: 'How Vestigia will be funded: two separate wallets, a personal preservation reserve, and an open calculation.',
     note: 'There are no paid plans yet: the service is in an early trial. If you wish, you can support the project with a voluntary donation. It gives no rights to other people’s recordings and no power over the archive. The company and the fund described here do not exist yet. But we are showing openly and in advance how everything will work once the service opens.',
+    support: ['Support the project', 'There is no fund yet, so donations go to the founder of the project and are spent on servers, backup copies, and development.'],
     idea: [
       'What a person pays for',
       'For the work done today and for keeping their own archive safe for a long time. Not for renting a cloud forever, and not for strangers.',

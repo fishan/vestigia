@@ -6,7 +6,7 @@ export default {
   description:
     'Amintiri, gânduri, visuri și vorbe bune de drum, povestite cu propria voce. Vestigia este o arhivă privată de familie în care amintirile aparțin celor care le povestesc.',
   skip: 'Mergi la conținut',
-  nav: { plan: 'Ce construim', manifesto: 'Manifest', constitution: 'Constituție', contact: 'Participă' },
+  nav: { enter: 'Conectare', plan: 'Ce construim', manifesto: 'Manifest', constitution: 'Constituție', contact: 'Participă' },
   languageLabel: 'Limba',
   menu: { title: 'Meniu', dark: 'Temă întunecată', light: 'Temă luminoasă' },
   motion: { stop: 'Oprește mișcarea', start: 'Pornește mișcarea' },
@@ -185,6 +185,7 @@ export default {
     title: 'Unde se duc banii',
     description: 'Cum va fi finanțată Vestigia: două casierii separate, o rezervă personală de păstrare și un calcul deschis.',
     note: 'Încă nu există abonamente plătite: serviciul este într-o fază timpurie de probă. Cine dorește poate sprijini proiectul cu o donație voluntară. Aceasta nu dă drepturi asupra înregistrărilor altora și nici putere asupra arhivei. Compania și fondul despre care vorbim aici nu există încă. Dar arătăm din timp și deschis cum va fi rânduit totul când serviciul se va deschide.',
+    support: ['Susțineți proiectul', 'Fondul nu există încă, de aceea donațiile ajung la fondatorul proiectului. Ele merg către servere, copii de rezervă și dezvoltare.'],
     idea: [
       'Pentru ce se plătește',
       'Pentru munca de azi și pentru păstrarea îndelungată a propriei arhive. Nu pentru închirierea fără sfârșit a unui cloud și nu pentru oameni străini.',

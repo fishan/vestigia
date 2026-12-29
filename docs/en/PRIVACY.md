@@ -49,7 +49,7 @@ Enabling "for science" or "for AI" requires accepting a clear [**Data Contributi
 ## Signing in with Google, Microsoft, Facebook, Telegram, or Yahoo
 
 - The service learns that a person signs in to Vestigia and when. It does not learn what they record.
-- We receive an account identifier, a name, and an email address (from Telegram a user name instead of an address). We do not ask for telephone numbers, lists of friends, photographs, or access to mail, contacts, or files.
+- We receive an account identifier, a name, and an email address (from Telegram a user name instead of an address). We do not ask for telephone numbers, lists of friends, or access to mail, contacts, or files. Together with the name, Telegram also passes the profile photo; we do not keep it.
 - The service can be removed from the account at any time if there is another way to sign in.
 
 ## A report of death and its document

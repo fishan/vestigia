@@ -58,6 +58,22 @@ npm run check    # types
 
 The development database is kept in `app/.data`. To turn on sign-in with Google, Microsoft, Facebook, Telegram, or Yahoo, copy `app/.env.example` to `app/.env` and fill it in. The website is in `site/`, the application in `app/`.
 
+## Support
+
+Donations are voluntary and go to servers, backup copies, and development. They give no rights to other people's recordings and no power over the archive. [Where the money goes](https://vestigia.men/money/)
+
+<p>
+  <a href="https://buymeacoffee.com/fishan" target="_blank">
+    <img src="https://img.shields.io/badge/Buy_Me_A_Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee" />
+  </a>
+  <a href="https://www.patreon.com/AleksFishan" target="_blank">
+    <img src="https://img.shields.io/badge/Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" />
+  </a>
+  <a href="https://www.paypal.com/paypalme/aleksfishan" target="_blank">
+    <img src="https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal" />
+  </a>
+</p>
+
 ## Contact
 
 - Website: [vestigia.men](https://vestigia.men)

@@ -58,6 +58,22 @@ npm run check    # типы
 
 База разработки хранится в `app/.data`. Чтобы включить вход через Google, Microsoft, Facebook, Telegram или Yahoo, скопируйте `app/.env.example` в `app/.env` и заполните. Сайт лежит в `site/`, приложение — в `app/`.
 
+## Поддержать
+
+Пожертвования добровольны и идут на серверы, резервные копии и разработку. Они не дают прав на чужие записи и власти над архивом. [Куда идут деньги](https://vestigia.men/ru/money/)
+
+<p>
+  <a href="https://buymeacoffee.com/fishan" target="_blank">
+    <img src="https://img.shields.io/badge/Buy_Me_A_Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee" />
+  </a>
+  <a href="https://www.patreon.com/AleksFishan" target="_blank">
+    <img src="https://img.shields.io/badge/Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Patreon" />
+  </a>
+  <a href="https://www.paypal.com/paypalme/aleksfishan" target="_blank">
+    <img src="https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal" />
+  </a>
+</p>
+
 ## Контакты
 
 - Сайт: [vestigia.men](https://vestigia.men)

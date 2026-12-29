@@ -6,7 +6,7 @@ export default {
   description:
     'Memórias, pensamentos, sonhos e boas palavras para o caminho, contados com a própria voz. A Vestigia é um arquivo de família privado em que as memórias pertencem a quem as conta.',
   skip: 'Ir para o conteúdo',
-  nav: { plan: 'O que construímos', manifesto: 'Manifesto', constitution: 'Constituição', contact: 'Participar' },
+  nav: { enter: 'Entrar', plan: 'O que construímos', manifesto: 'Manifesto', constitution: 'Constituição', contact: 'Participar' },
   languageLabel: 'Língua',
   menu: { title: 'Menu', dark: 'Tema escuro', light: 'Tema claro' },
   motion: { stop: 'Parar o movimento', start: 'Iniciar o movimento' },
@@ -185,6 +185,7 @@ export default {
     title: 'Para onde vai o dinheiro',
     description: 'Como será financiada a Vestigia: duas caixas separadas, uma reserva pessoal de preservação e um cálculo aberto.',
     note: 'Ainda não há planos pagos: o serviço está numa fase inicial de teste. Quem quiser pode apoiar o projeto com um donativo voluntário. Não dá direitos sobre as gravações de outras pessoas nem poder sobre o arquivo. A empresa e o fundo de que aqui se fala ainda não existem. Mas mostramos com antecedência e abertamente como tudo estará organizado quando o serviço abrir.',
+    support: ['Apoiar o projeto', 'O fundo ainda não existe, por isso os donativos são recebidos pelo fundador do projeto. Destinam-se a servidores, cópias de segurança e desenvolvimento.'],
     idea: [
       'O que se paga',
       'O trabalho de hoje e a preservação do próprio arquivo durante muito tempo. Não o aluguer sem fim de uma nuvem, nem o arquivo de desconhecidos.',
