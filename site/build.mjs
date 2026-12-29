@@ -133,6 +133,7 @@ ${body}
 </main>
 <footer>
 <p>${Object.entries(AT_BOTTOM).map(([k, name]) => `<a href="${texts.path}${k}/"${texts === t ? '' : ` hreflang="${texts.code}"`}>${t.footer[name]}</a>`).join(' · ')}</p>
+<p>© 2026 Vestigia · ${mail(t, EMAIL)}</p>
 <p>${t.footer.license}</p>
 <p>${t.footer.privacy} <a href="${t.path}money/">${t.money.title}</a> · <a href="${t.path}money/#support">${t.money.support[0]}</a> · <a href="${REPO}">${t.footer.source}</a></p>
 </footer>
