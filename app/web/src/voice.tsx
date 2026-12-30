@@ -4,8 +4,6 @@ import { clock } from './tell.tsx'
 import type { Text } from './text.ts'
 
 const STEP = 10
-/** Recordings from this length on get separate step-back and step-forward keys. */
-const STEP_MS = 20_000
 const WITH_PAUSES = 'vestigia-with-pauses'
 const PLAY_EVENT = 'vestigia-deck-play'
 
@@ -140,7 +138,6 @@ export function Deck({
     onPlay?.()
   }
 
-  const hasStep = knownTotal * 1000 >= STEP_MS
   const percent = knownTotal > 0 ? Math.min(100, Math.max(0, (now / knownTotal) * 100)) : 0
   const status = playing ? t.listening.playing : now > 0.4 ? t.listening.paused : t.listening.ready
 
@@ -188,18 +185,17 @@ export function Deck({
           {knownTotal > 0 && <span className="deck-total"> / {clock(knownTotal * 1000)}</span>}
         </p>
 
-        {hasStep && (
-          <div className="deck-keys deck-steps">
-            <button type="button" className="deck-key" disabled={now < 0.5} onClick={() => seek(now - STEP)} aria-label={t.listening.back}>
-              <Icon kind="back" />
-              <span>−{STEP} {t.listening.sec}</span>
-            </button>
-            <button type="button" className="deck-key" disabled={knownTotal > 0 && now >= knownTotal - 0.5} onClick={() => seek(now + STEP)} aria-label={t.listening.forward}>
-              <span>+{STEP} {t.listening.sec}</span>
-              <Icon kind="forward" />
-            </button>
-          </div>
-        )}
+        {/* Also under a short recording: a key that is sometimes missing has to be looked for. */}
+        <div className="deck-keys deck-steps">
+          <button type="button" className="deck-key" disabled={now < 0.5} onClick={() => seek(now - STEP)} aria-label={t.listening.back}>
+            <Icon kind="back" />
+            <span>−{STEP} {t.listening.sec}</span>
+          </button>
+          <button type="button" className="deck-key" disabled={knownTotal > 0 && now >= knownTotal - 0.5} onClick={() => seek(now + STEP)} aria-label={t.listening.forward}>
+            <span>+{STEP} {t.listening.sec}</span>
+            <Icon kind="forward" />
+          </button>
+        </div>
       </div>
 
       <div className="deck-keys">
