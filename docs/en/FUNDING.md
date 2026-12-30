@@ -30,7 +30,9 @@ The legal forms and countries of registration for the operator and the archive f
 
 ## Revenue sources: pay-for-work and archive self-sufficiency
 
-Payment is structured not as a rigid flat subscription subsidizing strangers, but as **transparent payment for actual work performed and the self-sufficiency of your own archive**:
+Payment is structured not as a rigid flat subscription subsidizing strangers, but as **transparent payment for actual work performed and the self-sufficiency of your own archive**.
+
+People pay for the service being there and working: the servers are on day and night, even when nobody is there, recordings are kept with quick access, and traffic is spent when families listen and talk. The assistant is included. Its work is not counted, neither by the minute nor by how well the text turned out: the voice is what matters here.
 
 - **A user starts out inexpensive**, and over the years, as their data accumulates, servicing, backing up, and preserving *their own* archive requires more resources — so billing scales transparently with actual work (gigabytes stored, backups, optional convenience features, and personal preservation reserve funding). Built-in local AI models are not billed by the minute.
 - **Your own archive's self-sufficiency comes first.** No one is forced to subsidize strangers: every payment first covers ongoing service for your data and builds your personal long-term preservation reserve (cold archive and future 5D glass etching).
