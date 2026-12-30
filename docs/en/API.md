@@ -115,7 +115,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
 | `POST /asks/voice?to&about&duration_ms` | U | Ask with the voice: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to two minutes in the application. The program writes the words down later |
 | `GET /asks/{id}` | U | One question on a page of its own: who, about what, and whether there is an answer; `recording` is the answer with its text (`words`) if I may hear it. The one who asked learns of it only after the story is opened to them |
-| `GET /asks/{id}/voice` | U | Hear the question; only the one who asked and the one who was asked |
+| `GET /asks/{id}/voice` | U | Hear the question; only the one who asked and the one who was asked, or everyone in the family conversation where it was asked |
 | `POST /asks/own` | U | Keep a question for myself, for example from a conversation with an AI |
 | `DELETE /asks/{id}` | U | Take a question away; either side may do it |
 
@@ -125,7 +125,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /memories` | U | Create a draft; `client_id` from the device protects against duplicates, `language` is the language of the story |
+| `POST /memories` | U | Create a draft (`circle` makes it a reply in a family conversation); `client_id` from the device protects against duplicates, `language` is the language of the story |
 | `GET /memories` | U | My archive; `?deleted=true` shows what can still be restored, `?shared=true` what others opened to me; `participated` on a story means that I speak in it myself |
 | `GET /memories/{id}` | A | One memory. Someone it is open to gets the text of every recording too: `words` (as corrected by the author, if it was; `null` if there is no text) |
 | `PATCH /memories/{id}` | O | Correct the title, description, `when` (when it happened, in one’s own words: “1956”, “the 50s”, “I was 8”), `participants`: who else speaks in the recording (`name`, and if wanted the `person_id` of someone close and the `relative_id` from the tree). Those the story is open to see only the names. As soon as anyone is marked, the `donations` ticks of the story are taken off |
@@ -161,6 +161,24 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `PUT /memories/{id}/talk` | O | Begin a conversation (`on`), in which every answer brings the next question, or end it. Beginning is the consent to the assistant |
 | `POST /memories/{id}/confirm` | O | “Everything is right”: people, places, and dates become the author’s own words |
 | `PUT /memories/{id}/transcript` | O | Save a corrected text of the recording `media_id`; the machine one is kept |
+
+### Family conversations
+
+One subject, and everyone answers with their own voice. A reply is an ordinary story of its author: `POST /memories` with the field `circle`, and then the upload as always. Once it is saved, it opens by itself to those who were already in the conversation. The replies of others come only from here; they are not in `GET /memories?shared=true`.
+
+| Request | Who | What it does |
+|---|---|---|
+| `GET /circles` | U | My conversations: how many voices, how many new ones, and whether a question waits for me |
+| `POST /circles` | U | Begin a conversation: `title` and `people`, from one to eleven close people |
+| `GET /circles/{id}` | A | The whole conversation in order: replies with their text, and questions; `hear` is who will hear my next reply, `newcomers` is who came later and waits for my decision |
+| `PATCH /circles/{id}` | O | Change the subject |
+| `PUT /circles/{id}/people/{person}` | O | Invite one more close person |
+| `DELETE /circles/{id}/people/{person}` | A | Leave; the one who began the conversation may also take somebody out. The replies of whoever has gone close to the others and stay in their own archive |
+| `PUT /circles/{id}/newcomers/{person}` | A | `open` what I said before to someone who came later, or keep it closed |
+| `POST /circles/{id}/asks` | A | Ask one person in the conversation (`to`, `text`); everyone sees the question and hears the answer |
+| `POST /circles/{id}/asks/voice?to&duration_ms` | A | The same with the voice |
+
+Here A is anyone in the conversation, and O the one who began it. When they leave, the next person in the list takes over the inviting.
 
 ### Collections and export
 

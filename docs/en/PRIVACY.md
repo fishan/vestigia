@@ -16,6 +16,15 @@ In the first version the owner opens a memory to particular close people, one by
 
 Everyone a story is open to sees the names of those who also speak in it. Taking part opens nothing by itself: the owner opens the story to a close person who took part. Before a recording the app reminds: if others will speak too, everybody must first be asked whether they agree.
 
+### Family conversations
+
+- The one who began a conversation invites people, and only those close to them. The others may not know each other in Vestigia: in the conversation they see each other’s names and hear each other.
+- Before every recording the screen says who will hear it. Only the author of a reply sees who has listened.
+- A reply belongs to the one who recorded it: it is kept in their archive, takes their space, and only they can delete it.
+- Someone who comes later does not hear what was said before until each author allows it.
+- Anyone can leave on any day. Their replies close to the others and stay with them.
+- Two people who are no longer close do not hear each other in a conversation they share.
+
 ### The page about oneself, the greeting, and the family tree
 
 - The page, the voice greeting, and the family tree are closed until the person turns on “Show to people close to me.” Then all their close people see them, as a whole.

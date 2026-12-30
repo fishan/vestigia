@@ -48,6 +48,7 @@ The form exists for checking the result, not for initial input.
 | About me | a voice greeting, chapters of life, who can see it |
 | Family tree | generations of the family and the stories about each relative; the person adds everyone by hand |
 | Close people | invitations, questions in both directions, reminders to oneself of who is who |
+| Family conversation | one subject, replies and questions in order, who will hear my reply |
 | Export | download the entire archive |
 | Notifications | categories |
 | Posthumous wishes | executors, storage mode |

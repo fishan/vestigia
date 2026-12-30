@@ -95,7 +95,7 @@ interface BondNote { wrapped_key: string; sealed: string; pending?: boolean; voi
 interface Invite { _id: string /* hash of the secret in the link */; from: Id; expires_at: Time }
 interface FriendCard { _id: Id /* its owner */; token_hash: string; turn: number }
 interface FriendRequest { _id: string /* from:to */; from: Id; to: Id; refused: boolean; created_at: Time; expires_at: Time }
-interface News   { _id: Id; to: Id; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free'; from: Id | null; subject: Id | null; sign?: Sign; seen: boolean; expires_at: Time }
+interface News   { _id: Id; to: Id; kind: 'question' | 'story' | 'collection' | 'circle' | 'circle_reply' | 'circle_question' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free'; from: Id | null; subject: Id | null; sign?: Sign; seen: boolean; expires_at: Time }
 interface Device { _id: string /* hash of the address */; user_id: Id; session_id: Id; endpoint: string }   // where to send notifications
 type Sign = 'heart' | 'hug' | 'smile' | 'flowers' | 'bravo' | 'thanks'
 
@@ -141,6 +141,7 @@ interface Ask {
   from: Id
   to: Id
   about: Id | null              // a memory the question is about
+  circle?: Id                   // asked in a family conversation: everyone there sees it
   answer: Id | null             // the memory with the answer; the asker learns of it only after it is opened to them
   voice?: { mime: string; size: number; duration_ms: number; sha256: string }   // asked with the voice; the file is encrypted with the key of the question
   wrapped_key: string
@@ -163,6 +164,7 @@ interface Memory {
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
   when_sealed?: string | null   // when it happened, in the words of the author; encrypted with the key of the memory
   participants_sealed?: string | null   // who else speaks in the recording: { name, person_id, relative_id }[]; encrypted with the key of the memory
+  circle?: Id                   // the family conversation in which it is a reply
   description_voice?: { size: number; mime: string; mode: 'append' | 'replace' } | null   // a spoken description until it has become text
   access: {
     level: 'private' | 'selected'
@@ -189,6 +191,15 @@ interface Fact {
 }
 
 interface Collection { _id: Id; owner_id: Id; title: string; description?: string; description_voice?: { wrapped_key: string; size: number; mime: string; mode: 'append' | 'replace' } | null; memory_ids: Id[]; people: Id[]; created_at: Time }   // whoever a collection is open to hears its stories; access.people of the story itself still decides
+interface Circle {             // a family conversation; its replies are stories of their authors with this id in `circle`
+  _id: Id
+  owner_id: Id                 // who invites; when they leave, the next one in the list takes over
+  title: string
+  people: { id: Id; added_at: Time; tint: number; closed?: Id[] }[]   // `closed`: those to whom this person does not open what was said before they came
+  apart?: string[]             // pairs who are no longer close: here they do not hear each other
+  created_at: Time
+  updated_at: Time
+}
 interface Person     { _id: Id; owner_id: Id; name: string; relation: string | null }
 interface Mention    { _id: Id; memory_id: Id; person_id: Id; linked_user_id: Id | null; link_confirmed_by: 'author' | 'person' | 'heir' | null }
 ```

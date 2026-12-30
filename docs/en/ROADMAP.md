@@ -55,7 +55,7 @@ Status: draft v0.1.
 - [x] Quiet limits against abuse: 600 MB a day, and patience with those who upload, take the text, and delete
 - [x] Collections: put stories together and open them to someone close as a whole
 - [x] Who else took part in a story: close people, relatives from the tree, and any other names
-- [ ] A family conversation: one subject, everyone answers with their voice when it suits them and stays the owner of their words (being built)
+- [x] A family conversation: one subject, everyone answers with their voice when it suits them and stays the owner of their words
 - [x] A copy prepared for quick seeking; long pauses can be skipped, and listening can begin at any phrase
 - [x] A second copy in another place, a monthly check of both copies, and a way back from it
 - [x] The cloud is connected on the live server, and the whole archive has been brought back from it once (2026-12-29)
