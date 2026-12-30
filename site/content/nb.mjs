@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Hvert liv setter spor',
-    lead: 'De første minnene, historier om foreldrene, stedene du kommer fra, naturen slik den var før, møter du aldri glemmer. Vi bygger et sted der du kan fortelle om alt dette med din egen stemme, dele tanker og drømmer og gi noen gode ord med på veien. Til barna, til barnebarna og til dem du er glad i.',
+    lead: 'Vi vet knapt hvordan stemmene til oldeforeldrene våre hørtes ut — hvordan de lo, hva de drømte om, hva livet lærte dem. Det som er tapt, kommer aldri tilbake. Men i dag har vi sjansen til ikke å frarøve dem som kommer etter oss dette: å ta vare på vår levende stemme, historier om foreldre og hjemsted og varme ord på veien — til barn, barnebarn og kommende generasjoner.',
     primary: 'Jeg vil bli med',
     secondary: 'Hva vi bygger',
     voices: [
@@ -78,7 +78,7 @@ export default {
 
   life: {
     heading: 'Hver alder har sin historie',
-    text: 'Du kan begynne når som helst og fortelle om hvilken som helst tid i livet.',
+    text: 'Hver generasjons erfaring, varme og minner trengs av dem som lever etter oss. Du kan begynne når som helst — mens du er her og kan si det med din egen stemme.',
     ages: [
       [7, 'Min første skoledag'],
       [17, 'Det jeg drømmer om'],
@@ -92,37 +92,37 @@ export default {
 
   plan: {
     heading: 'Hva vi bygger',
-    text: 'Et arkiv av historier som tilhører dem som forteller dem. Når det er i gang, bestemmer deltakerne sammen hvordan det skal leve.',
+    text: 'Et familiearkiv av levende stemmer som tilhører dem som forteller dem, skapt for å vare gjennom generasjoner.',
     groups: [
-      ['Ditt arkiv', [
-        'Ta opp stemmen med én stor knapp',
-        'Få tekst, temaer, navn, steder og datoer uten å skrive',
-        'Lag samlinger: «til barna», «familiens historie», «bare for meg»',
-        'Velg hvem som får høre hvert opptak: bare du eller de nære du velger',
-        'Last ned hele arkivet i et åpent format',
+      ['Familiens og etterkommernes minne', [
+        'Barn, barnebarn og oldebarn vil høre din ekte stemme — varmen, latteren, tankene og rådene dine',
+        'Forfedrenes erfaring og visdom blir værende i familien i stedet for å forsvinne som så mye fra fortiden',
+        'En historie høres bare av de nære du selv åpner den for',
+        'Man svarer på en historie med sitt eget minne i stedet for en «liker» — ulike versjoner lever side om side',
       ]],
-      ['Familiens minne', [
-        'En historie høres bare av de nære du åpner den for',
-        'Svar på en historie med ditt eget minne i stedet for en «liker»',
-        'Ulike versjoner av samme hendelse står side om side, og ingen velger den eneste riktige',
-        'Kommende generasjoner kan få høre hvordan vi levde, hva vi så, og hva vi drømte om',
+      ['Gjennom generasjoner', [
+        'Du bestemmer hvem blant dine nærmeste som overtar arkivet ditt i framtiden',
+        'Vi gjør alt vi kan for å ta vare på stemmene i århundrer: kopier på ulike steder, et uavhengig bevaringsfond og flytting til varige medier',
+        'Originalopptaket av stemmen din tas godt vare på og kontrolleres jevnlig så ingenting går tapt',
+        'Åpne utgifter: Man ser alltid hvor pengene ble av',
+      ]],
+      ['Ditt personlige arkiv', [
+        'Samlinger for dine nærmeste: «til barna», «familiens historie», «bare for meg»',
+        'Ta opp stemmen med én stor knapp — uten innviklede skjemaer',
+        'Velg for hvert opptak hvem som får høre det: bare du eller utvalgte nære',
+        'Tekst, navn, steder og datoer samler seg selv mens du snakker',
+        'Last ned hele arkivet når som helst som én pakke i et åpent format',
+      ]],
+      ['KI på din side', [
+        'Den hjelper deg å huske og stiller varsomme spørsmål, men dikter aldri for deg',
+        'Du kan koble til din egen KI-agent uten at vi tar betalt for det',
+        'En historie deles til forskning eller KI bare hvis du selv krysser av for det på den historien',
       ]],
       ['Senere: bestemme sammen', [
-        'Alle deltakere kan foreslå en idé eller peke på en risiko',
+        'Alle deltakere vil kunne foreslå en idé eller peke på en risiko for arkivet',
         'Avstemningene er åpne: Man ser hvem som valgte hva, og hvorfor',
         'En liten gruppe kan ikke bestemme for alle, for avstemninger krever at mange nok deltar',
         'Når folk ønsker ulike ting, bygger vi begge deler',
-      ]],
-      ['KI på din side', [
-        'Den hjelper deg å huske, men dikter aldri for deg',
-        'Senere kan du koble til din egen KI-agent uten at vi tar betalt for det',
-        'Opptak brukes til å trene KI bare hvis du gir en egen tillatelse',
-      ]],
-      ['For kommende generasjoner', [
-        'Flere kopier på ulike steder og kontroll av at ingenting er endret',
-        'Flytting til nye lagringsmedier når de gamle blir utdaterte',
-        'Åpne utgifter: Man ser hvor pengene ble av',
-        'Du bestemmer hvem som får arkivet ditt',
       ]],
     ],
   },
@@ -130,9 +130,9 @@ export default {
   steps: {
     heading: 'Slik kommer vi dit',
     stages: [
-      ['Nå', 'Vi begynner å bygge', ['Manifestet, et utkast til grunnlov og en plan er klare', 'Den første prøveversjonen kjenner igjen folk også uten e-post og tar opp stemmen deres', 'En assistent lytter, skriver ned historien og stiller et varmt spørsmål', 'Et barnebarn kan spørre mormor om oldefar og høre svaret hennes', '<a href="/no/money/">En side om hvor pengene går</a>', 'Vi ser etter mennesker som deler ideen']],
-      ['Første versjon', 'Man kan fortelle', ['Opptak og assistent', 'Eget arkiv og nedlasting', 'Livslinjen og samlinger for dine nære', '1 GB gratis, omtrent 33 timer med stemme', 'Å gi arkivet videre til sine nærmeste']],
-      ['Deretter', 'Vi vokser', ['Din egen KI-agent', 'Familiearkiv: forfedrenes bilder og brev', 'Tilgang for forskere', 'Et arkivfond og langsiktig bevaring', 'Forslag og avstemninger om arkivet']],
+      ['Nå', 'Vi begynner å bygge', ['Et barnebarn kan allerede spørre mormor om oldefar og høre hennes levende svar', 'En assistent lytter varsomt, skriver ned historien og stiller et varmt spørsmål', 'Man kan begynne helt uten e-post og ta opp stemmen med en gang', 'Vi ser etter mennesker som deler ideen, og de første familiene til å prøve', 'Manifestet, utkastet til grunnlov, planen og <a href="/no/money/">siden om hvor pengene går</a> er klare']],
+      ['Første versjon', 'Man kan fortelle', ['Livslinjen og samlinger for barn og dine nære', 'Å gi arkivet videre til familien i framtiden', 'Enkel stemmeopptak og assistenten', '1 GB gratis — omtrent 33 timer levende stemme', 'Eget arkiv og full nedlasting']],
+      ['Deretter', 'Vi vokser', ['Familiearkiv: forfedrenes bilder, brev og historier', 'Bevaringsfond og oppbevaring i århundrer — helt til skriving i glass', 'Din egen KI-agent og frivillig bidrag til forskningen', 'Forslag og åpne avstemninger om arkivet']],
     ],
     link: 'Den detaljerte planen på GitHub (på engelsk)',
   },
@@ -140,14 +140,14 @@ export default {
   faq: {
     heading: 'Vanlige spørsmål',
     items: [
+      ['Livet mitt er helt vanlig. Hvem bryr seg?', 'Barna, barnebarna og oldebarna dine. Tenk på hva du i dag ville gitt for å høre stemmen til oldefaren eller mormoren din, kjenne tankene og livserfaringen deres — men det tapte kommer ikke tilbake. Enkle historier om hjemmet, naturen, kjærligheten, arbeidet og feilene blir til en levende familiehistorie som ikke står i noen bok. Ikke gå glipp av sjansen til å gi den videre til etterkommerne dine.'],
       ['Kan jeg ta opp en historie allerede nå?', 'Ja, en utprøving er i gang, og nye mennesker kommer på invitasjon. Vil du prøve, <a href="#contact">skriv til oss</a>. Vennligst ikke send opptak på e-post: Man forteller i selve Vestigia, der alt er kryptert.'],
-      ['Trenger jeg e-post?', 'Nei. Du vil kunne begynne med én knapp og komme tilbake med et papirkort som har et nummer. Hvem som helst kan hjelpe: familien, en nabo, biblioteket.'],
-      ['Finnes det en app for telefonen?', 'Du trenger ikke lete etter den i App Store eller på Google Play. Vestigia åpnes i nettleseren, og derfra kan du legge ikonet på skjermen på telefonen: på iPhone med «Del» og «Legg til på Hjem-skjerm», på Android med én knapp. Etterpå åpnes den som en hvilken som helst app og er alltid oppdatert.'],
-      ['Kommer det til å koste noe?', 'Alle får 1 GB gratis, omtrent 33 timer med stemme. Mer plass og ekstra bekvemmeligheter kommer til å koste noe: Slik betaler selskapet som driver tjenesten, for servere og arbeid. Selve arkivet forblir ideelt, og det er alltid gratis å laste ned historiene sine. Det finnes ingen betalte abonnementer ennå: Tjenesten er i en tidlig utprøving. Den som vil, kan støtte prosjektet med en frivillig gave. Den gir ingen rett til andres opptak og ingen makt over arkivet. <a href="/no/money/">Hvor pengene går</a>'],
-      ['Hvordan er opptakene beskyttet?', 'Stemmer og tekster lagres kryptert (AES-256-GCM), og hver historie har sin egen nøkkel. Denne krypteringen regnes som motstandsdyktig også mot kvantedatamaskiner. Veien fra enheten din til oss er også beskyttet, i moderne nettlesere med postkvante-TLS 1.3.'],
       ['Er dette et sosialt nettverk?', 'Nei. Det blir ingen reklame, rangering eller strøm som bestemmer hva du skal se. Historiene høres bare av de nære du åpner dem for. Her finnes ingen offentlige sider.'],
-      ['Livet mitt er helt vanlig. Hvem bryr seg?', 'Barna, barnebarna og oldebarna dine. Historier om hjemmet, naturen, arbeidet og menneskene blir til familiens egen historie, som ikke står i noen lærebok.'],
-      ['Hva om prosjektet legges ned?', 'Du kan laste ned hele arkivet ditt når som helst. Koden og formatet er åpne, så andre kan føre arbeidet videre. Etter grunnloven går arkivet og bevaringsfondet til en ideell organisasjon og ikke til en privat kjøper. Vi lover ikke evig lagring; det kan ingen.'],
+      ['Vil opptakene virkelig vare lenge — og hva om prosjektet legges ned?', 'Å bevare minnene gjennom generasjoner er hele målet vårt. Ingen i verden kan gi en juridisk garanti for evighet, men vi gjør alt vi kan og har en god, reell sjanse: kopier på ulike steder, et uavhengig ideelt bevaringsfond og framtidig flytting til strømløse medier som 5D-glass. Og skulle prosjektet noen gang stenge, er koden og formatet åpne, du kan alltid laste ned hele arkivet ditt, og etter grunnloven går arkivet og fondet til en ideell organisasjon, aldri til en privat kjøper.'],
+      ['Kommer det til å koste noe?', 'Alle får 1 GB gratis, omtrent 33 timer med stemme. Mer plass og ekstra bekvemmeligheter kommer til å koste noe: Slik betaler selskapet bak tjenesten for servere og arbeid, mens en del av hver betaling går til din egen reserve for langsiktig bevaring. Selve arkivet forblir ideelt, og det er alltid gratis å laste ned historiene sine. Det finnes ingen betalte abonnementer ennå: Tjenesten er i en tidlig utprøving. Den som vil, kan støtte prosjektet med en frivillig gave. Den gir ingen rett til andres opptak og ingen makt over arkivet. <a href="/no/money/">Hvor pengene går</a>'],
+      ['Trenger jeg e-post?', 'Nei. Du kan begynne med én knapp og komme tilbake med et papirkort med nummer og QR-kode. Hvem som helst kan hjelpe: familien, en nabo, biblioteket.'],
+      ['Finnes det en app for telefonen?', 'Du trenger ikke lete etter den i App Store eller på Google Play. Vestigia åpnes i nettleseren, og derfra kan du legge ikonet på skjermen på telefonen: på iPhone med «Del» og «Legg til på Hjem-skjerm», på Android med én knapp. Etterpå åpnes den som en hvilken som helst app og er alltid oppdatert.'],
+      ['Hvordan er opptakene beskyttet?', 'Stemmer og tekster lagres kryptert (AES-256-GCM), og hver historie har sin egen nøkkel. Denne krypteringen regnes som motstandsdyktig også mot kvantedatamaskiner. Veien fra enheten din til oss er også beskyttet, i moderne nettlesere med postkvante-TLS 1.3.'],
       ['Hvem bestemmer?', 'Akkurat nå er det grunnleggeren som får prosjektet i gang. Minnene tilhører dem som forteller dem, og ikke selskapet som driver tjenesten. Etter den første versjonen bestemmer deltakerne sammen over arkivet, også hvem som driver det. Ingen skal bestemme alene, heller ikke grunnleggeren.'],
     ],
   },
@@ -295,7 +295,7 @@ export default {
         'Reserven får 25 % av hver betaling. Betaler du på forhånd, fylles reserven først opp til nivået, men den får aldri mindre enn 25 %.',
         'Nivået der arkivet bærer seg selv, er {self} per gigabyte. Med en forsiktig avkastning på 3,5 % i året dekker rentene den kalde lagringen.',
         'Ett gratis arkiv koster rundt {free} i året.',
-        'Ingen kan love å bevare noe for evig, og det gjør ikke vi heller. Men utregningen er helt åpen.',
+        'Ingen kan garantere evighet med ord, men vi gjør alt vi kan for å bevare opptakene dine i århundrer — gjennom åpen utregning, et uavhengig fond og varige medier.',
       ],
     },
   },

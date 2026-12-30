@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Fiecare viață lasă o urmă',
-    lead: 'Primele amintiri, povești despre părinți, locurile natale, natura așa cum era odată, întâlniri de neuitat. Construim un loc unde puteți povesti toate acestea cu propria voce, puteți împărtăși gânduri și visuri și puteți lăsa vorbe bune de drum. Pentru copii, pentru nepoți și pentru cei dragi.',
+    lead: 'Nu știm aproape nimic despre cum sunau vocile străbunicilor noștri — cum râdeau, la ce visau, ce i-a învățat viața. Ce s-a pierdut nu se mai întoarce. Dar astăzi avem șansa de a nu-i lipsi de asta pe urmașii noștri: să păstrăm vocea noastră vie, poveștile despre părinți și locurile natale și vorbe calde — pentru copii, nepoți și cei care vor veni după noi.',
     primary: 'Vreau să particip',
     secondary: 'Ce construim',
     voices: [
@@ -78,7 +78,7 @@ export default {
 
   life: {
     heading: 'Fiecare vârstă își are povestea ei',
-    text: 'Puteți începe oricând și puteți vorbi despre orice perioadă din viață.',
+    text: 'Experiența, căldura și memoria fiecărei generații le sunt necesare celor care vor trăi după noi. Puteți începe oricând — cât timp sunteți aici și o puteți spune cu propria voce.',
     ages: [
       [7, 'Prima mea zi de școală'],
       [17, 'La ce visez'],
@@ -92,37 +92,37 @@ export default {
 
   plan: {
     heading: 'Ce construim',
-    text: 'O arhivă de povești care aparțin celor care le povestesc. După ce va porni, participanții vor hotărî împreună cum trebuie să trăiască.',
+    text: 'O arhivă de familie plină de voci vii, care aparține celor care povestesc și este gândită să dăinuie peste generații.',
     groups: [
-      ['Arhiva dumneavoastră', [
-        'Înregistrați vocea cu un singur buton mare',
-        'Primiți textul, temele, numele, locurile și datele fără să scrieți',
-        'Alcătuiți colecții: „pentru copii”, „istoria familiei”, „doar pentru mine”',
-        'Alegeți cine ascultă fiecare înregistrare: doar dumneavoastră sau cei dragi pe care îi alegeți',
-        'Descărcați întreaga arhivă într-un format deschis',
+      ['Memoria familiei și a urmașilor', [
+        'Copiii, nepoții și strănepoții vor auzi vocea dumneavoastră adevărată — râsul, tonul, gândurile și sfaturile',
+        'Experiența și înțelepciunea strămoșilor rămân în familie, în loc să se piardă ca atâtea lucruri din trecut',
+        'O poveste este ascultată doar de cei dragi cărora le-o deschideți dumneavoastră',
+        'La o poveste se răspunde cu propria amintire în loc de un „like” — versiuni diferite ale aceleiași întâmplări trăiesc una lângă alta',
       ]],
-      ['Memoria familiei', [
-        'O poveste este ascultată doar de cei dragi cărora le-o deschideți',
-        'Răspundeți la o poveste cu propria amintire în loc de un „like”',
-        'Versiuni diferite ale aceleiași întâmplări stau una lângă alta și nimeni nu o alege pe singura corectă',
-        'Generațiile viitoare vor putea auzi cum am trăit, ce am văzut și la ce am visat',
+      ['Peste generații', [
+        'Dumneavoastră hotărâți cui dintre cei dragi îi încredințați arhiva în viitor',
+        'Facem tot ce ne stă în putință ca să păstrăm aceste voci timp de secole: copii în locuri diferite, un fond independent de păstrare și trecerea pe suporturi durabile',
+        'Înregistrarea originală a vocii este păstrată cu grijă și verificată regulat, ca nimic să nu se piardă',
+        'Cheltuieli deschise: se vede întotdeauna unde s-au dus banii',
+      ]],
+      ['Arhiva dumneavoastră personală', [
+        'Colecții pentru cei dragi: „pentru copii”, „istoria familiei”, „doar pentru mine”',
+        'Înregistrați vocea cu un singur buton mare — fără formulare complicate',
+        'Alegeți separat cine ascultă fiecare înregistrare: doar dumneavoastră sau cei dragi aleși',
+        'Textul, numele, locurile și datele se adună singure în timp ce vorbiți',
+        'Puteți descărca oricând întreaga arhivă într-un singur pachet și format deschis',
+      ]],
+      ['Inteligența artificială de partea dumneavoastră', [
+        'Vă ajută să vă amintiți și pune întrebări cu tact, dar nu inventează niciodată în locul dumneavoastră',
+        'Puteți conecta propriul agent AI, fără costuri din partea noastră',
+        'O poveste este folosită pentru știință sau AI doar dacă puneți o bifă separată pe acea poveste',
       ]],
       ['Mai târziu: hotărâm împreună', [
-        'Orice participant poate propune o idee sau poate semnala un risc',
+        'Orice participant va putea propune o idee sau semnala un risc pentru arhivă',
         'Voturile sunt deschise: se vede cine ce a ales și de ce',
         'Un grup mic nu poate hotărî pentru toți, fiindcă votul are nevoie de cvorum',
         'Când oamenii își doresc lucruri diferite, le construim pe amândouă',
-      ]],
-      ['Inteligența artificială de partea dumneavoastră', [
-        'Vă ajută să vă amintiți, dar nu inventează niciodată în locul dumneavoastră',
-        'Mai târziu veți putea conecta propriul agent AI, fără costuri din partea noastră',
-        'Înregistrările sunt folosite la antrenarea AI numai cu acordul dumneavoastră separat',
-      ]],
-      ['Pentru generațiile viitoare', [
-        'Mai multe copii în locuri diferite și verificări că nimic nu s-a schimbat',
-        'Mutarea pe suporturi noi când cele vechi se învechesc',
-        'Cheltuieli deschise: se vede unde s-au dus banii',
-        'Dumneavoastră hotărâți cine vă primește arhiva',
       ]],
     ],
   },
@@ -130,9 +130,9 @@ export default {
   steps: {
     heading: 'Cum ajungem acolo',
     stages: [
-      ['Acum', 'Începem să construim', ['Manifestul, un proiect de constituție și un plan sunt gata', 'Prima versiune de probă îi recunoaște pe oameni chiar și fără e-mail și le înregistrează vocea', 'Un asistent ascultă, așterne povestea în scris și pune o întrebare caldă', 'Un nepot o poate întreba pe bunica despre străbunic și îi poate auzi răspunsul', '<a href="/ro/money/">O pagină „Unde se duc banii”</a>', 'Căutăm oameni care împărtășesc ideea']],
-      ['Prima versiune', 'Se poate povesti', ['Înregistrarea și asistentul', 'Arhiva personală și descărcarea ei', 'Linia vieții și colecții pentru cei dragi', '1 GB gratuit, cam 33 de ore de voce', 'Transmiterea arhivei celor dragi']],
-      ['După aceea', 'Creștem', ['Propriul agent AI', 'Arhiva familiei: fotografiile și scrisorile strămoșilor', 'Acces pentru cercetători', 'Un fond al arhivei și păstrare pe termen lung', 'Propuneri și voturi despre arhivă']],
+      ['Acum', 'Începem să construim', ['Un nepot o poate întreba deja pe bunica despre străbunic și îi poate auzi răspunsul viu', 'Un asistent ascultă cu grijă, așterne povestea în scris și pune o întrebare caldă', 'Se poate începe chiar și fără e-mail și înregistra imediat vocea', 'Căutăm oameni care împărtășesc ideea și primele familii care să o încerce', 'Manifestul, proiectul de constituție, planul și <a href="/ro/money/">pagina „Unde se duc banii”</a> sunt gata']],
+      ['Prima versiune', 'Se poate povesti', ['Linia vieții și colecțiile pentru copii și cei dragi', 'Transmiterea arhivei familiei pentru viitor', 'Înregistrare vocală simplă și asistentul', '1 GB gratuit — cam 33 de ore de voce vie', 'Arhiva personală și descărcarea completă']],
+      ['După aceea', 'Creștem', ['Arhiva familiei: fotografiile, scrisorile și poveștile strămoșilor', 'Fondul arhivei și păstrarea timp de secole — până la scrierea în sticlă', 'Propriul agent AI și contribuție voluntară la știință', 'Propuneri și voturi deschise despre arhivă']],
     ],
     link: 'Planul detaliat pe GitHub (în engleză)',
   },
@@ -140,14 +140,14 @@ export default {
   faq: {
     heading: 'Întrebări frecvente',
     items: [
+      ['Viața mea este obișnuită. Pe cine ar interesa?', 'Pe copii, nepoți și strănepoți. Gândiți-vă cât ați da astăzi să auziți vocea străbunicului sau a bunicii, să le cunoașteți gândurile și experiența de viață — dar ce s-a pierdut nu se mai întoarce. Din povești simple despre casă, natură, iubire, muncă și greșeli se alcătuiește o istorie vie a familiei, care nu există în niciun manual. Nu ratați șansa de a o lăsa urmașilor.'],
       ['Pot înregistra deja o poveste?', 'Da, suntem în perioada de probă, iar oamenii noi vin pe bază de invitație. Dacă doriți să încercați, <a href="#contact">scrieți-ne</a>. Vă rugăm să nu trimiteți înregistrări prin e-mail: se povestește chiar în Vestigia, unde totul este criptat.'],
-      ['Am nevoie de e-mail?', 'Nu. Veți putea începe cu un singur buton și vă veți putea întoarce cu un card de hârtie care are un număr. Oricine poate ajuta: familia, un vecin, biblioteca.'],
-      ['Există o aplicație pentru telefon?', 'Nu trebuie să o căutați în App Store sau în Google Play. Vestigia se deschide în browser, iar de acolo îi puteți pune pictograma pe ecranul telefonului: pe iPhone prin „Partajați” și „Adăugați la ecranul principal”, pe Android cu un singur buton. Apoi se deschide ca orice aplicație și este mereu la zi.'],
-      ['Va costa ceva?', 'Fiecare va avea 1 GB gratuit, cam 33 de ore de voce. Spațiul suplimentar și alte înlesniri vor fi plătite: așa plătește compania care întreține serviciul serverele și munca. Arhiva în sine rămâne nonprofit, iar descărcarea poveștilor dumneavoastră este mereu gratuită. Încă nu există abonamente plătite: serviciul este într-o fază timpurie de probă. Cine dorește poate sprijini proiectul cu o donație voluntară. Aceasta nu dă drepturi asupra înregistrărilor altora și nici putere asupra arhivei. <a href="/ro/money/">Unde se duc banii</a>'],
-      ['Cum sunt protejate înregistrările?', 'Vocile și textele sunt păstrate criptat (AES-256-GCM), iar fiecare povestire are propria cheie. Această criptare este considerată rezistentă și la calculatoarele cuantice. Și drumul de la dispozitivul dumneavoastră până la noi este protejat, în browserele moderne cu TLS 1.3 post-cuantic.'],
       ['Este o rețea socială?', 'Nu. Nu vor exista reclame, clasamente sau un flux care să hotărască la ce să vă uitați. Poveștile sunt ascultate doar de cei dragi cărora le deschideți. Aici nu există pagini publice.'],
-      ['Viața mea este obișnuită. Pe cine ar interesa?', 'Pe copii, nepoți și strănepoți. Din povești despre casă, natură, muncă și oameni se alcătuiește istoria familiei dumneavoastră, care nu este în niciun manual.'],
-      ['Ce se întâmplă dacă proiectul se închide?', 'Vă veți putea descărca oricând toată arhiva. Codul și formatul sunt deschise, așa că altcineva poate duce munca mai departe. Potrivit constituției, arhiva și fondul ei de păstrare trec la o organizație nonprofit, nu la un cumpărător privat. Nu promitem păstrare veșnică: nimeni nu poate.'],
+      ['Vor rezista cu adevărat înregistrările — și ce se întâmplă dacă proiectul se închide?', 'Păstrarea memoriei peste generații este rostul nostru. Nimeni pe lume nu poate oferi o garanție juridică a veșniciei, dar ne străduim din toate puterile și avem o șansă reală: copii în locuri diferite, un fond independent nonprofit și viitoarea mutare pe suporturi fără electricitate precum sticla 5D. Iar dacă proiectul s-ar închide vreodată, codul și formatul sunt deschise, vă puteți descărca oricând toată arhiva, și potrivit constituției arhiva împreună cu fondul trec la o organizație nonprofit, niciodată la un cumpărător privat.'],
+      ['Va costa ceva?', 'Fiecare va avea 1 GB gratuit, cam 33 de ore de voce. Spațiul suplimentar și alte înlesniri vor fi plătite: așa acoperă compania operatoare serverele și munca, iar o parte din fiecare plată merge în rezerva dumneavoastră personală de păstrare pe termen lung. Arhiva în sine rămâne nonprofit, iar descărcarea poveștilor dumneavoastră este mereu gratuită. Încă nu există abonamente plătite: serviciul este într-o fază timpurie de probă. Cine dorește poate sprijini proiectul cu o donație voluntară. Aceasta nu dă drepturi asupra înregistrărilor altora și nici putere asupra arhivei. <a href="/ro/money/">Unde se duc banii</a>'],
+      ['Am nevoie de e-mail?', 'Nu. Puteți începe cu un singur buton și vă puteți întoarce cu un card de hârtie cu număr și cod QR. Oricine poate ajuta: familia, un vecin, biblioteca.'],
+      ['Există o aplicație pentru telefon?', 'Nu trebuie să o căutați în App Store sau în Google Play. Vestigia se deschide în browser, iar de acolo îi puteți pune pictograma pe ecranul telefonului: pe iPhone prin „Partajați” și „Adăugați la ecranul principal”, pe Android cu un singur buton. Apoi se deschide ca orice aplicație și este mereu la zi.'],
+      ['Cum sunt protejate înregistrările?', 'Vocile și textele sunt păstrate criptat (AES-256-GCM), iar fiecare povestire are propria cheie. Această criptare este considerată rezistentă și la calculatoarele cuantice. Și drumul de la dispozitivul dumneavoastră până la noi este protejat, în browserele moderne cu TLS 1.3 post-cuantic.'],
       ['Cine conduce?', 'Deocamdată fondatorul pornește proiectul. Amintirile aparțin celor care le povestesc, nu companiei care întreține serviciul. După prima versiune, participanții vor hotărî împreună despre arhivă, inclusiv cine o întreține. Nimeni nu trebuie să dețină singur controlul, nici măcar fondatorul.'],
     ],
   },
@@ -295,7 +295,7 @@ export default {
         'În rezervă merg 25% din fiecare plată. Dacă plătiți în avans, rezerva se umple întâi până la prag, dar nu primește niciodată mai puțin de 25%.',
         'Pragul de autosusținere este de {self} pe gigabyte. La un randament prudent de 3,5% pe an, dobânda acoperă păstrarea la rece.',
         'O arhivă gratuită costă cam {free} pe an.',
-        'Nimeni nu poate promite o păstrare veșnică, și nici noi. Dar calculul este complet deschis.',
+        'Nimeni nu poate garanta veșnicia prin vorbe, dar ne străduim din toate puterile să păstrăm înregistrările timp de secole — printr-un calcul deschis, un fond independent și suporturi durabile.',
       ],
     },
   },

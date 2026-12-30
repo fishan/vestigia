@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Jedes Leben hinterlässt eine Spur',
-    lead: 'Erste Erinnerungen, Geschichten über die Eltern, die Orte der Kindheit, die Natur, wie sie früher war, Begegnungen, die geblieben sind. Wir bauen einen Ort, an dem Sie all das mit Ihrer eigenen Stimme erzählen, Gedanken und Träume teilen und gute Worte für den Weg hinterlassen können. Für Ihre Kinder, Ihre Enkel und alle, die Ihnen lieb sind.',
+    lead: 'Wir wissen kaum noch, wie die Stimmen unserer Urgroßeltern klangen – wie sie lachten, wovon sie träumten, was das Leben sie gelehrt hat. Was verloren ist, lässt sich nicht zurückholen. Heute aber haben wir die Chance, denen nach uns das nicht vorzuenthalten: unsere lebendige Stimme, Geschichten über Eltern und Heimat und gute Worte für den Weg zu bewahren – für unsere Kinder, Enkel und künftige Generationen.',
     primary: 'Ich möchte mitmachen',
     secondary: 'Was wir bauen',
     voices: [
@@ -78,7 +78,7 @@ export default {
 
   life: {
     heading: 'Jedes Alter hat seine Geschichte',
-    text: 'Sie können jederzeit anfangen und von jeder Zeit Ihres Lebens erzählen.',
+    text: 'Erfahrung, Wärme und Erinnerung jeder Generation werden von denen gebraucht, die nach uns leben. Sie können jederzeit beginnen – solange Sie da sind und es mit Ihrer eigenen Stimme sagen können.',
     ages: [
       [7, 'Mein erster Schultag'],
       [17, 'Wovon ich träume'],
@@ -92,37 +92,37 @@ export default {
 
   plan: {
     heading: 'Was wir bauen',
-    text: 'Ein Archiv der Geschichten, die denen gehören, die sie erzählen. Sobald es läuft, entscheiden die Teilnehmenden gemeinsam, wie es weiterleben soll.',
+    text: 'Ein Familienarchiv lebendiger Stimmen, das denen gehört, die sie erzählen – geschaffen, um Generationen zu überdauern.',
     groups: [
-      ['Ihr Archiv', [
-        'Die Stimme mit einer großen Taste aufnehmen',
-        'Text, Themen, Namen, Orte und Daten erhalten, ohne zu tippen',
-        'Sammlungen anlegen: „für die Kinder“, „Familiengeschichte“, „nur für mich“',
-        'Für jede Aufnahme festlegen, wer sie hört: nur Sie oder ausgewählte vertraute Menschen',
-        'Das ganze Archiv in einem offenen Format herunterladen',
+      ['Gedächtnis der Familie und der Nachkommen', [
+        'Kinder, Enkel und Urenkel werden Ihre echte Stimme hören – Ihre Wärme, Ihr Lachen, Ihre Gedanken und guten Worte',
+        'Erfahrung und Wissen der Vorfahren bleiben in der Familie, statt spurlos zu verschwinden wie so vieles aus der Vergangenheit',
+        'Eine Geschichte hören nur die vertrauten Menschen, für die Sie sie selbst öffnen',
+        'Auf eine Geschichte antwortet man mit einer eigenen Erinnerung statt mit einem Like – verschiedene Sichtweisen stehen nebeneinander',
       ]],
-      ['Gedächtnis der Familie', [
-        'Eine Geschichte hören nur die vertrauten Menschen, für die Sie sie öffnen',
-        'Auf eine Geschichte mit einer eigenen Erinnerung antworten statt mit einem Like',
-        'Verschiedene Sichtweisen auf ein Ereignis stehen nebeneinander, und niemand bestimmt die einzig richtige',
-        'Künftige Generationen können hören, wie wir gelebt, was wir gesehen und wovon wir geträumt haben',
+      ['Über Generationen hinweg', [
+        'Sie entscheiden, wer in Ihrer Familie Ihr Archiv künftig erhält',
+        'Wir setzen alles daran, Ihre Stimmen über Jahrhunderte zu bewahren: Kopien an getrennten Orten, ein unabhängiger Bewahrungsfonds und der Umzug auf langlebige Datenträger',
+        'Die Originalaufnahme Ihrer Stimme wird behutsam gehütet und regelmäßig geprüft, damit nichts verloren geht',
+        'Offene Ausgaben: Man sieht immer, wohin das Geld geflossen ist',
+      ]],
+      ['Ihr persönliches Archiv', [
+        'Sammlungen für Ihre Lieben: „für die Kinder“, „Familiengeschichte“, „nur für mich“',
+        'Die Stimme mit einer großen Taste aufnehmen – ohne komplizierte Formulare',
+        'Für jede Aufnahme einzeln festlegen, wer sie hört: nur Sie oder ausgewählte vertraute Menschen',
+        'Text, Namen, Orte und Daten fügen sich von selbst zusammen, während Sie sprechen',
+        'Das ganze Archiv können Sie jederzeit als ein Paket in einem offenen Format herunterladen',
+      ]],
+      ['KI auf Ihrer Seite', [
+        'Sie hilft beim Erinnern und stellt behutsame Fragen, erfindet aber nichts für Sie',
+        'Sie können Ihren eigenen KI-Agenten anschließen, ohne dass wir dafür Geld verlangen',
+        'Für Forschung oder das Training von KI wird eine Geschichte nur genutzt, wenn Sie dort gesondert ein Häkchen setzen',
       ]],
       ['Später: gemeinsam entscheiden', [
-        'Alle Teilnehmenden können Ideen einbringen oder auf Risiken hinweisen',
+        'Alle Teilnehmenden können Ideen für das Archiv einbringen oder auf Risiken hinweisen',
         'Abstimmungen sind offen: Man sieht, wer was gewählt hat und warum',
         'Eine kleine Gruppe kann nicht für alle entscheiden, denn Abstimmungen brauchen eine Mindestbeteiligung',
         'Wenn Menschen Verschiedenes möchten, bauen wir beides',
-      ]],
-      ['KI auf Ihrer Seite', [
-        'Sie hilft beim Erinnern, erfindet aber nichts für Sie',
-        'Später können Sie Ihren eigenen KI-Agenten anschließen, ohne dass wir dafür Geld verlangen',
-        'Aufnahmen dienen dem Training von KI nur mit Ihrer gesonderten Zustimmung',
-      ]],
-      ['Für künftige Generationen', [
-        'Mehrere Kopien an verschiedenen Orten und regelmäßige Prüfung, dass nichts verändert wurde',
-        'Umzug auf neue Datenträger, wenn die alten überholt sind',
-        'Offene Ausgaben: Man sieht, wohin das Geld geflossen ist',
-        'Sie entscheiden, wer Ihr Archiv bekommt',
       ]],
     ],
   },
@@ -130,9 +130,9 @@ export default {
   steps: {
     heading: 'Wie wir dorthin kommen',
     stages: [
-      ['Jetzt', 'Wir fangen an zu bauen', ['Manifest, Verfassungsentwurf und Plan sind fertig', 'Die erste Testversion erkennt Menschen auch ohne E-Mail wieder und nimmt ihre Stimme auf', 'Ein Assistent hört zu, schreibt die Geschichte auf und stellt eine freundliche Frage', 'Ein Enkel kann Großmutter nach dem Urgroßvater fragen und ihre Antwort hören', '<a href="/de/money/">Eine Seite „Wohin das Geld fließt“</a>', 'Wir suchen Menschen, die diese Idee teilen']],
-      ['Erste Version', 'Man kann erzählen', ['Aufnahme und Assistent', 'Eigenes Archiv und Download', 'Lebenslinie und Sammlungen für vertraute Menschen', '1 GB kostenlos, das sind etwa 33 Stunden Stimme', 'Das Archiv an Angehörige weitergeben']],
-      ['Danach', 'Wir wachsen', ['Eigener KI-Agent', 'Familienarchiv: Fotos und Briefe der Vorfahren', 'Zugang für die Forschung', 'Archivfonds und langfristige Aufbewahrung', 'Vorschläge und Abstimmungen über das Archiv']],
+      ['Jetzt', 'Wir fangen an zu bauen', ['Ein Enkel kann Großmutter schon nach dem Urgroßvater fragen und ihre lebendige Antwort hören', 'Ein Assistent hört behutsam zu, schreibt die Geschichte auf und stellt eine freundliche Frage', 'Man kann sogar ohne E-Mail anfangen und sofort mit der eigenen Stimme erzählen', 'Wir suchen Menschen, die diese Idee teilen, und erste Familien zum Ausprobieren', 'Manifest, Verfassungsentwurf, Plan und die <a href="/de/money/">Seite „Wohin das Geld fließt“</a> sind fertig']],
+      ['Erste Version', 'Man kann erzählen', ['Lebenslinie und Sammlungen für Kinder und vertraute Menschen', 'Weitergabe des Archivs an Angehörige für die Zukunft', 'Einfache Sprachaufnahme und Assistent', '1 GB kostenlos – etwa 33 Stunden lebendige Stimme', 'Eigenes Archiv und vollständiger Download']],
+      ['Danach', 'Wir wachsen', ['Familienarchiv: Fotos, Briefe und Geschichten der Vorfahren', 'Bewahrungsfonds und langfristige Sicherung über Generationen – bis hin zum Schreiben in Glas', 'Eigener KI-Agent und freiwilliger Beitrag für die Wissenschaft', 'Vorschläge und offene Abstimmungen über das Archiv']],
     ],
     link: 'Ausführlicher Plan auf GitHub (Englisch)',
   },
@@ -140,14 +140,14 @@ export default {
   faq: {
     heading: 'Häufige Fragen',
     items: [
+      ['Mein Leben ist ganz gewöhnlich. Wen interessiert das?', 'Ihre Kinder, Enkel und Urenkel. Denken Sie daran, was Sie heute geben würden, um die Stimme Ihres Urgroßvaters oder Ihrer Großmutter zu hören, ihre Gedanken und ihre Lebenserfahrung zu kennen – doch was verloren ist, kommt nicht zurück. Aus einfachen Erzählungen über Zuhause, Natur, Liebe, Arbeit und Fehler entsteht eine lebendige Familiengeschichte, die in keinem Schulbuch steht. Lassen Sie sich die Chance nicht entgehen, das Ihren Nachkommen zu hinterlassen.'],
       ['Kann ich schon eine Geschichte aufnehmen?', 'Ja, die Erprobung läuft, und neue Menschen kommen auf Einladung dazu. Wenn Sie es ausprobieren möchten, <a href="#contact">schreiben Sie uns</a>. Bitte schicken Sie uns keine Aufnahmen per E-Mail: Erzählt wird in Vestigia selbst, dort ist alles verschlüsselt.'],
-      ['Brauche ich eine E-Mail-Adresse?', 'Nein. Sie werden mit einem Knopfdruck beginnen und mit einer Papierkarte zurückkehren können, auf der eine Nummer steht. Helfen kann jeder: Familie, Nachbarn, die Bibliothek.'],
-      ['Gibt es eine App für mein Telefon?', 'Sie müssen sie nicht im App Store oder bei Google Play suchen. Vestigia öffnet sich im Browser, und von dort legen Sie das Symbol auf den Bildschirm Ihres Telefons: auf dem iPhone über „Teilen“ und „Zum Home-Bildschirm“, auf Android mit einer Taste. Danach öffnet sie sich wie jede andere App und ist immer aktuell.'],
-      ['Wird es etwas kosten?', 'Alle bekommen 1 GB kostenlos, das sind etwa 33 Stunden Stimme. Mehr Platz und zusätzliche Annehmlichkeiten werden etwas kosten: So bezahlt das Unternehmen, das den Dienst betreibt, die Server und die Arbeit. Das Archiv selbst bleibt gemeinnützig, und das Herunterladen Ihrer Geschichten ist immer kostenlos. Bezahlte Tarife gibt es noch nicht, der Dienst wird gerade erst erprobt. Wer möchte, kann das Projekt mit einer freiwilligen Spende unterstützen. Sie gibt keine Rechte an fremden Aufnahmen und keine Macht über das Archiv. <a href="/de/money/">Wohin das Geld fließt</a>'],
-      ['Wie sind die Aufnahmen geschützt?', 'Stimmen und Texte werden verschlüsselt gespeichert (AES-256-GCM), und jede Geschichte hat ihren eigenen Schlüssel. Diese Verschlüsselung gilt auch gegenüber Quantencomputern als sicher. Auch der Weg von Ihrem Gerät zu uns ist geschützt, in modernen Browsern mit Post-Quanten-TLS 1.3.'],
       ['Ist das ein soziales Netzwerk?', 'Nein. Es gibt keine Werbung, keine Ranglisten und keinen Feed, der entscheidet, was Sie sehen sollen. Geschichten hören nur die vertrauten Menschen, für die Sie sie öffnen. Öffentliche Seiten gibt es hier nicht.'],
-      ['Mein Leben ist ganz gewöhnlich. Wen interessiert das?', 'Ihre Kinder, Enkel und Urenkel. Aus Erzählungen über Zuhause, Natur, Arbeit und Menschen entsteht die Geschichte Ihrer Familie, die in keinem Schulbuch steht.'],
-      ['Was passiert, wenn das Projekt endet?', 'Ihr ganzes Archiv können Sie jederzeit herunterladen. Code und Format sind offen, sodass andere die Arbeit fortführen können. Laut Verfassung gehen das Archiv und sein Erhaltungsfonds an eine gemeinnützige Organisation und nicht an einen privaten Käufer. Ewige Aufbewahrung versprechen wir nicht, das kann niemand.'],
+      ['Bleiben die Aufnahmen wirklich lange erhalten – und was, wenn das Projekt endet?', 'Die Erinnerung der Generationen zu bewahren ist unser ganzes Ziel. Niemand auf der Welt kann eine juristische Garantie für die Ewigkeit geben, aber wir setzen alles daran und haben eine echte Chance: Kopien an getrennten Orten, ein unabhängiger gemeinnütziger Bewahrungsfonds und der künftige Umzug auf stromlose Datenträger wie 5D-Glas. Und falls das Projekt je endet, sind Code und Format offen, Sie können Ihr ganzes Archiv jederzeit herunterladen, und laut Verfassung gehen Archiv und Fonds an eine gemeinnützige Organisation, nie an einen privaten Käufer.'],
+      ['Wird es etwas kosten?', 'Alle bekommen 1 GB kostenlos, das sind etwa 33 Stunden Stimme. Mehr Platz und zusätzliche Annehmlichkeiten werden etwas kosten: So bezahlt die Betreiberfirma Server und Arbeit, während ein Teil jeder Zahlung in Ihre eigene Rücklage für die lange Bewahrung fließt. Das Archiv selbst bleibt gemeinnützig, und das Herunterladen Ihrer Geschichten ist immer kostenlos. Bezahlte Tarife gibt es noch nicht, der Dienst wird gerade erst erprobt. Wer möchte, kann das Projekt mit einer freiwilligen Spende unterstützen. Sie gibt keine Rechte an fremden Aufnahmen und keine Macht über das Archiv. <a href="/de/money/">Wohin das Geld fließt</a>'],
+      ['Brauche ich eine E-Mail-Adresse?', 'Nein. Sie können mit einem Knopfdruck beginnen und mit einer Papierkarte mit Nummer und QR-Code zurückkehren. Helfen kann jeder: Familie, Nachbarn, die Bibliothek.'],
+      ['Gibt es eine App für mein Telefon?', 'Sie müssen sie nicht im App Store oder bei Google Play suchen. Vestigia öffnet sich im Browser, und von dort legen Sie das Symbol auf den Bildschirm Ihres Telefons: auf dem iPhone über „Teilen“ und „Zum Home-Bildschirm“, auf Android mit einer Taste. Danach öffnet sie sich wie jede andere App und ist immer aktuell.'],
+      ['Wie sind die Aufnahmen geschützt?', 'Stimmen und Texte werden verschlüsselt gespeichert (AES-256-GCM), und jede Geschichte hat ihren eigenen Schlüssel. Diese Verschlüsselung gilt auch gegenüber Quantencomputern als sicher. Auch der Weg von Ihrem Gerät zu uns ist geschützt, in modernen Browsern mit Post-Quanten-TLS 1.3.'],
       ['Wer bestimmt hier?', 'Im Moment bringt der Gründer das Projekt auf den Weg. Erinnerungen gehören denen, die sie erzählen, und nicht dem Unternehmen, das den Dienst betreibt. Nach der ersten Version entscheiden die Teilnehmenden gemeinsam über das Archiv, auch darüber, wer es betreibt. Niemand soll allein bestimmen, auch der Gründer nicht.'],
     ],
   },
@@ -298,7 +298,7 @@ export default {
         'In die Rücklage gehen 25 % jeder Zahlung. Wer im Voraus zahlt, füllt zuerst die Rücklage bis zur Schwelle; sie erhält aber nie weniger als 25 %.',
         'Die Schwelle zur Selbstversorgung liegt bei {self} pro Gigabyte. Bei einem vorsichtigen Ertrag von 3,5 % im Jahr decken die Zinsen die kalte Lagerung.',
         'Ein kostenloses Archiv kostet etwa {free} im Jahr.',
-        'Ewige Aufbewahrung kann niemand versprechen, auch wir nicht. Aber die Rechnung ist vollständig offen.',
+        'Niemand kann Ewigkeit mit bloßen Worten garantieren, doch wir setzen alles daran, Ihre Aufnahmen über Jahrhunderte zu bewahren – mit offener Rechnung, einem unabhängigen Fonds und langlebigen Datenträgern.',
       ],
     },
   },

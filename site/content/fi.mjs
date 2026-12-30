@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Jokainen elämä jättää jäljen',
-    lead: 'Ensimmäiset muistot, tarinat vanhemmista, kotiseudut, luonto sellaisena kuin se ennen oli, kohtaamiset, jotka jäivät mieleen. Rakennamme paikkaa, jossa voit kertoa tästä kaikesta omalla äänelläsi, jakaa ajatuksia ja unelmia ja jättää evästyksen muille. Lapsille, lapsenlapsille ja kaikille rakkaille.',
+    lead: 'Emme juuri tiedä, miltä esivanhempiemme äänet kuulostivat — miten he nauroivat, mistä he unelmoivat, mitä elämä heille opetti. Menetettyä ei voi saada takaisin. Mutta tänään meillä on mahdollisuus olla jättämättä jälkipolviamme ilman tätä: säilyttää oma elävä ääni, tarinat vanhemmista ja kotiseudusta sekä lämpimät evästykset lapsille, lapsenlapsille ja tuleville sukupolville.',
     primary: 'Haluan mukaan',
     secondary: 'Mitä rakennamme',
     voices: [
@@ -78,7 +78,7 @@ export default {
 
   life: {
     heading: 'Joka iällä on oma tarinansa',
-    text: 'Voit aloittaa milloin tahansa ja kertoa mistä tahansa elämäsi ajasta.',
+    text: 'Jokaisen sukupolven kokemus, lämpö ja muisto ovat tärkeitä niille, jotka elävät meidän jälkeemme. Voit aloittaa milloin tahansa — kun vielä olet tässä ja voit kertoa sen omalla äänelläsi.',
     ages: [
       [7, 'Ensimmäinen koulupäiväni'],
       [17, 'Mistä unelmoin'],
@@ -92,37 +92,37 @@ export default {
 
   plan: {
     heading: 'Mitä rakennamme',
-    text: 'Arkisto tarinoille, jotka kuuluvat kertojilleen. Kun arkisto on toiminnassa, osallistujat päättävät yhdessä, miten sen tulee elää.',
+    text: 'Perheen elävien äänien arkisto, joka kuuluu kertojilleen ja on rakennettu kestämään sukupolvelta toiselle.',
     groups: [
-      ['Oma arkistosi', [
-        'Äänitä puheesi yhdellä isolla painikkeella',
-        'Saat tekstin, aiheet, nimet, paikat ja päivämäärät kirjoittamatta',
-        'Tee kokoelmia: ”lapsille”, ”suvun historia”, ”vain minulle”',
-        'Valitse, kuka saa kuulla kunkin äänitteen: vain sinä vai valitsemasi läheiset',
-        'Lataa koko arkisto avoimessa muodossa',
+      ['Perheen ja jälkipolvien muisti', [
+        'Lapset, lapsenlapset ja heidän lapsensa kuulevat aidon äänesi — lämpösi, naurusi, ajatuksesi ja evästyksesi',
+        'Esivanhempien kokemus ja viisaus jäävät sukuun eivätkä katoa jäljettömiin kuten niin paljon menneisyydestä',
+        'Tarinan kuulevat vain ne läheiset, joille itse avaat sen',
+        'Tarinaan vastataan omalla muistolla tykkäyksen sijasta — saman tapahtuman eri versiot elävät rinnakkain',
       ]],
-      ['Perheen muisti', [
-        'Tarinan kuulevat vain ne läheiset, joille avaat sen',
-        'Vastaa tarinaan omalla muistollasi tykkäyksen sijasta',
-        'Saman tapahtuman eri versiot ovat rinnakkain, eikä kukaan valitse ainoaa oikeaa',
-        'Tulevat sukupolvet voivat kuulla, miten elimme, mitä näimme ja mistä unelmoimme',
+      ['Sukupolvien yli', [
+        'Sinä päätät, kenelle läheisistäsi arkistosi siirtyy tulevaisuudessa',
+        'Pyrimme kaikin voimin säilyttämään äänenne vuosisadoiksi: kopiot eri paikoissa, riippumaton säilytysrahasto ja siirto pitkäikäisille tallennusvälineille',
+        'Alkuperäinen äänitteesi säilytetään huolella ja tarkistetaan säännöllisesti, jottei mitään katoa',
+        'Avoimet menot: näet aina, mihin rahat on käytetty',
+      ]],
+      ['Oma arkistosi', [
+        'Kokoelmia läheisille: ”lapsille”, ”suvun historia”, ”vain minulle”',
+        'Äänitä puheesi yhdellä isolla painikkeella — ilman monimutkaisia lomakkeita',
+        'Valitse jokaiselle äänitteelle erikseen, kuka saa kuulla sen: vain sinä vai valitsemasi läheiset',
+        'Teksti, nimet, paikat ja päivämäärät kertyvät itsestään puhuessasi',
+        'Lataa koko arkistosi milloin tahansa yhtenä pakettina avoimessa muodossa',
+      ]],
+      ['Tekoäly sinun puolellasi', [
+        'Se auttaa muistamaan ja kysyy hienovaraisesti, mutta ei koskaan keksi puolestasi',
+        'Voit liittää mukaan oman tekoälyagenttisi, emmekä veloita siitä',
+        'Tarina jaetaan tieteelle tai tekoälylle vain, jos merkitset sille erillisen rastin',
       ]],
       ['Myöhemmin: päätämme yhdessä', [
-        'Jokainen osallistuja voi ehdottaa ideaa tai huomauttaa riskistä',
+        'Jokainen osallistuja voi ehdottaa ideaa tai huomauttaa arkistoa koskevasta riskistä',
         'Äänestykset ovat avoimia: näet, kuka valitsi mitäkin ja miksi',
         'Pieni ryhmä ei voi päättää kaikkien puolesta, sillä äänestykseen tarvitaan riittävästi osallistujia',
         'Kun ihmiset haluavat eri asioita, rakennamme molemmat',
-      ]],
-      ['Tekoäly sinun puolellasi', [
-        'Se auttaa muistamaan mutta ei koskaan keksi puolestasi',
-        'Myöhemmin voit liittää mukaan oman tekoälyagenttisi, emmekä veloita siitä',
-        'Äänitteitä käytetään tekoälyn opettamiseen vain erillisellä luvallasi',
-      ]],
-      ['Tuleville sukupolville', [
-        'Useita kopioita eri paikoissa ja tarkistukset, ettei mikään ole muuttunut',
-        'Siirto uusille tallennusvälineille, kun vanhat käyvät vanhanaikaisiksi',
-        'Avoimet menot: näet, mihin rahat on käytetty',
-        'Sinä päätät, kuka saa arkistosi',
       ]],
     ],
   },
@@ -130,9 +130,9 @@ export default {
   steps: {
     heading: 'Miten pääsemme sinne',
     stages: [
-      ['Nyt', 'Aloitamme rakentamisen', ['Manifesti, perussäännön luonnos ja suunnitelma ovat valmiina', 'Ensimmäinen koeversio tunnistaa ihmiset ilman sähköpostiakin ja tallentaa heidän äänensä', 'Avustaja kuuntelee, kirjoittaa tarinan muistiin ja esittää lämpimän kysymyksen', 'Lapsenlapsi voi kysyä mummolta isoisoisästä ja kuulla vastauksen', '<a href="/fi/money/">Sivu siitä, mihin rahat menevät</a>', 'Etsimme ihmisiä, jotka jakavat ajatuksen']],
-      ['Ensimmäinen versio', 'Voit kertoa tarinoita', ['Äänitys ja avustaja', 'Oma arkisto ja sen lataaminen', 'Elämän aikajana ja kokoelmat läheisille', '1 Gt ilmaista tilaa, noin 33 tuntia puhetta', 'Arkiston siirtäminen läheisille']],
-      ['Sen jälkeen', 'Kasvamme', ['Oma tekoälyagentti', 'Sukuarkisto: esivanhempien valokuvat ja kirjeet', 'Pääsy tutkijoille', 'Arkistorahasto ja pitkäaikainen säilytys', 'Arkistoa koskevat ehdotukset ja äänestykset']],
+      ['Nyt', 'Aloitamme rakentamisen', ['Lapsenlapsi voi jo kysyä mummolta isoisoisästä ja kuulla hänen elävän vastauksensa', 'Avustaja kuuntelee rauhassa, kirjoittaa tarinan muistiin ja esittää lämpimän kysymyksen', 'Aloittaa voi ilman sähköpostiakin ja äänittää puhetta heti', 'Etsimme samanhenkisiä ihmisiä ja ensimmäisiä perheitä kokeilemaan', 'Manifesti, perussäännön luonnos, suunnitelma ja <a href="/fi/money/">sivu siitä, mihin rahat menevät</a> ovat valmiina']],
+      ['Ensimmäinen versio', 'Voit kertoa tarinoita', ['Elämän aikajana ja kokoelmat lapsille ja läheisille', 'Arkiston siirtäminen suvulle tulevaisuudessa', 'Helppo äänen tallennus ja avustaja', '1 Gt ilmaiseksi — noin 33 tuntia elävää puhetta', 'Oma arkisto ja täysi lataus']],
+      ['Sen jälkeen', 'Kasvamme', ['Sukuarkisto: esivanhempien valokuvat, kirjeet ja tarinat', 'Säilytysrahasto ja tallennus vuosisadoiksi — aina lasiin kirjoittamiseen saakka', 'Oma tekoälyagentti ja vapaaehtoinen panos tieteelle', 'Arkistoa koskevat ehdotukset ja avoimet äänestykset']],
     ],
     link: 'Tarkka suunnitelma GitHubissa (englanniksi)',
   },
@@ -140,14 +140,14 @@ export default {
   faq: {
     heading: 'Usein kysyttyä',
     items: [
+      ['Elämäni on tavallinen. Ketä se kiinnostaa?', 'Lapsiasi, lapsenlapsiasi ja heidän lapsiaan. Mieti, mitä antaisit tänään kuullaksesi isoisoisäsi tai mummosi äänen, heidän ajatuksensa ja elämänkokemuksensa — mutta menetettyä ei enää saa takaisin. Tavallisista kertomuksista kodista, luonnosta, rakkaudesta, työstä ja erehdyksistä syntyy elävä sukuhistoria, jota ei ole missään kirjassa. Älä jätä tätä mahdollisuutta käyttämättä jälkipolviesi hyväksi.'],
       ['Voinko jo äänittää tarinan?', 'Kyllä, kokeilu on käynnissä, ja uudet ihmiset tulevat kutsusta. Jos haluat kokeilla, <a href="#contact">kirjoita meille</a>. Älä lähetä äänitteitä sähköpostilla: tarinat kerrotaan itse Vestigiassa, jossa kaikki on salattu.'],
-      ['Tarvitsenko sähköpostin?', 'Et. Voit aloittaa yhdellä painikkeella ja palata paperikortilla, jossa on numero. Kuka tahansa voi auttaa: perhe, naapuri, kirjasto.'],
-      ['Onko puhelimelle sovellusta?', 'Sitä ei tarvitse etsiä App Storesta eikä Google Playsta. Vestigia avautuu selaimessa, ja sieltä sen kuvakkeen voi laittaa puhelimen näytölle: iPhonessa valinnoilla ”Jaa” ja ”Lisää Koti-valikkoon”, Androidissa yhdellä painikkeella. Sen jälkeen se avautuu kuten mikä tahansa sovellus ja on aina ajan tasalla.'],
-      ['Maksaako se jotain?', 'Jokainen saa ilmaiseksi 1 Gt tilaa, noin 33 tuntia puhetta. Lisätila ja lisäpalvelut tulevat maksullisiksi: niillä palvelua ylläpitävä yritys maksaa palvelimet ja työn. Itse arkisto pysyy voittoa tavoittelemattomana, ja omien tarinoiden lataaminen on aina ilmaista. Maksullisia tilauksia ei vielä ole: palvelu on varhaisessa kokeiluvaiheessa. Halutessaan projektia voi tukea vapaaehtoisella lahjoituksella. Se ei anna oikeuksia muiden äänitteisiin eikä valtaa arkistoon. <a href="/fi/money/">Mihin rahat menevät</a>'],
-      ['Miten tallenteet on suojattu?', 'Äänet ja tekstit säilytetään salattuina (AES-256-GCM), ja jokaisella tarinalla on oma avaimensa. Tällaista salausta pidetään kestävänä myös kvanttitietokoneita vastaan. Myös matka laitteestasi meille on suojattu, nykyaikaisissa selaimissa kvanttiturvallisella TLS 1.3:lla.'],
       ['Onko tämä sosiaalinen verkosto?', 'Ei. Täällä ei ole mainoksia, suosituimmuuslistoja eikä syötettä, joka päättää, mitä katsot. Tarinat kuulevat vain ne läheiset, joille avaat ne. Julkisia sivuja täällä ei ole.'],
-      ['Elämäni on tavallinen. Ketä se kiinnostaa?', 'Lapsiasi, lapsenlapsiasi ja heidän lapsiaan. Kertomuksista kodista, luonnosta, työstä ja ihmisistä syntyy perheesi historia, jota ei ole missään oppikirjassa.'],
-      ['Entä jos hanke loppuu?', 'Voit ladata koko arkistosi milloin tahansa. Koodi ja tiedostomuoto ovat avoimia, joten joku muu voi jatkaa työtä. Perussäännön mukaan arkisto ja sen säilytysrahasto siirtyvät voittoa tavoittelemattomalle järjestölle eivätkä yksityiselle ostajalle. Ikuista säilytystä emme lupaa, siihen ei pysty kukaan.'],
+      ['Säilyvätkö äänitteet todella pitkään — ja entä jos hanke loppuu?', 'Muistojen säilyttäminen sukupolvien yli on koko tarkoituksemme. Kukaan maailmassa ei voi antaa paperista takuuta ikuisuudesta, mutta teemme kaikkemme sen eteen ja meillä on hyvä todellinen mahdollisuus onnistua: kopiot eri paikoissa, riippumaton voittoa tavoittelematon säilytysrahasto ja tuleva siirto sähköttömille tallennusvälineille kuten 5D-lasille. Ja jos hanke joskus päättyisi, koodi ja tiedostomuoto ovat avoimia, voit ladata koko arkistosi milloin tahansa, ja perussäännön mukaan arkisto rahastoineen siirtyy voittoa tavoittelemattomalle järjestölle, ei koskaan yksityiselle ostajalle.'],
+      ['Maksaako se jotain?', 'Jokainen saa ilmaiseksi 1 Gt tilaa, noin 33 tuntia puhetta. Lisätila ja lisäpalvelut tulevat maksullisiksi: niillä palvelua ylläpitävä yritys maksaa palvelimet ja työn, samalla kun osa jokaisesta maksusta kertyy omaan pitkäaikaisen säilytyksen varantoosi. Itse arkisto pysyy voittoa tavoittelemattomana, ja omien tarinoiden lataaminen on aina ilmaista. Maksullisia tilauksia ei vielä ole: palvelu on varhaisessa kokeiluvaiheessa. Halutessaan projektia voi tukea vapaaehtoisella lahjoituksella. Se ei anna oikeuksia muiden äänitteisiin eikä valtaa arkistoon. <a href="/fi/money/">Mihin rahat menevät</a>'],
+      ['Tarvitsenko sähköpostin?', 'Et. Voit aloittaa yhdellä painikkeella ja palata paperikortilla, jossa on numero ja QR-koodi. Kuka tahansa voi auttaa: perhe, naapuri, kirjasto.'],
+      ['Onko puhelimelle sovellusta?', 'Sitä ei tarvitse etsiä App Storesta eikä Google Playsta. Vestigia avautuu selaimessa, ja sieltä sen kuvakkeen voi laittaa puhelimen näytölle: iPhonessa valinnoilla ”Jaa” ja ”Lisää Koti-valikkoon”, Androidissa yhdellä painikkeella. Sen jälkeen se avautuu kuten mikä tahansa sovellus ja on aina ajan tasalla.'],
+      ['Miten tallenteet on suojattu?', 'Äänet ja tekstit säilytetään salattuina (AES-256-GCM), ja jokaisella tarinalla on oma avaimensa. Tällaista salausta pidetään kestävänä myös kvanttitietokoneita vastaan. Myös matka laitteestasi meille on suojattu, nykyaikaisissa selaimissa kvanttiturvallisella TLS 1.3:lla.'],
       ['Kuka täällä päättää?', 'Toistaiseksi perustaja panee hanketta alulle. Muistot kuuluvat kertojilleen, eivät palvelua ylläpitävälle yritykselle. Ensimmäisen version jälkeen osallistujat päättävät arkistosta yhdessä, myös siitä, kuka sitä ylläpitää. Kukaan ei saa päättää yksin, ei perustajakaan.'],
     ],
   },
@@ -295,7 +295,7 @@ export default {
         'Varantoon menee 25 % jokaisesta maksusta. Jos maksat etukäteen, varanto täytetään ensin rajaan asti, mutta se saa aina vähintään 25 %.',
         'Omavaraisuuden raja on {self} gigatavulta. Varovaisella 3,5 %:n vuosituotolla korot kattavat kylmäsäilytyksen.',
         'Yksi ilmainen arkisto maksaa noin {free} vuodessa.',
-        'Kukaan ei voi luvata ikuista säilytystä, emmekä mekään lupaa. Laskelma on kuitenkin täysin avoin.',
+        'Kukaan ei voi taata ikuisuutta pelkin sanoin, mutta pyrimme kaikin voimin säilyttämään äänitteesi vuosisadoiksi — avoimen laskelman, riippumattoman rahaston ja kestävien tallennusvälineiden avulla.',
       ],
     },
   },

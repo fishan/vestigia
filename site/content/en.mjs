@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Every life leaves a trace',
-    lead: 'First memories, stories about your parents, the places you come from, nature as it used to be, memorable encounters. We are building a place where you can talk about all this in your own voice, share your thoughts and dreams, and leave words of guidance. For your children, your grandchildren, and those dear to you.',
+    lead: 'We barely know how our great-grandparents’ voices sounded — how they laughed, what they dreamed of, what life taught them. What was lost can never be brought back. Today we have a chance not to deprive those who come after us: to leave our living voice, stories of our parents and home, and warm words of guidance — for our children, grandchildren, and future generations.',
     primary: 'I want to take part',
     secondary: 'What we’re building',
     voices: [
@@ -78,7 +78,7 @@ export default {
 
   life: {
     heading: 'Every age has its own story',
-    text: 'You can start at any moment and talk about any time in your life.',
+    text: 'The experience, warmth, and memory of every generation are needed by those who come after us. You can start at any moment — while you are here to say it in your own voice.',
     ages: [
       [7, 'My first day at school'],
       [17, 'What I dream about'],
@@ -92,37 +92,37 @@ export default {
 
   plan: {
     heading: 'What we’re building',
-    text: 'An archive of stories that belong to the people who tell them. Once it is up and running, its participants will decide together how it should live.',
+    text: 'A family archive of living voices that belongs to the people who tell them, built to endure across generations.',
     groups: [
-      ['Your archive', [
-        'Record your voice with one big button',
-        'Get a transcript, topics, names, places, and dates without typing',
-        'Make collections: “for the children,” “family history,” “just for me”',
-        'Set access for each recording: only you, or the close people you choose',
-        'Download the whole archive as one package in an open format',
+      ['Family memory and descendants', [
+        'Children, grandchildren, and great-grandchildren will hear your real voice — your warmth, laughter, thoughts, and guidance',
+        'The experience and wisdom of ancestors stay in the family instead of vanishing like so much of the past',
+        'A story is heard only by the loved ones you choose to open it to',
+        'Reply to a story with your own memory instead of a like — different versions of one event stand side by side',
       ]],
-      ['Family memory', [
-        'A story is heard only by the close people you open it to',
-        'Reply to a story with your own memory instead of a like',
-        'Different versions of one event stand side by side, and no one picks the only correct one',
-        'Future generations will be able to hear how we lived, what we saw, and what we dreamed about',
+      ['Across the generations', [
+        'You decide who among your loved ones receives your archive in the future',
+        'We do everything in our power to keep your voices safe for centuries: copies in separate places, an independent preservation fund, and moving archives onto lasting media',
+        'Your original voice recording is kept intact and regularly checked so nothing is lost',
+        'Open spending: you can always see where the money went',
+      ]],
+      ['Your personal archive', [
+        'Collections for loved ones: “for the children,” “family history,” “just for me”',
+        'Record your voice with one big button — no complicated forms',
+        'Set access for each recording separately: only you, or chosen close people',
+        'Transcripts, names, places, and dates gather themselves while you speak',
+        'Download your whole archive at any time as one package in an open format',
+      ]],
+      ['AI on your side', [
+        'It helps you remember and asks gentle questions, but never makes things up for you',
+        'You can connect your own AI agent at no charge from us',
+        'A story is shared for science or AI training only if you separately tick a box on that story',
       ]],
       ['Later: deciding together', [
-        'Any participant can propose an idea or point out a risk',
+        'Any participant will be able to propose an idea or point out a risk to the archive',
         'Voting is open: you can see who chose what, and why',
         'A small group cannot decide for everyone, because votes need a quorum',
         'When people prefer different things, we build both',
-      ]],
-      ['AI on your side', [
-        'It helps you remember but never makes things up for you',
-        'Later you will be able to connect your own AI agent, at no charge from us',
-        'Recordings are used to train AI only with your separate permission',
-      ]],
-      ['For future generations', [
-        'Several copies in different places, with checks that files have not changed',
-        'Moving to new media when the old ones become outdated',
-        'Open spending: you can see where the money went',
-        'You decide who receives your archive',
       ]],
     ],
   },
@@ -130,9 +130,9 @@ export default {
   steps: {
     heading: 'How we get there',
     stages: [
-      ['Now', 'Starting to build', ['The manifesto, a draft constitution, and a plan are ready', 'The first test version can sign people in without email and record their voice', 'An assistant listens, writes the story down, and asks a warm question', 'A grandson can ask Grandmother about his great-grandfather and hear her answer', '<a href="/money/">A “Where the money goes” page</a>', 'We are looking for people who share the idea']],
-      ['First version', 'You can tell stories', ['Recording and the assistant', 'Personal archive and download', 'A timeline of life and collections for close people', '1 GB of free space, about 33 hours of voice', 'Passing the archive on to loved ones']],
-      ['After that', 'Growing', ['Your own AI agent', 'Family archive: ancestors’ photos and letters', 'Access for researchers', 'Archive fund and long-term storage', 'Proposals and voting about the archive']],
+      ['Now', 'Starting to build', ['A grandson can already ask Grandmother about his great-grandfather and hear her living answer', 'An assistant listens gently, writes the story down, and asks a warm question', 'You can start even without email and record your voice right away', 'We are looking for people who share the idea and early families to try it', 'The manifesto, draft constitution, plan, and <a href="/money/">“Where the money goes” page</a> are ready']],
+      ['First version', 'You can tell stories', ['A timeline of life and collections for children and loved ones', 'Passing the archive on to family in the future', 'Simple voice recording and the assistant', '1 GB free — about 33 hours of living voice', 'Personal archive and full download']],
+      ['After that', 'Growing', ['Family archive: ancestors’ photos, letters, and stories', 'Preservation fund and keeping voices for centuries — including writing into glass', 'Your own AI agent and voluntary contribution to science', 'Proposals and open voting about the archive']],
     ],
     link: 'Detailed roadmap on GitHub',
   },
@@ -140,14 +140,14 @@ export default {
   faq: {
     heading: 'Common questions',
     items: [
+      ['My life is ordinary. Who would care?', 'Your children, grandchildren, and great-grandchildren. Think of what you would give today to hear your great-grandfather’s or grandmother’s voice, their thoughts and life experience — yet what was lost cannot be brought back. Simple stories about home, nature, love, work, and mistakes form a living family history found in no textbook. Do not miss the chance to leave it to your descendants.'],
       ['Can I record a story already?', 'Yes, a trial is going on, and new people come by invitation. If you would like to try it, <a href="#contact">write to us</a>. Please do not email us recordings: stories are told in Vestigia itself, where they are encrypted.'],
-      ['Do I need email?', 'No. You will be able to start with one button and return with a paper card that has a number on it. Anyone can help: family, a neighbour, a librarian.'],
-      ['Is there an app for my phone?', 'You do not need to look for one in the App Store or Google Play. Vestigia opens in the browser, and from there you can put its icon on the screen of your phone: on an iPhone through “Share” and “Add to Home Screen”, on Android with one button. After that it opens like any other app and is always up to date.'],
-      ['Will it cost money?', 'Everyone gets 1 GB for free, which is about 33 hours of voice. More space and extra conveniences will be paid for: this is how the company that runs the service covers the servers and the work. The archive itself stays non-profit, and downloading your stories is always free. There are no paid plans yet: the service is in an early trial. If you wish, you can support the project with a voluntary donation. It gives no rights to other people’s recordings and no power over the archive. <a href="/money/">Where the money goes</a>'],
-      ['How are the recordings protected?', 'Voices and texts are stored encrypted (AES-256-GCM), and every story has its own key. This encryption is considered resistant to quantum computers too. The way from your device to us is also protected, in modern browsers with post-quantum TLS 1.3.'],
       ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Stories are heard only by the close people you open them to. There are no public pages here.'],
-      ['My life is ordinary. Who would care?', 'Your children, grandchildren, and great-grandchildren. Stories about home, nature, work, and people add up to the history of your family, which is in no textbook.'],
-      ['What if the project closes?', 'You will be able to download your whole archive at any time. The code and the format are open, so someone else can carry the work on. Under the constitution, the archive and its preservation fund pass to a non-profit, not to a private buyer. We do not promise eternal storage; no one can.'],
+      ['Will the recordings truly last — and what if the project closes?', 'Preserving memory across generations is our whole purpose. Nobody on earth can give a legal guarantee of eternity, yet we do everything in our power to strive for it and have a real chance to succeed: copies in separate places, an independent non-profit preservation fund, and future migration onto zero-power media such as 5D glass. And if the project ever closes, the code and format are open, you can download your whole archive at any time, and under the constitution the archive and its fund pass to a non-profit organization, never to a private buyer.'],
+      ['Will it cost money?', 'Everyone gets 1 GB for free, which is about 33 hours of voice. More space and extra conveniences will be paid for: this is how the operating company covers servers and work, while part of each payment goes into your own long-term preservation reserve. The archive itself stays non-profit, and downloading your stories is always free. There are no paid plans yet: the service is in an early trial. If you wish, you can support the project with a voluntary donation. It gives no rights to other people’s recordings and no power over the archive. <a href="/money/">Where the money goes</a>'],
+      ['Do I need email?', 'No. You can start with one button and return with a paper card carrying a number and QR code. Anyone can help: family, a neighbour, a librarian.'],
+      ['Is there an app for my phone?', 'You do not need to look for one in the App Store or Google Play. Vestigia opens in the browser, and from there you can put its icon on the screen of your phone: on an iPhone through “Share” and “Add to Home Screen”, on Android with one button. After that it opens like any other app and is always up to date.'],
+      ['How are the recordings protected?', 'Voices and texts are stored encrypted (AES-256-GCM), and every story has its own key. This encryption is considered resistant to quantum computers too. The way from your device to us is also protected, in modern browsers with post-quantum TLS 1.3.'],
       ['Who is in charge?', 'For now, the founder is getting the project started. Memories belong to the people who tell them, and the company that runs the service will not own them. After the first version, participants will decide about the archive together, including who runs it. No one should have sole control, including the founder.'],
     ],
   },
@@ -298,7 +298,7 @@ export default {
         'The reserve gets 25% of every payment. If you pay in advance, the reserve is first filled up to the self-sustaining level, but it never gets less than 25%.',
         'The self-sustaining level is {self} per gigabyte. With a cautious return of 3.5% a year, the interest covers cold storage.',
         'One free archive costs about {free} a year.',
-        'Nobody can promise storage for ever, and neither do we. But the calculation is completely open.',
+        'Nobody can guarantee eternity in words, yet we strive with everything we have to preserve your recordings for centuries — through open math, an independent fund, and lasting media.',
       ],
     },
   },

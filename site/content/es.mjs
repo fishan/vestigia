@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Cada vida deja una huella',
-    lead: 'Los primeros recuerdos, las historias de los padres, los lugares de donde venimos, la naturaleza tal como era, los encuentros que no se olvidan. Construimos un lugar donde podrá contar todo esto con su propia voz, compartir pensamientos y sueños, y dejar unas palabras para los que vienen. Para sus hijos, para sus nietos y para sus seres queridos.',
+    lead: 'Apenas sabemos cómo sonaban las voces de nuestros bisabuelos: cómo reían, con qué soñaban, qué les enseñó la vida. Lo perdido ya no vuelve. Pero hoy tenemos la oportunidad de no privar de ello a nuestros descendientes: conservar nuestra voz viva, las historias de nuestros padres y nuestra tierra, y palabras afectuosas para nuestros hijos, nietos y quienes vendrán después.',
     primary: 'Quiero participar',
     secondary: 'Qué construimos',
     voices: [
@@ -78,7 +78,7 @@ export default {
 
   life: {
     heading: 'Cada edad tiene su historia',
-    text: 'Puede empezar en cualquier momento y hablar de cualquier época de su vida.',
+    text: 'La experiencia, el calor y la memoria de cada generación los necesitan quienes vendrán después de nosotros. Puede empezar en cualquier momento, mientras está aquí para decirlo con su propia voz.',
     ages: [
       [7, 'Mi primer día de colegio'],
       [17, 'Con qué sueño'],
@@ -92,37 +92,37 @@ export default {
 
   plan: {
     heading: 'Qué construimos',
-    text: 'Un archivo de historias que pertenecen a quienes las cuentan. Cuando esté en marcha, sus participantes decidirán juntos cómo debe vivir.',
+    text: 'Un archivo familiar de voces vivas que pertenece a quienes las cuentan, creado para perdurar a través de las generaciones.',
     groups: [
-      ['Su archivo', [
-        'Grabar la voz con un solo botón grande',
-        'Obtener el texto, los temas, los nombres, los lugares y las fechas sin escribir',
-        'Crear colecciones: «para los hijos», «historia de la familia», «solo para mí»',
-        'Decidir quién escucha cada grabación: solo usted o los seres queridos que elija',
-        'Descargar el archivo completo en un formato abierto',
+      ['La memoria de la familia y los descendientes', [
+        'Sus hijos, nietos y bisnietos oirán su voz real: su tono, su risa, sus pensamientos y sus consejos',
+        'La experiencia y la sabiduría de los antepasados permanecen en la familia en lugar de perderse como tanto del pasado',
+        'Una historia la escuchan solo los seres queridos a quienes usted mismo la abre',
+        'Se responde a una historia con un recuerdo propio en lugar de un «me gusta»: distintas versiones de un mismo hecho conviven',
       ]],
-      ['La memoria de la familia', [
-        'Una historia la escuchan solo los seres queridos a quienes usted la abre',
-        'Responder a una historia con un recuerdo propio en lugar de un «me gusta»',
-        'Las distintas versiones de un mismo hecho conviven, y nadie elige la única correcta',
-        'Las generaciones futuras podrán oír cómo vivíamos, qué veíamos y con qué soñábamos',
+      ['Para las generaciones futuras', [
+        'Usted decide a quién entre sus seres queridos entregar su archivo en el futuro',
+        'Hacemos todo lo posible por conservar sus voces durante siglos: copias en lugares distintos, un fondo de conservación independiente y el traslado a soportes duraderos',
+        'La grabación original de su voz se cuida y se comprueba con regularidad para que no se pierda nada',
+        'Gastos abiertos: siempre se ve en qué se ha empleado el dinero',
+      ]],
+      ['Su archivo personal', [
+        'Colecciones para los suyos: «para los hijos», «historia de la familia», «solo para mí»',
+        'Grabar la voz con un solo botón grande, sin formularios complicados',
+        'Decidir quién escucha cada grabación: solo usted o los seres queridos elegidos',
+        'El texto, los nombres, los lugares y las fechas se reúnen solos mientras habla',
+        'Descargar el archivo completo en cualquier momento en un solo paquete y formato abierto',
+      ]],
+      ['Una IA de su lado', [
+        'Ayuda a recordar y hace preguntas con tacto, pero nunca inventa por usted',
+        'Puede conectar su propio agente de IA sin que le cobremos por ello',
+        'Una historia solo se comparte para la ciencia o la IA si usted marca una casilla aparte en esa historia',
       ]],
       ['Más adelante: decidir juntos', [
-        'Cualquier participante puede proponer una idea o señalar un riesgo',
+        'Cualquier participante podrá proponer una idea o señalar un riesgo para el archivo',
         'Las votaciones son abiertas: se ve quién eligió qué y por qué',
         'Un grupo pequeño no puede decidir por todos, porque las votaciones necesitan quórum',
         'Cuando las personas prefieren cosas distintas, construimos las dos',
-      ]],
-      ['Una IA de su lado', [
-        'Ayuda a recordar, pero nunca inventa por usted',
-        'Más adelante podrá conectar su propio agente de IA, sin que le cobremos por ello',
-        'Las grabaciones solo se usan para entrenar una IA con su permiso expreso y separado',
-      ]],
-      ['Para las generaciones futuras', [
-        'Varias copias en lugares distintos y comprobaciones de que nada ha cambiado',
-        'Traslado a soportes nuevos cuando los antiguos quedan obsoletos',
-        'Gastos abiertos: se ve en qué se ha usado el dinero',
-        'Usted decide quién recibe su archivo',
       ]],
     ],
   },
@@ -130,9 +130,9 @@ export default {
   steps: {
     heading: 'Cómo llegaremos',
     stages: [
-      ['Ahora', 'Empezamos a construir', ['El manifiesto, un borrador de constitución y un plan están listos', 'La primera versión de prueba reconoce a las personas incluso sin correo y graba su voz', 'Un asistente escucha, pone la historia por escrito y hace una pregunta amable', 'Un nieto puede preguntar a la abuela por el bisabuelo y oír su respuesta', '<a href="/es/money/">Una página «Adónde va el dinero»</a>', 'Buscamos personas que compartan la idea']],
-      ['Primera versión', 'Ya se puede contar', ['La grabación y el asistente', 'El archivo personal y su descarga', 'La línea de la vida y las colecciones para los seres queridos', '1 GB gratis, unas 33 horas de voz', 'La entrega del archivo a los seres queridos']],
-      ['Después', 'Crecemos', ['Su propio agente de IA', 'El archivo familiar: fotos y cartas de los antepasados', 'Acceso para investigadores', 'Un fondo para el archivo y conservación a largo plazo', 'Las propuestas y las votaciones sobre el archivo']],
+      ['Ahora', 'Empezamos a construir', ['Un nieto ya puede preguntar a la abuela por el bisabuelo y oír su respuesta viva', 'Un asistente escucha con cuidado, pone la historia por escrito y hace una pregunta amable', 'Se puede empezar incluso sin correo electrónico y grabar la voz al instante', 'Buscamos personas que compartan la idea y primeras familias para probarlo', 'El manifiesto, el borrador de constitución, el plan y la <a href="/es/money/">página «Adónde va el dinero»</a> están listos']],
+      ['Primera versión', 'Ya se puede contar', ['La línea de la vida y las colecciones para los hijos y seres queridos', 'La entrega del archivo a la familia para el futuro', 'Grabación de voz sencilla y el asistente', '1 GB gratis: unas 33 horas de voz viva', 'El archivo personal y la descarga completa']],
+      ['Después', 'Crecemos', ['El archivo familiar: fotos, cartas e historias de los antepasados', 'El fondo de conservación y la custodia durante siglos, incluso escribiendo en vidrio', 'Su propio agente de IA y contribución voluntaria a la ciencia', 'Las propuestas y las votaciones abiertas sobre el archivo']],
     ],
     link: 'Plan detallado en GitHub (en inglés)',
   },
@@ -140,14 +140,14 @@ export default {
   faq: {
     heading: 'Preguntas frecuentes',
     items: [
+      ['Mi vida es corriente. ¿A quién le interesa?', 'A sus hijos, nietos y bisnietos. Piense en cuánto daría hoy por oír la voz de su bisabuelo o de su abuela, por conocer sus pensamientos y su experiencia de vida; pero lo perdido ya no vuelve. Los relatos sencillos sobre la casa, la naturaleza, el amor, el trabajo y los errores forman una historia familiar viva que no existe en ningún libro. No deje pasar la oportunidad de dejársela a sus descendientes.'],
       ['¿Ya puedo grabar una historia?', 'Sí, estamos en fase de prueba y las personas nuevas llegan por invitación. Si quiere probar, <a href="#contact">escríbanos</a>. Por favor, no envíe grabaciones por correo: se cuentan en la propia Vestigia, donde todo está cifrado.'],
-      ['¿Hace falta correo electrónico?', 'No. Podrá empezar con un solo botón y volver con una tarjeta de papel que lleva un número. Cualquiera puede ayudar: la familia, un vecino, la biblioteca.'],
-      ['¿Hay una aplicación para mi teléfono?', 'No hace falta buscarla en el App Store ni en Google Play. Vestigia se abre en el navegador, y desde allí puede poner su icono en la pantalla del teléfono: en el iPhone con «Compartir» y «Añadir a pantalla de inicio», en Android con un solo botón. Después se abre como cualquier aplicación y siempre está al día.'],
-      ['¿Costará dinero?', 'Cada persona tendrá 1 GB gratis, unas 33 horas de voz. El espacio adicional y otras comodidades serán de pago: así la empresa que mantiene el servicio paga los servidores y el trabajo. El archivo en sí sigue sin ánimo de lucro, y descargar sus historias siempre es gratis. Todavía no hay planes de pago: el servicio está en una fase de prueba temprana. Quien lo desee puede apoyar el proyecto con un donativo voluntario. No da derechos sobre las grabaciones de otras personas ni poder sobre el archivo. <a href="/es/money/">Adónde va el dinero</a>'],
-      ['¿Cómo se protegen las grabaciones?', 'Las voces y los textos se guardan cifrados (AES-256-GCM), y cada historia tiene su propia clave. Este cifrado se considera resistente también a los ordenadores cuánticos. El camino desde su dispositivo hasta nosotros también está protegido, en los navegadores modernos con TLS 1.3 poscuántico.'],
       ['¿Es una red social?', 'No. No habrá anuncios, clasificaciones ni un muro que decida qué debe ver. Las historias las escuchan solo los seres queridos a quienes usted las abre. Aquí no hay páginas públicas.'],
-      ['Mi vida es corriente. ¿A quién le interesa?', 'A sus hijos, nietos y bisnietos. Los relatos sobre la casa, la naturaleza, el trabajo y la gente forman la historia de su familia, que no está en ningún libro de texto.'],
-      ['¿Y si el proyecto se cierra?', 'Podrá descargar todo su archivo en cualquier momento. El código y el formato son abiertos, así que otros pueden continuar el trabajo. Según la constitución, el archivo y su fondo de conservación pasan a una organización sin ánimo de lucro y no a un comprador privado. No prometemos conservarlo para siempre: nadie puede hacerlo.'],
+      ['¿Se conservarán de verdad las grabaciones mucho tiempo — y si el proyecto se cierra?', 'Conservar la memoria de las generaciones es nuestra razón de ser. Nadie en el mundo puede dar una garantía legal de eternidad, pero nos esforzamos al máximo por lograrlo y tenemos una oportunidad real: copias en lugares distintos, un fondo independiente sin ánimo de lucro y el futuro traslado a soportes sin electricidad como el vidrio 5D. Y si el proyecto llegara a cerrar, el código y el formato son abiertos, podrá descargar todo su archivo en cualquier momento, y según la constitución el archivo y su fondo pasan a una organización sin ánimo de lucro, nunca a un comprador privado.'],
+      ['¿Costará dinero?', 'Cada persona tendrá 1 GB gratis, unas 33 horas de voz. El espacio adicional y otras comodidades serán de pago: así la empresa operadora paga los servidores y el trabajo, mientras una parte de cada pago se guarda en su propia reserva de conservación a largo plazo. El archivo en sí sigue sin ánimo de lucro, y descargar sus historias siempre es gratis. Todavía no hay planes de pago: el servicio está en una fase de prueba temprana. Quien lo desee puede apoyar el proyecto con un donativo voluntario. No da derechos sobre las grabaciones de otras personas ni poder sobre el archivo. <a href="/es/money/">Adónde va el dinero</a>'],
+      ['¿Hace falta correo electrónico?', 'No. Puede empezar con un solo botón y volver con una tarjeta de papel con un número y código QR. Cualquiera puede ayudar: la familia, un vecino, la biblioteca.'],
+      ['¿Hay una aplicación para mi teléfono?', 'No hace falta buscarla en el App Store ni en Google Play. Vestigia se abre en el navegador, y desde allí puede poner su icono en la pantalla del teléfono: en el iPhone con «Compartir» y «Añadir a pantalla de inicio», en Android con un solo botón. Después se abre como cualquier aplicación y siempre está al día.'],
+      ['¿Cómo se protegen las grabaciones?', 'Las voces y los textos se guardan cifrados (AES-256-GCM), y cada historia tiene su propia clave. Este cifrado se considera resistente también a los ordenadores cuánticos. El camino desde su dispositivo hasta nosotros también está protegido, en los navegadores modernos con TLS 1.3 poscuántico.'],
       ['¿Quién manda aquí?', 'De momento, el fundador está poniendo en marcha el proyecto. Los recuerdos pertenecen a quienes los cuentan, no a la empresa que mantiene el servicio. Después de la primera versión, los participantes decidirán juntos sobre el archivo, también quién lo mantiene. Nadie debe tener el control en solitario, tampoco el fundador.'],
     ],
   },
@@ -298,7 +298,7 @@ export default {
         'La reserva recibe el 25 % de cada pago. Si paga por adelantado, primero se llena hasta el nivel de autosuficiencia, pero nunca recibe menos del 25 %.',
         'El nivel de autosuficiencia es de {self} por gigabyte. Con un rendimiento prudente del 3,5 % anual, los intereses cubren el almacenamiento en frío.',
         'Un archivo gratuito cuesta unos {free} al año.',
-        'Nadie puede prometer una conservación eterna, y nosotros tampoco. Pero el cálculo es completamente abierto.',
+        'Nadie puede garantizar la eternidad con palabras, pero ponemos todo nuestro empeño en conservar sus grabaciones durante siglos, con un cálculo abierto, un fondo independiente y soportes duraderos.',
       ],
     },
   },

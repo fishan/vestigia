@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Każde życie zostawia ślad',
-    lead: 'Pierwsze wspomnienia, opowieści o rodzicach, rodzinne strony, przyroda, jaka była dawniej, spotkania, których się nie zapomina. Budujemy miejsce, w którym można opowiedzieć o tym wszystkim własnym głosem, podzielić się myślami i marzeniami i zostawić dobre słowa na drogę. Dla dzieci, dla wnuków, dla najbliższych.',
+    lead: 'Prawie nie wiemy, jak brzmiały głosy naszych pradziadków — jak się śmiali, o czym marzyli, czego nauczyło ich życie. Tego, co utracone, już nie odzyskamy. Dziś jednak mamy szansę nie pozbawiać tego naszych potomków: zachować żywy głos, opowieści o rodzicach i rodzinnych stronach oraz ciepłe słowa na drogę — dla dzieci, wnuków i przyszłych pokoleń.',
     primary: 'Chcę wziąć udział',
     secondary: 'Co budujemy',
     voices: [
@@ -78,7 +78,7 @@ export default {
 
   life: {
     heading: 'Każdy wiek ma swoją opowieść',
-    text: 'Można zacząć w dowolnej chwili i mówić o dowolnym czasie w życiu.',
+    text: 'Doświadczenie, ciepło i pamięć każdego pokolenia są potrzebne tym, którzy przyjdą po nas. Można zacząć w każdej chwili — dopóki jesteśmy obok i możemy powiedzieć to własnym głosem.',
     ages: [
       [7, 'Mój pierwszy dzień w szkole'],
       [17, 'O czym marzę'],
@@ -92,37 +92,37 @@ export default {
 
   plan: {
     heading: 'Co budujemy',
-    text: 'Archiwum opowieści, które należą do tych, którzy je opowiadają. Gdy zacznie działać, uczestnicy wspólnie zdecydują, jak ma żyć dalej.',
+    text: 'Rodzinne archiwum żywych głosów, które należy do tych, którzy je opowiadają, i powstaje z myślą o kolejnych pokoleniach.',
     groups: [
-      ['Własne archiwum', [
-        'Nagrywanie głosu jednym dużym przyciskiem',
-        'Tekst, tematy, imiona, miejsca i daty bez pisania',
-        'Zbiory: „dla dzieci”, „historia rodziny”, „tylko dla mnie”',
-        'Dostęp osobno do każdego nagrania: tylko autor albo wybrani bliscy',
-        'Pobranie całego archiwum w otwartym formacie',
+      ['Pamięć rodziny i potomków', [
+        'Dzieci, wnuki i prawnuki usłyszą prawdziwy głos — intonację, śmiech, myśli i rady na drogę',
+        'Doświadczenie i mądrość przodków zostają w rodzinie zamiast znikać bez śladu jak tak wiele z przeszłości',
+        'Opowieści słuchają tylko bliscy, którym autor sam ją otworzy',
+        'Na opowieść odpowiada się własnym wspomnieniem zamiast polubienia — różne wersje tego samego wydarzenia stoją obok siebie',
       ]],
-      ['Pamięć rodziny', [
-        'Opowieści słuchają tylko bliscy, którym ją otworzysz',
-        'Na opowieść odpowiada się własnym wspomnieniem zamiast polubienia',
-        'Różne wersje tego samego wydarzenia stoją obok siebie i nikt nie wskazuje jedynej słusznej',
-        'Przyszłe pokolenia usłyszą, jak żyliśmy, co widzieliśmy i o czym marzyliśmy',
+      ['Na całe pokolenia', [
+        'Autor sam decyduje, komu z bliskich przekazać swoje archiwum w przyszłości',
+        'Ze wszystkich sił dążymy do zachowania tych głosów na wieki: tworzymy kopie w różnych miejscach, niezależny fundusz przechowania i przygotowujemy przenoszenie na trwałe nośniki',
+        'Oryginalne nagranie głosu jest troskliwie chronione i regularnie sprawdzane, żeby nic nie przepadło',
+        'Jawne wydatki: zawsze widać, na co poszły pieniądze',
+      ]],
+      ['Własne archiwum', [
+        'Zbiory dla najbliższych: „dla dzieci”, „historia rodziny”, „tylko dla mnie”',
+        'Nagrywanie głosu jednym dużym przyciskiem — bez skomplikowanych formularzy',
+        'Dostęp osobno do każdego nagrania: tylko autor albo wybrani bliscy',
+        'Tekst, imiona, miejsca i daty zbierają się same, gdy mówisz',
+        'Całe archiwum można zawsze pobrać w jednym pakiecie i otwartym formacie',
+      ]],
+      ['Sztuczna inteligencja po stronie człowieka', [
+        'Pomaga sobie przypomnieć i zadaje taktowne pytania, ale niczego nie zmyśla',
+        'Można podłączyć własnego agenta AI, bez opłat z naszej strony',
+        'Opowieść trafia do nauki albo uczenia AI tylko wtedy, gdy autor osobno zaznaczy przy niej zgodę',
       ]],
       ['Później: wspólne decyzje', [
-        'Każdy uczestnik może zgłosić pomysł albo wskazać ryzyko',
+        'Każdy uczestnik będzie mógł zgłosić pomysł albo wskazać ryzyko dla archiwum',
         'Głosowania są jawne: widać, kto co wybrał i dlaczego',
         'Mała grupa nie zdecyduje za wszystkich, bo głosowanie wymaga kworum',
         'Gdy ludzie chcą różnych rzeczy, budujemy obie',
-      ]],
-      ['Sztuczna inteligencja po stronie człowieka', [
-        'Pomaga sobie przypomnieć, ale niczego nie zmyśla',
-        'Później będzie można podłączyć własnego agenta AI, bez opłat z naszej strony',
-        'Nagrania służą do uczenia AI tylko za osobną zgodą',
-      ]],
-      ['Dla przyszłych pokoleń', [
-        'Kilka kopii w różnych miejscach i sprawdzanie, czy nic się nie zmieniło',
-        'Przenoszenie na nowe nośniki, gdy stare się zestarzeją',
-        'Jawne wydatki: widać, na co poszły pieniądze',
-        'Autor sam decyduje, kto otrzyma jego archiwum',
       ]],
     ],
   },
@@ -130,9 +130,9 @@ export default {
   steps: {
     heading: 'Jak tam dojdziemy',
     stages: [
-      ['Teraz', 'Zaczynamy budować', ['Manifest, projekt konstytucji i plan są gotowe', 'Pierwsza wersja próbna rozpoznaje ludzi nawet bez e-maila i nagrywa ich głos', 'Asystent słucha, zapisuje opowieść i zadaje ciepłe pytanie', 'Wnuk może zapytać babcię o pradziadka i usłyszeć jej odpowiedź', '<a href="/pl/money/">Strona „Na co idą pieniądze”</a>', 'Szukamy ludzi, którym ta myśl jest bliska']],
-      ['Pierwsza wersja', 'Można opowiadać', ['Nagrywanie i asystent', 'Osobiste archiwum i jego pobieranie', 'Linia życia i kolekcje dla bliskich', '1 GB za darmo, czyli około 33 godzin głosu', 'Przekazanie archiwum bliskim']],
-      ['Potem', 'Rośniemy', ['Własny agent AI', 'Archiwum rodzinne: zdjęcia i listy przodków', 'Dostęp dla badaczy', 'Fundusz archiwum i długie przechowywanie', 'Propozycje i głosowania w sprawie archiwum']],
+      ['Teraz', 'Zaczynamy budować', ['Wnuk może już zapytać babcię o pradziadka i usłyszeć jej żywą odpowiedź', 'Asystent słucha z uwagą, zapisuje opowieść słowami i zadaje ciepłe pytanie', 'Można zacząć nawet bez e-maila i od razu nagrywać swój głos', 'Szukamy ludzi, którym ta myśl jest bliska, oraz pierwszych rodzin do próby', 'Gotowe są manifest, projekt konstytucji, plan oraz <a href="/pl/money/">strona „Na co idą pieniądze”</a>']],
+      ['Pierwsza wersja', 'Można opowiadać', ['Linia życia i kolekcje dla dzieci i bliskich', 'Przekazanie archiwum rodzinie w przyszłości', 'Proste nagrywanie głosu i asystent', '1 GB za darmo — około 33 godzin żywego głosu', 'Osobiste archiwum i pełne pobieranie']],
+      ['Potem', 'Rośniemy', ['Archiwum rodzinne: zdjęcia, listy i historie przodków', 'Fundusz archiwum i przechowanie na wieki — aż po zapis w szkle', 'Własny agent AI i dobrowolny wkład w naukę', 'Propozycje i jawne głosowania w sprawie archiwum']],
     ],
     link: 'Szczegółowy plan na GitHubie (po angielsku)',
   },
@@ -140,14 +140,14 @@ export default {
   faq: {
     heading: 'Częste pytania',
     items: [
+      ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Dzieci, wnuki i prawnuki. Pomyśl, ile dalibyśmy dziś za to, żeby usłyszeć głos swojego pradziadka albo babci, poznać ich myśli i życiowe doświadczenie — ale tego, co przepadło, nie da się już odzyskać. Z prostych opowieści o domu, przyrodzie, miłości, pracy i błędach powstaje żywa historia rodziny, której nie ma w żadnym podręczniku. Nie przegap szansy, by zostawić ją potomnym.'],
       ['Czy można już nagrać opowieść?', 'Tak, trwają próby, a nowe osoby przychodzą z zaproszeniem. Jeśli chcą Państwo spróbować, <a href="#contact">prosimy o wiadomość</a>. Prosimy nie wysyłać nagrań e-mailem: opowiada się w samej Vestigii, tam wszystko jest szyfrowane.'],
-      ['Czy potrzebny jest e-mail?', 'Nie. Będzie można zacząć jednym przyciskiem i wrócić dzięki papierowej karcie z numerem. Pomóc może każdy: rodzina, sąsiad, biblioteka.'],
-      ['Czy jest aplikacja na telefon?', 'Nie trzeba jej szukać w App Store ani w Google Play. Vestigia otwiera się w przeglądarce i stamtąd można umieścić jej ikonę na ekranie telefonu: na iPhonie przez „Udostępnij” i „Do ekranu początkowego”, na Androidzie jednym przyciskiem. Potem otwiera się jak każda inna aplikacja i jest zawsze aktualna.'],
-      ['Czy to będzie płatne?', 'Każdy dostanie 1 GB za darmo, czyli około 33 godzin głosu. Dodatkowe miejsce i udogodnienia będą płatne: tak firma, która prowadzi serwis, opłaca serwery i pracę. Samo archiwum pozostaje non profit, a swoje opowieści zawsze można pobrać za darmo. Płatnych planów jeszcze nie ma: serwis jest na etapie wczesnych prób. Kto chce, może wesprzeć projekt dobrowolną darowizną. Nie daje ona praw do cudzych nagrań ani władzy nad archiwum. <a href="/pl/money/">Na co idą pieniądze</a>'],
-      ['Jak chronione są nagrania?', 'Głosy i teksty są przechowywane w postaci zaszyfrowanej (AES-256-GCM), a każda opowieść ma własny klucz. To szyfrowanie uważa się za odporne także na komputery kwantowe. Chroniona jest też droga z urządzenia do nas, w nowoczesnych przeglądarkach przez postkwantowy TLS 1.3.'],
       ['Czy to serwis społecznościowy?', 'Nie. Nie będzie reklam, rankingów ani strumienia, który decyduje, co oglądać. Opowieści słuchają tylko bliscy, którym autor je otworzył. Publicznych stron tu nie ma.'],
-      ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Dzieci, wnuki i prawnuki. Z opowieści o domu, przyrodzie, pracy i ludziach powstaje historia rodziny, której nie ma w żadnym podręczniku.'],
-      ['A jeśli projekt się skończy?', 'Całe swoje archiwum będzie można pobrać w każdej chwili. Kod i format są otwarte, więc ktoś inny może kontynuować tę pracę. Zgodnie z konstytucją archiwum i fundusz jego zachowania przejdą do organizacji non profit, a nie do prywatnego nabywcy. Nie obiecujemy przechowywania na zawsze, bo tego nie może nikt.'],
+      ['Czy nagrania naprawdę przetrwają długo — a co, jeśli projekt się skończy?', 'Zachowanie pamięci pokoleń to nasz główny cel. Nikt na świecie nie może dać papierowej gwarancji wieczności, ale ze wszystkich sił do tego dążymy i mamy realną szansę: kopie w różnych miejscach, niezależny fundusz non profit i przyszłe przenoszenie archiwów na trwałe nośniki bez prądu, takie jak szkło 5D. A gdyby projekt kiedyś się zakończył, kod i format są otwarte, całe archiwum zawsze można pobrać do siebie, zaś zgodnie z konstytucją archiwum i jego fundusz przejdą do organizacji non profit, nigdy do prywatnego nabywcy.'],
+      ['Czy to będzie płatne?', 'Każdy dostanie 1 GB za darmo, czyli około 33 godzin głosu. Dodatkowe miejsce i udogodnienia będą płatne: tak firma prowadząca serwis opłaca serwery i pracę, a część każdej wpłaty zasila osobistą rezerwę na długie przechowywanie. Samo archiwum pozostaje non profit, a swoje opowieści zawsze można pobrać za darmo. Płatnych planów jeszcze nie ma: serwis jest na etapie wczesnych prób. Kto chce, może wesprzeć projekt dobrowolną darowizną. Nie daje ona praw do cudzych nagrań ani władzy nad archiwum. <a href="/pl/money/">Na co idą pieniądze</a>'],
+      ['Czy potrzebny jest e-mail?', 'Nie. Można zacząć jednym przyciskiem i wrócić dzięki papierowej karcie z numerem i kodem QR. Pomóc może każdy: rodzina, sąsiad, biblioteka.'],
+      ['Czy jest aplikacja na telefon?', 'Nie trzeba jej szukać w App Store ani w Google Play. Vestigia otwiera się w przeglądarce i stamtąd można umieścić jej ikonę na ekranie telefonu: na iPhonie przez „Udostępnij” i „Do ekranu początkowego”, na Androidzie jednym przyciskiem. Potem otwiera się jak każda inna aplikacja i jest zawsze aktualna.'],
+      ['Jak chronione są nagrania?', 'Głosy i teksty są przechowywane w postaci zaszyfrowanej (AES-256-GCM), a każda opowieść ma własny klucz. To szyfrowanie uważa się za odporne także na komputery kwantowe. Chroniona jest też droga z urządzenia do nas, w nowoczesnych przeglądarkach przez postkwantowy TLS 1.3.'],
       ['Kto tu rządzi?', 'Na razie projekt uruchamia jego założyciel. Wspomnienia należą do tych, którzy je opowiadają, a nie do firmy, która prowadzi serwis. Po pierwszej wersji uczestnicy będą wspólnie decydować o archiwum, także o tym, kto je prowadzi. Nikt nie powinien rządzić sam, także założyciel.'],
     ],
   },
@@ -295,7 +295,7 @@ export default {
         'Do rezerwy trafia 25% każdej wpłaty. Przy płatności z góry rezerwa najpierw wypełnia się do progu, ale nigdy nie dostaje mniej niż 25%.',
         'Próg samowystarczalności to {self} za gigabajt. Przy ostrożnym zysku 3,5% rocznie odsetki pokrywają zimne przechowywanie.',
         'Jedno bezpłatne archiwum kosztuje około {free} rocznie.',
-        'Wiecznego przechowywania nikt nie może obiecać i my też nie obiecujemy. Ale obliczenia są całkowicie otwarte.',
+        'Nikt nie zagwarantuje wieczności słowami, ale ze wszystkich sił dążymy do zachowania nagrań na wieki — dzięki otwartym obliczeniom, niezależnemu funduszowi i trwałym nośnikom.',
       ],
     },
   },

@@ -36,7 +36,7 @@ test('the words say the same as the calculation, in every language', async () =>
     for (const part of ['{cold}', '{self}', '{free}', '64', '30', RATES.share * 100, /3[.,]5/]) assert.ok(part instanceof RegExp ? part.test(notes) : notes.includes(part), `${file}: ${part}`)
     const claims = t.money.glass[2].join(' ').replace(/[\s.,]/g, '')
     for (const n of ['360', '36000', '2030', '48', '160000']) assert.ok(claims.includes(n), `${file}: ${n}`)
-    assert.ok(t.steps.stages[0][2].some((x) => x.includes(`${t.path}money/`)) && t.faq.items[3][1].includes(`${t.path}money/`), file)
+    assert.ok(t.steps.stages[0][2].some((x) => x.includes(`${t.path}money/`)) && t.faq.items.some(([, a]) => a.includes(`${t.path}money/`)), file)
   }
   assert.equal(4800 / RATES.gbPerHour, 160_000)
 })
