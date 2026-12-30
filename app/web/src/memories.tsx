@@ -1,18 +1,38 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Assistant, type Memory, type Sign, type User } from './api.ts'
-import { AssistantPart, useAssistant } from './assistant.tsx'
-import { AskedAbout, AskedYou, Listeners } from './people.tsx'
+import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
+import { AssistantFacts, AssistantPart, useAssistant } from './assistant.tsx'
+import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
+import { useAwake } from './awake.ts'
 import { InCollections } from './life.tsx'
 import { Donate, TakeAll } from './own.tsx'
-import { AskVoice, originalOf } from './voice.tsx'
+import { recordShort } from './recorder.ts'
+import { Deck, originalOf } from './voice.tsx'
 import { FACES, Form, Named, Problem, useAction } from './parts.tsx'
-import { useStories, type Kind } from './stories.ts'
-import { clock, delayed } from './tell.tsx'
+import { hashOf, useStories, type Kind } from './stories.ts'
+import { clock, delayed, Live, reason } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { Recorded } from './words.tsx'
 
-/** Two other ways to look at the same stories. */
-export const OtherViews = ({ t }: { t: Text }) => <p className="row views"><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a><a className="quiet button" href="#/legacy">{t.legacy.title}</a></p>
+/** Other ways to look at and organise the same stories. */
+export const OtherViews = ({ t }: { t: Text }) => (
+  <section className="page-block">
+    <h2>{t.memories.myArchive}</h2>
+    <div className="sub-grid three">
+      <a className="sub-card link-card pastel pastel-cream" href="#/life">
+        <h3>{t.life.title}</h3>
+        <p>{t.memories.lifeDesc}</p>
+      </a>
+      <a className="sub-card link-card pastel pastel-mint" href="#/collections">
+        <h3>{t.collections.title}</h3>
+        <p>{t.memories.collectionsDesc}</p>
+      </a>
+      <a className="sub-card link-card pastel pastel-sky" href="#/legacy">
+        <h3>{t.legacy.title}</h3>
+        <p>{t.memories.legacyDesc}</p>
+      </a>
+    </div>
+  </section>
+)
 
 const day = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
 const nameOf = (t: Text, m: { title: string }) => m.title || t.memories.untitled
@@ -29,11 +49,39 @@ const Icon = ({ kind }: { kind: Kind }) => (
 const Talk = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9.5h8M8 12.5h5" /></svg>
 export function Choice({ t, video }: { t: Text; video: boolean }) {
   return (
-    <div className="choice">
-      <a href="#/tell/audio"><Icon kind="audio" />{t.memories.byVoice}</a>
-      {video && <a href="#/tell/video"><Icon kind="video" />{t.memories.onVideo}</a>}
-      <a className={video ? 'talk whole' : 'talk'} href="#/talk"><Talk />{t.talk.title}</a>
-    </div>
+    <section className="page-block">
+      <h2>{t.memories.newStory}</h2>
+      <div className="sub-grid">
+        <div className="sub-card pastel pastel-cream">
+          <h3>{t.memories.tellNow}</h3>
+          <p>{t.memories.tellNowLead}</p>
+          <div className="sub-actions">
+            <a className="choice-btn voice" href="#/tell/audio"><Icon kind="audio" />{t.memories.byVoice}</a>
+            {video && <a className="choice-btn video" href="#/tell/video"><Icon kind="video" />{t.memories.onVideo}</a>}
+          </div>
+        </div>
+        <div className="sub-card pastel pastel-sky">
+          <h3>{t.memories.talkStart}</h3>
+          <p>{t.memories.talkStartLead}</p>
+          <div className="sub-actions">
+            <a className="choice-btn talk" href="#/talk"><Talk />{t.talk.title}</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** Active conversation waiting to be continued, shown on the Memories page as well as Home. */
+export function WaitingTalk({ t }: { t: Text }) {
+  const [all] = useFresh<{ talk: { memory: string; title: string; question: string } | null }>('/overview', useStories().arrived)
+  if (!all?.talk) return null
+  return (
+    <section className="page-block pastel pastel-sky">
+      <h2>{t.home.goOn}{all.talk.title && ` «${all.talk.title}»`}</h2>
+      <p className="question">{all.talk.question}</p>
+      <p className="row"><a className="main button" href={`#/talk/${all.talk.memory}`}>{t.home.goOnButton}</a></p>
+    </section>
   )
 }
 
@@ -63,49 +111,168 @@ export function Memories({ t, language, user }: { t: Text; language: Language; u
     setCursor(page.next_cursor)
   })
   return (
-    <section>
-      <h2>{t.memories.title}</h2>
-      <OnTheWay t={t} />
-      <Problem>{error}</Problem>
-      {items?.length === 0 && !stories.length && <p>{t.memories.empty}</p>}
-      <ul className="list memories">
-        {items?.map((m) => (
-          <li key={m.id}><a href={`#/memory/${m.id}`}>
-            <Icon kind={m.media[0]?.kind ?? 'audio'} />
-            <span><b>{nameOf(t, m)}</b><small>{m.when && `${m.when} · `}{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
-            {m.access && m.access.signs.length > 0 && <span className="face" role="img" aria-label={[...new Set(m.access.signs)].map((x) => t.signs[x]).join(', ')}>{m.access.signs.map((x) => FACES[x]).join(' ')}</span>}
-          </a></li>
-        ))}
-      </ul>
-      {cursor && <button className="quiet" disabled={busy} onClick={more}>{t.log.more}</button>}
-      {deleted.length > 0 && (
-        <details>
-          <summary>{t.memories.deleted}: {deleted.length}</summary>
-          <ul className="list">
-            {deleted.map((m) => (
-              <li key={m.id}>
-                <span><b>{nameOf(t, m)}</b><small>{t.memories.erased} {day(language, m.erased_after!)}</small></span>
-                <button className="quiet" disabled={busy} onClick={() => run(async () => { await api('POST', `/memories/${m.id}/restore`); await load() })}>{t.memories.restore}</button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+    <>
+      <section className="page-block pastel pastel-cream">
+        <h2>{t.memories.title}</h2>
+        <OnTheWay t={t} />
+        <Problem>{error}</Problem>
+        {items?.length === 0 && !stories.length && <p>{t.memories.empty}</p>}
+        <ul className="list memories">
+          {items?.map((m) => (
+            <li key={m.id} className="story-row">
+              <a href={`#/memory/${m.id}`}>
+                <Icon kind={m.media[0]?.kind ?? 'audio'} />
+                <span><b>{nameOf(t, m)}</b><small>{m.when && `${m.when} · `}{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
+                {m.access && m.access.signs.length > 0 && <span className="face" role="img" aria-label={[...new Set(m.access.signs)].map((x) => t.signs[x]).join(', ')}>{m.access.signs.map((x) => FACES[x]).join(' ')}</span>}
+              </a>
+              <a className="quiet button story-talk-btn" href={`#/talk/${m.id}`}>{t.memories.continueTalk}</a>
+            </li>
+          ))}
+        </ul>
+        {cursor && <button className="quiet" disabled={busy} onClick={more}>{t.log.more}</button>}
+        {deleted.length > 0 && (
+          <details>
+            <summary>{t.memories.deleted}: {deleted.length}</summary>
+            <ul className="list">
+              {deleted.map((m) => (
+                <li key={m.id}>
+                  <span><b>{nameOf(t, m)}</b><small>{t.memories.erased} {day(language, m.erased_after!)}</small></span>
+                  <button className="quiet" disabled={busy} onClick={() => run(async () => { await api('POST', `/memories/${m.id}/restore`); await load() })}>{t.memories.restore}</button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
       {Boolean(items?.length) && <TakeAll t={t} user={user} />}
-    </section>
+    </>
+  )
+}
+
+/** Removes the leading `Name: ` prefix when the speaker's name is already shown above the question. */
+const questionBody = (question: string, by?: string | null) =>
+  by && question.startsWith(`${by}: `) ? question.slice(by.length + 2) : question
+
+/** Detects the asker's name even on older records whose `question_by` was not sent separately. */
+const inferSpeaker = (question: string, by?: string | null) =>
+  by ?? question.match(/^([^\s:?!.,;«»"()]{1,40}(?:\s+[^\s:?!.,;«»"()]{1,40}){0,2}): /)?.[1] ?? null
+
+/** Colour key at the top of a story page so older eyes never have to guess what each colour means. */
+function Legend({ t, showWaiting = true }: { t: Text; showWaiting?: boolean }) {
+  const e = t.memories.entry
+  return (
+    <div className="palette" role="note">
+      <span className="swatch s-author">{e.legendAuthor}</span>
+      <span className="swatch s-close">{e.legendClose}</span>
+      <span className="swatch s-ai">{e.legendHelper}</span>
+      {showWaiting && <span className="swatch s-wait">{e.legendWaiting}</span>}
+    </div>
   )
 }
 
 /** The author has the texts from the assistant, together with the right to correct them. */
 function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKnown?: () => void; own?: { state: Assistant | null; onChange: (s: Assistant) => void } }) {
   const textOf = (media: string) => own?.state?.transcript.find((x) => x.media_id === media)
-  return memory.media.map((f, i) => (
-    <div key={f.id} className="recorded">
-      {f.question ? <h3 className="said"><Named name={f.question_by}>{f.question}</Named></h3> : i > 0 && <h3>{t.assistant.addition}</h3>}
-      {f.question_voice && <AskVoice t={t} ask={f.question_voice} />}
-      <Recorded t={t} memory={memory.id} file={f} words={own ? textOf(f.id) : f.words} onKnown={onKnown} fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }} />
-    </div>
-  ))
+  const e = t.memories.entry
+  const owner = memory.owner
+  return memory.media.map((f, i) => {
+    const dur = f.listening?.duration_ms ?? f.duration_ms
+    const durPart = dur ? ` · ${clock(dur)}` : ''
+    const recording = (
+      <Recorded
+        t={t}
+        memory={memory.id}
+        file={f}
+        words={own ? textOf(f.id) : f.words}
+        onKnown={onKnown}
+        fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }}
+      />
+    )
+    const wrapClass = i === 0 ? 'entry-wrap first' : 'entry-wrap'
+    const speaker = f.question ? inferSpeaker(f.question, f.question_by) : null
+
+    if (f.question && speaker) {
+      const body = questionBody(f.question, speaker)
+      return (
+        <div key={f.id} className={wrapClass}>
+          <article className="entry qa-close">
+            <div className="entry-top">
+              <div className="entry-head">
+                <span className="entry-tag">{owner ? e.questionToStory : e.askedYou}</span>
+                <span className={f.question_voice ? 'entry-pill voice' : 'entry-pill text'}>
+                  {f.question_voice ? e.askedByVoice : e.writtenAsText}
+                </span>
+              </div>
+              <p className="q-who"><b>{speaker}</b> {t.people.asks}:</p>
+              <p className="q-text">{body || t.people.spoken}</p>
+              {f.question_voice && (
+                <>
+                  {body && body !== t.people.spoken && <p className="q-voice-hint">{e.transcribedBy}</p>}
+                  <p className="q-listen-label">{e.listenQuestion}</p>
+                  <Deck t={t} src={`/api/v1/asks/${f.question_voice}/voice`} />
+                </>
+              )}
+            </div>
+            <div className="a-attach">
+              <p className="a-label">
+                <span className="a-arrow" aria-hidden="true">»</span>
+                <span>{owner ? `${e.answerOf} (${owner.name}) ${e.toQuestionOf} · ${speaker}` : `${e.yourAnswerTo} · ${speaker}`}</span>
+              </p>
+              {recording}
+            </div>
+          </article>
+        </div>
+      )
+    }
+
+    if (f.question) {
+      return (
+        <div key={f.id} className={wrapClass}>
+          <article className="entry qa-ai">
+            <div className="entry-top">
+              <div className="entry-head">
+                <span className="entry-tag">{e.helperTalk}</span>
+                <span className="entry-pill helper">{e.helperBadge}</span>
+              </div>
+              <p className="q-who"><b>{e.helperSpeaker}:</b></p>
+              <p className="q-text">{f.question}</p>
+            </div>
+            <div className="a-attach">
+              <p className="a-label">
+                <span className="a-arrow" aria-hidden="true">»</span>
+                <span>{owner ? `${e.answerOf} (${owner.name}) ${e.toHelper}` : e.yourAnswerHelper}</span>
+              </p>
+              {recording}
+            </div>
+          </article>
+        </div>
+      )
+    }
+
+    const isStory = i === 0
+    return (
+      <div key={f.id} className={wrapClass}>
+        <article className={isStory ? 'entry story' : 'entry addition'}>
+          <div className="entry-top">
+            <div className="entry-head">
+              <span className="entry-tag">
+                {isStory
+                  ? (owner ? `${e.story} · ${owner.name}` : e.yourStory)
+                  : (owner ? `${e.addition} · ${owner.name}` : e.yourAddition)}
+              </span>
+              <span className="entry-pill voice">
+                {isStory
+                  ? (f.kind === 'video' ? e.videoRecording : e.voiceRecording)
+                  : e.addedLater}
+                {durPart}
+              </span>
+            </div>
+            {recording}
+          </div>
+        </article>
+      </div>
+    )
+  })
 }
 
 /** Thanks without a word to type. Pressing the same one again takes it back. */
@@ -135,13 +302,142 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
     <section className="card wide">
       <h1>{nameOf(t, memory)}</h1>
       <p>{t.people.tells} <a className="link" href={`#/person/${owner.id}`}><b>{owner.name}</b></a><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
+      {memory.participants && memory.participants.length > 0 && (
+        <p className="story-participants"><b>{t.memories.participantsShared}:</b> {memory.participants.map((p) => p.name).join(', ')}</p>
+      )}
+      <Legend t={t} showWaiting={false} />
       <Recordings t={t} memory={memory} onKnown={heard} />
-      <p className="hint after">{t.people.heardHint}</p>
-      <Warmth t={t} memory={memory} name={owner.name} />
-      <p className="big later"><a className="main button" href={`#/ask/${owner.id}/${memory.id}`}>{t.people.askAbout}</a></p>
-      <AskedAbout t={t} memory={memory.id} />
+      <p className="hint after heard-note">{t.people.heardHint}</p>
+      <div className="story-sections">
+        <section className="story-section">
+          <Warmth t={t} memory={memory} name={owner.name} />
+        </section>
+        <section className="story-section">
+          <div className="big"><a className="speak-go button" href={`#/ask/${owner.id}/${memory.id}`}>{t.people.askAbout}</a></div>
+          <AskedAbout t={t} memory={memory.id} />
+        </section>
+      </div>
       <p className="links"><a className="link" href="#/memories">{t.memories.back}</a></p>
     </section>
+  )
+}
+
+const DESC_MAX_MS = 2 * 60_000
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** Lets the author note who else spoke in a family or group recording, and optionally open the story to them. */
+function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory: Memory; onChange: (m: Memory) => void; onShared: () => void }) {
+  const [close, setClose] = useState<Close[]>([])
+  const [tree, setTree] = useState<Relative[]>([])
+  const [listeners, setListeners] = useState<Listener[]>([])
+  const [extra, setExtra] = useState('')
+  const { busy, error, run } = useAction(t)
+
+  const loadMeta = useCallback(() => {
+    Promise.all([
+      api<{ items: Close[] }>('GET', '/people').catch(() => ({ items: [] })),
+      api<{ items: Relative[] }>('GET', '/me/tree').catch(() => ({ items: [] })),
+      api<{ people: Listener[] }>('GET', `/memories/${memory.id}/access`).catch(() => ({ people: [] })),
+    ]).then(([c, tr, acc]) => { setClose(c.items); setTree(tr.items); setListeners(acc.people) })
+  }, [memory.id])
+
+  useEffect(() => { loadMeta() }, [loadMeta])
+
+  const current = memory.participants ?? []
+  const saveList = (next: Participant[]) => run(async () => {
+    const clean = next.map((p) => ({ name: p.name.trim(), person_id: p.person_id ?? null, relative_id: p.relative_id ?? null })).filter((p) => p.name)
+    const fresh = (await api<{ memory: Memory }>('GET', `/memories/${memory.id}`)).memory
+    const updated = (await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, { version: fresh.version, participants: clean })).memory
+    onChange(updated)
+  })
+
+  // Build deduplicated quick-pick candidates from Close People + Family Tree.
+  const candidates: Participant[] = []
+  for (const c of close) candidates.push({ name: c.name, person_id: c.id, relative_id: null })
+  for (const r of tree) {
+    if (r.person_id && candidates.some((x) => x.person_id === r.person_id)) {
+      const existing = candidates.find((x) => x.person_id === r.person_id)!
+      existing.relative_id = r.id
+      continue
+    }
+    if (!candidates.some((x) => sameName(x.name, r.name))) candidates.push({ name: r.name, person_id: r.person_id, relative_id: r.id })
+  }
+
+  const isSelected = (cand: Participant) => current.some((p) => (cand.person_id && p.person_id === cand.person_id) || sameName(p.name, cand.name))
+  const toggle = (cand: Participant) => {
+    if (isSelected(cand)) {
+      saveList(current.filter((p) => !((cand.person_id && p.person_id === cand.person_id) || sameName(p.name, cand.name))))
+    } else {
+      saveList([...current, cand])
+    }
+  }
+  const addCustom = () => {
+    const parts = extra.split(',').map((s) => s.trim()).filter(Boolean)
+    if (!parts.length) return
+    const next = [...current]
+    for (const name of parts) {
+      if (next.some((p) => sameName(p.name, name))) continue
+      const match = candidates.find((c) => sameName(c.name, name))
+      next.push(match ?? { name, person_id: null, relative_id: null })
+    }
+    setExtra('')
+    saveList(next)
+  }
+
+  const customOnly = current.filter((p) => !candidates.some((c) => (c.person_id && p.person_id === c.person_id) || sameName(c.name, p.name)))
+  const closedParticipants = current
+    .map((p) => (p.person_id ? listeners.find((l) => l.id === p.person_id && !l.open) : undefined))
+    .filter((l): l is Listener => Boolean(l))
+
+  const openTo = (personId: string) => run(async () => {
+    const r = await api<{ people: Listener[] }>('PUT', `/memories/${memory.id}/access/${personId}`)
+    setListeners(r.people)
+    onShared()
+  })
+
+  return (
+    <div className="section-sub">
+      <h3>{t.memories.participantsTitle}</h3>
+      <p className="hint after" style={{ marginBottom: '0.7rem' }}>{t.memories.participantsLead}</p>
+      {(candidates.length > 0 || customOnly.length > 0) && (
+        <div className="part-chips">
+          {candidates.map((cand) => {
+            const on = isSelected(cand)
+            return (
+              <button key={`${cand.person_id ?? ''}-${cand.name}`} type="button" className={`part-chip${on ? ' active' : ''}`} aria-pressed={on} disabled={busy} onClick={() => toggle(cand)}>
+                {cand.name}
+              </button>
+            )
+          })}
+          {customOnly.map((p) => (
+            <button key={`custom-${p.name}`} type="button" className="part-chip active" aria-pressed="true" disabled={busy} onClick={() => toggle(p)}>
+              {p.name} ×
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: '0.65rem' }}>
+        <label style={{ flex: '1 1 14rem', marginBottom: 0 }}>
+          {t.memories.participantsAdd}
+          <input maxLength={120} value={extra} placeholder={t.memories.participantsPlaceholder} onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom() } }} />
+        </label>
+        <button type="button" className="quiet" style={{ alignSelf: 'flex-end' }} disabled={busy || !extra.trim()} onClick={addCustom}>{t.memories.participantsAddBtn}</button>
+      </div>
+      {closedParticipants.length > 0 && (
+        <div className="part-open-box pastel pastel-mint">
+          <p>{t.memories.participantsOpenOffer}</p>
+          <p className="row" style={{ marginBottom: 0 }}>
+            {closedParticipants.map((l) => (
+              <button key={l.id} type="button" className="speak-go small-btn" disabled={busy} onClick={() => openTo(l.id)}>
+                {t.memories.participantsOpenBtn} · {l.name}
+              </button>
+            ))}
+          </p>
+        </div>
+      )}
+      <Problem>{error}</Problem>
+    </div>
   )
 }
 
@@ -149,61 +445,141 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
   const [memory, setMemory] = useState<Memory | null>(null)
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState('')
+  const [description, setDescription] = useState('')
+  const [liveDesc, setLiveDesc] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
+  const [descProblem, setDescProblem] = useState('')
   const [gathered, setGathered] = useState(0)
   const [saved, setSaved] = useState(false)
   const [shared, setShared] = useState(0)
+  const [removing, setRemoving] = useState(false)
   const { busy, error, run } = useAction(t)
   const { stories, problem, arrived } = useStories()
   // An answer has arrived: a name the person is typing at the moment stays as it is.
   const latest = Object.values(arrived).findLast((m) => m.id === id)
   const [helper, setHelper] = useAssistant(memory && !memory.owner ? id : undefined, latest)
-  const put = (m: Memory) => { setMemory(m); setTitle(m.title); setWhen(m.when ?? '') }
+  const put = (m: Memory) => { setMemory(m); setTitle(m.title); setWhen(m.when ?? ''); setDescription(m.description ?? '') }
   useEffect(() => { run(async () => put((await api<{ memory: Memory }>('GET', `/memories/${id}`)).memory)) }, [id])
-  useEffect(() => { if (latest) setMemory(latest) }, [latest])
+  useEffect(() => { if (latest) setMemory((cur) => (!cur || latest.media.length >= cur.media.length ? latest : cur)) }, [latest])
+  useEffect(() => () => liveDesc?.stop(), [liveDesc])
+  useAwake(liveDesc !== null)
+  // Poll briefly while a spoken description is being turned into text.
+  useEffect(() => {
+    if (!memory?.description_pending) return
+    const timer = setInterval(() => {
+      api<{ memory: Memory }>('GET', `/memories/${id}`).then((r) => {
+        setMemory(r.memory)
+        if (!r.memory.description_pending) setDescription(r.memory.description ?? '')
+      }, () => {})
+    }, 2000)
+    return () => clearInterval(timer)
+  }, [memory?.description_pending, id])
   const back = <p className="links"><a className="link" href="#/memories">{t.memories.back}</a></p>
   const file = memory?.media[0]
   if (!memory || !file) return <section className="card"><Problem>{error}</Problem>{back}</section>
 
   if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
 
-  const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name, when })).memory); setSaved(true) })
+  const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name, when, description })).memory); setSaved(true) })
+  const speakDesc = (mode: 'append' | 'replace') => run(async () => {
+    setDescProblem('')
+    try {
+      if (mode === 'append' && description.trim() !== (memory.description ?? '').trim()) {
+        put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, description })).memory)
+      }
+      setLiveDesc(await recordShort(DESC_MAX_MS, (s) => {
+        setLiveDesc(null)
+        if (s.duration_ms <= 500) return
+        void run(async () => {
+          const r = await api<{ memory: Memory }>('POST', `/memories/${id}/description/voice?mode=${mode}`, s.sound, { 'Content-Type': s.mime, 'X-Part-SHA256': await hashOf(await s.sound.arrayBuffer()) })
+          setMemory(r.memory)
+          setSaved(false)
+        })
+      }))
+    } catch (e) {
+      setDescProblem(reason(t, e, 'audio'))
+    }
+  })
   const waiting = stories.some((s) => s.memory === id)
+  const dirty = title.trim() !== memory.title || when.trim() !== (memory.when ?? '') || description.trim() !== (memory.description ?? '')
   return (
     <section className="card wide">
       <h1>{nameOf(t, memory)}</h1>
       <p>{memory.when && <><b>{memory.when}</b><br /></>}{memory.when && `${t.life.recorded} `}{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
+      {memory.participants && memory.participants.length > 0 && (
+        <p className="story-participants"><b>{t.memories.participantsHeader}:</b> {memory.participants.map((p) => p.name).join(', ')}</p>
+      )}
+      {memory.description && <p className="story-desc">{memory.description}</p>}
+      <Legend t={t} showWaiting />
       <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper }} />
-      {waiting && <p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p>}
+      {waiting && <div className="entry-wrap"><p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p></div>}
       {/* Those who are close come before the assistant. */}
       <AskedYou t={t} video={video} memory={id} changed={latest} />
       <AssistantPart t={t} memory={memory} state={helper} setState={setHelper} onName={save} />
-      <Listeners key={gathered} t={t} memory={memory.id} onChange={setShared} />
-      <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />
-      <Donate t={t} language={language} memory={memory.id} />
-      <p className="big"><a className="quiet button center" href={`#/talk/${memory.id}`}>{t.talk.aboutStory}</a></p>
-      <Form onSubmit={() => save()}>
-        <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
-        <label>{t.life.when}<input name="when" maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => { setWhen(e.target.value); setSaved(false) }} /></label>
-        <Problem>{error}</Problem>
-        <p className="row"><button className="main" disabled={busy || (title.trim() === memory.title && when.trim() === (memory.when ?? ''))}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
-      </Form>
-      <section className="block">
-        <h2>{t.memories.downloads}</h2>
-        <p>{t.memories.downloadsLead}</p>
-        <ul className="list">
-          {memory.media.map((f, i) => (
-            <li key={f.id}>
-              <span><span className="said">{memory.media.length > 1 && `${i + 1}. `}{f.question ? <Named name={f.question_by}>{f.question}</Named> : i ? t.assistant.addition : t.memories.itself}</span><small>{f.duration_ms ? `${clock(f.duration_ms)} · ` : ''}{weight(language, f.size)}</small></span>
-              <a className="quiet button" href={originalOf(memory.id, f.id)} download>{t.memories.download}</a>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="block">
-        <h2>{t.memories.removeTitle}</h2>
-        <p>{t.memories.removeHint}</p>
-        <p><button className="quiet" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/memories/${id}`); onLeave() })}>{t.memories.remove}</button></p>
-      </section>
+
+      <div className="story-sections">
+        <Listeners key={gathered} t={t} memory={memory.id} onChange={setShared} />
+
+        <section className="story-section">
+          <h2>{t.memories.entry.detailsTitle}</h2>
+          <Form onSubmit={() => save()}>
+            <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
+            <label>{t.life.when}<input name="when" maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => { setWhen(e.target.value); setSaved(false) }} /></label>
+            <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => { setDescription(e.target.value); setSaved(false) }} /></label>
+            {memory.description_pending && <p className="person-note pending" role="status">{t.memories.aboutWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>}
+            <div className="desc-voice">
+              {liveDesc ? (
+                <div className="panel">
+                  <Live t={t} recording={liveDesc} paused={false} kind="audio" />
+                  <div className="big"><button type="button" className="main" onClick={liveDesc.stop}>{t.people.noteReady}</button></div>
+                </div>
+              ) : description.trim() ? (
+                <div className="voice-choice">
+                  <button type="button" className="speak-go" disabled={busy} onClick={() => speakDesc('append')}>{t.people.noteAppend}</button>
+                  <button type="button" className="quiet" disabled={busy} onClick={() => speakDesc('replace')}>{t.people.noteReplace}</button>
+                </div>
+              ) : (
+                <button type="button" className="speak-go" disabled={busy} onClick={() => speakDesc('replace')}>{t.memories.aboutVoice}</button>
+              )}
+            </div>
+            <Problem>{descProblem || error}</Problem>
+            <p className="row"><button className="main" disabled={busy || Boolean(liveDesc) || !dirty}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
+          </Form>
+          <ParticipantsEditor t={t} memory={memory} onChange={setMemory} onShared={() => setGathered((n) => n + 1)} />
+          <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />
+          {helper && <AssistantFacts t={t} state={helper} memory={memory.id} onChange={setHelper} />}
+        </section>
+
+        <Donate t={t} language={language} memory={memory.id} hasParticipants={Boolean(memory.participants?.length)} />
+
+        <section className="story-section">
+          <h2>{t.memories.downloads}</h2>
+          <p>{t.memories.downloadsLead}</p>
+          <ul className="list">
+            {memory.media.map((f, i) => (
+              <li key={f.id}>
+                <span><span className="said">{memory.media.length > 1 && `${i + 1}. `}{f.question ? <Named name={inferSpeaker(f.question, f.question_by)}>{f.question}</Named> : i ? t.assistant.addition : t.memories.itself}</span><small>{f.duration_ms ? `${clock(f.duration_ms)} · ` : ''}{weight(language, f.size)}</small></span>
+                <a className="quiet button" href={originalOf(memory.id, f.id)} download>{t.memories.download}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="story-section story-danger">
+          <h2>{t.memories.removeTitle}</h2>
+          <p>{t.memories.removeHint}</p>
+          {removing ? (
+            <div className="confirm-inline">
+              <p><b>{t.memories.removeConfirm}</b></p>
+              <p className="row">
+                <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/memories/${id}`); onLeave() })}>{t.memories.removeFinal}</button>
+                <button type="button" className="quiet" disabled={busy} onClick={() => setRemoving(false)}>{t.confirm.cancel}</button>
+              </p>
+            </div>
+          ) : (
+            <p><button type="button" className="quiet" disabled={busy} onClick={() => setRemoving(true)}>{t.memories.remove}</button></p>
+          )}
+        </section>
+      </div>
       {back}
     </section>
   )

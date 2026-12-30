@@ -6,6 +6,7 @@ import { copyText, FACES, Form, Problem, shareText, useAction } from './parts.ts
 import { Keeping } from './legacy.tsx'
 import { SharedCollections } from './life.tsx'
 import { AboutLines } from './own.tsx'
+import { FamilyTree } from './tree.tsx'
 import { recordShort, type Spoken } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason, Tell } from './tell.tsx'
@@ -110,8 +111,8 @@ function FriendCard({ t, name }: { t: Text; name: string }) {
   const [renewing, setRenewing] = useState(false)
   const show = (renew: boolean) => run(async () => { setLink((await api<{ link: string }>(renew ? 'POST' : 'GET', '/friend-card')).link); setRenewing(false) })
   return (
-    <section className="friend-card">
-      <h2 className="later">{t.friends.card}</h2>
+    <div className="sub-card pastel pastel-cream friend-card">
+      <h3>{t.friends.card}</h3>
       <p>{t.friends.cardLead}</p>
       {link ? (
         <>
@@ -135,9 +136,9 @@ function FriendCard({ t, name }: { t: Text; name: string }) {
             </div>
           )}
         </>
-      ) : <button className="quiet" disabled={busy} onClick={() => show(false)}>{t.friends.show}</button>}
+      ) : <div className="sub-actions"><button className="quiet" disabled={busy} onClick={() => show(false)}>{t.friends.show}</button></div>}
       <Problem>{error}</Problem>
-    </section>
+    </div>
   )
 }
 
@@ -213,17 +214,59 @@ export function useFresh<T>(path: string, changed?: unknown) {
   return [data, setData] as const
 }
 
-/** `memory`: only what was asked about this story. */
-export function AskedYou({ t, video, all = false, person, memory, changed }: { t: Text; video: boolean; all?: boolean; person?: string; memory?: string; changed?: unknown }) {
+/** `memory`: only what was asked about this story. `embedded`: renders inside an existing parent block (e.g. on PersonPage). */
+export function AskedYou({ t, video, all = false, person, memory, changed, embedded = false }: { t: Text; video: boolean; all?: boolean; person?: string; memory?: string; changed?: unknown; embedded?: boolean }) {
   const [asks, setAsks] = useFresh<AskState>('/asks', changed)
   const { busy, error, run } = useAction(t)
   // The question that has waited longest comes first.
   const questions = asks?.to_me.filter((q) => (!person || q.person.id === person) && (!memory || q.about?.id === memory)).toReversed() ?? []
-  return (
-    <>
-      {questions.slice(0, all || memory ? undefined : 2).map((q) => (
-        <section key={q.id} className="panel ask notice">
-          <p>{q.own ? t.chat.ownQuestion : <><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && !memory && <> {t.people.about} <a className="link" href={`#/memory/${q.about.id}`}>«{q.about.title || t.memories.untitled}»</a></>}:</>}</p>
+  const e = t.memories.entry
+  if (memory) {
+    return (
+      <>
+        {questions.map((q) => (
+          <div key={q.id} className="entry-wrap">
+            <article className="entry unanswered">
+              <div className="entry-top">
+                <div className="entry-head">
+                  <span className="entry-tag">{q.own ? e.wantedToTell : e.askedYou}</span>
+                  <span className="entry-pill pending">
+                    {e.waitingReply} · {q.voice ? e.askedByVoice : e.writtenAsText}
+                  </span>
+                </div>
+                {q.own
+                  ? <p className="q-who">{t.chat.ownQuestion}</p>
+                  : <p className="q-who"><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}:</p>}
+                <p className="q-text">{q.text || t.people.spoken}</p>
+                {q.voice && (
+                  <>
+                    {q.text && <p className="q-voice-hint">{e.transcribedBy}</p>}
+                    <p className="q-listen-label">{e.listenQuestion}</p>
+                    <Deck t={t} src={`/api/v1/asks/${q.id}/voice`} ms={q.voice.duration_ms} />
+                  </>
+                )}
+                <div className="big entry-actions"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
+                <p className="row links">
+                  {video && <a className="link" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>}
+                  <button className="link" disabled={busy} onClick={() => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${q.id}`)))}>{t.people.dropQuestion}</button>
+                </p>
+              </div>
+            </article>
+          </div>
+        ))}
+        <Problem>{error}</Problem>
+      </>
+    )
+  }
+
+  if (questions.length === 0) return <Problem>{error}</Problem>
+
+  const shown = questions.slice(0, all ? undefined : 2)
+  const cards = (
+    <div className="q-stack">
+      {shown.map((q) => (
+        <article key={q.id} className="q-box pastel pastel-coral">
+          <p className="q-who">{q.own ? t.chat.ownQuestion : <><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && <> {t.people.about} <a className="link" href={`#/memory/${q.about.id}`}>«{q.about.title || t.memories.untitled}»</a></>}:</>}</p>
           <p className="question">{q.text || t.people.spoken}</p>
           {q.voice && <p><AskVoice t={t} ask={q.id} ms={q.voice.duration_ms} big /></p>}
           <div className="big"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
@@ -231,28 +274,117 @@ export function AskedYou({ t, video, all = false, person, memory, changed }: { t
             {video && <a className="link" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>}
             <button className="link" disabled={busy} onClick={() => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${q.id}`)))}>{t.people.dropQuestion}</button>
           </p>
-        </section>
+        </article>
       ))}
-      {!all && !memory && questions.length > 2 && <p className="notice"><a className="link" href="#/people">{t.people.moreQuestions}: {questions.length - 2}</a></p>}
+    </div>
+  )
+
+  if (embedded) {
+    return (
+      <div className="q-subgroup">
+        <h3>{t.people.waitingFromYou}</h3>
+        {cards}
+        <Problem>{error}</Problem>
+      </div>
+    )
+  }
+
+  return (
+    <section className="page-block">
+      <h2>{t.people.questionsForYou}</h2>
+      <p className="sub-kicker">{t.people.waitingFromYou}</p>
+      {cards}
+      {!all && questions.length > 2 && <p className="links"><a className="link" href="#/people">{t.people.moreQuestions}: {questions.length - 2}</a></p>}
       <Problem>{error}</Problem>
-    </>
+    </section>
+  )
+}
+
+type SharedState = 'question' | 'updated' | 'new' | 'heard'
+const SHARED_RANK: Record<SharedState, number> = { question: 0, updated: 1, new: 2, heard: 3 }
+
+function sharedStatus(m: Memory, openQuestionMemories: Set<string>): SharedState {
+  if (openQuestionMemories.has(m.id)) return 'question'
+  const updatedAfterHeard = Boolean(m.heard && m.heard_at && m.updated_at && Date.parse(m.updated_at) > Date.parse(m.heard_at))
+  if (updatedAfterHeard || (!m.heard && m.media.length > 1)) return 'updated'
+  if (!m.heard) return 'new'
+  return 'heard'
+}
+
+function SharedStoryItem({ t, language, m, status }: { t: Text; language: Language; m: Memory; status: SharedState }) {
+  const badge =
+    status === 'question' ? t.people.hasQuestion
+      : status === 'updated' ? t.people.updated
+      : status === 'new' ? t.people.fresh
+      : t.people.listened
+  return (
+    <li className={`shared-item st-${status}`}>
+      <a className="go" href={`#/memory/${m.id}`}>
+        <span>
+          <span className="said">{m.title || t.memories.untitled}</span>
+          <small>{new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(m.recorded_at))}</small>
+          <span className={`st-badge st-${status}`}>{badge}</span>
+          {m.participated && <span className="st-badge st-heard" style={{ marginLeft: '0.4rem' }}>{t.memories.participatedBadge}</span>}
+        </span>
+        {m.heard && m.sign && <span className="face" role="img" aria-label={t.signs[m.sign]}>{FACES[m.sign]}</span>}
+      </a>
+    </li>
   )
 }
 
 export function SharedWithMe({ t, language }: { t: Text; language: Language }) {
   const [data] = useFresh<{ items: Memory[] }>('/memories?shared=true&limit=100')
+  const [asks] = useFresh<AskState>('/asks')
+  const [people] = useFresh<{ items: Close[] }>('/people')
   if (!data?.items.length) return null
+  const openQuestions = new Set<string>()
+  for (const a of asks?.from_me ?? []) if (!a.answer && a.about) openQuestions.add(a.about.id)
+  for (const a of asks?.to_me ?? []) if (a.about) openQuestions.add(a.about.id)
+  const noteOf = (ownerId: string) => people?.items.find((p) => p.id === ownerId)?.note ?? ''
+
+  const byOwner = new Map<string, { id: string; name: string; note: string; items: { m: Memory; status: SharedState }[] }>()
+  for (const m of data.items) {
+    const owner = m.owner!
+    const entry = { m, status: sharedStatus(m, openQuestions) }
+    const group = byOwner.get(owner.id) ?? { id: owner.id, name: owner.name, note: noteOf(owner.id), items: [] }
+    group.items.push(entry)
+    byOwner.set(owner.id, group)
+  }
+
+  const groups = [...byOwner.values()].map((g) => {
+    g.items.sort((a, b) => (SHARED_RANK[a.status] - SHARED_RANK[b.status]) || Date.parse(b.m.updated_at ?? b.m.recorded_at) - Date.parse(a.m.updated_at ?? a.m.recorded_at))
+    const newCount = g.items.filter((x) => x.status === 'new').length
+    const updatedCount = g.items.filter((x) => x.status === 'updated').length
+    const questionCount = g.items.filter((x) => x.status === 'question').length
+    return { ...g, newCount, updatedCount, questionCount, activeCount: newCount + updatedCount + questionCount, topRank: g.items[0] ? SHARED_RANK[g.items[0].status] : 9 }
+  }).sort((a, b) => (a.topRank - b.topRank) || (b.activeCount - a.activeCount) || a.name.localeCompare(b.name))
+
   return (
-    <section className="shared">
+    <section className="page-block pastel pastel-mint">
       <h2>{t.people.shared}</h2>
-      <ul className="list memories">
-        {data.items.map((m) => (
-          <li key={m.id}><a className="go" href={`#/memory/${m.id}`}>
-            <span><b>{m.owner!.name}</b><span className="said">{m.title || t.memories.untitled}</span><small>{new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(m.recorded_at))}</small>
-              {!m.heard && <span className="new">{t.people.fresh}</span>}</span>
-          </a></li>
+      <div className="shared-groups">
+        {groups.map((g, idx) => (
+          <details key={g.id} className={`shared-person pastel acc-tone-${idx % 6}`} open={g.activeCount > 0 || groups.length === 1 || undefined}>
+            <summary>
+              <span className="shared-person-head">
+                <span className="shared-person-title">
+                  <b>{g.name}</b>
+                  {g.note && <small className="person-subnote">{g.note}</small>}
+                </span>
+                <span className="shared-badges">
+                  <span className="st-badge st-count">{t.people.storiesCount}: {g.items.length}</span>
+                  {g.questionCount > 0 && <span className="st-badge st-question">{t.people.hasQuestion}: {g.questionCount}</span>}
+                  {g.updatedCount > 0 && <span className="st-badge st-updated">{t.people.updated}: {g.updatedCount}</span>}
+                  {g.newCount > 0 && <span className="st-badge st-new">{t.people.fresh}: {g.newCount}</span>}
+                </span>
+              </span>
+            </summary>
+            <ul className="list memories shared-list">
+              {g.items.map(({ m, status }) => <SharedStoryItem key={m.id} t={t} language={language} m={m} status={status} />)}
+            </ul>
+          </details>
         ))}
-      </ul>
+      </div>
     </section>
   )
 }
@@ -269,8 +401,8 @@ function NewInvite({ t }: { t: Text }) {
   // A computer also has a window for sending, but the messenger is often not in it. There copying comes first.
   const phone = matchMedia('(pointer: coarse)').matches && 'share' in navigator
   return link ? (
-    <section className="panel">
-      <h2>{t.people.inviteTitle}</h2>
+    <div className="sub-card pastel pastel-sky">
+      <h3>{t.people.inviteTitle}</h3>
       <div className="invite">
         <Qr text={link} />
         <p>{t.people.inviteLead}</p>
@@ -284,32 +416,60 @@ function NewInvite({ t }: { t: Text }) {
       <p className="by-hand">{t.people.byHand}</p>
       <p className="address">{link}</p>
       <p className="row links"><button className="link" disabled={busy} onClick={make}>{t.people.oneMore}</button></p>
-    </section>
+    </div>
   ) : (
-    <div className="big invite-first">
-      <button className="main" disabled={busy} onClick={make}>{t.people.invite}</button>
+    <div className="sub-card pastel pastel-sky">
+      <h3>{t.people.invite}</h3>
+      <p>{t.people.inviteShort}</p>
+      <div className="sub-actions"><button className="main" disabled={busy} onClick={make}>{t.people.invite}</button></div>
       <Problem>{error}</Problem>
     </div>
   )
 }
 
 type Mine = AskState['from_me']
-/** Every question leads to its own page, answered or not. */
+/** Every question leads to its own page; unanswered questions always stand first. */
 function Questions({ t, asks, named = false, here, onDrop }: { t: Text; asks: Mine; named?: boolean; here?: string; onDrop?: (id: string) => void }) {
-  return (
-    <ul className="list memories">
-      {asks.map((a) => {
+  const waiting = asks.filter((a) => !a.answer)
+  const answered = asks.filter((a) => a.answer)
+  const renderList = (list: Mine) => (
+    <ul className="list memories q-cards">
+      {list.map((a) => {
         const story = a.answer ?? a.about
         return (
-          <li key={a.id} className="ask-row">
-            <a className="go" href={`#/question/${a.id}`}><span>{named && <b>{a.person.name}</b>}<span className="said">{a.text || t.people.spoken}</span>{story && story.id !== here && <small>{t.people.story} «{story.title || t.memories.untitled}»</small>}
-              <span className={a.answer ? 'new' : 'asked'}>{a.answer ? t.people.answered : t.people.waiting}</span></span></a>
+          <li key={a.id} className={a.answer ? 'ask-row q-card pastel pastel-mint' : 'ask-row q-card pastel pastel-coral'}>
+            <a className="go" href={`#/question/${a.id}`}>
+              <span>
+                {named && <b>{a.person.name}</b>}
+                <span className="said">{a.text || t.people.spoken}</span>
+                {story && story.id !== here && <small>{t.people.story} «{story.title || t.memories.untitled}»</small>}
+                <span className={a.answer ? 'new' : 'asked'}>
+                  {a.answer ? (a.answer.heard === false ? t.home.unheardNote : t.people.answered) : t.people.waiting}
+                </span>
+              </span>
+            </a>
             {a.voice && <AskVoice t={t} ask={a.id} ms={a.voice.duration_ms} />}
             {!a.answer && onDrop && <button className="link" onClick={() => onDrop(a.id)}>{t.assistant.drop}</button>}
           </li>
         )
       })}
     </ul>
+  )
+  return (
+    <div className="q-groups">
+      {waiting.length > 0 && (
+        <div className="q-subgroup">
+          <h3>{t.people.waitingFromThem}</h3>
+          {renderList(waiting)}
+        </div>
+      )}
+      {answered.length > 0 && (
+        <div className="q-subgroup">
+          <h3>{t.people.alreadyAnswered}</h3>
+          {renderList(answered)}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -318,8 +478,8 @@ export function AskedAbout({ t, memory }: { t: Text; memory: string }) {
   const [asks] = useFresh<AskState>('/asks')
   const mine = asks?.from_me.filter((a) => a.about?.id === memory || a.answer?.id === memory) ?? []
   return mine.length === 0 ? null : (
-    <section className="later">
-      <h2>{t.people.myQuestions}</h2>
+    <section className="section-sub">
+      <h3>{t.people.myQuestions}</h3>
       <Questions t={t} asks={mine} here={memory} />
     </section>
   )
@@ -334,29 +494,122 @@ export function People({ t, user }: { t: Text; user: User }) {
     <section>
       <h1>{t.people.title}</h1>
       <p className="lead">{t.people.lead}</p>
-      <FriendRequests t={t} onAccept={() => run(async () => setPeople(await api('GET', '/people')))} />
-      <Keeping t={t} all />
-      {people?.items.length === 0 && <p>{t.people.nobody}</p>}
-      <ul className="list memories">
-        {people?.items.map((p) => (
-          <li key={p.id}><a className="go" href={`#/person/${p.id}`}>
-            <span><b className="name">{p.name}</b><small>{between(p) || t.people.nothingYet}</small></span>
-            {p.fresh > 0 && <span className="new">{t.people.fresh}</span>}
-          </a></li>
-        ))}
-      </ul>
-      <AskedYou t={t} video={user.features.video} all />
-      <Problem>{error}</Problem>
-      {asks && asks.from_me.length > 0 && (
-        <section className="later">
-          <h2>{t.people.myQuestions}</h2>
-          <Questions t={t} asks={asks.from_me} named onDrop={(id) => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${id}`)))} />
+      <div className="page-blocks">
+        <section className="page-block">
+          <h2>{t.people.addClose}</h2>
+          <div className="sub-grid">
+            <NewInvite t={t} />
+            <FriendCard t={t} name={user.display_name} />
+          </div>
         </section>
-      )}
-      <div className="later" />
-      <NewInvite t={t} />
-      <FriendCard t={t} name={user.display_name} />
+
+        <FriendRequests t={t} onAccept={() => run(async () => setPeople(await api('GET', '/people')))} />
+        <Keeping t={t} all />
+
+        <section className="page-block pastel pastel-mint">
+          <h2>{t.people.yourClose}</h2>
+          {people?.items.length === 0 && <p>{t.people.nobody}</p>}
+          <ul className="list memories">
+            {people?.items.map((p) => (
+              <li key={p.id}><a className="go" href={`#/person/${p.id}`}>
+                <span>
+                  <b className="name">{p.name}</b>
+                  {p.note && <span className="person-subnote">{p.note}</span>}
+                  <small>{between(p) || t.people.nothingYet}</small>
+                </span>
+                {p.fresh > 0 && <span className="new">{t.people.fresh}</span>}
+              </a></li>
+            ))}
+          </ul>
+        </section>
+
+        <AskedYou t={t} video={user.features.video} all />
+        <Problem>{error}</Problem>
+
+        {asks && asks.from_me.length > 0 && (
+          <section className="page-block">
+            <h2>{t.people.questionsFromMe}</h2>
+            <Questions t={t} asks={asks.from_me} named onDrop={(id) => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${id}`)))} />
+          </section>
+        )}
+      </div>
     </section>
+  )
+}
+
+const NOTE_MAX_MS = 60_000
+/** Private reminder about who this close person is: spoken (auto-transcribed) or written. */
+function PersonNote({ t, person, onSaved }: { t: Text; person: Person; onSaved: (r: { note: string; note_pending: boolean }) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(person.note ?? '')
+  const [live, setLive] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
+  const [problem, setProblem] = useState('')
+  const { busy, error, run } = useAction(t)
+  useEffect(() => { if (!editing) setDraft(person.note ?? '') }, [person.note, editing])
+  useEffect(() => () => live?.stop(), [live])
+  useAwake(live !== null)
+
+  const saveText = () => run(async () => {
+    const r = await api<{ note: string; note_pending: boolean }>('PUT', `/people/${person.id}/note`, { note: draft })
+    onSaved(r)
+    setEditing(false)
+  })
+  const speak = (mode: 'append' | 'replace') => run(async () => {
+    setProblem('')
+    try {
+      if (mode === 'append' && draft.trim() !== (person.note ?? '').trim()) {
+        onSaved(await api<{ note: string; note_pending: boolean }>('PUT', `/people/${person.id}/note`, { note: draft }))
+      }
+      setLive(await recordShort(NOTE_MAX_MS, (s) => {
+        setLive(null)
+        if (s.duration_ms <= 500) return
+        void run(async () => {
+          const r = await api<{ note: string; note_pending: boolean }>('POST', `/people/${person.id}/note/voice?mode=${mode}`, s.sound, { 'Content-Type': s.mime, 'X-Part-SHA256': await hashOf(await s.sound.arrayBuffer()) })
+          onSaved(r)
+          setEditing(false)
+        })
+      }))
+    } catch (e) {
+      setProblem(reason(t, e, 'audio'))
+    }
+  })
+
+  const hasText = Boolean(draft.trim() || person.note?.trim())
+  return (
+    <div className="person-note-wrap">
+      {person.note && !editing && <p className="person-note">{person.note}</p>}
+      {person.note_pending && <p className="person-note pending" role="status">{t.people.noteWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>}
+      {!editing ? (
+        <p className="person-note-btn">
+          <button type="button" className="link" onClick={() => setEditing(true)}>{person.note ? t.people.noteEdit : t.people.noteAdd}</button>
+        </p>
+      ) : (
+        <div className="person-note-editor page-block pastel pastel-sky">
+          <p className="hint after">{t.people.noteHint}</p>
+          {live ? (
+            <div className="panel">
+              <Live t={t} recording={live} paused={false} kind="audio" />
+              <div className="big"><button type="button" className="main" onClick={live.stop}>{t.people.noteReady}</button></div>
+            </div>
+          ) : hasText ? (
+            <div className="voice-choice">
+              <button type="button" className="speak-go" disabled={busy} onClick={() => speak('append')}>{t.people.noteAppend}</button>
+              <button type="button" className="quiet" disabled={busy} onClick={() => speak('replace')}>{t.people.noteReplace}</button>
+            </div>
+          ) : (
+            <div className="big"><button type="button" className="speak-go" disabled={busy} onClick={() => speak('replace')}>{t.people.noteVoice}</button></div>
+          )}
+          <Form onSubmit={saveText}>
+            <label>{t.people.noteOrWrite}<textarea name="note" maxLength={300} rows={2} value={draft} placeholder={t.people.notePlaceholder} onChange={(e) => setDraft(e.target.value)} /></label>
+            <Problem>{problem || error}</Problem>
+            <p className="row">
+              <button className="main" disabled={busy || Boolean(live)}>{t.profile.save}</button>
+              <button type="button" className="quiet" disabled={busy || Boolean(live)} onClick={() => setEditing(false)}>{t.confirm.cancel}</button>
+            </p>
+          </Form>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -364,6 +617,7 @@ const FEW = 6
 /** Everything between the two people in one place. */
 export function PersonPage({ t, language, id, video }: { t: Text; language: Language; id: string; video: boolean }) {
   const [data, setData] = useState<Between | null | undefined>(undefined)
+  const [asks] = useFresh<AskState>('/asks')
   const [leaving, setLeaving] = useState(false)
   const [every, setEvery] = useState(false)
   const { busy, error, run } = useAction(t)
@@ -374,78 +628,131 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
     document.addEventListener('visibilitychange', look)
     return () => document.removeEventListener('visibilitychange', look)
   }, [load])
+  // Poll briefly while a spoken note is being turned into text.
+  useEffect(() => {
+    if (!data?.person.note_pending) return
+    const timer = setInterval(() => { load().catch(() => {}) }, 2000)
+    return () => clearInterval(timer)
+  }, [data?.person.note_pending, load])
   if (data === undefined) return null
   const back = <p className="links"><a className="link" href="#/people">{t.people.backToAll}</a></p>
   if (!data) return <section className="card"><Problem>{t.people.notClose}</Problem>{back}</section>
-  const { person, about, stories, mine, from_me, answered } = data
+  const { person, about, tree, greeting, stories, mine, from_me, answered } = data
   const day = (at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
   // The stories already open come first; the order does not change while the person is choosing.
   const shown = every ? mine : mine.filter((m, i) => m.open || i < FEW)
   const flip = (m: Between['mine'][number]) => run(async () => { await allow(m.id, id, !m.open); setData({ ...data, mine: mine.map((x) => (x.id === m.id ? { ...x, open: !m.open, heard_at: null, sign: null } : x)), answered: answered.map((a) => (a.answer.id === m.id ? { ...a, open: !m.open } : a)) }) })
+  const hasIncomingWaiting = Boolean(asks?.to_me.some((q) => q.person.id === id))
+  const openQuestions = new Set<string>()
+  for (const a of from_me) if (!a.answer && a.about) openQuestions.add(a.about.id)
+  for (const a of asks?.to_me ?? []) if (a.person.id === id && a.about) openQuestions.add(a.about.id)
+  const orderedStories = stories.map((m) => ({ m, status: sharedStatus(m, openQuestions) })).sort((a, b) => (SHARED_RANK[a.status] - SHARED_RANK[b.status]) || Date.parse(b.m.updated_at ?? b.m.recorded_at) - Date.parse(a.m.updated_at ?? a.m.recorded_at))
   return (
     <section>
       <h1>{person.name}</h1>
-      <div className="big first"><a className="main button" href={`#/ask/${id}`}>{t.people.ask}</a></div>
+      <PersonNote t={t} person={person} onSaved={(r) => setData({ ...data, person: { ...person, ...r } })} />
+      <div className="big first"><a className="speak-go button center" href={`#/ask/${id}`}>{t.people.ask}</a></div>
       <Problem>{error}</Problem>
-      <AskedYou t={t} video={video} all person={id} />
-      {about.length > 0 && <section className="later"><h2>{t.about.title}</h2><AboutLines t={t} items={about} /></section>}
+      <div className="page-blocks">
+        {(about.length > 0 || greeting) && (
+          <section className="page-block pastel pastel-cream">
+            <h2>{t.people.aboutPerson} · {person.name}</h2>
+            {greeting && (
+              <div className="greeting-box" style={{ marginTop: 0, marginBottom: about.length ? '0.9rem' : 0 }}>
+                <h3>{t.about.greetingTitle}</h3>
+                <Deck t={t} src={`/api/v1/people/${person.id}/about/greeting`} ms={greeting.duration_ms} />
+              </div>
+            )}
+            {about.length > 0 && <AboutLines t={t} items={about} />}
+          </section>
+        )}
 
-      <div className="later" />
-      <SharedCollections t={t} person={id} />
-      <h2>{t.people.shared}</h2>
-      {stories.length === 0 ? <p>{t.people.noStories}</p> : (
-        <ul className="list memories">
-          {stories.map((m) => (
-            <li key={m.id}><a className="go" href={`#/memory/${m.id}`}>
-              <span><span className="said">{m.title || t.memories.untitled}</span><small>{day(m.recorded_at)}</small>{!m.heard && <span className="new">{t.people.fresh}</span>}</span>
-              {m.heard && m.sign && <span className="face" role="img" aria-label={t.signs[m.sign]}>{FACES[m.sign]}</span>}
-            </a></li>
-          ))}
-        </ul>
-      )}
+        {tree && tree.length > 0 && (
+          <section className="page-block">
+            <h2>{t.tree.title} · {person.name}</h2>
+            <FamilyTree t={t} readOnly items={tree} ownerName={person.name} />
+          </section>
+        )}
 
-      {from_me.length > 0 && (
-        <>
-          <h2 className="later">{t.people.myQuestions}</h2>
-          <Questions t={t} asks={from_me} onDrop={(ask) => run(async () => { await api('DELETE', `/asks/${ask}`); await load() })} />
-        </>
-      )}
-      {answered.length > 0 && (
-        <>
-          <h2 className="later">{t.people.yourAnswers}</h2>
-          <ul className="list memories">
-            {answered.map((a) => (
-              <li key={a.id}><a className="go" href={`#/question/${a.id}`}>
-                <span><span className="said">{a.text || t.people.spoken}</span><small>{t.people.story} «{a.answer.title || t.memories.untitled}»</small>
-                  <span className={a.open ? 'new' : 'asked'}>{a.open ? t.people.isOpen : t.people.isClosed}</span></span>
-              </a></li>
+        <SharedCollections t={t} person={id} />
+
+        <section className="page-block pastel pastel-mint">
+          <h2>{t.people.shared}</h2>
+          {orderedStories.length === 0 ? <p>{t.people.noStories}</p> : (
+            <ul className="list memories shared-list">
+              {orderedStories.map(({ m, status }) => <SharedStoryItem key={m.id} t={t} language={language} m={m} status={status} />)}
+            </ul>
+          )}
+        </section>
+
+        {(hasIncomingWaiting || answered.length > 0) && (
+          <section className="page-block">
+            <h2>{t.people.questionsOfToMe} · {person.name}</h2>
+            <div className="q-groups">
+              <AskedYou t={t} video={video} all person={id} embedded />
+              {answered.length > 0 && (
+                <div className="q-subgroup">
+                  <h3>{t.people.youAnswered}</h3>
+                  <ul className="list memories q-cards">
+                    {answered.map((a) => (
+                      <li key={a.id} className="ask-row q-card pastel pastel-mint">
+                        <a className="go" href={`#/question/${a.id}`}>
+                          <span>
+                            <span className="said">{a.text || t.people.spoken}</span>
+                            <small>{t.people.story} «{a.answer.title || t.memories.untitled}»</small>
+                            <span className={a.open ? 'new' : 'asked'}>{a.open ? t.people.isOpen : t.people.isClosed}</span>
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {from_me.length > 0 && (
+          <section className="page-block">
+            <h2>{t.people.myQuestions}</h2>
+            <Questions t={t} asks={from_me} onDrop={(ask) => run(async () => { await api('DELETE', `/asks/${ask}`); await load() })} />
+          </section>
+        )}
+
+        <section className="page-block pastel pastel-cream">
+          <h2>{t.people.mayHear}</h2>
+          {mine.length === 0 ? <p>{t.memories.empty}</p> : <p>{t.people.mayHearLead} {t.people.textToo}</p>}
+          <ul className="list">
+            {shown.map((m) => (
+              <li key={m.id} className="pick">
+                <label className="tick"><input type="checkbox" checked={m.open} disabled={busy} onChange={() => flip(m)} />
+                  <span>{m.title || t.memories.untitled}<small>{day(m.recorded_at)}{m.open && ` · ${m.sign ? t.signs[m.sign] : m.heard_at ? t.people.heard : t.people.notHeard}`}</small></span>
+                  {m.sign && <span className="face" aria-hidden="true">{FACES[m.sign]}</span>}
+                </label>
+                <a className="link" href={`#/memory/${m.id}`}>{t.people.look}</a>
+              </li>
             ))}
           </ul>
-        </>
-      )}
+          {shown.length < mine.length && <button className="quiet" onClick={() => setEvery(true)}>{t.people.allMine}: {mine.length}</button>}
+        </section>
 
-      <h2 className="later">{t.people.mayHear}</h2>
-      {mine.length === 0 ? <p>{t.memories.empty}</p> : <p>{t.people.mayHearLead} {t.people.textToo}</p>}
-      <ul className="list">
-        {shown.map((m) => (
-          <li key={m.id} className="pick">
-            <label className="tick"><input type="checkbox" checked={m.open} disabled={busy} onChange={() => flip(m)} />
-              <span>{m.title || t.memories.untitled}<small>{day(m.recorded_at)}{m.open && ` · ${m.sign ? t.signs[m.sign] : m.heard_at ? t.people.heard : t.people.notHeard}`}</small></span>
-              {m.sign && <span className="face" aria-hidden="true">{FACES[m.sign]}</span>}
-            </label>
-            <a className="link" href={`#/memory/${m.id}`}>{t.people.look}</a>
-          </li>
-        ))}
-      </ul>
-      {shown.length < mine.length && <button className="quiet" onClick={() => setEvery(true)}>{t.people.allMine}: {mine.length}</button>}
-
-      <div className="later">
-        {leaving ? (
-          <div className="panel">
-            <p>{t.people.partLead}</p>
-            <p className="row"><button className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/people/${id}`); location.hash = '#/people' })}>{t.people.partFinal}</button><button className="link" onClick={() => setLeaving(false)}>{t.confirm.cancel}</button></p>
-          </div>
-        ) : <button className="link" onClick={() => setLeaving(true)}>{t.people.partFinal}</button>}
+        <section className="page-block pastel pastel-coral">
+          <h2>{t.people.removeTitle}</h2>
+          {leaving ? (
+            <div className="confirm-inline">
+              <p>{t.people.partLead}</p>
+              <p className="row">
+                <button className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/people/${id}`); location.hash = '#/people' })}>{t.people.partFinal}</button>
+                <button className="quiet" onClick={() => setLeaving(false)}>{t.confirm.cancel}</button>
+              </p>
+            </div>
+          ) : (
+            <>
+              <p>{t.people.partLead}</p>
+              <button className="quiet" onClick={() => setLeaving(true)}>{t.people.partFinal}</button>
+            </>
+          )}
+        </section>
       </div>
       {back}
     </section>
@@ -487,22 +794,51 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
 
 export function AskPage({ t, person, about, onDone }: { t: Text; person: string; about?: string; onDone: () => void }) {
   const [to, setTo] = useState<Person | null | undefined>(undefined)
+  const [story, setStory] = useState<Memory | null>(null)
   const [text, setText] = useState('')
   const [sent, setSent] = useState(false)
   const { busy, error, run } = useAction(t)
   useEffect(() => { api<{ items: Person[] }>('GET', '/people').then((r) => setTo(r.items.find((p) => p.id === person) ?? null), () => setTo(null)) }, [person])
+  useEffect(() => {
+    setStory(null)
+    if (!about) return
+    api<{ memory: Memory }>('GET', `/memories/${about}`).then((r) => setStory(r.memory), () => {})
+  }, [about])
   if (to === undefined) return null
   if (!to) return <section className="card"><Problem>{t.people.notClose}</Problem><a className="link" href="#/people">{t.people.title}</a></section>
   const send = () => run(async () => { await api('POST', '/asks', { to: person, text, about: about ?? null }); setText(''); setSent(true) })
+  const passages = story?.media.map((f) => ({
+    id: f.id,
+    question: f.question,
+    text: f.words?.segments.map((s) => s.text).filter(Boolean).join(' ').trim() ?? '',
+  })).filter((p) => p.text || p.question) ?? []
+  const hasStoryText = passages.some((p) => p.text)
   return (
-    <section className="card">
+    <section className={about ? 'card wide' : 'card'}>
       <h1>{sent ? t.people.sent : t.people.askTitle}</h1>
       <p>{sent ? t.people.sentLead : <>{t.people.to}: <b>{to.name}</b></>}</p>
+      {!sent && story && (
+        <section className="page-block pastel pastel-cream ask-story-box">
+          <h2>{t.people.aboutStoryHead}: «{story.title || t.memories.untitled}»</h2>
+          {hasStoryText ? (
+            <div className="ask-story-scroll">
+              {passages.map((p) => (
+                <div key={p.id} className="ask-story-part">
+                  {p.question && <p className="ask-story-q">{p.question}</p>}
+                  {p.text && <p className="said">{p.text}</p>}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="hint after">{t.people.aboutStoryNoText} <a className="link" href={`#/memory/${story.id}`}>{t.people.look}</a></p>
+          )}
+        </section>
+      )}
       {sent ? <div className="big"><button className="main" onClick={onDone}>{t.tell.done}</button><button className="link" onClick={() => setSent(false)}>{t.people.askMore}</button></div> : (
         <>
         <AskAloud t={t} to={person} about={about} onSent={() => setSent(true)} />
         <Form onSubmit={send}>
-          <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={300} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
+          <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
           <Problem>{error}</Problem>
           <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>
           {!about && (
@@ -532,7 +868,11 @@ function AskAloud({ t, to, about, onSent }: { t: Text; to: string; about?: strin
     setProblem('')
     setSpoken(null)
     try {
-      setLive(await recordShort(LONGEST_MS, (s) => { setLive(null); if (s.duration_ms > 700) setSpoken({ ...s, url: URL.createObjectURL(s.sound) }) }))
+      setLive(await recordShort(LONGEST_MS, (s) => {
+        setLive(null)
+        if (s.empty || s.duration_ms <= 700) { setProblem(t.tell.emptyRecording); return }
+        setSpoken({ ...s, url: URL.createObjectURL(s.sound) })
+      }))
     } catch (e) {
       setProblem(reason(t, e, 'audio'))
     }
@@ -560,7 +900,7 @@ function AskAloud({ t, to, about, onSent }: { t: Text; to: string; about?: strin
         </div>
       ) : (
         <>
-          <div className="big"><button className="record" disabled={busy} onClick={start}>{t.people.askAloud}</button></div>
+          <div className="big"><button className="speak-go" disabled={busy} onClick={start}>{t.people.askAloud}</button></div>
           <p className="hint under-big">{t.people.askAloudHint}</p>
         </>
       )}
@@ -607,7 +947,7 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
   if (!people) return null
   const change = (p: Listener) => run(async () => put((await allow(memory, p.id, !p.open)).people))
   return (
-    <section className="facts">
+    <section className="story-section">
       <h2>{t.people.whoHears}</h2>
       {people.length > 0 && <p>{t.people.textToo}</p>}
       {people.length === 0 && <p>{t.people.onlyYou} <a className="link" href="#/people">{t.people.invite}</a></p>}

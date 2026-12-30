@@ -1,6 +1,7 @@
 import { networkInterfaces } from 'node:os'
 import { MongoServerError, type ClientSession, type Filter } from 'mongodb'
 import { z } from 'zod'
+import { greetingPath } from './about.ts'
 import { SPEECH, speechHere } from './ai/speech.ts'
 import { isCardNumber, newCard, plain, sameName, type CardSecrets } from './card.ts'
 import { PROVIDERS, type ProviderName } from './config.ts'
@@ -389,7 +390,7 @@ async function removeAccount(s: Member) {
     // The keys go with the memories, so the files cannot be read from this moment on.
     const memories = await s.db.memories.find({ owner_id: id }, { session: tx }).toArray()
     const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
-    const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`)]
+    const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`), greetingPath(id)]
     if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
     for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs, s.db.topics, s.db.hearings, s.db.collections] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
     await s.db.consents.deleteMany({ user_id: id }, { session: tx })

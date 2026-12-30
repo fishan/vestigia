@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { Ears } from './ai/ears.ts'
 import type { Mind } from './ai/mind.ts'
 import { fitting } from './ai/questions.ts'
-import { beginWith, gistOf, nameFor, nextQuestion, noteOn, readAhead, suggest, tooMuch, warmUp } from './ai/talk.ts'
+import { beginWith, gistOf, isCannedQuestion, nameFor, nextQuestion, noteOn, readAhead, suggest, tooMuch, warmUp } from './ai/talk.ts'
 import { AGREEMENT_VERSION } from './agreements.ts'
 import { newId } from './crypto.ts'
 import { PAUSE_MS, paceOf } from './fair.ts'
@@ -13,8 +13,10 @@ import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment,
 import { record, userChain } from './events.ts'
 import { englishName, wordsOf, type Speech } from './ai/speech.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
-import { askKey, askPath, LEADS_AWAY } from './people.ts'
-import { keyOf, openMemory, originalPath, partPath, questionOf } from './memories.ts'
+import { askKey, askPath, bondNoteKey, bondNotePath, LEADS_AWAY } from './people.ts'
+import { dictatePath } from './about.ts'
+import { collectionNoteKey, collectionNotePath } from './collections.ts'
+import { keyOf, memoryNotePath, openMemory, originalPath, partPath, questionOf } from './memories.ts'
 import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
 const MINUTE = 60_000
@@ -68,6 +70,11 @@ export async function afterRecording(s: Core, tx: ClientSession, memory: Memory,
   const answered = await s.db.consents.countDocuments({ memory_id: memory._id, purpose: { $in: [...PURPOSES] } }, { session: tx })
   // "Always" is a standing answer, written down for every memory separately.
   if (!answered && owner?.archive_preferences.assistant === 'always') await setConsent(s, tx, memory, true)
+  const insight = await s.db.insights.findOne({ _id: memory._id }, { session: tx })
+  if (insight) {
+    const thoughts = thoughtsOf(s, memory, insight)
+    if (thoughts.skipped?.length) await keepThoughts(s, tx, memory, { ...thoughts, skipped: [] })
+  }
   if (await agreed(s, memory._id, 'ai_transcription', tx)) await plan(s, tx, memory, 'listen', media._id, await inTalk(s, memory, tx))
 }
 
@@ -95,7 +102,7 @@ async function takeJob(s: Core, kinds?: Job['kind'][]) {
 }
 
 /** Listening does not wait for thinking: while one model is still waking up, the other already writes down the words. */
-export const LINES: Job['kind'][][] = [['ask', 'follow', 'listen'], ['wake', 'topic', 'read', 'think', 'note']]
+export const LINES: Job['kind'][][] = [['ask', 'person_note', 'memory_note', 'collection_note', 'dictate', 'follow', 'listen'], ['wake', 'topic', 'read', 'think', 'note']]
 
 /** Does one piece of work. Returns false if there is nothing to do. */
 export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, kinds?: Job['kind'][]): Promise<boolean> {
@@ -109,6 +116,10 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
     if (job.kind === 'topic') await openTopic(s, ai.mind, job.memory_id)
     if (job.kind === 'follow') await follow(s, ai.ears, job)
     if (job.kind === 'ask') await hearAsk(s, ai.ears, job.memory_id)
+    if (job.kind === 'person_note') await hearPersonNote(s, ai.ears, job.memory_id, job.owner_id)
+    if (job.kind === 'memory_note') await hearMemoryNote(s, ai.ears, job.memory_id)
+    if (job.kind === 'collection_note') await hearCollectionNote(s, ai.ears, job.memory_id)
+    if (job.kind === 'dictate') await hearDictate(s, ai.ears, job.memory_id)
     if (job.kind === 'read' && ai.mind) await readWhile(s, ai.mind, job)
     if (job.kind === 'note' && ai.mind) await takeNote(s, ai.mind, job.memory_id)
     const memory = (job.kind === 'listen' || job.kind === 'think') && (await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' }))
@@ -135,7 +146,7 @@ async function hearAsk(s: Core, ears: Ears, askId: string) {
   if (!ask?.voice || !from) return
   const key = askKey(s, ask)
   const { segments } = await ears.listen(getFile(s.storage, key, askPath(ask), ask.voice.size), from.speech_language ?? from.language, { from_ms: 0, more: false })
-  const words = segments.map((x) => x.text).join(' ').replace(new RegExp(LEADS_AWAY, 'gi'), '…').trim().slice(0, 600)
+  const words = segments.map((x) => x.text).join(' ').replace(new RegExp(LEADS_AWAY, 'gi'), '…').trim().slice(0, 2000)
   if (!words) return
   await s.db.transaction(async (tx) => {
     const now = await s.db.asks.findOneAndUpdate({ _id: ask._id }, { $set: { sealed: seal(key, 'ask', words) } }, { returnDocument: 'after', session: tx })
@@ -145,6 +156,70 @@ async function hearAsk(s: Core, ears: Ears, askId: string) {
     const media = await s.db.media.findOne({ memory_id: memory._id, 'question_voice.ask': ask._id }, { session: tx })
     if (media) await s.db.media.updateOne({ _id: media._id }, { $set: { question_sealed: seal(keyOf(s, memory), media._id, `${from.display_name}: ${words}`) } }, { session: tx })
   })
+}
+
+/** A short spoken reminder about a close person is turned into text and kept privately for its author. */
+async function hearPersonNote(s: Core, ears: Ears, bondId: string, userId: string) {
+  const bond = await s.db.bonds.findOne({ _id: bondId })
+  const entry = bond?.notes?.[userId]
+  const author = entry?.voice && (await s.db.users.findOne({ _id: userId }))
+  if (!entry?.voice || !author) return
+  const key = bondNoteKey(s, bondId, userId, entry.wrapped_key)
+  const path = bondNotePath(bondId, userId)
+  const { segments } = await ears.listen(getFile(s.storage, key, path, entry.voice.size), author.speech_language ?? author.language, { from_ms: 0, more: false })
+  const words = segments.map((x) => x.text).join(' ').trim()
+  const existing = entry.sealed ? (open(key, 'note', entry.sealed) as string).trim() : ''
+  const next = (entry.voice.mode === 'append' && existing ? `${existing} ${words}` : words).trim().slice(0, 300)
+  await s.db.bonds.updateOne(
+    { _id: bondId },
+    { $set: { [`notes.${userId}`]: { wrapped_key: entry.wrapped_key, sealed: seal(key, 'note', next), pending: false, voice: null } } },
+  )
+  await s.storage.remove(path).catch(() => {})
+}
+
+/** A spoken description of a story is turned into text and appended or saved in place. */
+async function hearMemoryNote(s: Core, ears: Ears, memoryId: string) {
+  const memory = await s.db.memories.findOne({ _id: memoryId, status: 'saved' })
+  if (!memory?.description_voice) return
+  const path = memoryNotePath(memory._id)
+  const { segments } = await ears.listen(getFile(s.storage, keyOf(s, memory), path, memory.description_voice.size), memory.language, { from_ms: 0, more: false })
+  const words = segments.map((x) => x.text).join(' ').trim()
+  const existing = memory.description.trim()
+  const next = (memory.description_voice.mode === 'append' && existing ? `${existing} ${words}` : words).trim().slice(0, 5000)
+  await s.db.memories.updateOne(
+    { _id: memory._id, status: 'saved' },
+    { $set: { description: next, description_voice: null, updated_at: s.now() }, $inc: { version: 1 } },
+  )
+  await s.storage.remove(path).catch(() => {})
+}
+
+/** A spoken description of a collection is turned into text and appended or saved in place. */
+async function hearCollectionNote(s: Core, ears: Ears, collectionId: string) {
+  const c = await s.db.collections.findOne({ _id: collectionId })
+  const owner = c?.description_voice && (await s.db.users.findOne({ _id: c.owner_id }))
+  if (!c?.description_voice || !owner) return
+  const path = collectionNotePath(c._id)
+  const key = collectionNoteKey(s, c._id, c.description_voice.wrapped_key)
+  const { segments } = await ears.listen(getFile(s.storage, key, path, c.description_voice.size), owner.speech_language ?? owner.language, { from_ms: 0, more: false })
+  const words = segments.map((x) => x.text).join(' ').trim()
+  const existing = (c.description ?? '').trim()
+  const next = (c.description_voice.mode === 'append' && existing ? `${existing} ${words}` : words).trim().slice(0, 2000)
+  await s.db.collections.updateOne({ _id: c._id }, { $set: { description: next, description_voice: null } })
+  await s.storage.remove(path).catch(() => {})
+}
+
+/** A short spoken note for "About me" or the family tree is turned into text, then its temporary audio is removed. */
+async function hearDictate(s: Core, ears: Ears, topicId: string) {
+  const topic = await s.db.topics.findOne({ _id: topicId })
+  if (!topic) return
+  const key = openKey(s.config.masterKey, topic._id, topic.wrapped_key)
+  const data = open(key, 'dictate', topic.sealed) as { ready: boolean; text: string; size: number }
+  if (data.ready) return
+  const path = dictatePath(topic._id)
+  const { segments } = await ears.listen(getFile(s.storage, key, path, data.size), topic.language, { from_ms: 0, more: false })
+  const text = segments.map((x) => x.text).join(' ').trim().slice(0, 500)
+  await s.db.topics.updateOne({ _id: topic._id }, { $set: { sealed: seal(key, 'dictate', { ready: true, text, size: 0 }) } })
+  await s.storage.remove(path).catch(() => {})
 }
 
 /** Most of a long answer is already written down when the person says the last word, so the next question comes sooner. */
@@ -279,7 +354,7 @@ export const textsOf = async (s: Core, memory: Memory) =>
 
 // ---- Thinking about the story
 
-export type Thoughts = { title: string; facts: Fact[]; question: { id: string; text: string } | null; asked: string[]; enough: boolean; /** One question follows another until the person has had enough. */ talk?: boolean; /** Lines about single recordings, for the model only and only while the conversation lasts. Up to `upto` they stand for the recordings. */ notes?: { upto: string | null; lines: Record<string, string> } | undefined }
+export type Thoughts = { title: string; facts: Fact[]; question: { id: string; text: string } | null; asked: string[]; skipped?: string[]; enough: boolean; /** One question follows another until the person has had enough. */ talk?: boolean; /** Lines about single recordings, for the model only and only while the conversation lasts. Up to `upto` they stand for the recordings. */ notes?: { upto: string | null; lines: Record<string, string> } | undefined }
 const NO_THOUGHTS: Thoughts = { title: '', facts: [], question: null, asked: [], enough: false }
 
 export const thoughtsOf = (s: Core, memory: Memory, insight: Insight | null): Thoughts =>
@@ -376,6 +451,8 @@ function shorten(v: string, max = 9000) {
 
 /** Without a text model the first fitting question is asked, and there are no facts. */
 async function think(s: Core, mind: Mind | null, memory: Memory) {
+  // Always wait until every recording of this story has finished transcribing before asking Gemma for a question.
+  if (await s.db.jobs.countDocuments({ memory_id: memory._id, kind: 'listen' })) return
   const story = await heard(s, memory)
   const words = story.map((p) => p.segments.map((x) => x.text).join('\n')).join('\n\n')
   const before = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }))
@@ -383,8 +460,14 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
   if (before.talk) {
     // Names and places wait until the conversation is over: now the person is waiting for the next question.
     if (before.question) return
+    const mediaIds = await s.db.media.distinct('_id', { memory_id: memory._id })
+    const missing = mediaIds.filter((id) => !story.some((p) => p.media_id === id))
+    if (missing.length) {
+      for (const id of missing) await plan(s, undefined, memory, 'listen', id, true)
+      return
+    }
     const all = await toldIn(s, memory, story)
-    const skipped = before.asked.slice(before.asked.findLastIndex((q) => all.some((x) => x.question === q)) + 1)
+    const skipped = before.skipped ?? []
     const asked = [...before.asked, ...all.flatMap((x) => x.question ?? [])]
     const { told, gist } = sinceNotes(all, before)
     const text = await nextQuestion(mind, memory.language, told, asked, skipped, memory.title, gist)
@@ -489,7 +572,7 @@ async function stateOf(s: Member, memory: Memory) {
 export async function answerQuestion(s: Core, tx: ClientSession, memory: Memory, questionId: string): Promise<string | null> {
   const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
   if (thoughts.question?.id !== questionId) return null
-  await keepThoughts(s, tx, memory, { ...thoughts, question: null, asked: [...thoughts.asked, thoughts.question.text] })
+  await keepThoughts(s, tx, memory, { ...thoughts, question: null, skipped: [], asked: [...thoughts.asked, thoughts.question.text] })
   return thoughts.question.text
 }
 
@@ -547,13 +630,13 @@ export const assistantRoutes: Route[] = [
           // The name was before the person's eyes all the time, and they could change it.
           const { modifiedCount } = thoughts.title ? await s.db.memories.updateOne({ _id: memory._id, title: '' }, { $set: { title: thoughts.title, updated_at: s.now() }, $inc: { version: 1 } }, { session: tx }) : { modifiedCount: 0 }
           if (modifiedCount) await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { fields: ['title'] }, at: s.now() })
-          await keepThoughts(s, tx, memory, { ...thoughts, notes: undefined, talk: false, enough: true, question: null, asked: thoughts.question ? [...thoughts.asked, thoughts.question.text] : thoughts.asked })
+          await keepThoughts(s, tx, memory, { ...thoughts, notes: undefined, talk: false, enough: true, question: null, skipped: [], asked: thoughts.question ? [...thoughts.asked, thoughts.question.text] : thoughts.asked })
           if (await agreed(s, memory._id, 'ai_structuring', tx)) await plan(s, tx, memory, 'think', null)
           return
         }
-        // A question left from before the conversation knows nothing about it.
-        const question = thoughts.talk ? thoughts.question : null
-        await keepThoughts(s, tx, memory, { ...thoughts, question, talk: true, enough: false })
+        // A question left from before the conversation, or an old canned question, is replaced by a fresh contextual one.
+        const question = thoughts.talk && thoughts.question && !isCannedQuestion(memory.language, thoughts.question.text) ? thoughts.question : null
+        await keepThoughts(s, tx, memory, { ...thoughts, question, skipped: [], talk: true, enough: false })
         const heardAlready = await s.db.transcripts.distinct('media_id', { memory_id: memory._id }, { session: tx })
         const left = media.filter((m) => !heardAlready.includes(m._id))
         for (const m of left) await plan(s, tx, memory, 'listen', m._id, true)
@@ -621,7 +704,8 @@ export const assistantRoutes: Route[] = [
         const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
         if (thoughts.question?.id !== body.question_id) return
         const asked = [...thoughts.asked, thoughts.question.text]
-        await keepThoughts(s, tx, memory, { ...thoughts, question: null, asked, enough: thoughts.enough || body.enough })
+        const skipped = body.enough ? [] : [...(thoughts.skipped ?? []), thoughts.question.text]
+        await keepThoughts(s, tx, memory, { ...thoughts, question: null, asked, skipped, enough: thoughts.enough || body.enough })
         if (!body.enough && (thoughts.talk || asked.length < MAX_QUESTIONS)) await plan(s, tx, memory, 'think', null, thoughts.talk)
       })
       return stateOf(s, memory)

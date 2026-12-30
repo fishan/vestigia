@@ -1,12 +1,14 @@
 import type { ClientSession } from 'mongodb'
 import { z } from 'zod'
+import { plan } from './assistant.ts'
 import { newId } from './crypto.ts'
 import type { Collected } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, type Member, type Route } from './http.ts'
-import { openMemory, showShared, whenOf } from './memories.ts'
+import { ApiError, type Core, type Member, type Route } from './http.ts'
+import { checkSent, openMemory, readBody, showShared, TYPES, whenOf } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { areClose, peopleOf, setAccess } from './people.ts'
+import { newKey, openKey, putFile } from './vault.ts'
 
 /**
  * Stories put together: "for the grandchildren", "our house". One rule for access: whoever a collection is open to hears the stories in it.
@@ -16,7 +18,11 @@ const MAX_COLLECTIONS = 100
 const MAX_STORIES = 1000
 const id = z.uuid()
 const title = z.string().trim().min(1).max(100)
+const description = z.string().trim().max(2000)
 const missing = () => new ApiError('not_found', 'Not found.')
+
+export const collectionNoteKey = (s: Core, collectionId: string, wrapped: string) => openKey(s.config.masterKey, `collection-note:${collectionId}`, wrapped)
+export const collectionNotePath = (collectionId: string) => `notes/collection_${collectionId}`
 
 async function own(s: Member) {
   const parsed = id.safeParse(s.req.params.id)
@@ -34,7 +40,7 @@ async function storiesOf(s: Member, c: Collected, listener = false) {
 async function showOwn(s: Member, c: Collected) {
   const [stories, people] = await Promise.all([storiesOf(s, c), peopleOf(s, c.owner_id)])
   return {
-    id: c._id, title: c.title, owner: null, stories: stories.map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, when: whenOf(s, m), heard: true })),
+    id: c._id, title: c.title, description: c.description ?? '', description_pending: Boolean(c.description_voice), owner: null, stories: stories.map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, when: whenOf(s, m), heard: true })),
     people: people.map((p) => ({ id: p.id, name: p.name, open: c.people.includes(p.id) })),
   }
 }
@@ -98,13 +104,35 @@ export const collectionRoutes: Route[] = [
       await untell(s, undefined, { to: me, subject: c._id })
       const stories = await showShared(s, await storiesOf(s, c, true))
       const owner = await s.db.users.findOne({ _id: c.owner_id }, { projection: { display_name: 1 } })
-      return { id: c._id, title: c.title, owner: { id: c.owner_id, name: owner!.display_name }, stories: stories.map((m) => ({ id: m.id, title: m.title, recorded_at: m.recorded_at, when: '', heard: m.heard })), people: [] }
+      return { id: c._id, title: c.title, description: c.description ?? '', description_pending: false, owner: { id: c.owner_id, name: owner!.display_name }, stories: stories.map((m) => ({ id: m.id, title: m.title, recorded_at: m.recorded_at, when: '', heard: m.heard })), people: [] }
     },
   },
   {
     method: 'patch', path: '/collections/:id', who: 'member',
     async run(s) {
-      return showOwn(s, await change(s, { $set: z.strictObject({ title }).parse(s.req.body) }, async () => {}))
+      const body = z.strictObject({ title: title.optional(), description: description.optional() }).refine((x) => x.title !== undefined || x.description !== undefined).parse(s.req.body)
+      return showOwn(s, await change(s, { $set: body }, async () => {}))
+    },
+  },
+  {
+    // A spoken description of a collection: transcribed by the assistant and appended or saved in place.
+    method: 'post', path: '/collections/:id/description/voice', who: 'member',
+    async run(s) {
+      const c = await own(s)
+      const mode = z.object({ mode: z.enum(['append', 'replace']).default('replace') }).parse(s.req.query).mode
+      const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
+      const sound = await readBody(s.req, 4 * 1024 ** 2)
+      checkSent(s.req, sound)
+      if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+      const wrapped_key = c.description_voice?.wrapped_key ?? newKey(s.config.masterKey, `collection-note:${c._id}`)
+      const file = await putFile(s.storage, collectionNoteKey(s, c._id, wrapped_key), collectionNotePath(c._id), (async function* () { yield sound })())
+      const updated = (await s.db.collections.findOneAndUpdate(
+        { _id: c._id, owner_id: s.auth.user._id },
+        { $set: { description_voice: s.config.assistant ? { wrapped_key, size: file.size, mime, mode } : null } },
+        { returnDocument: 'after' },
+      ))!
+      if (s.config.assistant) await plan(s, undefined, { _id: c._id, owner_id: c.owner_id }, 'collection_note', null, true)
+      return showOwn(s, updated)
     },
   },
   {
@@ -115,6 +143,7 @@ export const collectionRoutes: Route[] = [
       await s.db.transaction(async (tx) => {
         const gone = await s.db.collections.findOneAndDelete({ _id: c._id }, { session: tx })
         if (!gone) return
+        await s.db.jobs.deleteMany({ memory_id: c._id, kind: 'collection_note' }, { session: tx })
         for (const person of gone.people) await closeTo(s, tx, person, gone, gone.memory_ids)
         await untell(s, tx, { subject: c._id })
         if (gone.people.length) await log(s, tx, 'CollectionUnshared', gone)

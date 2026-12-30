@@ -55,8 +55,12 @@ export type Memory = {
   status: 'draft' | 'saved' | 'deleted'
   title: string
   description: string
+  /** Temporary spoken description waiting to be turned into text. */
+  description_voice?: { size: number; mime: string; mode: 'append' | 'replace' } | null
   /** When it happened, in the words of the author, encrypted with the key of the memory. */
   when_sealed?: string | null
+  /** Other people who spoke in this recording (family gathering, guests), encrypted with the key of the memory. */
+  participants_sealed?: string | null
   /** The language of the story, not of the pages. */
   language: Speech
   /** Closed unless the owner has opened it to someone. `heard_at` is when that person first listened. */
@@ -139,7 +143,7 @@ export type Job = {
   memory_id: string
   owner_id: string
   /** `wake` belongs to no story: someone has come to talk, so the models get ready. Its `media_id` is the language. */
-  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'wake' | 'topic'
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'person_note' | 'memory_note' | 'collection_note' | 'dictate' | 'wake' | 'topic'
   media_id: string | null
   /** Someone is waiting for it in front of the screen. */
   urgent?: boolean
@@ -214,8 +218,10 @@ export type ProviderRequest = {
   relayed?: boolean
   expires_at: Date
 }
+/** Private encrypted note one person keeps about another in a bond (never shown to the other person). */
+export type BondNote = { wrapped_key: string; sealed: string; pending?: boolean; voice?: { size: number; mime: string; mode?: 'append' | 'replace' } | null }
 /** Two people who know each other. The id is made of both, so there is one bond at most. */
-export type Bond = { _id: string; users: string[]; created_at: Date }
+export type Bond = { _id: string; users: string[]; created_at: Date; notes?: Record<string, BondNote> }
 /** The id is the hash of the secret in the link. */
 export type Invite = {
   _id: string
@@ -285,14 +291,23 @@ export type Death = {
 /** How much a person has sent on one day, and how much of it went away as soon as it had been written down, in bytes; see fair.ts. */
 export type Use = { _id: string; user_id: string; sent: number; dropped: number; expires_at: Date }
 /** Stories put together by their author. Those in `people` hear all of them. */
-export type Collected = { _id: string; owner_id: string; title: string; memory_ids: string[]; people: string[]; created_at: Date }
+export type Collected = {
+  _id: string
+  owner_id: string
+  title: string
+  description?: string
+  description_voice?: { wrapped_key: string; size: number; mime: string; mode: 'append' | 'replace' } | null
+  memory_ids: string[]
+  people: string[]
+  created_at: Date
+}
 /** Where to knock when there is something new; the id is the hash of the address. */
 export type Device = { _id: string; user_id: string; session_id: string; endpoint: string }
 /** A question from one person to another; the text is sealed with its own key.
  * A question asked with the voice has a recording. Its text is written down later by the program and is empty until then. */
 export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> }; wrapped_key: string; sealed: string; created_at: Date }
 /** What people tell about themselves. Those close to them see it only if `shown`. */
-export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; updated_at: Date }
+export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; tree_sealed?: string | null; greeting?: { mime: string; size: number; duration_ms: number; sha256: string } | null; updated_at: Date }
 export type Event = {
   _id: string
   chain: string

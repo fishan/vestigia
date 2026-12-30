@@ -2205,6 +2205,14 @@ test('a conversation keeps to its subject', async () => {
   const now = (await assistant(mary.cookie, memory)).question.text
   assert.notEqual(now, old)
   assert.equal(now, 'Синяя скамейка под яблоней. Кто на ней сидел по вечерам?', 'the second try counts')
+  // Leaving and resuming a conversation without answering must not turn old questions into fake "change topic" skips.
+  await call('PUT', `/memories/${memory}/talk`, { on: false }, mary.cookie)
+  await call('PUT', `/memories/${memory}/talk`, { on: true }, mary.cookie)
+  await work(helpers({ next: ['Какая была скамейка?'] }))
+  await call('PUT', `/memories/${memory}/talk`, { on: false }, mary.cookie)
+  await call('PUT', `/memories/${memory}/talk`, { on: true }, mary.cookie)
+  const resumed = await work(helpers({ next: ['Что росло рядом со скамейкой?'] }))
+  assert.equal(resumed.got.turns.at(-1)!.at(-1), SAID.join(' '), 'resuming passes the user’s actual last answer as the final turn')
 })
 
 test('the beginning of a long conversation lives on in short notes, which nobody else sees', async () => {
@@ -2366,10 +2374,27 @@ test('what people tell about themselves is seen by those close to them only when
   assert.deepEqual(await get(mary, '/me/about'), { shown: false, items: [] })
   assert.equal((await put({ shown: false, items: [{ kind: 'password', text: 'x', when: '' }] })).status, 400)
   assert.deepEqual((await put({ shown: false, items })).body, { shown: false, items })
-  assert.deepEqual((await get(peter, `/people/${mary.id}`)).about, [])
+  const tree = [{ id: 'r1', role: 'grandparent', label: 'Дедушка по маме', name: 'Матвей Иванович', years: '1921–1998', note: 'Рыбак', person_id: null }]
+  assert.deepEqual((await call('PUT', '/me/tree', { items: tree }, mary.cookie)).body, { items: tree })
+  const sound = Buffer.from('hello-voice')
+  const soundHeaders = { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'audio/webm', 'X-Part-SHA256': createHash('sha256').update(sound).digest('hex') }
+  const greetRes = await fetch(`${base}/me/about/greeting?duration_ms=4200`, { method: 'POST', body: new Uint8Array(sound), headers: soundHeaders })
+  assert.equal(greetRes.status, 200)
+  const hidden = await get(peter, `/people/${mary.id}`)
+  assert.deepEqual([hidden.about, hidden.tree, hidden.greeting], [[], [], null])
+  assert.equal((await fetch(`${base}/people/${mary.id}/about/greeting`, { headers: { Cookie: peter.cookie } })).status, 404)
   await put({ shown: true, items })
-  assert.deepEqual((await get(peter, `/people/${mary.id}`)).about, items)
-  assert.doesNotMatch(JSON.stringify(await db.abouts.find().toArray()), /Елатьма/)
+  const visible = await get(peter, `/people/${mary.id}`)
+  assert.deepEqual([visible.about, visible.tree, visible.greeting], [items, tree, { duration_ms: 4200 }])
+  const heardGreeting = await fetch(`${base}/people/${mary.id}/about/greeting`, { headers: { Cookie: peter.cookie } })
+  assert.equal(heardGreeting.status, 200)
+  assert.deepEqual(Buffer.from(await heardGreeting.arrayBuffer()), sound)
+  const dictRes = await fetch(`${base}/me/dictate`, { method: 'POST', body: new Uint8Array(sound), headers: soundHeaders })
+  assert.equal(dictRes.status, 200)
+  const dictBody = (await dictRes.json()) as { id: string }
+  await work(helpers({ said: ['Елатьма на берегу Оки'] }))
+  assert.deepEqual(await get(mary, `/me/dictate/${dictBody.id}`), { ready: true, text: 'Елатьма на берегу Оки' })
+  assert.doesNotMatch(JSON.stringify(await db.abouts.find().toArray()), /Елатьма|Матвей/)
   await call('DELETE', '/me', {}, mary.cookie)
   assert.equal(await db.abouts.countDocuments(), 0)
 })
@@ -2512,7 +2537,16 @@ test('the line of life holds what the author has written or confirmed, in order'
   assert.equal((await life()).placed[2].from, 1956)
   // A listener is told nothing of it.
   await share(mary, garden.memory, peter)
-  assert.equal((await get(peter, `/memories/${garden.memory}`)).memory.when, undefined)
+  const gardenDoc = (await get(mary, `/memories/${garden.memory}`)).memory
+  const withPeople = await call('PATCH', `/memories/${garden.memory}`, { version: gardenDoc.version, participants: [{ name: 'Пётр', person_id: peter.id, relative_id: null }, { name: 'Дядя Коля', person_id: null, relative_id: null }] }, mary.cookie)
+  assert.equal(withPeople.status, 200)
+  assert.equal(withPeople.body.memory.participants.length, 2)
+  assert.doesNotMatch(JSON.stringify(await db.memories.findOne({ _id: garden.memory })), /Дядя Коля/)
+  const sharedGarden = (await get(peter, `/memories/${garden.memory}`)).memory
+  assert.equal(sharedGarden.when, undefined)
+  assert.equal(sharedGarden.participated, true)
+  assert.deepEqual(sharedGarden.participants, [{ name: 'Пётр' }, { name: 'Дядя Коля' }])
+  assert.ok((await life()).people.some((p: any) => p.name === 'Дядя Коля'))
   assert.deepEqual((await get(peter, '/life')).placed, [])
 })
 

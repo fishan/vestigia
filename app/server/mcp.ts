@@ -108,7 +108,7 @@ const CALLS: Record<string, (s: Services, who: Caller, input: unknown) => Promis
     ].join('\n\n'))
   },
   async leave_question(s, who, input) {
-    const { question, story_id } = z.object({ question: z.string().trim().min(3).max(300), story_id: z.string().optional() }).parse(input)
+    const { question, story_id } = z.object({ question: z.string().trim().min(3).max(2000), story_id: z.string().optional() }).parse(input)
     const about = story_id ? await openStory(s, who, story_id) : null
     if (story_id && !about) return say('This story is not opened to you, or it does not exist.', true)
     if ((await s.db.asks.countDocuments({ from: who.agent._id, answer: null })) >= MAX_QUESTIONS) return say('Several of your questions are already waiting for an answer. Please let the person answer them first.', true)

@@ -1,7 +1,7 @@
 import { aboutOf } from './about.ts'
 import { thoughtsOf } from './assistant.ts'
 import type { Route } from './http.ts'
-import { whenOf } from './memories.ts'
+import { participantsOf, whenOf } from './memories.ts'
 
 type Years = { from: number; to: number }
 const END = '(?![\\p{L}\\d])'
@@ -44,29 +44,50 @@ export const lifeRoutes: Route[] = [
       const [memories, about, insights] = await Promise.all([
         s.db.memories.find({ owner_id: me, status: 'saved' }).sort({ _id: 1 }).limit(2000).toArray(), aboutOf(s, me), s.db.insights.find({ owner_id: me }).toArray(),
       ])
+      const media = memories.length
+        ? await s.db.media.find({ memory_id: { $in: memories.map((m) => m._id) } }, { projection: { memory_id: 1, duration_ms: 1 } }).toArray()
+        : []
+      const durationOf = new Map<string, number>()
+      for (const f of media) durationOf.set(f.memory_id, (durationOf.get(f.memory_id) ?? 0) + (f.duration_ms ?? 0))
       const birth = about.find((x) => x.kind === 'born')
       const born = (birth && yearsOf(`${birth.when} ${birth.text}`, null, now)?.from) ?? null
       const stories = memories.map((m) => {
         const facts = thoughtsOf(s, m, insights.find((i) => i._id === m._id) ?? null).facts.filter((f) => f.confirmed_by_author)
         const when = whenOf(s, m)
+        const participants = participantsOf(s, m).map((p) => p.name)
         // What the author has written about the time comes before the dates mentioned in the story.
         const date = when ? undefined : facts.find((f) => f.kind === 'date' && yearsOf(f.value, born, now))
         const words = when || date?.value || ''
-        return { id: m._id, version: m.version, title: m.title, recorded_at: m.recorded_at, when: words, from_story: Boolean(date), ...(yearsOf(words, born, now) ?? { from: null, to: null }), facts }
+        return {
+          id: m._id, version: m.version, title: m.title, recorded_at: m.recorded_at, when: words, from_story: Boolean(date),
+          duration_ms: durationOf.get(m._id) ?? 0,
+          people: [...new Set([...participants, ...facts.filter((f) => f.kind === 'person').map((f) => f.value)])],
+          places: [...new Set(facts.filter((f) => f.kind === 'place').map((f) => f.value))],
+          ...(yearsOf(words, born, now) ?? { from: null, to: null }), facts, participants,
+        }
       })
       const named = (kind: 'person' | 'place') => {
         const all = new Map<string, { name: string; note: string; stories: { id: string; title: string }[] }>()
-        for (const { id, title, facts } of stories) for (const f of facts.filter((x) => x.kind === kind)) {
-          const one = all.get(f.value.toLowerCase()) ?? { name: f.value, note: '', stories: [] }
-          one.note ||= f.note
-          if (!one.stories.some((x) => x.id === id)) one.stories.push({ id, title })
-          all.set(f.value.toLowerCase(), one)
+        for (const { id, title, facts, participants } of stories) {
+          if (kind === 'person') {
+            for (const name of participants) {
+              const one = all.get(name.toLowerCase()) ?? { name, note: '', stories: [] }
+              if (!one.stories.some((x) => x.id === id)) one.stories.push({ id, title })
+              all.set(name.toLowerCase(), one)
+            }
+          }
+          for (const f of facts.filter((x) => x.kind === kind)) {
+            const one = all.get(f.value.toLowerCase()) ?? { name: f.value, note: '', stories: [] }
+            one.note ||= f.note
+            if (!one.stories.some((x) => x.id === id)) one.stories.push({ id, title })
+            all.set(f.value.toLowerCase(), one)
+          }
         }
         return [...all.values()].sort((a, b) => b.stories.length - a.stories.length || a.name.localeCompare(b.name))
       }
       const lines = about.map((x) => ({ kind: x.kind, text: x.text, when: x.when, ...(yearsOf(x.when || x.text, born, now) ?? { from: null, to: null }) }))
       const placed = [
-        ...stories.map(({ facts: _, version: __, ...story }) => ({ story, line: null, from: story.from, to: story.to })),
+        ...stories.map(({ facts: _, version: __, participants: ___, ...story }) => ({ story, line: null, from: story.from, to: story.to })),
         ...lines.map((line) => ({ story: null, line, from: line.from, to: line.to })),
       ].filter((x) => x.from !== null).sort((a, b) => a.from! - b.from! || Number(Boolean(a.story)) - Number(Boolean(b.story)) || a.to! - b.to!)
       return {

@@ -80,7 +80,7 @@ async function connect() {
   await api('PUT', '/devices', { endpoint: subscription.endpoint })
 }
 
-export type Knocking = { state: 'ask' | 'on' | 'off' | 'refused' | 'home' | 'impossible'; busy: boolean; error: string; turnOn: () => void; turnOff: () => void; dismissed: boolean }
+export type Knocking = { state: 'ask' | 'on' | 'off' | 'refused' | 'home' | 'impossible'; busy: boolean; error: string; turnOn: () => void; turnOff: () => void; test: () => void; dismissed: boolean }
 export function useKnocking(t: Text, user: User | null | undefined): Knocking {
   const look = (): Knocking['state'] => !canKnock ? (onApple ? 'home' : 'impossible') : Notification.permission === 'denied' ? 'refused' : localStorage.getItem(OFF) ? 'off' : Notification.permission === 'granted' ? 'on' : 'ask'
   const [state, setState] = useState(look)
@@ -97,26 +97,36 @@ export function useKnocking(t: Text, user: User | null | undefined): Knocking {
       setState(look())
       await api('DELETE', '/devices')
     }),
+    test: () => run(async () => {
+      const reg = await navigator.serviceWorker.ready
+      await reg.showNotification('Vestigia', { body: t.news.testBody, tag: 'test', icon: '/icon-192.png' })
+    }),
   }
 }
 
 export const KnockOffer = ({ t, knocking }: { t: Text; knocking: Knocking }) => knocking.state !== 'ask' ? null : (
-  <div className="panel notice">
+  <section className="page-block pastel pastel-mint">
+    <h2>{t.news.title}</h2>
     <p>{t.news.offer}</p>
     <Problem>{knocking.error}</Problem>
     <p className="row">
-      <button className="main" disabled={knocking.busy} onClick={knocking.turnOn}>{t.news.yes}</button>
-      <button className="link" disabled={knocking.busy} onClick={knocking.turnOff}>{t.news.no}</button>
+      <button type="button" className="speak-go" disabled={knocking.busy} onClick={knocking.turnOn}>{t.news.yes}</button>
+      <button type="button" className="link" disabled={knocking.busy} onClick={knocking.turnOff}>{t.news.no}</button>
     </p>
-  </div>
+  </section>
 )
 
 export const KnockSetting = ({ t, knocking }: { t: Text; knocking: Knocking }) => (
-  <section>
+  <section className="page-block pastel pastel-mint">
     <h2>{t.news.title}</h2>
     <p>{knocking.state === 'on' ? t.news.on : knocking.state === 'refused' ? t.news.refused : knocking.state === 'home' ? t.news.home : knocking.state === 'impossible' ? t.news.impossible : t.news.off}</p>
     <Problem>{knocking.error}</Problem>
-    {['ask', 'off'].includes(knocking.state) && <button className="quiet" disabled={knocking.busy} onClick={knocking.turnOn}>{t.news.yes}</button>}
-    {knocking.state === 'on' && <button className="quiet" disabled={knocking.busy} onClick={knocking.turnOff}>{t.news.stop}</button>}
+    {['ask', 'off'].includes(knocking.state) && <button type="button" className="speak-go" disabled={knocking.busy} onClick={knocking.turnOn}>{t.news.yes}</button>}
+    {knocking.state === 'on' && (
+      <p className="row">
+        <button type="button" className="quiet" disabled={knocking.busy} onClick={knocking.test}>{t.news.test}</button>
+        <button type="button" className="link" disabled={knocking.busy} onClick={knocking.turnOff}>{t.news.stop}</button>
+      </p>
+    )}
   </section>
 )

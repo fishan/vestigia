@@ -60,34 +60,38 @@ export function LegacyPage({ t, user }: { t: Text; user: User }) {
       <h1>{t.legacy.title}</h1>
       <p className="lead">{t.legacy.lead}</p>
       <Form onSubmit={save}>
-        <section>
-          <h2>{t.legacy.keeper}</h2>
-          <p>{t.legacy.keeperLead}</p>
-          <Choose t={t} name="keeper" label={t.legacy.main} value={first} people={people} taken={second?.person} onChange={(k) => put({ keepers: k ? [k, ...wishes.keepers.slice(1)] : wishes.keepers.slice(1) })} />
-          {first && <Choose t={t} name="second" label={t.legacy.second} value={second} people={people} taken={first.person} onChange={(k) => put({ keepers: k ? [first, k] : [first] })} />}
-        </section>
-        <fieldset className="block">
-          <legend>{t.legacy.what}</legend>
-          <ul className="list">
-            {MODES.map((m) => (
-              <li key={m} className="option">
-                <label className="tick"><input type="radio" name="mode" value={m} checked={wishes.mode === m} onChange={() => put({ mode: m })} /><span>{t.legacy.modes[m][0]}<small>{t.legacy.modes[m][1]}</small></span></label>
-                {m === 'selected_collections' && wishes.mode === m && (
-                  <div className="panel">
-                    {collections.length === 0 && <p>{t.legacy.noCollections} <a className="link" href="#/collections">{t.collections.title}</a></p>}
-                    {collections.map((c) => <label key={c.id} className="tick"><input type="checkbox" checked={wishes.collections.includes(c.id)} onChange={() => put({ collections: wishes.collections.includes(c.id) ? wishes.collections.filter((x) => x !== c.id) : [...wishes.collections, c.id] })} /><span>{c.title}</span></label>)}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </fieldset>
-        <section className="block">
-          <h2>{t.legacy.letter}</h2>
-          <label>{t.legacy.letterLead}<textarea name="letter" maxLength={5000} rows={4} value={wishes.letter} placeholder={t.legacy.letterExample} onChange={(e) => put({ letter: e.target.value })} /></label>
-          <label className="tick"><input type="checkbox" name="donations" checked={wishes.donations} onChange={() => put({ donations: !wishes.donations })} /><span>{t.legacy.donations}<small>{t.legacy.donationsHint}</small></span></label>
-        </section>
-        {!pending && <p className="row block"><button className="main" disabled={busy}>{t.legacy.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>}
+        <div className="page-blocks">
+          <section className="page-block pastel pastel-mint">
+            <h2>{t.legacy.keeper}</h2>
+            <p>{t.legacy.keeperLead}</p>
+            <Choose t={t} name="keeper" label={t.legacy.main} value={first} people={people} taken={second?.person} onChange={(k) => put({ keepers: k ? [k, ...wishes.keepers.slice(1)] : wishes.keepers.slice(1) })} />
+            {first && <Choose t={t} name="second" label={t.legacy.second} value={second} people={people} taken={first.person} onChange={(k) => put({ keepers: k ? [first, k] : [first] })} />}
+          </section>
+          <section className="page-block pastel pastel-cream">
+            <fieldset>
+              <legend>{t.legacy.what}</legend>
+              <ul className="list">
+                {MODES.map((m) => (
+                  <li key={m} className="option">
+                    <label className="tick"><input type="radio" name="mode" value={m} checked={wishes.mode === m} onChange={() => put({ mode: m })} /><span>{t.legacy.modes[m][0]}<small>{t.legacy.modes[m][1]}</small></span></label>
+                    {m === 'selected_collections' && wishes.mode === m && (
+                      <div className="panel">
+                        {collections.length === 0 && <p>{t.legacy.noCollections} <a className="link" href="#/collections">{t.collections.title}</a></p>}
+                        {collections.map((c) => <label key={c.id} className="tick"><input type="checkbox" checked={wishes.collections.includes(c.id)} onChange={() => put({ collections: wishes.collections.includes(c.id) ? wishes.collections.filter((x) => x !== c.id) : [...wishes.collections, c.id] })} /><span>{c.title}</span></label>)}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          </section>
+          <section className="page-block pastel pastel-sky">
+            <h2>{t.legacy.letter}</h2>
+            <label>{t.legacy.letterLead}<textarea name="letter" maxLength={5000} rows={4} value={wishes.letter} placeholder={t.legacy.letterExample} onChange={(e) => put({ letter: e.target.value })} /></label>
+            <label className="tick"><input type="checkbox" name="donations" checked={wishes.donations} onChange={() => put({ donations: !wishes.donations })} /><span>{t.legacy.donations}<small>{t.legacy.donationsHint}</small></span></label>
+          </section>
+          {!pending && <p className="row"><button className="main" disabled={busy}>{t.legacy.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>}
+        </div>
       </Form>
       {pending && <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} onLost={() => {}} />}
       <Problem>{error}</Problem>

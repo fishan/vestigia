@@ -81,7 +81,7 @@ export function InstallOffer({ t }: { t: Text }) {
 export function InstallSetting({ t }: { t: Text }) {
   const state = useInstall()
   return (
-    <section className="install">
+    <section className="page-block pastel pastel-mint install">
       <h2>{t.install.title}</h2>
       {state !== 'installed' && state !== 'done' && <p>{t.install.lead}</p>}
       <How t={t} state={state} />

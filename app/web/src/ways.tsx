@@ -140,7 +140,7 @@ export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User
   })
 
   return (
-    <section>
+    <section className="page-block pastel pastel-sky">
       <h2>{t.ways.title}</h2>
       <p>{t.ways.lead}</p>
       <ul className="list">
@@ -162,7 +162,11 @@ export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User
         )}
         {methods && methods.card.state !== 'none' && (
           <li>
-            <span><b>{t.card.secret}</b><small>{methods.card.secret ? t.card.secretOn : t.card.secretOff}</small></span>
+            <span>
+              <b>{t.card.secret}</b>
+              <small>{methods.card.secret ? t.card.secretOn : t.card.secretOff}</small>
+              <small className="why">{t.card.secretWhy}</small>
+            </span>
             {step === 'closed' && <button className="quiet" disabled={busy} onClick={() => open('secret')}>{methods.card.secret ? t.ways.change : t.card.think}</button>}
           </li>
         )}

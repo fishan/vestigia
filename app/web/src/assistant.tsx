@@ -46,7 +46,7 @@ const KINDS = ['person', 'place', 'date'] as const
 type Draft = Pick<Fact, 'kind' | 'value' | 'note'> & { id?: string; key: string }
 
 /** The person sees what was understood and corrects it. Until then these are only guesses of a program. */
-function Facts({ t, state, memory, onChange }: { t: Text; state: Assistant; memory: string; onChange: (s: Assistant) => void }) {
+export function AssistantFacts({ t, state, memory, onChange }: { t: Text; state: Assistant; memory: string; onChange: (s: Assistant) => void }) {
   const [draft, setDraft] = useState<Draft[] | null>(null)
   const [open, setOpen] = useState('')
   const { busy, error, run } = useAction(t)
@@ -62,8 +62,8 @@ function Facts({ t, state, memory, onChange }: { t: Text; state: Assistant; memo
     setOpen('')
   })
   return (
-    <section className="facts">
-      <h2>{fresh ? t.assistant.rightTitle : t.assistant.known}</h2>
+    <div className="section-sub facts">
+      <h3>{fresh ? t.assistant.rightTitle : t.assistant.known}</h3>
       {fresh && <p>{t.assistant.rightLead}</p>}
       <Form onSubmit={save}>
         {KINDS.map((kind) => {
@@ -71,7 +71,7 @@ function Facts({ t, state, memory, onChange }: { t: Text; state: Assistant; memo
           if (!some.length && !draft) return null
           return (
             <div key={kind}>
-              <h3>{t.assistant.kinds[kind]}</h3>
+              <h4>{t.assistant.kinds[kind]}</h4>
               <ul className="list">
                 {some.map((f) => (
                   <li key={f.key}>
@@ -96,45 +96,64 @@ function Facts({ t, state, memory, onChange }: { t: Text; state: Assistant; memo
         {(fresh || draft) && <p className="row after-list"><button className="main" disabled={busy}>{draft ? t.profile.save : t.assistant.right}</button></p>}
         {!draft && <button type="button" className="link" onClick={() => setDraft(known)}>{t.assistant.addMore}</button>}
       </Form>
-    </section>
+    </div>
   )
 }
 
-/** Everything the assistant shows on the page of a story. `onName` offers the title it has thought of. */
+/** On the story page: keeps transcription and the "Continue" block, without pushing AI questions or "thinking" onto the story. */
 export function AssistantPart({ t, memory, state, setState, onName }: { t: Text; memory: Memory; state: Assistant | null; setState: (s: Assistant) => void; onName: (title: string) => void }) {
   const { busy, error, run } = useAction(t)
   const send = useCallback((work: () => Promise<Assistant>) => run(async () => setState(await work())), [run, setState])
-  if (!state) return null
-  const skip = (enough: boolean) => send(() => api<Assistant>('POST', `/memories/${memory.id}/assistant/skip`, { question_id: state.question!.id, enough }))
   return (
     <>
-      {state.available && !state.asked_before && <Invite t={t} memory={memory.id} onAnswer={setState} />}
-      {state.question ? (
-        <section className="panel ask">
-          <p className="question">{state.question.text}</p>
-          <div className="big">
-            <a className="main button" href={`#/${state.talk ? 'talk' : 'answer'}/${memory.id}`}>{t.assistant.answer}</a>
-          </div>
-          <p className="row links">
-            <button className="link" disabled={busy} onClick={() => skip(false)}>{t.assistant.other}</button>
-            <button className="link" disabled={busy} onClick={() => skip(true)}>{t.assistant.enough}</button>
-          </p>
-        </section>
-      ) : state.state === 'listening' || state.state === 'thinking' ? <p className="panel" role="status">{t.assistant[state.state]}</p> : null}
-      {state.state === 'failed' && (
-        <div className="panel"><p>{t.assistant.failed}</p><button className="provider" disabled={busy} onClick={() => send(() => consent(memory.id, true))}>{t.assistant.retry}</button></div>
+      {state?.available && !state.asked_before && (
+        <div className="entry-wrap"><Invite t={t} memory={memory.id} onAnswer={setState} /></div>
+      )}
+      {state?.state === 'listening' && (
+        <div className="entry-wrap">
+          <p className="panel" role="status">{t.assistant.listening}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>
+        </div>
+      )}
+      {state?.state === 'failed' && (
+        <div className="entry-wrap">
+          <div className="panel"><p>{t.assistant.failed}</p><button type="button" className="provider" disabled={busy} onClick={() => send(() => consent(memory.id, true))}>{t.assistant.retry}</button></div>
+        </div>
       )}
       <Problem>{error}</Problem>
-      {!memory.title && state.title && (
-        <div className="panel"><p>{t.assistant.name}</p><button className="provider" onClick={() => onName(state.title)}>{state.title}</button></div>
+      {state && !memory.title && state.title && (
+        <div className="entry-wrap">
+          <div className="panel"><p>{t.assistant.name}</p><button type="button" className="provider" onClick={() => onName(state.title)}>{state.title}</button></div>
+        </div>
       )}
-      <Facts t={t} state={state} memory={memory.id} onChange={setState} />
-      <p className="row links">
-        <a className="link" href={`#/answer/${memory.id}`}>{t.assistant.more}</a>
-        {state.available && state.asked_before && (state.allowed
-          ? <button className="link" disabled={busy} onClick={() => send(() => consent(memory.id, false))}>{t.assistant.stop}</button>
-          : <button className="link" disabled={busy} onClick={() => send(() => consent(memory.id, true))}>{t.assistant.call}</button>)}
-      </p>
+
+      <div className="entry-wrap">
+        <section className="page-block">
+          <h2>{t.memories.continueTitle}</h2>
+          <div className="sub-grid">
+            <div className="sub-card pastel pastel-cream">
+              <h3>{t.assistant.more}</h3>
+              <p>{t.memories.addMoreLead}</p>
+              <div className="sub-actions">
+                <a className="choice-btn voice" href={`#/answer/${memory.id}`}>{t.assistant.more}</a>
+              </div>
+            </div>
+            <div className="sub-card pastel pastel-sky">
+              <h3>{t.talk.aboutStory}</h3>
+              <p>{t.memories.talkMoreLead}</p>
+              <div className="sub-actions">
+                <a className="choice-btn talk" href={`#/talk/${memory.id}`}>{t.talk.aboutStory}</a>
+              </div>
+            </div>
+          </div>
+          {state?.available && state.asked_before && (
+            <p className="links">
+              {state.allowed
+                ? <button type="button" className="link" disabled={busy} onClick={() => send(() => consent(memory.id, false))}>{t.assistant.stop}</button>
+                : <button type="button" className="link" disabled={busy} onClick={() => send(() => consent(memory.id, true))}>{t.assistant.call}</button>}
+            </p>
+          )}
+        </section>
+      </div>
     </>
   )
 }

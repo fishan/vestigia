@@ -112,7 +112,7 @@ export function Agents({ t, language, onLog }: { t: Text; language: Language; on
   if (!state) return null
   const send = (method: 'PUT' | 'DELETE', id: string, body?: Choice) => run(async () => { setState(await api<State>(method, `/agents/${id}`, body)); setOpen(null); onLog() })
   return (
-    <section>
+    <section className="page-block pastel pastel-sky">
       <h2>{t.ai.title}</h2>
       <p>{t.ai.lead}</p>
       <p className="row"><a className="quiet button" href="#/chat">{t.chat.easier}</a></p>

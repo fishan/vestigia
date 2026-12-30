@@ -71,13 +71,21 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
   }, [recording])
-  const finished = (id: string) => { live.current = null; setRecording(null); onStory(id) }
+  const finished = (story: { id: string } | null) => {
+    live.current = null
+    setRecording(null)
+    if (story) onStory(story.id)
+    else setProblem(t.tell.emptyRecording)
+  }
   return {
     recording, paused, problem, busy, error,
     start: (answer: { memory?: string; question: string | null; talk?: { opening: string | null; title: string } }) => run(async () => {
       setProblem('')
       try {
-        const r = await record(kind, user.id, user.speech_language, answer, (story, deviceFull) => { finished(story.id); setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted) })
+        const r = await record(kind, user.id, user.speech_language, answer, (story, deviceFull) => {
+          finished(story)
+          if (story) setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted)
+        })
         live.current = r
         setPaused(false)
         setRecording(r)
@@ -86,7 +94,7 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
       }
     }),
     pause: () => { if (paused) recording!.resume(); else recording!.pause(); setPaused(!paused) },
-    stop: () => run(async () => finished((await recording!.stop()).id)),
+    stop: () => run(async () => finished(await recording!.stop())),
   }
 }
 

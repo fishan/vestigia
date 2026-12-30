@@ -1,13 +1,13 @@
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/rubik/index.css'
 import './style.css'
+import { FontPicker, initFont } from './fonts.tsx'
 import { api, ApiFailure, type CardSecrets, type Device, type LogEntry, type Provider, type User } from './api.ts'
 import { CardNotice, CardScreen, CardSignIn, takeCardFromAddress } from './card.tsx'
-import { OtherViews, Choice, Memories, MemoryPage } from './memories.tsx'
+import { OtherViews, Choice, Memories, MemoryPage, WaitingTalk } from './memories.tsx'
 import { Agents, ConnectScreen, keptConnect, takeConnectFromAddress } from './ai.tsx'
 import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from './chat.tsx'
-import { KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
+import { KnockOffer, KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
 import { AskPage, InviteBanner, InviteScreen, People, PersonPage, QuestionPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
 import { InstallSetting } from './install.tsx'
 import { Menu, ThemeSwitch } from './menu.tsx'
@@ -27,6 +27,8 @@ import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 
 /** Only a few people ever need it, so the others do not load it. */
 const AdminPage = lazy(() => import('./admin.tsx'))
+
+initFont()
 
 // What came back from Google or Microsoft. The address is cleaned so that a reload does not repeat the message.
 const arrived = new URLSearchParams(location.search).get('sign_in')
@@ -165,7 +167,7 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
   const save = () => run(async () => {
     try {
       const reply = await api<{ user: User }>('PATCH', '/me', {
-        version: user.version, display_name: draft.display_name, name: draft.name || null, language: draft.language, speech_language: draft.speech_language, governance_preferences: draft.governance_preferences, archive_preferences: draft.archive_preferences,
+        version: user.version, display_name: draft.display_name, name: draft.name || null, language: draft.language, speech_language: draft.speech_language,
       })
       onChange(reply.user)
       setSaved(true)
@@ -175,7 +177,7 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
     }
   })
   return (
-    <section>
+    <section className="page-block pastel pastel-cream">
       <h2>{t.profile.title}</h2>
       <Form onSubmit={save}>
         <label>{t.profile.displayName}<input name="display_name" required maxLength={80} value={draft.display_name} onChange={(e) => edit({ display_name: e.target.value })} /></label>
@@ -192,6 +194,35 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
             {speechList(user).map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
           </select>
         </label>
+        <Problem>{error}</Problem>
+        <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button> <span role="status">{saved && !error ? t.profile.saved : ''}</span></p>
+      </Form>
+    </section>
+  )
+}
+
+function Preferences({ t, user, onChange }: { t: Text; user: User; onChange: (u: User) => void }) {
+  const [draft, setDraft] = useState(user)
+  const [saved, setSaved] = useState(false)
+  const { busy, error, run } = useAction(t)
+  useEffect(() => setDraft(user), [user])
+  const edit = (change: Partial<User>) => { setDraft({ ...draft, ...change }); setSaved(false) }
+  const save = () => run(async () => {
+    try {
+      const reply = await api<{ user: User }>('PATCH', '/me', {
+        version: user.version, governance_preferences: draft.governance_preferences, archive_preferences: draft.archive_preferences,
+      })
+      onChange(reply.user)
+      setSaved(true)
+    } catch (e) {
+      if (e instanceof ApiFailure && e.code === 'version_conflict') onChange((await api<{ user: User }>('GET', '/me')).user)
+      throw e
+    }
+  })
+  return (
+    <section className="page-block pastel pastel-sky">
+      <h2>{t.profile.prefsTitle}</h2>
+      <Form onSubmit={save}>
         <label>{t.assistant.setting}
           <select value={draft.archive_preferences.assistant} onChange={(e) => edit({ archive_preferences: { ...draft.archive_preferences, assistant: e.target.value as 'ask' } })}>
             {(['ask', 'always', 'never'] as const).map((k) => <option key={k} value={k}>{t.assistant.settings[k]}</option>)}
@@ -222,7 +253,7 @@ function Devices({ t, language, onSignOut }: { t: Text; language: Language; onSi
     await load()
   })
   return (
-    <section>
+    <section className="page-block">
       <h2>{t.devices.title}</h2>
       <ul className="list">
         {items.map((d) => (
@@ -253,7 +284,7 @@ function Log({ t, language, version }: { t: Text; language: Language; version: s
     setCursor(p.next_cursor)
   })
   return (
-    <section>
+    <section className="page-block">
       <h2>{t.log.title}</h2>
       <p>{t.log.lead}</p>
       <ol className="list">
@@ -270,7 +301,7 @@ function Remove({ t, user, onLeave, onLog }: { t: Text; user: User; onLeave: () 
   const { busy, error, run, pending, forget } = useGuarded(t)
   const remove = () => run(async () => { await api('DELETE', '/me'); await dropStories().catch(() => {}); onLeave() })
   return (
-    <section>
+    <section className="page-block pastel pastel-coral">
       <h2>{t.remove.title}</h2>
       <p>{t.remove.lead}</p>
       {pending ? <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={() => { forget(); setAsked(false) }} onLost={onLog} />
@@ -397,9 +428,9 @@ function App() {
               : invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
               : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
-              : page.name === 'people' ? <People t={t} user={user} />
+              : page.name === 'people' ? <>{knocking.state === 'ask' && <div className="notice"><KnockOffer t={t} knocking={knocking} /></div>}<People t={t} user={user} /></>
               : page.name === 'person' ? <PersonPage key={page.detail} t={t} video={user.features.video} language={language} id={page.detail} />
-              : page.name === 'about' ? <AboutPage t={t} />
+              : page.name === 'about' ? <AboutPage t={t} user={user} language={language} />
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
@@ -417,25 +448,32 @@ function App() {
                 : page.name === 'memories' ? (
                   <>
                     <h1>{t.home.archive}</h1>
-                    <Choice t={t} video={user.features.video} />
-                    <OtherViews t={t} />
-                    <SharedCollections t={t} />
-                    <SharedWithMe t={t} language={language} />
-                    <Memories t={t} language={language} user={user} />
+                    <div className="page-blocks">
+                      <Choice t={t} video={user.features.video} />
+                      <WaitingTalk t={t} />
+                      <OtherViews t={t} />
+                      <SharedCollections t={t} />
+                      <SharedWithMe t={t} language={language} />
+                      <Memories t={t} language={language} user={user} />
+                    </div>
                   </>
                 ) : page.name !== 'settings' ? <Home t={t} user={user} language={language} news={news.items} onSeen={news.seen} knocking={knocking} /> : (
                   <>
                     <h1>{t.home.settings}</h1>
-            <div className="columns">
-              <Profile t={t} user={user} onChange={setUser} />
+            <div className="columns settings-grid">
+              <div>
+                <Profile t={t} user={user} onChange={setUser} />
+                <Preferences t={t} user={user} onChange={setUser} />
+                <FontPicker t={t} />
+                <Agents t={t} language={language} onLog={noteChange} />
+                <TakeAll t={t} user={user} />
+              </div>
               <div>
                 <Ways t={t} user={user} onChange={setUser} onLog={noteChange} onCard={setCard} />
-                <Agents t={t} language={language} onLog={noteChange} />
                 <InstallSetting t={t} />
                 <KnockSetting t={t} knocking={knocking} />
                 <Devices t={t} language={language} onSignOut={() => signOut()} />
                 <Log t={t} language={language} version={`${user.version}-${changes}`} />
-                <TakeAll t={t} user={user} />
                 <Remove t={t} user={user} onLeave={leave} onLog={noteChange} />
               </div>
             </div>

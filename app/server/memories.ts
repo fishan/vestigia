@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import type { Request } from 'express'
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
-import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, textsOf, type Opening } from './assistant.ts'
+import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, plan, textsOf, type Opening } from './assistant.ts'
 import { newId, sha256 } from './crypto.ts'
 import { SPEECH } from './ai/speech.ts'
 import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
@@ -51,13 +51,33 @@ async function openToHear(s: Member, memoryId: unknown, statuses: Memory['status
   return memory
 }
 
+export type Participant = { name: string; person_id: string | null; relative_id: string | null }
+const participantInput = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  person_id: z.uuid().nullable().default(null),
+  relative_id: z.string().min(1).max(80).nullable().default(null),
+})
+
+/** Other people who spoke in this recording, encrypted with the memory's key. */
+export const participantsOf = (s: Core, m: Memory): Participant[] =>
+  m.participants_sealed ? (open(keyOf(s, m), 'participants', m.participants_sealed) as Participant[]) : []
+
 /** What a listener sees. Descriptions and facts stay with the owner. */
 export async function showShared(s: Member, list: Memory[]) {
   const owners = await s.db.users.find({ _id: { $in: list.map((m) => m.owner_id) } }, { projection: { display_name: 1 } }).toArray()
   const media = await s.db.media.find({ memory_id: { $in: list.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
   return list.map((m) => {
-    const { id: memoryId, title, recorded_at, language, media: files, status, version } = show(s, m, media.filter((f) => f.memory_id === m._id).map((f) => (f.question_voice?.from === s.auth.user._id ? f : { ...f, question_voice: undefined })))
-    return { id: memoryId, status, version, title, recorded_at, language, media: files, owner: { id: m.owner_id, name: owners.find((o) => o._id === m.owner_id)?.display_name ?? '' }, heard: Boolean(m.access.people?.find((p) => p.id === s.auth.user._id)?.heard_at), sign: m.access.people?.find((p) => p.id === s.auth.user._id)?.sign ?? null }
+    const owned = media.filter((f) => f.memory_id === m._id)
+    const { id: memoryId, title, recorded_at, language, media: files, status, version, participants } = show(s, m, owned)
+    const masked = files.map((f, i) => (owned[i]!.question_voice?.from === s.auth.user._id ? f : { ...f, question_voice: null }))
+    const access = m.access.people?.find((p) => p.id === s.auth.user._id)
+    const participated = participants.some((p) => p.person_id === s.auth.user._id)
+    return {
+      id: memoryId, status, version, title, recorded_at, updated_at: m.updated_at, language, media: masked,
+      participants: participants.map((p) => ({ name: p.name })), participated,
+      owner: { id: m.owner_id, name: owners.find((o) => o._id === m.owner_id)?.display_name ?? '' },
+      heard: Boolean(access?.heard_at), heard_at: access?.heard_at ?? null, sign: access?.sign ?? null,
+    }
   })
 }
 
@@ -65,7 +85,12 @@ export async function showShared(s: Member, list: Memory[]) {
 export const questionOf = (s: Core, m: Memory, f: MediaFile) => (f.question_sealed ? open(keyOf(s, m), f._id, f.question_sealed) as string : null)
 
 /** Who asked it: the name stands before the question. The assistant has no name. */
-const askedBy = (f: MediaFile, question: string | null) => ((f.ask || f.question_voice) && question?.match(/^([^:?\n]{1,80}): /)?.[1]) || null
+const askedBy = (f: MediaFile, question: string | null) => {
+  if (!question) return null
+  if (f.ask || f.question_voice) return question.match(/^([^:?\n]{1,80}): /)?.[1] ?? null
+  // Older recordings created before `ask` was stored on media still keep `Name: question` in `question_sealed`.
+  return question.match(/^([^\s:?!.,;«»"()]{1,40}(?:\s+[^\s:?!.,;«»"()]{1,40}){0,2}): /)?.[1] ?? null
+}
 
 /** The copy for listening, if it is ready. */
 export const listeningOf = (f: MediaFile) => (f.listening ? { duration_ms: f.listening.duration_ms, pauses: f.listening.pauses } : null)
@@ -78,7 +103,9 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   status: m.status,
   title: m.title,
   description: m.description,
+  description_pending: Boolean(m.description_voice),
   when: whenOf(s, m),
+  participants: participantsOf(s, m),
   language: m.language,
   access: { level: m.access.people?.length ? 'selected' : 'private', people: m.access.people?.length ?? 0, signs: m.access.people?.flatMap((p) => p.sign ?? []) ?? [] },
   version: m.version,
@@ -90,6 +117,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
 const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
 
 export const keyOf = (s: Core, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
+export const memoryNotePath = (memoryId: string) => `notes/memory_${memoryId}`
 
 /** The header holds the SHA-256 of the body, so damage on the way is noticed at once. */
 export function checkSent(req: Request, body: Buffer) {
@@ -351,16 +379,48 @@ export const memoryRoutes: Route[] = [
   {
     method: 'patch', path: '/memories/:id', who: 'member',
     async run(s) {
-      const { version, when, ...rest } = z.strictObject({ version: z.number().int(), title: title.optional(), description: z.string().trim().max(5000).optional(), when: z.string().trim().max(60).optional() }).parse(s.req.body)
+      const { version, when, participants, ...rest } = z.strictObject({
+        version: z.number().int(),
+        title: title.optional(),
+        description: z.string().trim().max(5000).optional(),
+        when: z.string().trim().max(60).optional(),
+        participants: z.array(participantInput).max(30).optional(),
+      }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
-      const change = { ...rest, ...(when === undefined ? {} : { when_sealed: when ? seal(keyOf(s, memory), 'when', when) : null }) }
+      const key = keyOf(s, memory)
+      const change = {
+        ...rest,
+        ...(when === undefined ? {} : { when_sealed: when ? seal(key, 'when', when) : null }),
+        ...(participants === undefined ? {} : { participants_sealed: participants.length ? seal(key, 'participants', participants) : null }),
+      }
       const { _id: userId } = s.auth.user
       const updated = await s.db.transaction(async (tx) => {
         const m = await s.db.memories.findOneAndUpdate({ _id: memory._id, status: 'saved', version }, { $set: { ...change, updated_at: s.now() }, $inc: { version: 1 } }, { returnDocument: 'after', session: tx })
         if (!m) throw new ApiError('version_conflict', 'This memory was changed on another device. Please reload it.')
-        await record(s.db, tx, { chain: userChain(userId), type: 'MemoryUpdated', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, data: { fields: [...Object.keys(rest), ...(when === undefined ? [] : ['when'])].sort() }, at: s.now() })
+        const fields = [...Object.keys(rest), ...(when === undefined ? [] : ['when']), ...(participants === undefined ? [] : ['participants'])].sort()
+        await record(s.db, tx, { chain: userChain(userId), type: 'MemoryUpdated', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, data: { fields }, at: s.now() })
         return m
       })
+      return { memory: await showOne(s, updated) }
+    },
+  },
+  {
+    // A spoken description of a story: transcribed by the assistant and either appended or replacing the current text.
+    method: 'post', path: '/memories/:id/description/voice', who: 'member',
+    async run(s) {
+      const memory = await openMemory(s, s.req.params.id)
+      const mode = z.object({ mode: z.enum(['append', 'replace']).default('replace') }).parse(s.req.query).mode
+      const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
+      const sound = await readBody(s.req, 4 * 1024 ** 2)
+      checkSent(s.req, sound)
+      if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+      const file = await putFile(s.storage, keyOf(s, memory), memoryNotePath(memory._id), (async function* () { yield sound })())
+      const updated = (await s.db.memories.findOneAndUpdate(
+        { _id: memory._id, status: 'saved' },
+        { $set: { description_voice: s.config.assistant ? { size: file.size, mime, mode } : null, updated_at: s.now() } },
+        { returnDocument: 'after' },
+      ))!
+      if (s.config.assistant) await plan(s, undefined, { _id: memory._id, owner_id: memory.owner_id }, 'memory_note', null, true)
       return { memory: await showOne(s, updated) }
     },
   },
@@ -390,7 +450,7 @@ export const memoryRoutes: Route[] = [
       const { client_id, question_id, talk } = z.object({
         client_id: id, question_id: id.nullable().default(null),
         // The first words of a conversation. The page says beforehand that the assistant will listen.
-        talk: z.strictObject({ opening: z.string().trim().min(3).max(300).nullable(), title }).nullable().default(null),
+        talk: z.strictObject({ opening: z.string().trim().min(3).max(2000).nullable(), title }).nullable().default(null),
       }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id, ['draft', 'saved'])
       const known = await s.db.media.findOne({ memory_id: memory._id, client_id })

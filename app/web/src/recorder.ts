@@ -1,4 +1,4 @@
-import { keepPart, keepStory, lockName, sendStories, type Kind, type Story } from './stories.ts'
+import { discardStory, keepPart, keepStory, lockName, sendStories, type Kind, type Story } from './stories.ts'
 
 const TYPES: Record<Kind, string[]> = {
   audio: ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'],
@@ -19,7 +19,8 @@ export type Recording = {
   taken(): boolean
   pause(): void
   resume(): void
-  stop(): Promise<Story>
+  /** Returns null when the recording was too short or silent, so no empty story is created. */
+  stop(): Promise<Story | null>
 }
 
 // The voice is kept as it is: no noise removal that could swallow a sigh or a laugh. Only the volume is evened out.
@@ -43,7 +44,7 @@ function meter(stream: MediaStream) {
   }
 }
 
-export type Spoken = { sound: Blob; mime: string; duration_ms: number }
+export type Spoken = { sound: Blob; mime: string; duration_ms: number; empty?: boolean }
 /** A few words, such as a question. They stay in the memory of the page until they are sent. `onEnd` is called when the time is up or the microphone is taken away. */
 export async function recordShort(longest: number, onEnd: (spoken: Spoken) => void): Promise<Pick<Recording, 'stream' | 'elapsed' | 'loudness' | 'taken'> & { stop(): void }> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE })
@@ -56,16 +57,27 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
     const pieces: Blob[] = []
     const since = performance.now()
     const elapsed = () => performance.now() - since
+    let sampled = 0
+    let heardMs = 0
+    const listen = setInterval(() => {
+      if (recorder.state !== 'recording') return
+      const v = level.loudness()
+      if (v === null) return
+      sampled++
+      if (v >= 0.02) heardMs += 100
+    }, 100)
     const stop = () => { if (recorder.state !== 'inactive') recorder.stop() }
     const timer = setTimeout(stop, longest)
     recorder.ondataavailable = ({ data }) => { pieces.push(data) }
     recorder.onstop = () => {
       const duration_ms = Math.round(elapsed())
       clearTimeout(timer)
+      clearInterval(listen)
       release()
       level.close()
       const mime = mimeType.split(';')[0]!
-      onEnd({ sound: new Blob(pieces, { type: mime }), mime, duration_ms })
+      const empty = duration_ms < 700 || (sampled > 0 && heardMs < 150)
+      onEnd({ sound: new Blob(pieces, { type: mime }), mime, duration_ms, empty })
     }
     recorder.start()
     return { stream, elapsed, loudness: level.loudness, taken: () => stream.getAudioTracks()[0]!.muted, stop }
@@ -76,7 +88,7 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
 }
 
 /** `onEnd` is called if the recording stops by itself, for example when a phone call takes the microphone. */
-export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk'>, onEnd: (story: Story, deviceFull: boolean) => void): Promise<Recording> {
+export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk'>, onEnd: (story: Story | null, deviceFull: boolean) => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: VOICE,
     video: kind === 'video' ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
@@ -101,6 +113,16 @@ export async function record(kind: Kind, user: string, language: string, answer:
     const hold = () => { before = elapsed(); since = 0 }
 
     const level = meter(stream)
+    let sampled = 0
+    let heardMs = 0
+    let sending = false
+    const listen = setInterval(() => {
+      if (recorder.state !== 'recording') return
+      const v = level.loudness()
+      if (v === null) return
+      sampled++
+      if (v >= 0.02) heardMs += 100
+    }, 100)
     const pause = () => { if (recorder.state === 'recording') { recorder.pause(); hold(); recorder.requestData() } }
     const resume = () => { level.wake(); if (recorder.state === 'paused') { recorder.resume(); since = performance.now() } }
     // Otherwise minutes of silence would stand in the middle of a story. What has been said is already kept.
@@ -119,16 +141,27 @@ export async function record(kind: Kind, user: string, language: string, answer:
         const next = { ...story, duration_ms: elapsed() }
         await keepPart(next, story.parts + 1, await data.arrayBuffer())
         story = { ...next, parts: story.parts + 1 }
-        sendStories()
+        // Do not upload a silent or accidental recording before any voice has been heard.
+        if (!sending && (heardMs >= 150 || (sampled === 0 && elapsed() >= 1000))) sending = true
+        if (sending) sendStories()
       }).catch(() => { deviceFull = true; if (recorder.state !== 'inactive') recorder.stop() })
     }
     let asked = false
-    const ended = new Promise<Story>((done) => {
+    const ended = new Promise<Story | null>((done) => {
       recorder.onstop = async () => {
+        clearInterval(listen)
         hold()
         release()
         level.close()
         await writing
+        const empty = !sending && (before < 800 || (sampled > 0 && heardMs < 150))
+        if (empty) {
+          await discardStory(story.id).catch(() => {})
+          unlock()
+          done(null)
+          if (!asked) onEnd(null, deviceFull)
+          return
+        }
         story = { ...story, duration_ms: before, finished: true }
         await keepStory(story).catch(() => {})
         unlock()

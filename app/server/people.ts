@@ -1,6 +1,6 @@
 import type { ClientSession, Filter } from 'mongodb'
 import { z } from 'zod'
-import { aboutOf } from './about.ts'
+import { aboutOf, greetingOf, treeOf } from './about.ts'
 import { hmac, newId, newToken, sha256 } from './crypto.ts'
 import { agentsFor, removeAgents } from './agents.ts'
 import type { Ask, Memory } from './db.ts'
@@ -30,13 +30,22 @@ const missing = () => new ApiError('not_found', 'Not found.')
 const pairOf = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`)
 export const areClose = async (s: Core, a: string, b: string, tx?: ClientSession) => Boolean(await s.db.bonds.countDocuments({ _id: pairOf(a, b) }, { session: tx }))
 
+export const bondNoteKey = (s: Core, bondId: string, userId: string, wrapped: string) => openKey(s.config.masterKey, `bond-note:${bondId}:${userId}`, wrapped)
+export const bondNotePath = (bondId: string, userId: string) => `notes/${bondId.replaceAll(':', '_')}/${userId}`
+const readNote = (s: Core, bond: { _id: string; notes?: Record<string, { wrapped_key: string; sealed: string; pending?: boolean }> }, userId: string) => {
+  const entry = bond.notes?.[userId]
+  if (!entry) return { note: '', note_pending: false }
+  const text = entry.sealed ? (open(bondNoteKey(s, bond._id, userId, entry.wrapped_key), 'note', entry.sealed) as string) : ''
+  return { note: text, note_pending: Boolean(entry.pending) }
+}
+
 export async function peopleOf(s: Core, userId: string) {
   const bonds = await s.db.bonds.find({ users: userId }).sort({ created_at: 1 }).toArray()
   const others = bonds.map((b) => b.users.find((u) => u !== userId)!)
   const users = await s.db.users.find({ _id: { $in: others } }, { projection: { display_name: 1 } }).toArray()
   return others.flatMap((other, i) => {
     const user = users.find((u) => u._id === other)
-    return user ? [{ id: other, name: user.display_name, since: bonds[i]!.created_at }] : []
+    return user ? [{ id: other, name: user.display_name, since: bonds[i]!.created_at, ...readNote(s, bonds[i]!, userId) }] : []
   })
 }
 
@@ -99,7 +108,7 @@ async function lookAt(s: Member, asks: Ask[]) {
   const memories = await s.db.memories.find({ _id: { $in: asks.flatMap((a) => [a.about, a.answer]).filter((m) => m !== null) }, status: 'saved' }).toArray()
   /** Only what this person may open anyway. */
   const opened = (memoryId: string | null) => memories.find((m) => m._id === memoryId && (m.owner_id === me || m.access.people?.some((p) => p.id === me)))
-  const seen = (memoryId: string | null) => { const m = opened(memoryId); return m ? { id: m._id, title: m.title } : null }
+  const seen = (memoryId: string | null) => { const m = opened(memoryId); return m ? { id: m._id, title: m.title, heard: m.owner_id === me || Boolean(m.access.people?.find((p) => p.id === me)?.heard_at) } : null }
   const view = (a: Ask, person: string) => ({ id: a._id, own: a.from === a.to, text: askWords(s, a), voice: a.voice ? { duration_ms: a.voice.duration_ms } : null, person: { id: person, name: nameOf(person)! }, ai: agentOf(person) ? { sees_new: Boolean(agentOf(person)!.fresh_from) } : null, about: seen(a.about), at: a.created_at })
   return { nameOf, opened, seen, view }
 }
@@ -174,6 +183,8 @@ async function personPage(s: Member) {
   return {
     person,
     about: await aboutOf(s, person.id, true),
+    tree: await treeOf(s, person.id, true),
+    greeting: await greetingOf(s, person.id, true),
     stories: await showShared(s, theirs),
     mine: mine.map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, open: Boolean(given(m)), heard_at: given(m)?.heard_at ?? null, sign: given(m)?.sign ?? null })),
     from_me: asks.from_me.filter((a) => a.person.id === person.id),
@@ -228,7 +239,9 @@ async function changeAccess(s: Member, allow: boolean) {
 
 /** Everything the two could see of each other closes at the same moment, in both directions. */
 async function part(s: Core, tx: ClientSession, a: string, b: string) {
-  const { deletedCount } = await s.db.bonds.deleteOne({ _id: pairOf(a, b) }, { session: tx })
+  const bondId = pairOf(a, b)
+  const { deletedCount } = await s.db.bonds.deleteOne({ _id: bondId }, { session: tx })
+  await s.db.jobs.deleteMany({ memory_id: bondId, kind: 'person_note' }, { session: tx })
   for (const [owner, other] of [[a, b], [b, a]] as const) {
     await s.db.memories.updateMany({ owner_id: owner, 'access.people.id': other }, { $pull: { 'access.people': { id: other } } }, { session: tx })
     await s.db.collections.updateMany({ owner_id: owner, people: other }, { $pull: { people: other } }, { session: tx })
@@ -444,6 +457,54 @@ export const peopleRoutes: Route[] = [
     },
   },
   {
+    // A private reminder about who this close person is; never visible to the other person.
+    method: 'put', path: '/people/:person/note', who: 'member',
+    async run(s) {
+      const person = id.parse(s.req.params.person)
+      const me = s.auth.user._id
+      const bondId = pairOf(me, person)
+      const bond = await s.db.bonds.findOne({ _id: bondId })
+      if (!bond) throw missing()
+      const note = z.strictObject({ note: z.string().trim().max(300) }).parse(s.req.body).note
+      if (!note) {
+        await s.db.bonds.updateOne({ _id: bondId }, { $unset: { [`notes.${me}`]: true } })
+        await s.db.jobs.deleteMany({ memory_id: bondId, owner_id: me, kind: 'person_note' })
+        return { note: '', note_pending: false }
+      }
+      const wrapped_key = bond.notes?.[me]?.wrapped_key ?? newKey(s.config.masterKey, `bond-note:${bondId}:${me}`)
+      const key = bondNoteKey(s, bondId, me, wrapped_key)
+      await s.db.bonds.updateOne({ _id: bondId }, { $set: { [`notes.${me}`]: { wrapped_key, sealed: seal(key, 'note', note), pending: false, voice: null } } })
+      await s.db.jobs.deleteMany({ memory_id: bondId, owner_id: me, kind: 'person_note' })
+      return { note, note_pending: false }
+    },
+  },
+  {
+    // A spoken reminder about who this close person is; transcribed by the assistant and kept privately.
+    method: 'post', path: '/people/:person/note/voice', who: 'member',
+    async run(s) {
+      const person = id.parse(s.req.params.person)
+      const me = s.auth.user._id
+      const bondId = pairOf(me, person)
+      const bond = await s.db.bonds.findOne({ _id: bondId })
+      if (!bond) throw missing()
+      const mode = z.object({ mode: z.enum(['append', 'replace']).default('replace') }).parse(s.req.query).mode
+      const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
+      const sound = await readBody(s.req, MAX_VOICE)
+      checkSent(s.req, sound)
+      if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+      const existing = readNote(s, bond, me).note
+      const wrapped_key = bond.notes?.[me]?.wrapped_key ?? newKey(s.config.masterKey, `bond-note:${bondId}:${me}`)
+      const key = bondNoteKey(s, bondId, me, wrapped_key)
+      const file = await putFile(s.storage, key, bondNotePath(bondId, me), (async function* () { yield sound })())
+      await s.db.bonds.updateOne(
+        { _id: bondId },
+        { $set: { [`notes.${me}`]: { wrapped_key, sealed: seal(key, 'note', existing), pending: Boolean(s.config.assistant), voice: { size: file.size, mime, mode } } } },
+      )
+      if (s.config.assistant) await plan(s, undefined, { _id: bondId, owner_id: me }, 'person_note', null, true)
+      return { note: existing, note_pending: Boolean(s.config.assistant) }
+    },
+  },
+  {
     method: 'get', path: '/asks', who: 'member',
     run: asksOf,
   },
@@ -451,7 +512,7 @@ export const peopleRoutes: Route[] = [
   {
     method: 'post', path: '/asks', who: 'member',
     async run(s) {
-      const body = whom.extend({ text: z.string().trim().min(3).max(300) }).parse(s.req.body)
+      const body = whom.extend({ text: z.string().trim().min(3).max(2000) }).parse(s.req.body)
       await mayAsk(s, body)
       return asked(s, body.to, await putAsk(s, { from: s.auth.user._id, ...body }))
     },
@@ -491,7 +552,7 @@ export const peopleRoutes: Route[] = [
     // Something worth recording came up in a conversation elsewhere, for example with an AI.
     method: 'post', path: '/asks/own', who: 'member',
     async run(s) {
-      const { text } = z.strictObject({ text: z.string().trim().min(3).max(300) }).parse(s.req.body)
+      const { text } = z.strictObject({ text: z.string().trim().min(3).max(2000) }).parse(s.req.body)
       const me = s.auth.user._id
       if ((await s.db.asks.countDocuments({ from: me, to: me, answer: null })) >= MAX_OWN) throw new ApiError('enough_questions', 'There are already many questions waiting for an answer.')
       return { id: await putAsk(s, { from: me, to: me, about: null, text }) }

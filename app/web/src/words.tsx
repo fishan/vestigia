@@ -32,28 +32,32 @@ export function Recorded({ t, memory, file, words, onKnown, fix }: { t: Text; me
       {words && (said.length > 0 || (fix && words.segments.length > 0)) && (
         <div className="words">
           <div className="big" ref={top}><button type="button" className="quiet" aria-expanded={open} onClick={flip}>{open ? t.assistant.hideWords : t.assistant.readWords}</button></div>
-          {open && !words.corrected && <p className="hint after">{t.assistant.wordsHint}</p>}
-          {open && (draft ? (
-            <Form onSubmit={save}>
-              {draft.texts.map((text, i) => (
-                <textarea key={i} className="said" aria-label={`${t.assistant.passage} ${i + 1}`} maxLength={5000} rows={Math.ceil(text.length / 30) + 1} value={text}
-                  onChange={(e) => setDraft({ ...draft, texts: draft.texts.map((x, n) => (n === i ? e.target.value : x)) })} />
-              ))}
-              <Problem>{error}</Problem>
-              <div className="big"><button className="main" disabled={busy}>{t.profile.save}</button><button type="button" className="link" onClick={() => setDraft(null)}>{t.confirm.cancel}</button></div>
-            </Form>
-          ) : (
-            <>
-              {said.map((s) => (
-                <div key={s.start_ms} className="passage">
-                  {file.kind === 'audio' && said.length > 1 && <button type="button" className="link" aria-label={`${t.listening.from} ${clock(s.start_ms)}`} onClick={() => setAt({ ms: s.start_ms })}>▶ {clock(s.start_ms)}</button>}
-                  <p className="said">{s.text}</p>
-                </div>
-              ))}
-              {fix && <p><button type="button" className="link" onClick={() => setDraft({ version: fix.version, texts: words.segments.map((s) => s.text) })}>{t.assistant.fixWords}</button></p>}
-              {said.length > 3 && <div className="big"><button type="button" className="quiet" onClick={close}>{t.assistant.hideWords}</button></div>}
-            </>
-          ))}
+          {open && (
+            <div className="transcript">
+              {!words.corrected && <p className="hint after">{t.assistant.wordsHint}</p>}
+              {draft ? (
+                <Form onSubmit={save}>
+                  {draft.texts.map((text, i) => (
+                    <textarea key={i} className="said" aria-label={`${t.assistant.passage} ${i + 1}`} maxLength={5000} rows={Math.ceil(text.length / 30) + 1} value={text}
+                      onChange={(e) => setDraft({ ...draft, texts: draft.texts.map((x, n) => (n === i ? e.target.value : x)) })} />
+                  ))}
+                  <Problem>{error}</Problem>
+                  <div className="big"><button className="main" disabled={busy}>{t.profile.save}</button><button type="button" className="link" onClick={() => setDraft(null)}>{t.confirm.cancel}</button></div>
+                </Form>
+              ) : (
+                <>
+                  {said.map((s) => (
+                    <div key={s.start_ms} className="passage">
+                      {file.kind === 'audio' && said.length > 1 && <button type="button" className="link" aria-label={`${t.listening.from} ${clock(s.start_ms)}`} onClick={() => setAt({ ms: s.start_ms })}>▶ {clock(s.start_ms)}</button>}
+                      <p className="said">{s.text}</p>
+                    </div>
+                  ))}
+                  {fix && <p><button type="button" className="link" onClick={() => setDraft({ version: fix.version, texts: words.segments.map((s) => s.text) })}>{t.assistant.fixWords}</button></p>}
+                  {said.length > 3 && <div className="big"><button type="button" className="quiet" onClick={close}>{t.assistant.hideWords}</button></div>}
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
     </>

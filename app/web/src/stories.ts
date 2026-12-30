@@ -55,6 +55,11 @@ export async function keepStory(story: Story) {
   await change((stories) => stories.put(story))
   await refresh()
 }
+/** Removes an empty or silent recording locally before it is ever sent to the archive. */
+export async function discardStory(id: string) {
+  await change((stories, parts) => { stories.delete(id); parts.delete(allOf(id)) })
+  await refresh()
+}
 /** The part and the note about it are written together, so they cannot disagree. */
 export const keepPart = (story: Story, n: number, data: ArrayBuffer) =>
   change((stories, parts) => { parts.put({ story: story.id, n, data } satisfies Part); stories.put({ ...story, parts: n }) })

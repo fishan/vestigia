@@ -73,7 +73,7 @@ function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text
   return (
     <>
       <p className="says now">{t.talk.ask}</p>
-      <div className="big"><button className="record" disabled={busy} onClick={onSpeak}>{t.talk.speak}</button></div>
+      <div className="big"><button className="speak-go" disabled={busy} onClick={onSpeak}>{t.talk.speak}</button></div>
       <p className="hint under-big">{t.talk.speakHint}</p>
       <SpeechChoice t={t} user={user} onUser={onUser} />
       {asked && <div className="says waiting" role="status"><p>{t.talk.thinking}<Dots /></p><small>{t.talk.firstTime} {t.talk.orWait}</small></div>}
@@ -169,6 +169,14 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
   }, [came])
 
   const talking = !id || state?.talk
+  const autoResumed = useRef(false)
+  const leaving = useRef(false)
+  // If the assistant is already allowed on this story, opening "Continue conversation" ensures transcription is complete and drops any stale canned question.
+  useEffect(() => {
+    if (!id || !state || !state.allowed || autoResumed.current || leaving.current) return
+    autoResumed.current = true
+    run(async () => setState(await api<Assistant>('PUT', `/memories/${id}/talk`, { on: true })))
+  }, [id, state?.allowed])
   // Someone close who has asked about this story comes before the assistant.
   const [asks, setAsks] = useFresh<AskState>('/asks')
   const [later, setLater] = useState<string[]>([])
@@ -181,7 +189,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
   useEffect(() => { if (id && talking) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [question?.text, sent, count, Boolean(voice.recording), state?.state])
 
   const change = (method: 'PUT' | 'POST', path: string, body: object) => run(async () => setState(await api<Assistant>(method, `/memories/${id}/${path}`, body)))
-  const finish = () => run(async () => { await api('PUT', `/memories/${id}/talk`, { on: false }); location.hash = `#/memory/${id}` })
+  const finish = () => run(async () => { leaving.current = true; await api('PUT', `/memories/${id}/talk`, { on: false }); location.hash = `#/memory/${id}` })
   const elsewhere = <p className="hint after later">{t.talk.elsewhere} <a className="link" href={id ? `#/chat/${id}` : '#/chat'}>{t.chat.title}</a></p>
 
   if (available === false) return <section><h1>{t.talk.title}</h1><p className="lead">{t.talk.impossible}</p>{elsewhere}</section>
@@ -239,7 +247,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
         </div>
       ) : question && !sent ? (
         <>
-          <div className="big"><button className="record" disabled={voice.busy || busy} onClick={speak}>{t.assistant.answer}</button></div>
+          <div className="big"><button className="speak-go" disabled={voice.busy || busy} onClick={speak}>{t.assistant.answer}</button></div>
           <p className="row links">
             <button className="link" disabled={busy} onClick={() => (close ? setLater([...later, close.id]) : id ? change('POST', 'assistant/skip', { question_id: question.id }) : setStart({ topic: '', question: null, ask: null }))}>{close ? t.card.later : id ? t.assistant.other : t.talk.otherway}</button>
             {aloud.possible && <button className="link" aria-pressed={aloud.on} onClick={aloud.turn}>{aloud.on ? t.talk.silent : t.talk.aloud}</button>}
