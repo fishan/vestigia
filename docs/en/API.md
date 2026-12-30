@@ -162,7 +162,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `POST /memories/{id}/confirm` | O | “Everything is right”: people, places, and dates become the author’s own words |
 | `PUT /memories/{id}/transcript` | O | Save a corrected text of the recording `media_id`; the machine one is kept |
 
-### Family conversations
+### Shared memories (family conversations)
 
 One subject, and everyone answers with their own voice. A reply is an ordinary story of its author: `POST /memories` with the field `circle`, and then the upload as always. Once it is saved, it opens by itself to those who were already in the conversation. The replies of others come only from here; they are not in `GET /memories?shared=true`.
 

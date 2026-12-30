@@ -110,6 +110,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-30 | Large text, names in bold, what people say in regular weight, actions on the line below: most readers do not see well. A font can be chosen to suit one's eyes |
 | 2026-12-30 | A family conversation goes by turns and is not a call: relatives answer with their voice when it suits them. Every reply belongs to the one who recorded it and is kept in their archive |
 | 2026-12-30 | In a family conversation someone who comes later hears earlier replies only if their author allows it, and whoever leaves takes their replies along. One person invites, the one who began, and only those close to them |
+| 2026-12-30 | In the app a family conversation is called “Shared memories”, and a talk with the assistant “Remember with the assistant”: the word “conversation” meant both at once |
 | 2026-12-30 | A story in which others are marked is not given to science or AI: one person cannot give away the voices of others. The app only reminds to ask everybody whether they agree. A reply in a family conversation is one person's own recording, and its author may tick it if they wish |
 
 ## The name

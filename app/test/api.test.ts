@@ -2606,7 +2606,7 @@ test('in a family conversation everyone hears everyone, and each reply belongs t
   assert.equal((await call('GET', `/circles/${circle}`, undefined, stranger.cookie)).status, 404)
   assert.equal((await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock), circle }, stranger.cookie)).status, 404)
   const [invited] = (await get(peter, '/news')).items.filter((n: any) => n.kind === 'circle')
-  assert.deepEqual([invited.text, invited.circle], ['Мария: invites you to a family conversation', { id: circle, title: 'Лето на даче' }])
+  assert.deepEqual([invited.text, invited.circle], ['Мария: invites you to remember together', { id: circle, title: 'Лето на даче' }])
 
   const page = await get(peter, `/circles/${circle}`)
   assert.deepEqual([page.mine, page.begun_by.name, page.people.map((p: any) => [p.name, p.me, p.tint]), page.hear.map((p: any) => p.name), page.items], [false, 'Мария', [['Мария', false, 0], ['Пётр', true, 1], ['Ольга', false, 2]], ['Мария', 'Ольга'], []])

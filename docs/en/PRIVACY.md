@@ -16,7 +16,7 @@ In the first version the owner opens a memory to particular close people, one by
 
 Everyone a story is open to sees the names of those who also speak in it. Taking part opens nothing by itself: the owner opens the story to a close person who took part. Before a recording the app reminds: if others will speak too, everybody must first be asked whether they agree.
 
-### Family conversations
+### Shared memories (family conversations)
 
 - The one who began a conversation invites people, and only those close to them. The others may not know each other in Vestigia: in the conversation they see each other’s names and hear each other.
 - Before every recording the screen says who will hear it. Only the author of a reply sees who has listened.

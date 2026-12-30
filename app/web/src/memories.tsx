@@ -52,7 +52,7 @@ export function Choice({ t, video }: { t: Text; video: boolean }) {
   return (
     <section className="page-block">
       <h2>{t.memories.newStory}</h2>
-      <div className="sub-grid three">
+      <div className="sub-grid">
         <div className="sub-card pastel pastel-cream">
           <h3>{t.memories.tellNow}</h3>
           <p>{t.memories.tellNowLead}</p>
@@ -65,14 +65,14 @@ export function Choice({ t, video }: { t: Text; video: boolean }) {
           <h3>{t.memories.talkStart}</h3>
           <p>{t.memories.talkStartLead}</p>
           <div className="sub-actions">
-            <a className="choice-btn talk" href="#/talk"><Talk />{t.talk.title}</a>
+            <a className="choice-btn talk" href="#/talk"><Talk />{t.memories.talkGo}</a>
           </div>
         </div>
         <div className="sub-card pastel pastel-mint">
-          <h3>{t.circle.together}</h3>
+          <h3>{t.circle.title}</h3>
           <p>{t.circle.togetherLead}</p>
           <div className="sub-actions">
-            <a className="choice-btn talk" href="#/circles"><People />{t.circle.title}</a>
+            <a className="choice-btn talk" href="#/circles"><People />{t.circle.together}</a>
           </div>
         </div>
       </div>

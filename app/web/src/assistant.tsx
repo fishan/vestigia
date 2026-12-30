@@ -141,7 +141,7 @@ export function AssistantPart({ t, memory, state, setState, onName }: { t: Text;
               <h3>{t.talk.aboutStory}</h3>
               <p>{t.memories.talkMoreLead}</p>
               <div className="sub-actions">
-                <a className="choice-btn talk" href={`#/talk/${memory.id}`}>{t.talk.aboutStory}</a>
+                <a className="choice-btn talk" href={`#/talk/${memory.id}`}>{t.memories.talkGo}</a>
               </div>
             </div>
           </div>

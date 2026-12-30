@@ -20,7 +20,7 @@ header .link[aria-current], header .link[aria-pressed='true'] { text-decoration:
 .menu-button[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
 .mark { display: flex; align-items: center; color: var(--ink); text-decoration: none; font-weight: 800; }
 .mark img { display: block; width: auto; height: clamp(2.3rem, 9vw, 3rem); }
-main { padding: clamp(1.6rem, 5vw, 3.5rem) var(--gutter) 4rem; max-width: calc(46rem + 2 * var(--gutter)); margin: 0 auto; }
+main { padding: clamp(1.6rem, 5vw, 3.5rem) var(--gutter) 4rem; max-width: calc(64rem + 2 * var(--gutter)); margin: 0 auto; }
 main.broad { max-width: 76rem; }
 h1 { font-family: var(--font-head, var(--font-body, 'Nunito Variable', system-ui, sans-serif)); font-size: clamp(1.9rem, 5vw, 3rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 0.8rem; text-wrap: balance; }
 h2 { font-family: var(--font-head, var(--font-body, 'Nunito Variable', system-ui, sans-serif)); font-size: 1.4rem; line-height: 1.2; margin: 0 0 0.9rem; }
@@ -63,7 +63,8 @@ form + .panel, .panel form { margin-top: 0.8rem; }
 .hint.after { margin: 0; }
 .notice { margin-bottom: 2.5rem; }
 .notice .row { margin: 0; }
-.wide { max-width: 40rem; }
+.wide { max-width: 54rem; }
+section.wide:not(.card) { margin-inline: auto; }
 .paper { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border: 3px solid var(--ink); border-radius: 0.8rem; background: var(--paper); color: var(--ink); padding: 1.2rem 1.4rem; margin: 0 0 1.2rem; }
 .paper p { margin: 0.3rem 0 0; }
 .stories { max-height: 22rem; overflow-y: auto; }
@@ -324,7 +325,7 @@ a.tile:hover span { text-decoration: underline; }
 .link-card { text-decoration: none; color: var(--ink); transition: transform 0.1s ease, box-shadow 0.12s ease; }
 .link-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgb(33 28 75 / 0.1); }
 .link-card:hover h3 { text-decoration: underline; }
-.choice-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.7rem; padding: 0.85rem 1.3rem; border-radius: 999px; font-size: 1.1rem; font-weight: 700; line-height: 1.2; text-decoration: none; color: var(--ink); background: var(--sun); border: 2px solid var(--ink); }
+.choice-btn { overflow-wrap: break-word; display: inline-flex; align-items: center; justify-content: center; gap: 0.7rem; padding: 0.85rem 1.3rem; border-radius: 999px; font-size: 1.1rem; font-weight: 700; line-height: 1.2; text-decoration: none; color: var(--ink); background: var(--sun); border: 2px solid var(--ink); }
 .choice-btn.talk { background: var(--paper); }
 .choice-btn.video { background: var(--coral); }
 .choice-btn:hover { filter: brightness(0.97); }
