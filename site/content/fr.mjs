@@ -99,6 +99,8 @@ export default {
         'L’expérience et la sagesse des aînés restent dans la famille au lieu de disparaître comme tant de choses du passé',
         'Une histoire n’est entendue que par les proches à qui vous l’ouvrez vous-même',
         'On répond à une histoire par un souvenir plutôt que par un « j’aime » — plusieurs versions d’un même événement vivent côte à côte',
+        'La ligne de vie et l’arbre familial relient les générations : près de chaque proche se rassemblent les récits à son sujet et sa propre voix vivante',
+        'Enregistrez des histoires ensemble autour de la table avec la famille et les amis : une façon bien plus chaleureuse de réunir les proches que les groupes de discussion en texte',
       ]],
       ['À travers les générations', [
         'Vous décidez à qui, parmi vos proches, transmettre votre archive à l’avenir',
@@ -131,7 +133,7 @@ export default {
     heading: 'Comment nous y arriverons',
     stages: [
       ['Maintenant', 'Nous commençons à construire', ['Un petit-fils peut déjà interroger sa grand-mère sur l’arrière-grand-père et entendre sa réponse vivante', 'Un assistant écoute avec bienveillance, met l’histoire par écrit et pose une question chaleureuse', 'On peut commencer même sans e-mail et enregistrer sa voix tout de suite', 'Nous cherchons des personnes qui partagent cette idée et les premières familles pour essayer', 'Le manifeste, le projet de constitution, le plan et <a href="/fr/money/">la page « Où va l’argent »</a> sont prêts']],
-      ['Première version', 'On peut raconter', ['La ligne de vie et les recueils pour les enfants et les proches', 'La transmission de l’archive aux proches pour l’avenir', 'Un enregistrement vocal simple et l’assistant', '1 Go gratuit — environ 33 heures de voix vivante', 'L’archive personnelle et le téléchargement complet']],
+      ['Première version', 'On peut raconter', ['La ligne de vie, l’arbre familial, les récits partagés en famille et les recueils pour les proches', 'La transmission de l’archive aux proches pour l’avenir', 'Un enregistrement vocal simple et l’assistant', '1 Go gratuit — environ 33 heures de voix vivante', 'L’archive personnelle et le téléchargement complet']],
       ['Ensuite', 'Nous grandissons', ['L’archive familiale : photos, lettres et récits des ancêtres', 'Le fonds de conservation et la sauvegarde sur des siècles — jusqu’à l’écriture dans le verre', 'Votre propre agent IA et contribution volontaire à la science', 'Les propositions et les votes ouverts sur l’archive']],
     ],
     link: 'Le plan détaillé sur GitHub (en anglais)',

@@ -54,6 +54,8 @@ After the story, the person sees "Did I get this right?" with the title, when, w
 
 By default, the original recording, the transcript, and the structured information are kept. The AI's questions and answers, summary, and analysis are kept only if the person wants them. The conversation with AI does not have to become part of the memory.
 
+Short texts can be dictated too: a description of a story or a collection, a line about oneself, a note for the family tree or about someone close. The assistant only turns them into words on the Vestigia server and adds nothing of its own. Such a recording is made for the sake of the text and is erased afterwards.
+
 ## Stated and inferred
 
 Three states are distinguished: stated by the person, inferred by AI, and unknown. The fields are described in [EVIDENCE.md](EVIDENCE.md). Even years later, authors must be able to see which details they gave themselves and which the model suggested.

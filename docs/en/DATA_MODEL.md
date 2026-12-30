@@ -90,7 +90,8 @@ interface Limit    { _id: string /* keyed hash of who and when */; count: number
 A bond appears when one person accepts an invitation or a request from another. It opens nothing by itself. “Family” in the MVP is simply the people someone chooses for a particular memory.
 
 ```ts
-interface Bond   { _id: string /* both ids */; users: [Id, Id]; created_at: Time }
+interface Bond   { _id: string /* both ids */; users: [Id, Id]; created_at: Time; notes?: Record<Id, BondNote> }
+interface BondNote { wrapped_key: string; sealed: string; pending?: boolean; voice?: { size: number; mime: string; mode?: 'append' | 'replace' } | null }   // a reminder to oneself about someone close; never given to the other person
 interface Invite { _id: string /* hash of the secret in the link */; from: Id; expires_at: Time }
 interface FriendCard { _id: Id /* its owner */; token_hash: string; turn: number }
 interface FriendRequest { _id: string /* from:to */; from: Id; to: Id; refused: boolean; created_at: Time; expires_at: Time }
@@ -103,13 +104,15 @@ interface AgentClient  { _id: string; name: string; redirect_uris: string[]; exp
 interface AgentRequest { _id: string; client_id: string; name: string; host: string; redirect_uri: string; state: string | null; challenge: string; expires_at: Time }
 interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'access' | 'refresh'; used_at: Time | null; redirect_uri: string | null; challenge: string | null; expires_at: Time }
 interface Reading      { _id: Id; token_hash: string; user_id: Id; memories: Id[]; created_at: Time; expires_at: Time; opened: number; last_at: Time | null }   // for a chat: a secret link to the text of chosen stories
-interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // something to talk about before there is a story, and the first question about it; kept for a day
+interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // something to talk about before there is a story, and the first question about it; kept for a day. A line dictated for the page about oneself or the tree is kept the same way, for an hour
 interface Hearing      { _id: Id; memory_id: Id; owner_id: Id; parts: number; engine: string; sealed: string; updated_at: Time }   // what has been heard of a recording that is still going on; replaced by the transcript
 interface About {               // what a person tells about themselves; seen by close people only if `shown`
   _id: Id                       // the id of the user
   shown: boolean
   wrapped_key: string
   sealed: string                // { kind, text, when }[]
+  tree_sealed?: string | null   // the family tree: { id, role, label, name, years, note, person_id }[]
+  greeting?: { mime: string; size: number; duration_ms: number; sha256: string } | null   // the voice greeting; its file is encrypted with the same key
   updated_at: Time
 }
 interface Legacy {              // wishes for the archive in the future; only written down
@@ -158,6 +161,8 @@ interface Memory {
   language: string              // the language of the story
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
   when_sealed?: string | null   // when it happened, in the words of the author; encrypted with the key of the memory
+  participants_sealed?: string | null   // who else speaks in the recording: { name, person_id, relative_id }[]; encrypted with the key of the memory
+  description_voice?: { size: number; mime: string; mode: 'append' | 'replace' } | null   // a spoken description until it has become text
   access: {
     level: 'private' | 'selected'
     people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists
@@ -182,12 +187,14 @@ interface Fact {
   quote: { media_id: Id; start_ms: number; end_ms: number } | null
 }
 
-interface Collection { _id: Id; owner_id: Id; title: string; memory_ids: Id[]; people: Id[]; created_at: Time }   // whoever a collection is open to hears its stories; access.people of the story itself still decides
+interface Collection { _id: Id; owner_id: Id; title: string; description?: string; description_voice?: { wrapped_key: string; size: number; mime: string; mode: 'append' | 'replace' } | null; memory_ids: Id[]; people: Id[]; created_at: Time }   // whoever a collection is open to hears its stories; access.people of the story itself still decides
 interface Person     { _id: Id; owner_id: Id; name: string; relation: string | null }
 interface Mention    { _id: Id; memory_id: Id; person_id: Id; linked_user_id: Id | null; link_confirmed_by: 'author' | 'person' | 'heir' | null }
 ```
 
 `Mention.linked_user_id` is never filled in automatically.
+
+Titles and descriptions of stories and collections are plain text in the database: they are protected by access to the database and not by the key of the memory. Those who took part, “when it happened”, transcripts, and facts are encrypted.
 
 ## Files and transcripts
 
@@ -258,7 +265,7 @@ interface Job {                 // work for the assistant; holds no content
   _id: Id
   memory_id: Id
   owner_id: Id
-  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'person_note' | 'memory_note' | 'collection_note' | 'dictate' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
   urgent?: boolean              // someone is waiting for it in a conversation
   media_id: Id | null
   ticket: string

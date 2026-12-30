@@ -99,6 +99,8 @@ export default {
         'De ervaring en wijsheid van voorouders blijven in de familie in plaats van te verdwijnen zoals zoveel uit het verleden',
         'Een verhaal horen alleen de dierbaren voor wie u het zelf opent',
         'Op een verhaal antwoordt men met een eigen herinnering in plaats van een like — verschillende versies staan naast elkaar',
+        'De levenslijn en stamboom verbinden generaties: bij elk familielid staan de verhalen over hen en hun eigen levende stem',
+        'Samen verhalen opnemen aan tafel met familie en vrienden verbindt de familie veel warmer dan gewone tekst-familiechats',
       ]],
       ['Over generaties heen', [
         'U beslist aan wie binnen uw familie u uw archief later overdraagt',
@@ -131,7 +133,7 @@ export default {
     heading: 'Hoe we daar komen',
     stages: [
       ['Nu', 'We beginnen te bouwen', ['Een kleinkind kan oma al naar overgrootvader vragen en haar levende antwoord horen', 'Een assistent luistert rustig, schrijft het verhaal op en stelt een warme vraag', 'U kunt zelfs zonder e-mail beginnen en meteen uw stem opnemen', 'We zoeken mensen die dit idee delen en eerste families om het uit te proberen', 'Het manifest, ontwerp van de grondwet, plan en de <a href="/nl/money/">pagina ‘Waar het geld naartoe gaat’</a> zijn klaar']],
-      ['Eerste versie', 'U kunt vertellen', ['Levenslijn en verzamelingen voor kinderen en dierbaren', 'Het archief doorgeven aan de familie voor de toekomst', 'Eenvoudige stemopname en de assistent', '1 GB gratis — ongeveer 33 uur levende stem', 'Eigen archief en volledig downloaden']],
+      ['Eerste versie', 'U kunt vertellen', ['Levenslijn, stamboom, gezamenlijke familieverhalen en verzamelingen voor dierbaren', 'Het archief doorgeven aan de familie voor de toekomst', 'Eenvoudige stemopname en de assistent', '1 GB gratis — ongeveer 33 uur levende stem', 'Eigen archief en volledig downloaden']],
       ['Daarna', 'We groeien', ['Familiearchief: foto’s, brieven en verhalen van voorouders', 'Bewaarfonds en bewaring over eeuwen heen — tot schrijven in glas', 'Uw eigen AI-agent en vrijwillige bijdrage aan de wetenschap', 'Voorstellen en open stemmingen over het archief']],
     ],
     link: 'Uitgebreid plan op GitHub (in het Engels)',

@@ -99,6 +99,8 @@ export default {
         'The experience and wisdom of ancestors stay in the family instead of vanishing like so much of the past',
         'A story is heard only by the loved ones you choose to open it to',
         'Reply to a story with your own memory instead of a like — different versions of one event stand side by side',
+        'A timeline of life and a family tree connect the generations: beside each relative stand the stories about them and their own living voice',
+        'Record stories together around the table with relatives and friends: a warmer way to bring the family together than text-only group chats',
       ]],
       ['Across the generations', [
         'You decide who among your loved ones receives your archive in the future',
@@ -131,7 +133,7 @@ export default {
     heading: 'How we get there',
     stages: [
       ['Now', 'Starting to build', ['A grandson can already ask Grandmother about his great-grandfather and hear her living answer', 'An assistant listens gently, writes the story down, and asks a warm question', 'You can start even without email and record your voice right away', 'We are looking for people who share the idea and early families to try it', 'The manifesto, draft constitution, plan, and <a href="/money/">“Where the money goes” page</a> are ready']],
-      ['First version', 'You can tell stories', ['A timeline of life and collections for children and loved ones', 'Passing the archive on to family in the future', 'Simple voice recording and the assistant', '1 GB free — about 33 hours of living voice', 'Personal archive and full download']],
+      ['First version', 'You can tell stories', ['A timeline of life, family tree, shared family stories, and collections for loved ones', 'Passing the archive on to family in the future', 'Simple voice recording and the assistant', '1 GB free — about 33 hours of living voice', 'Personal archive and full download']],
       ['After that', 'Growing', ['Family archive: ancestors’ photos, letters, and stories', 'Preservation fund and keeping voices for centuries — including writing into glass', 'Your own AI agent and voluntary contribution to science', 'Proposals and open voting about the archive']],
     ],
     link: 'Detailed roadmap on GitHub',

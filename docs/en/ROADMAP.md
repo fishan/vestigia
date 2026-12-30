@@ -28,7 +28,7 @@ Status: draft v0.1.
 ## Status of stage 1
 
 - [x] Sign-in with an emailed code, sessions, repeated confirmation
-- [x] Sign-in with Google; with Microsoft, Facebook, Telegram, and Yahoo it is ready, but the keys are not connected yet; accounts without email; one mailbox, one account
+- [x] Sign-in with Google; with Facebook and Telegram; with Microsoft and Yahoo it is ready, but the keys are not connected yet; accounts without email; one mailbox, one account
 - [x] Accounts without email: a paper card with a number and a QR code
 - [x] Profile, language, notification settings
 - [x] Private event log linked by hashes
@@ -37,6 +37,9 @@ Status: draft v0.1.
 - [x] Close people: invitations, questions to each other, sharing chosen stories
 - [x] News from close people, notifications on the device, signs of warmth
 - [x] Questions with the voice, and a page about oneself
+- [x] The page about oneself in chapters of life, with a voice greeting; lines can be dictated
+- [x] A family tree: generations of the family and the stories about each relative; close people see it if the person shows the page about themselves
+- [x] Reminders to oneself about close people: who is who
 
 ## Status of stage 2
 
@@ -47,12 +50,16 @@ Status: draft v0.1.
 - [x] Original with SHA-256, encrypted with its own key
 - [x] My memories: listen, name, download, delete, restore
 - [x] The whole archive in one file that opens without Vestigia
+- [ ] The newer things are in that file too: the family tree, the greeting, those who took part in stories, notes about close people, descriptions of collections
 - [x] Two separate ticks on every story: for science and for AI, with the [agreement](DATA_AGREEMENT.md) shown before a tick and its version in the log
 - [x] Quiet limits against abuse: 600 MB a day, and patience with those who upload, take the text, and delete
 - [x] Collections: put stories together and open them to someone close as a whole
+- [x] Who else took part in a story: close people, relatives from the tree, and any other names
+- [ ] A family conversation: one subject, everyone answers with their voice when it suits them and stays the owner of their words (being built)
 - [x] A copy prepared for quick seeking; long pauses can be skipped, and listening can begin at any phrase
 - [x] A second copy in another place, a monthly check of both copies, and a way back from it
 - [x] The cloud is connected on the live server, and the whole archive has been brought back from it once (2026-12-29)
+- [ ] The voice greeting is in the second copy too; dictation that was never turned into text does not stay on the disk
 
 ## Status of stage 3
 
@@ -60,7 +67,7 @@ Status: draft v0.1.
 - [x] One fitting question at a time, answered by voice
 - [x] People, places, and dates found in the story and confirmed by the author
 - [x] The text of the story can be corrected
-- [x] A timeline of life, with people and places from the stories
+- [x] A timeline of life by decades, with milestones from the page about oneself, people and places from the stories
 - [x] Invite your own AI for conversations (MCP)
 - [x] Give stories to any chat by a link or as text
 - [x] A conversation in Vestigia: a question, an answer with the voice, the next question

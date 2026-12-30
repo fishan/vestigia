@@ -99,6 +99,8 @@ export default {
         'La experiencia y la sabiduría de los antepasados permanecen en la familia en lugar de perderse como tanto del pasado',
         'Una historia la escuchan solo los seres queridos a quienes usted mismo la abre',
         'Se responde a una historia con un recuerdo propio en lugar de un «me gusta»: distintas versiones de un mismo hecho conviven',
+        'La línea de la vida y el árbol familiar unen las generaciones: junto a cada familiar se guardan las historias sobre él y su propia voz viva',
+        'Graben recuerdos juntos en torno a la mesa con familiares y amigos: una forma mucho más cálida de unir a la familia que los chats familiares de solo texto',
       ]],
       ['Para las generaciones futuras', [
         'Usted decide a quién entre sus seres queridos entregar su archivo en el futuro',
@@ -131,7 +133,7 @@ export default {
     heading: 'Cómo llegaremos',
     stages: [
       ['Ahora', 'Empezamos a construir', ['Un nieto ya puede preguntar a la abuela por el bisabuelo y oír su respuesta viva', 'Un asistente escucha con cuidado, pone la historia por escrito y hace una pregunta amable', 'Se puede empezar incluso sin correo electrónico y grabar la voz al instante', 'Buscamos personas que compartan la idea y primeras familias para probarlo', 'El manifiesto, el borrador de constitución, el plan y la <a href="/es/money/">página «Adónde va el dinero»</a> están listos']],
-      ['Primera versión', 'Ya se puede contar', ['La línea de la vida y las colecciones para los hijos y seres queridos', 'La entrega del archivo a la familia para el futuro', 'Grabación de voz sencilla y el asistente', '1 GB gratis: unas 33 horas de voz viva', 'El archivo personal y la descarga completa']],
+      ['Primera versión', 'Ya se puede contar', ['La línea de la vida, el árbol familiar, los relatos compartidos en familia y las colecciones para seres queridos', 'La entrega del archivo a la familia para el futuro', 'Grabación de voz sencilla y el asistente', '1 GB gratis: unas 33 horas de voz viva', 'El archivo personal y la descarga completa']],
       ['Después', 'Crecemos', ['El archivo familiar: fotos, cartas e historias de los antepasados', 'El fondo de conservación y la custodia durante siglos, incluso escribiendo en vidrio', 'Su propio agente de IA y contribución voluntaria a la ciencia', 'Las propuestas y las votaciones abiertas sobre el archivo']],
     ],
     link: 'Plan detallado en GitHub (en inglés)',

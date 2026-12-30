@@ -44,6 +44,10 @@ The form exists for checking the result, not for initial input.
 | Review | title, when, where, who, what about; edit or add |
 | My memory | recordings and collections, period, duration, access |
 | Memory | original, transcript, information with its source, access, download, delete |
+| Timeline of life | stories and milestones from the page about oneself by decades, people and places |
+| About me | a voice greeting, chapters of life, who can see it |
+| Family tree | generations of the family and the stories about each relative; the person adds everyone by hand |
+| Close people | invitations, questions in both directions, reminders to oneself of who is who |
 | Export | download the entire archive |
 | Notifications | categories |
 | Posthumous wishes | executors, storage mode |

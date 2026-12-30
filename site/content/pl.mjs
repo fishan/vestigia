@@ -99,6 +99,8 @@ export default {
         'Doświadczenie i mądrość przodków zostają w rodzinie zamiast znikać bez śladu jak tak wiele z przeszłości',
         'Opowieści słuchają tylko bliscy, którym autor sam ją otworzy',
         'Na opowieść odpowiada się własnym wspomnieniem zamiast polubienia — różne wersje tego samego wydarzenia stoją obok siebie',
+        'Linia życia i drzewo rodzinne łączą pokolenia: przy każdym krewnym zbierają się opowieści o nim oraz jego własny żywy głos',
+        'Wspólne nagrywanie opowieści przy rodzinnym stole z bliskimi i znajomymi zbliża rodzinę znacznie cieplej niż zwykłe tekstowe czaty rodzinne',
       ]],
       ['Na całe pokolenia', [
         'Autor sam decyduje, komu z bliskich przekazać swoje archiwum w przyszłości',
@@ -131,7 +133,7 @@ export default {
     heading: 'Jak tam dojdziemy',
     stages: [
       ['Teraz', 'Zaczynamy budować', ['Wnuk może już zapytać babcię o pradziadka i usłyszeć jej żywą odpowiedź', 'Asystent słucha z uwagą, zapisuje opowieść słowami i zadaje ciepłe pytanie', 'Można zacząć nawet bez e-maila i od razu nagrywać swój głos', 'Szukamy ludzi, którym ta myśl jest bliska, oraz pierwszych rodzin do próby', 'Gotowe są manifest, projekt konstytucji, plan oraz <a href="/pl/money/">strona „Na co idą pieniądze”</a>']],
-      ['Pierwsza wersja', 'Można opowiadać', ['Linia życia i kolekcje dla dzieci i bliskich', 'Przekazanie archiwum rodzinie w przyszłości', 'Proste nagrywanie głosu i asystent', '1 GB za darmo — około 33 godzin żywego głosu', 'Osobiste archiwum i pełne pobieranie']],
+      ['Pierwsza wersja', 'Można opowiadać', ['Linia życia, drzewo rodzinne, wspólne rodzinne opowieści i kolekcje dla bliskich', 'Przekazanie archiwum rodzinie w przyszłości', 'Proste nagrywanie głosu i asystent', '1 GB za darmo — około 33 godzin żywego głosu', 'Osobiste archiwum i pełne pobieranie']],
       ['Potem', 'Rośniemy', ['Archiwum rodzinne: zdjęcia, listy i historie przodków', 'Fundusz archiwum i przechowanie na wieki — aż po zapis w szkle', 'Własny agent AI i dobrowolny wkład w naukę', 'Propozycje i jawne głosowania w sprawie archiwum']],
     ],
     link: 'Szczegółowy plan na GitHubie (po angielsku)',

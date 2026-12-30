@@ -99,6 +99,8 @@ export default {
         'Experiența și înțelepciunea strămoșilor rămân în familie, în loc să se piardă ca atâtea lucruri din trecut',
         'O poveste este ascultată doar de cei dragi cărora le-o deschideți dumneavoastră',
         'La o poveste se răspunde cu propria amintire în loc de un „like” — versiuni diferite ale aceleiași întâmplări trăiesc una lângă alta',
+        'Linia vieții și arborele familiei leagă generațiile: lângă fiecare rudă se adună poveștile despre ea și propria ei voce vie',
+        'Înregistrarea poveștilor împreună la masă cu rudele și prietenii apropie familia mult mai cald decât obișnuitele grupuri de chat în text',
       ]],
       ['Peste generații', [
         'Dumneavoastră hotărâți cui dintre cei dragi îi încredințați arhiva în viitor',
@@ -131,7 +133,7 @@ export default {
     heading: 'Cum ajungem acolo',
     stages: [
       ['Acum', 'Începem să construim', ['Un nepot o poate întreba deja pe bunica despre străbunic și îi poate auzi răspunsul viu', 'Un asistent ascultă cu grijă, așterne povestea în scris și pune o întrebare caldă', 'Se poate începe chiar și fără e-mail și înregistra imediat vocea', 'Căutăm oameni care împărtășesc ideea și primele familii care să o încerce', 'Manifestul, proiectul de constituție, planul și <a href="/ro/money/">pagina „Unde se duc banii”</a> sunt gata']],
-      ['Prima versiune', 'Se poate povesti', ['Linia vieții și colecțiile pentru copii și cei dragi', 'Transmiterea arhivei familiei pentru viitor', 'Înregistrare vocală simplă și asistentul', '1 GB gratuit — cam 33 de ore de voce vie', 'Arhiva personală și descărcarea completă']],
+      ['Prima versiune', 'Se poate povesti', ['Linia vieții, arborele familiei, povești spuse împreună în familie și colecții pentru cei dragi', 'Transmiterea arhivei familiei pentru viitor', 'Înregistrare vocală simplă și asistentul', '1 GB gratuit — cam 33 de ore de voce vie', 'Arhiva personală și descărcarea completă']],
       ['După aceea', 'Creștem', ['Arhiva familiei: fotografiile, scrisorile și poveștile strămoșilor', 'Fondul arhivei și păstrarea timp de secole — până la scrierea în sticlă', 'Propriul agent AI și contribuție voluntară la știință', 'Propuneri și voturi deschise despre arhivă']],
     ],
     link: 'Planul detaliat pe GitHub (în engleză)',

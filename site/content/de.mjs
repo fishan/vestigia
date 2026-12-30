@@ -99,6 +99,8 @@ export default {
         'Erfahrung und Wissen der Vorfahren bleiben in der Familie, statt spurlos zu verschwinden wie so vieles aus der Vergangenheit',
         'Eine Geschichte hören nur die vertrauten Menschen, für die Sie sie selbst öffnen',
         'Auf eine Geschichte antwortet man mit einer eigenen Erinnerung statt mit einem Like – verschiedene Sichtweisen stehen nebeneinander',
+        'Lebenslinie und Stammbaum verbinden die Generationen: neben jedem Verwandten stehen die Geschichten über ihn und seine eigene lebendige Stimme',
+        'Gemeinsame Geschichten am Familientisch mit Verwandten und Freunden verbinden die Familie viel wärmer als reine Text-Familienchats',
       ]],
       ['Über Generationen hinweg', [
         'Sie entscheiden, wer in Ihrer Familie Ihr Archiv künftig erhält',
@@ -131,7 +133,7 @@ export default {
     heading: 'Wie wir dorthin kommen',
     stages: [
       ['Jetzt', 'Wir fangen an zu bauen', ['Ein Enkel kann Großmutter schon nach dem Urgroßvater fragen und ihre lebendige Antwort hören', 'Ein Assistent hört behutsam zu, schreibt die Geschichte auf und stellt eine freundliche Frage', 'Man kann sogar ohne E-Mail anfangen und sofort mit der eigenen Stimme erzählen', 'Wir suchen Menschen, die diese Idee teilen, und erste Familien zum Ausprobieren', 'Manifest, Verfassungsentwurf, Plan und die <a href="/de/money/">Seite „Wohin das Geld fließt“</a> sind fertig']],
-      ['Erste Version', 'Man kann erzählen', ['Lebenslinie und Sammlungen für Kinder und vertraute Menschen', 'Weitergabe des Archivs an Angehörige für die Zukunft', 'Einfache Sprachaufnahme und Assistent', '1 GB kostenlos – etwa 33 Stunden lebendige Stimme', 'Eigenes Archiv und vollständiger Download']],
+      ['Erste Version', 'Man kann erzählen', ['Lebenslinie, Stammbaum, gemeinsame Familiengeschichten und Sammlungen für vertraute Menschen', 'Weitergabe des Archivs an Angehörige für die Zukunft', 'Einfache Sprachaufnahme und Assistent', '1 GB kostenlos – etwa 33 Stunden lebendige Stimme', 'Eigenes Archiv und vollständiger Download']],
       ['Danach', 'Wir wachsen', ['Familienarchiv: Fotos, Briefe und Geschichten der Vorfahren', 'Bewahrungsfonds und langfristige Sicherung über Generationen – bis hin zum Schreiben in Glas', 'Eigener KI-Agent und freiwilliger Beitrag für die Wissenschaft', 'Vorschläge und offene Abstimmungen über das Archiv']],
     ],
     link: 'Ausführlicher Plan auf GitHub (Englisch)',

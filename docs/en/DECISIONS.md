@@ -103,6 +103,12 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-29 | The agreement is shown before a tick for science or AI, and its version is remembered. Whoever joins accepts the terms of use, and that version is remembered too |
 | 2026-12-29 | Other ways to sign in: Facebook, Telegram, and Yahoo besides Google and Microsoft. A button appears when its key is in the settings. Apple stays postponed |
 | 2026-12-29 | The text of a story opens to close people together with the voice, under every recording, so that those who hear badly can read it. Before, the text stayed with the author alone. Facts and notes are still seen only by the author |
+| 2026-12-30 | The page about oneself, the timeline of life, and the family tree share one page with three tabs, so that the menu does not grow. The story about oneself has four chapters and begins with a voice greeting |
+| 2026-12-30 | People put their family tree together themselves. The program suggests people from the confirmed facts of their stories but adds nobody and links nobody |
+| 2026-12-30 | The owner marks by name who took part in a story. Transcripts are not split by voices for now: it is heavy for the server, and the program confuses the similar voices of relatives |
+| 2026-12-30 | On the page of a story colour has a meaning: cream for the story and the author's answers, green for answered questions of close people, blue for questions of the assistant, pink for what waits for an answer. These colours are the same in the light and the dark theme, while settings and downloads stay grey |
+| 2026-12-30 | Large text, names in bold, what people say in regular weight, actions on the line below: most readers do not see well. A font can be chosen to suit one's eyes |
+| 2026-12-30 | A family conversation goes by turns and is not a call: relatives answer with their voice when it suits them. Every reply belongs to the one who recorded it and is kept in their archive |
 
 ## The name
 

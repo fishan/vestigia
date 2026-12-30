@@ -99,6 +99,8 @@ export default {
         'Esivanhempien kokemus ja viisaus jäävät sukuun eivätkä katoa jäljettömiin kuten niin paljon menneisyydestä',
         'Tarinan kuulevat vain ne läheiset, joille itse avaat sen',
         'Tarinaan vastataan omalla muistolla tykkäyksen sijasta — saman tapahtuman eri versiot elävät rinnakkain',
+        'Elämän aikajana ja sukupuu yhdistävät sukupolvet: jokaisen sukulaisen vieressä säilyvät tarinat hänestä ja hänen oma elävä äänensä',
+        'Yhteiset tarinat saman pöydän ääressä sukulaisten ja ystävien kanssa yhdistävät sukua lämpimämmin kuin pelkät tekstipohjaiset perhechatit',
       ]],
       ['Sukupolvien yli', [
         'Sinä päätät, kenelle läheisistäsi arkistosi siirtyy tulevaisuudessa',
@@ -131,7 +133,7 @@ export default {
     heading: 'Miten pääsemme sinne',
     stages: [
       ['Nyt', 'Aloitamme rakentamisen', ['Lapsenlapsi voi jo kysyä mummolta isoisoisästä ja kuulla hänen elävän vastauksensa', 'Avustaja kuuntelee rauhassa, kirjoittaa tarinan muistiin ja esittää lämpimän kysymyksen', 'Aloittaa voi ilman sähköpostiakin ja äänittää puhetta heti', 'Etsimme samanhenkisiä ihmisiä ja ensimmäisiä perheitä kokeilemaan', 'Manifesti, perussäännön luonnos, suunnitelma ja <a href="/fi/money/">sivu siitä, mihin rahat menevät</a> ovat valmiina']],
-      ['Ensimmäinen versio', 'Voit kertoa tarinoita', ['Elämän aikajana ja kokoelmat lapsille ja läheisille', 'Arkiston siirtäminen suvulle tulevaisuudessa', 'Helppo äänen tallennus ja avustaja', '1 Gt ilmaiseksi — noin 33 tuntia elävää puhetta', 'Oma arkisto ja täysi lataus']],
+      ['Ensimmäinen versio', 'Voit kertoa tarinoita', ['Elämän aikajana, sukupuu, yhteiset perhetarinat ja kokoelmat läheisille', 'Arkiston siirtäminen suvulle tulevaisuudessa', 'Helppo äänen tallennus ja avustaja', '1 Gt ilmaiseksi — noin 33 tuntia elävää puhetta', 'Oma arkisto ja täysi lataus']],
       ['Sen jälkeen', 'Kasvamme', ['Sukuarkisto: esivanhempien valokuvat, kirjeet ja tarinat', 'Säilytysrahasto ja tallennus vuosisadoiksi — aina lasiin kirjoittamiseen saakka', 'Oma tekoälyagentti ja vapaaehtoinen panos tieteelle', 'Arkistoa koskevat ehdotukset ja avoimet äänestykset']],
     ],
     link: 'Tarkka suunnitelma GitHubissa (englanniksi)',

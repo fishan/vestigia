@@ -99,6 +99,8 @@ export default {
         'Förfädernas erfarenhet och visdom stannar i familjen i stället för att försvinna som så mycket ur det förflutna',
         'En berättelse hörs bara av de närstående som du själv öppnar den för',
         'Man svarar på en berättelse med ett eget minne i stället för en tumme upp — olika versioner lever sida vid sida',
+        'Livslinjen och släktträdet binder samman generationerna: bredvid varje släkting samlas berättelserna om dem och deras egen levande röst',
+        'Spela in berättelser tillsammans runt bordet med släkt och vänner: ett varmare sätt att föra familjen samman än vanliga familjechattar i text',
       ]],
       ['Genom generationer', [
         'Du bestämmer vem bland dina nära som tar över ditt arkiv i framtiden',
@@ -131,7 +133,7 @@ export default {
     heading: 'Så når vi dit',
     stages: [
       ['Nu', 'Vi börjar bygga', ['Ett barnbarn kan redan fråga mormor om gammelmorfar och höra hennes levande svar', 'En assistent lyssnar varsamt, skriver ner berättelsen och ställer en varm fråga', 'Man kan börja även utan e-post och spela in sin röst direkt', 'Vi söker människor som delar idén och de första familjerna att prova med', 'Manifestet, utkastet till grundlag, planen och <a href="/sv/money/">sidan om vart pengarna går</a> är klara']],
-      ['Första versionen', 'Man kan berätta', ['Livslinjen och samlingar för barn och närstående', 'Att lämna arkivet vidare till familjen i framtiden', 'Enkel röstinspelning och assistenten', '1 GB gratis — ungefär 33 timmar levande röst', 'Eget arkiv och full nedladdning']],
+      ['Första versionen', 'Man kan berätta', ['Livslinje, släktträd, gemensamma familjeberättelser och samlingar för närstående', 'Att lämna arkivet vidare till familjen i framtiden', 'Enkel röstinspelning och assistenten', '1 GB gratis — ungefär 33 timmar levande röst', 'Eget arkiv och full nedladdning']],
       ['Därefter', 'Vi växer', ['Släktarkiv: förfädernas foton, brev och berättelser', 'Arkivfond och bevarande i århundraden — ända till skrivning i glas', 'Din egen AI-agent och frivilligt bidrag till forskningen', 'Förslag och öppna omröstningar om arkivet']],
     ],
     link: 'Den utförliga planen på GitHub (på engelska)',

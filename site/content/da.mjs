@@ -99,6 +99,8 @@ export default {
         'Forfædrenes erfaring og visdom bliver i familien i stedet for at forsvinde som så meget fra fortiden',
         'En historie høres kun af de nære, du selv åbner den for',
         'Man svarer på en historie med sit eget minde i stedet for et like — forskellige udgaver står side om side',
+        'Livslinjen og stamtræet forbinder generationerne: ved siden af hver slægtning ligger historierne om dem og deres egen levende stemme',
+        'Optag historier sammen med familie og venner omkring bordet: en varmere måde at samle slægten på end familiechats med ren tekst',
       ]],
       ['Gennem generationer', [
         'Du bestemmer, hvem blandt dine kære der overtager dit arkiv i fremtiden',
@@ -131,7 +133,7 @@ export default {
     heading: 'Sådan når vi dertil',
     stages: [
       ['Nu', 'Vi begynder at bygge', ['Et barnebarn kan allerede spørge mormor om oldefar og høre hendes levende svar', 'En assistent lytter nænsomt, skriver historien ned og stiller et varmt spørgsmål', 'Man kan begynde helt uden e-mail og optage sin stemme med det samme', 'Vi leder efter mennesker, der deler idéen, og de første familier til at prøve', 'Manifestet, udkastet til forfatning, planen og <a href="/da/money/">siden om, hvor pengene går hen</a> er klar']],
-      ['Første udgave', 'Man kan fortælle', ['Livslinjen og samlinger til børn og dine nære', 'At give arkivet videre til familien i fremtiden', 'Enkel stemmeoptagelse og assistenten', '1 GB gratis — omkring 33 timers levende stemme', 'Eget arkiv og fuld download']],
+      ['Første udgave', 'Man kan fortælle', ['Livslinje, stamtræ, fælles familiehistorier og samlinger til dine nære', 'At give arkivet videre til familien i fremtiden', 'Enkel stemmeoptagelse og assistenten', '1 GB gratis — omkring 33 timers levende stemme', 'Eget arkiv og fuld download']],
       ['Derefter', 'Vi vokser', ['Familiearkiv: forfædrenes fotos, breve og historier', 'Bevaringsfond og opbevaring i århundreder — helt til skrivning i glas', 'Din egen AI-agent og frivilligt bidrag til forskningen', 'Forslag og åbne afstemninger om arkivet']],
     ],
     link: 'Den udførlige plan på GitHub (på engelsk)',

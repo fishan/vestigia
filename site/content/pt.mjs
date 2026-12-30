@@ -99,6 +99,8 @@ export default {
         'A experiência e a sabedoria dos antepassados ficam na família em vez de se perderem como tanto do passado',
         'Uma história é ouvida apenas pelos entes queridos a quem a abre',
         'Responde-se a uma história com uma memória própria em vez de um «gosto» — versões diferentes do mesmo acontecimento convivem lado a lado',
+        'A linha da vida e a árvore genealógica ligam as gerações: junto a cada familiar guardam-se as histórias sobre ele e a sua própria voz viva',
+        'Gravar histórias em conjunto à mesa com familiares e amigos aproxima a família de forma muito mais calorosa do que os habituais chats de família em texto',
       ]],
       ['Ao longo das gerações', [
         'Cada pessoa decide a quem, na família, confiar o seu arquivo no futuro',
@@ -131,7 +133,7 @@ export default {
     heading: 'Como lá chegamos',
     stages: [
       ['Agora', 'Começamos a construir', ['Um neto já pode perguntar à avó pelo bisavô e ouvir a sua resposta viva', 'Um assistente ouve com cuidado, passa a história a escrito e faz uma pergunta calorosa', 'Pode começar mesmo sem e-mail e gravar a sua voz de imediato', 'Procuramos pessoas que partilhem esta ideia e as primeiras famílias para experimentar', 'O manifesto, o rascunho da constituição, o plano e a <a href="/pt/money/">página «Para onde vai o dinheiro»</a> estão prontos']],
-      ['Primeira versão', 'Já se pode contar', ['A linha da vida e as coleções para os filhos e entes queridos', 'A passagem do arquivo à família no futuro', 'Gravação de voz simples e o assistente', '1 GB gratuito — cerca de 33 horas de voz viva', 'O arquivo pessoal e a transferência completa']],
+      ['Primeira versão', 'Já se pode contar', ['A linha da vida, a árvore genealógica, histórias partilhadas em família e coleções para entes queridos', 'A passagem do arquivo à família no futuro', 'Gravação de voz simples e o assistente', '1 GB gratuito — cerca de 33 horas de voz viva', 'O arquivo pessoal e a transferência completa']],
       ['Depois', 'Crescemos', ['O arquivo de família: fotografias, cartas e histórias dos antepassados', 'O fundo de preservação e a guarda por séculos — até à escrita em vidro', 'O seu próprio agente de IA e contributo voluntário para a ciência', 'As propostas e as votações abertas sobre o arquivo']],
     ],
     link: 'Plano detalhado no GitHub (em inglês)',
