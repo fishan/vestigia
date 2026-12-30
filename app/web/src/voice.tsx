@@ -3,7 +3,7 @@ import type { Memory } from './api.ts'
 import { clock } from './tell.tsx'
 import type { Text } from './text.ts'
 
-const STEP = 15
+const STEP = 10
 /** Recordings from this length on get separate step-back and step-forward keys. */
 const STEP_MS = 20_000
 const WITH_PAUSES = 'vestigia-with-pauses'
@@ -167,10 +167,6 @@ export function Deck({
             <span className="deck-wave" aria-hidden="true"><i /><i /><i /><i /></span>
             <span>{status}</span>
           </span>
-          <span className="deck-clock">
-            <b>{clock(now * 1000)}</b>
-            {knownTotal > 0 && <span className="deck-total"> / {clock(knownTotal * 1000)}</span>}
-          </span>
         </div>
 
         <input
@@ -185,15 +181,28 @@ export function Deck({
           style={{ '--done': `${percent}%` } as React.CSSProperties}
           onChange={(e) => seek(Number(e.target.value))}
         />
+
+        {/* The time stands between the slider and the keys, so that a finger on the slider does not touch a key. */}
+        <p className="deck-clock">
+          <b>{clock(now * 1000)}</b>
+          {knownTotal > 0 && <span className="deck-total"> / {clock(knownTotal * 1000)}</span>}
+        </p>
+
+        {hasStep && (
+          <div className="deck-keys deck-steps">
+            <button type="button" className="deck-key" disabled={now < 0.5} onClick={() => seek(now - STEP)} aria-label={t.listening.back}>
+              <Icon kind="back" />
+              <span>−{STEP} {t.listening.sec}</span>
+            </button>
+            <button type="button" className="deck-key" disabled={knownTotal > 0 && now >= knownTotal - 0.5} onClick={() => seek(now + STEP)} aria-label={t.listening.forward}>
+              <span>+{STEP} {t.listening.sec}</span>
+              <Icon kind="forward" />
+            </button>
+          </div>
+        )}
       </div>
 
-      <div className={hasStep ? 'deck-keys four' : 'deck-keys two'}>
-        {hasStep && (
-          <button type="button" className="deck-key" disabled={now < 0.5} onClick={() => seek(now - STEP)} aria-label={t.listening.back}>
-            <Icon kind="back" />
-            <span>−{STEP} {t.listening.sec}</span>
-          </button>
-        )}
+      <div className="deck-keys">
         <button type="button" className={playing ? 'deck-key play active' : 'deck-key play'} aria-pressed={playing} onClick={toggle}>
           <Icon kind={playing ? 'pause' : 'play'} />
           <span>{playing ? t.listening.pause : t.listening.play}</span>
@@ -202,12 +211,6 @@ export function Deck({
           <Icon kind="stop" />
           <span>{t.listening.stop}</span>
         </button>
-        {hasStep && (
-          <button type="button" className="deck-key" disabled={knownTotal > 0 && now >= knownTotal - 0.5} onClick={() => seek(now + STEP)} aria-label={t.listening.forward}>
-            <Icon kind="forward" />
-            <span>+{STEP} {t.listening.sec}</span>
-          </button>
-        )}
       </div>
 
       {extra && <div className="deck-extra">{extra}</div>}

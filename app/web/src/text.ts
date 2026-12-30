@@ -41,7 +41,7 @@ const en = {
     stranger: 'We do not know this service. Continue only if you have just pressed “Connect” there yourself. If somebody has sent you a link or asks you to do this by phone, press “Do not allow”.', stories: 'Which stories may it read?', none: 'You have no stories yet. You can allow only the conversation.', all: 'Choose all', nothing: 'Clear all', fresh: 'Also open the stories I will tell later', others: 'If a story is about other people, think whether they would mind.', allow: 'Allow', refuse: 'Do not allow',
     readsText: 'an AI, reads the text', wantsToRead: 'asked this question. Shall we open your answer to it?',
   },
-  listening: { player: 'Recording player', play: 'Play', pause: 'Pause', stop: 'Stop', playing: 'Playing', paused: 'Paused', ready: 'Ready', position: 'Position in the recording', back: '15 seconds back', forward: '15 seconds forward', seconds: 'seconds', sec: 'sec', skip: 'Skip long pauses', from: 'Listen from' },
+  listening: { player: 'Recording player', play: 'Play', pause: 'Pause', stop: 'Stop', playing: 'Playing', paused: 'Paused', ready: 'Ready', position: 'Position in the recording', back: '10 seconds back', forward: '10 seconds forward', seconds: 'seconds', sec: 'sec', skip: 'Skip long pauses', from: 'Listen from' },
   signs: { title: 'Thank the storyteller', hint: 'Only the storyteller will see it.', given: 'Passed on to', heart: 'With love', hug: 'A hug', smile: 'I am smiling', flowers: 'Flowers for you', bravo: 'I admire it', thanks: 'Thank you' },
   news: {
     title: 'News from close people', good: 'Good', look: 'Look', toCheck: 'Open the documents',
@@ -266,7 +266,7 @@ const ru: Text = {
     stranger: 'Мы не знаем этот сервис. Продолжайте, только если сами сейчас нажали там «Подключить». Если вам прислали ссылку или просят сделать это по телефону, нажмите «Не разрешать».', stories: 'Какие рассказы ей можно читать?', none: 'Рассказов пока нет. Можно разрешить только беседу.', all: 'Выбрать все', nothing: 'Снять все', fresh: 'Открывать и те, что я расскажу потом', others: 'Если рассказ о других людях, подумайте, не будут ли они против.', allow: 'Разрешить', refuse: 'Не разрешать',
     readsText: 'нейросеть, читает текст', wantsToRead: 'задаёт этот вопрос. Открыть ей ваш ответ?',
   },
-  listening: { player: 'Плеер записи', play: 'Слушать', pause: 'Пауза', stop: 'Стоп', playing: 'Звучит', paused: 'На паузе', ready: 'Готово', position: 'Место в записи', back: 'На 15 секунд назад', forward: 'На 15 секунд вперёд', seconds: 'секунд', sec: 'с', skip: 'Пропускать долгие паузы', from: 'Слушать с' },
+  listening: { player: 'Плеер записи', play: 'Слушать', pause: 'Пауза', stop: 'Стоп', playing: 'Звучит', paused: 'На паузе', ready: 'Готово', position: 'Место в записи', back: 'На 10 секунд назад', forward: 'На 10 секунд вперёд', seconds: 'секунд', sec: 'с', skip: 'Пропускать долгие паузы', from: 'Слушать с' },
   signs: { title: 'Поблагодарить за рассказ', hint: 'Это увидит только рассказчик.', given: 'Передано:', heart: 'С любовью', hug: 'Обнимаю', smile: 'Улыбаюсь', flowers: 'Дарю цветы', bravo: 'Восхищаюсь', thanks: 'Спасибо' },
   news: {
     title: 'Новое от близких', good: 'Хорошо', look: 'Посмотреть', toCheck: 'Перейти к документам',
