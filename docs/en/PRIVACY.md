@@ -28,7 +28,7 @@ Everyone a story is open to sees the names of those who also speak in it. Taking
 ### The page about oneself, the greeting, and the family tree
 
 - The page, the voice greeting, and the family tree are closed until the person turns on “Show to people close to me.” Then all their close people see them, as a whole.
-- All of it is encrypted and erased together with the account. A dictated recording is erased as soon as it has become text, and if that never happens, after three days at the latest.
+- All of it is encrypted and erased together with the account. A dictated recording is kept until the person confirms the text or deletes it: the assistant may mishear. If the words cannot be made out, the old text does not change, and the voice may be left instead of a text.
 - The search through one's own stories runs on the Vestigia server: the texts are opened for the time of the search and kept nowhere else, and the words looked for are not written down.
 - A tree names other people, often living ones. A person writes down only what they know; a relative is linked to the account of someone close by hand, never automatically.
 - A note about someone close (“who this is”) is seen only by the one who wrote it.

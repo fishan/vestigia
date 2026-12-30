@@ -77,8 +77,11 @@ const words = {
   },
 } satisfies Record<string, Words>
 
-export type Speech = 'en' | 'ru' | keyof typeof words
-export const SPEECH = ['en', 'ru', ...Object.keys(words)] as [Speech, ...Speech[]]
+/** `und` is any other language: the voice is kept and heard, but nobody here can write it down or talk about it yet. */
+export type Speech = 'en' | 'ru' | 'und' | keyof typeof words
+export const SPEECH = ['en', 'ru', ...Object.keys(words), 'und'] as [Speech, ...Speech[]]
+/** Whether the assistant can be asked to listen at all. */
+export const understands = (s: { config: { assistant: boolean } }, language: Speech) => s.config.assistant && language !== 'und'
 /** For English and Russian there are longer lists of their own. */
 export const wordsOf = (language: Speech): Words | null => (language in words ? (words as Record<string, Words>)[language]! : null)
 export const englishName = (language: Speech) => wordsOf(language)?.english ?? (language === 'ru' ? 'Russian' : 'English')

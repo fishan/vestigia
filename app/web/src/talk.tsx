@@ -192,7 +192,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
   const finish = () => run(async () => { leaving.current = true; await api('PUT', `/memories/${id}/talk`, { on: false }); location.hash = `#/memory/${id}` })
   const elsewhere = <p className="hint after later">{t.talk.elsewhere} <a className="link" href={id ? `#/chat/${id}` : '#/chat'}>{t.chat.title}</a></p>
 
-  if (available === false) return <section><h1>{t.talk.title}</h1><p className="lead">{t.talk.impossible}</p>{elsewhere}</section>
+  if (id ? state?.available === false : available === false) return <section><h1>{t.talk.title}</h1><p className="lead">{(memory?.language ?? user.speech_language) === 'und' ? t.speech.noTalk : t.talk.impossible}</p>{!id && <SpeechChoice t={t} user={user} onUser={(u) => { onUser(u); location.reload() }} />}<p className="row"><a className="main button" href={id ? `#/answer/${id}` : '#/tell/audio'}>{t.memories.byVoice}</a></p>{elsewhere}</section>
   if (id && (!state || !memory)) return <Problem>{error}</Problem>
   if (memory?.owner) return <section className="card"><Problem>{t.errors.internal!}</Problem></section>
   if (!talking) {

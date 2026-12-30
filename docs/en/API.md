@@ -80,8 +80,13 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET`, `DELETE /me/about/greeting` | U | Listen to my greeting, or remove it |
 | `POST /me/about/greeting?duration_ms` | U | Record a greeting: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to a minute in the app |
 | `GET`, `PUT /me/tree` | U | The family tree, up to 120 people: `role` (how they are related), `label`, `name`, `years`, `note`, and `person_id` if they are among my close people. Close people see the tree together with the page about me when `shown` is on |
-| `POST /me/dictate` | U | Dictate a line about myself or a note for the tree. Returns `id`; works where the server has the assistant |
-| `GET /me/dictate/{id}` | U | What was dictated, in words: `ready`, `text`. The recording is erased as soon as it has become text |
+| `POST /notes?kind&of&mode&duration_ms` | U | Speak instead of typing: about a story (`memory`), a collection (`collection`), someone close (`person`), or a line about oneself or for the tree (`dictate`, without `of`). `append` adds, `replace` replaces. An empty result changes nothing |
+| `GET /notes?kind&of`, `GET /notes/{id}` | O | What has become of it: `waiting`, `written`, `unclear`, `kept`. Whoever a collection is open to sees its `kept` notes |
+| `GET /notes/{id}/voice` | O | Listen |
+| `POST /notes/{id}/again` | O | Try again |
+| `POST /notes/{id}/undo` | O | Bring the old text back, as long as the new one has not been changed by hand |
+| `PUT /notes/{id}/keep` | O | Leave it as a voice |
+| `DELETE /notes/{id}` | O | The text is right, or the recording is not needed: only now the voice is erased |
 | `GET /overview` | U | The first page: what my archive holds, how many close people I have and how many questions they have asked, a conversation that waits for me, and the totals of the project once there are at least 10 people |
 | `GET /life` | U | The timeline of a life: stories and lines about oneself in the order of years, stories without a time, people (also those who took part in a story), and places. Only what the author has written or confirmed |
 | `DELETE /me` | C | Delete the account |
@@ -94,7 +99,6 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /people/{id}` | U | Everything between us: stories open to me, mine that are open to this person, the questions of both. If the person shows the page about themselves, also `about`, `tree`, and `greeting` |
 | `GET /people/{id}/about/greeting` | U | Listen to the greeting of someone close, if they show it |
 | `PUT /people/{id}/note` | U | A reminder to myself of who this is; the person never sees it |
-| `POST /people/{id}/note/voice?mode` | U | The same by voice: `append` adds, `replace` replaces |
 | `DELETE /people/{id}` | U | Part: shared stories and questions close at once, in both directions |
 | `POST /invites` | U | An invitation for one person, valid for 14 days. While registration is by invitation, requests that create an account carry it as `invite` |
 | `POST /invites/look` | — | See who the invitation is from; limited by address |
@@ -130,7 +134,6 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `GET /memories` | U | My archive; `?deleted=true` shows what can still be restored, `?shared=true` what others opened to me; `participated` on a story means that I speak in it myself |
 | `GET /memories/{id}` | A | One memory. Someone it is open to gets the text of every recording too: `words` (as corrected by the author, if it was; `null` if there is no text) |
 | `PATCH /memories/{id}` | O | Correct the title, description, `when` (when it happened, in one’s own words: “1956”, “the 50s”, “I was 8”), `participants`: who else speaks in the recording (`name`, and if wanted the `person_id` of someone close and the `relative_id` from the tree). Those the story is open to see only the names. As soon as anyone is marked, the `donations` ticks of the story are taken off |
-| `POST /memories/{id}/description/voice?mode` | O | Describe the story by voice: `append` adds, `replace` replaces |
 | `GET /memories/{id}/access` | O | Who may listen, who has listened, and who is waiting for this answer |
 | `PUT`, `DELETE /memories/{id}/access/{person}` | O | Open the memory to someone close, or close it |
 | `DELETE /memories/{id}` | O | Delete; it can be restored for 14 days, so no confirmation is asked for |
@@ -189,7 +192,6 @@ Here A is anyone in the conversation, and O the one who began it. When they leav
 | `POST /collections` | U | Create a collection; `memory` puts the first story in at once |
 | `GET /collections/{id}` | A | The stories of a collection; a listener sees only those open to them |
 | `PATCH /collections/{id}` | O | Change its title and description |
-| `POST /collections/{id}/description/voice?mode` | O | Describe the collection by voice |
 | `PUT`, `DELETE /collections/{id}/memories/{memory}` | O | Add a story or take it out |
 | `PUT`, `DELETE /collections/{id}/people/{person}` | O | Open the collection to someone close, or close it. Its stories open and close with it; a story held by another collection open to the same person stays open |
 | `DELETE /collections/{id}` | O | Take it apart; the stories stay with their author |

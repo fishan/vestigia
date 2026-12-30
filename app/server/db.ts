@@ -55,8 +55,6 @@ export type Memory = {
   status: 'draft' | 'saved' | 'deleted'
   title: string
   description: string
-  /** Temporary spoken description waiting to be turned into text. */
-  description_voice?: { size: number; mime: string; mode: 'append' | 'replace' } | null
   /** When it happened, in the words of the author, encrypted with the key of the memory. */
   when_sealed?: string | null
   /** Other people who spoke in this recording (family gathering, guests), encrypted with the key of the memory. */
@@ -145,7 +143,7 @@ export type Job = {
   memory_id: string
   owner_id: string
   /** `wake` belongs to no story: someone has come to talk, so the models get ready. Its `media_id` is the language. */
-  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'person_note' | 'memory_note' | 'collection_note' | 'dictate' | 'wake' | 'topic'
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'dictate' | 'wake' | 'topic'
   media_id: string | null
   /** Someone is waiting for it in front of the screen. */
   urgent?: boolean
@@ -221,7 +219,7 @@ export type ProviderRequest = {
   expires_at: Date
 }
 /** Private encrypted note one person keeps about another in a bond (never shown to the other person). */
-export type BondNote = { wrapped_key: string; sealed: string; pending?: boolean; voice?: { size: number; mime: string; mode?: 'append' | 'replace' } | null }
+export type BondNote = { wrapped_key: string; sealed: string }
 /** Two people who know each other. The id is made of both, so there is one bond at most. */
 export type Bond = { _id: string; users: string[]; created_at: Date; notes?: Record<string, BondNote> }
 /** The id is the hash of the secret in the link. */
@@ -298,7 +296,6 @@ export type Collected = {
   owner_id: string
   title: string
   description?: string
-  description_voice?: { wrapped_key: string; size: number; mime: string; mode: 'append' | 'replace' } | null
   memory_ids: string[]
   people: string[]
   created_at: Date
@@ -314,6 +311,29 @@ export type Circle = {
   apart?: string[]
   created_at: Date
   updated_at: Date
+}
+/** Words spoken instead of being typed; see notes.ts. The voice stays until the person has agreed with the text, or for good if it is to remain a voice. */
+export type Note = {
+  _id: string
+  owner_id: string
+  /** `dictate` is a line about oneself or a note in the family tree; the page puts its text in place. */
+  kind: 'memory' | 'collection' | 'person' | 'dictate'
+  /** The story, the collection, or the bond; empty for `dictate`. */
+  of: string
+  mode: 'append' | 'replace'
+  state: 'waiting' | 'written' | 'unclear' | 'kept'
+  language: Speech
+  mime: string
+  size: number
+  duration_ms: number
+  /** Of the file before encryption. */
+  sha256: string
+  wrapped_key: string
+  /** The text before and after, encrypted with the key of the note. */
+  sealed: string | null
+  copies?: Record<string, { checked_at: Date; ok: boolean }>
+  created_at: Date
+  asked_at: Date
 }
 /** Where to knock when there is something new; the id is the hash of the address. */
 export type Device = { _id: string; user_id: string; session_id: string; endpoint: string }
@@ -376,7 +396,8 @@ export type Db = {
   friendCards: Collection<FriendCard>
   friendRequests: Collection<FriendRequest>
   /** Files whose keys are destroyed and which still have to be removed. */
-  erasures: Collection<{ _id: string; /** Gone from this computer; the second copy is still to go. */ here?: boolean; /** Not before this time: a dictated note has until then to become text. */ after?: Date }>
+  notes: Collection<Note>
+  erasures: Collection<{ _id: string; /** Gone from this computer; the second copy is still to go. */ here?: boolean }>
   events: Collection<Event>
   chains: Collection<Chain>
   limits: Collection<Limit>
@@ -430,6 +451,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     devices: base.collection('devices'),
     friendCards: base.collection('friend_cards'),
     friendRequests: base.collection('friend_requests'),
+    notes: base.collection('notes'),
     erasures: base.collection('erasures'),
     events: base.collection('events'),
     chains: base.collection('chains'),
@@ -489,6 +511,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     ...[db.agents, db.agentClients, db.agentRequests, db.agentKeys].map((c) => (c as unknown as Collection).createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 })),
     db.topics.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.topics.createIndex({ owner_id: 1 }),
+    db.notes.createIndex({ owner_id: 1, kind: 1, of: 1 }),
+    db.notes.createIndex({ kind: 1, of: 1 }),
     db.hearings.createIndex({ memory_id: 1 }),
     db.hearings.createIndex({ owner_id: 1 }),
     db.hearings.createIndex({ updated_at: 1 }, { expireAfterSeconds: 3 * 24 * 3600 }),

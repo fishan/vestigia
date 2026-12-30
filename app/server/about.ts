@@ -5,7 +5,7 @@ import { newId } from './crypto.ts'
 import type { About } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
-import { checkSent, eraseLater, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
+import { checkSent, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose } from './people.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -36,7 +36,6 @@ export const aboutKey = (s: Core, about: Pick<About, '_id' | 'wrapped_key'>) => 
 export const dropGreeting = async (s: Core, tx: ClientSession, about: About | null) => {
   if (about?.greeting) await s.db.erasures.updateOne({ _id: greetingPath(about) }, { $set: { _id: greetingPath(about) } }, { upsert: true, session: tx })
 }
-export const dictatePath = (id: string) => `notes/dictate_${id}`
 
 const page = z.strictObject({
   shown: z.boolean(),
@@ -192,41 +191,6 @@ export const aboutRoutes: Route[] = [
       const about = await s.db.abouts.findOne({ _id: person, ...(person === me ? {} : { shown: true }) })
       if (!about?.greeting) throw new ApiError('not_found', 'Not found.')
       await sendRecording(s, aboutKey(s, about), greetingPath(about), about.greeting)
-    },
-  },
-  {
-    // Short voice-to-text dictation for "About me" lines and family tree notes. Stored temporarily and erased once transcribed.
-    method: 'post', path: '/me/dictate', who: 'member',
-    async run(s) {
-      if (!s.config.assistant) throw new ApiError('not_found', 'The assistant is not available here.')
-      const me = s.auth.user._id
-      await limit(s, 'dictate', me, 120, 24 * HOUR)
-      const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
-      const sound = await readBody(s.req, MAX_DICTATE)
-      checkSent(s.req, sound)
-      if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
-      const _id = newId(s.now().getTime())
-      const wrapped_key = newKey(s.config.masterKey, _id)
-      const key = openKey(s.config.masterKey, _id, wrapped_key)
-      await eraseLater(s, dictatePath(_id), HOUR)
-      const file = await putFile(s.storage, key, dictatePath(_id), (async function* () { yield sound })())
-      const language = s.auth.user.speech_language ?? s.auth.user.language
-      await s.db.topics.insertOne({
-        _id, owner_id: me, language, wrapped_key,
-        sealed: seal(key, 'dictate', { ready: false, text: '', size: file.size, mime }),
-        expires_at: new Date(s.now().getTime() + HOUR),
-      })
-      await plan(s, undefined, { _id, owner_id: me }, 'dictate', null, true)
-      return { id: _id }
-    },
-  },
-  {
-    method: 'get', path: '/me/dictate/:id', who: 'member',
-    async run(s) {
-      const topic = await s.db.topics.findOne({ _id: String(s.req.params.id), owner_id: s.auth.user._id })
-      if (!topic) throw new ApiError('not_found', 'Not found.')
-      const data = open(openKey(s.config.masterKey, topic._id, topic.wrapped_key), 'dictate', topic.sealed) as { ready: boolean; text: string }
-      return { ready: data.ready, text: data.text }
     },
   },
 ]

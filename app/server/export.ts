@@ -8,6 +8,7 @@ import { legacyOf } from './legacy.ts'
 import { limit, type Member, type Route } from './http.ts'
 import { EXTENSIONS, keyOf, originalPath, participantsOf, questionOf, whenOf } from './memories.ts'
 import { askKey, askPath, askWords, peopleOf } from './people.ts'
+import { noteKey, notePath, noteText } from './notes.ts'
 import { getFile, open } from './vault.ts'
 import { zip, type Entry } from './zip.ts'
 
@@ -16,16 +17,18 @@ const SAY = {
   ru: {
     title: 'Архив Vestigia', of: 'Архив', made: 'Скачан', page: 'ОТКРОЙТЕ МЕНЯ.html', stories: 'Рассказы', questions: 'Вопросы', about: 'О себе', untitled: 'Рассказ без названия', question: 'Вопрос', toMe: 'Вопросы вам', fromMe: 'Ваши вопросы', byVoice: 'вопрос голосом', text: 'рассказ.txt', voice: 'голос', guess: 'записано программой, возможны ошибки',
     circle: 'Из совместного воспоминания', greeting: 'приветствие', tree: 'Древо рода', people: 'Близкие люди', together: 'В рассказе участвуют', since: 'на связи с',
+    notes: 'Заметки голосом', noteOf: { memory: 'О рассказе', collection: 'О коллекции', person: 'О близком человеке', dictate: 'Надиктованная строка' },
     collections: 'Коллекции', readme: 'ПРОЧТИТЕ.txt', broken: 'НЕ УДАЛОСЬ ПРОЧИТАТЬ.txt',
-    lines: ['Это весь ваш архив Vestigia: рассказы, голоса, тексты, вопросы близких, сведения о вас, древо рода и ваши заметки о близких.', '', 'Распакуйте архив и откройте файл «ОТКРОЙТЕ МЕНЯ.html»: он работает без интернета, в любом браузере.', 'Записи голоса лежат в папке «Рассказы» точно такими, какими их сохранила Vestigia. Вопросы голосом лежат в папке «Вопросы», ваше приветствие в папке «О себе».', '', 'archive.json: те же сведения для программ. Для каждой записи там указана контрольная сумма SHA-256.', '', 'Недавно удалённых рассказов здесь нет. Рассказы ваших близких и их голоса в совместных воспоминаниях остаются у них.', 'Файлы не зашифрованы. Храните их там, где доверяете.'],
+    lines: ['Это весь ваш архив Vestigia: рассказы, голоса, тексты, вопросы близких, сведения о вас, древо рода и ваши заметки о близких.', '', 'Распакуйте архив и откройте файл «ОТКРОЙТЕ МЕНЯ.html»: он работает без интернета, в любом браузере.', 'Записи голоса лежат в папке «Рассказы» точно такими, какими их сохранила Vestigia. Вопросы голосом лежат в папке «Вопросы», ваше приветствие в папке «О себе», а описания и заметки, оставленные голосом, в папке «Заметки голосом».', '', 'archive.json: те же сведения для программ. Для каждой записи там указана контрольная сумма SHA-256.', '', 'Недавно удалённых рассказов здесь нет. Рассказы ваших близких и их голоса в совместных воспоминаниях остаются у них.', 'Файлы не зашифрованы. Храните их там, где доверяете.'],
     kinds: { born: 'Место рождения', parents: 'Родители', grew: 'Детство', lived: 'Места жизни', family: 'Семья', studied: 'Учёба', worked: 'Работа', served: 'Служба', languages: 'Языки', loves: 'Любимые занятия', travelled: 'Путешествия', proud: 'Чем горжусь', dream: 'Мечта', other: 'Ещё о себе' },
     roles: { great_grandparent: 'Прабабушка или прадедушка', grandparent: 'Бабушка или дедушка', parent: 'Мама или папа', aunt_uncle: 'Тётя или дядя', spouse: 'Супруг или супруга', sibling: 'Брат или сестра', child: 'Сын или дочь', grandchild: 'Внук или внучка', other: 'Родные и друзья' },
   },
   en: {
     title: 'Vestigia archive', of: 'Archive of', made: 'Downloaded', page: 'OPEN ME.html', stories: 'Stories', questions: 'Questions', about: 'About me', untitled: 'Untitled story', question: 'Question', toMe: 'Questions to you', fromMe: 'Your questions', byVoice: 'asked with the voice', text: 'story.txt', voice: 'voice', guess: 'written down by a program, there may be mistakes',
     circle: 'From a shared memory', greeting: 'greeting', tree: 'Family tree', people: 'People close to you', together: 'In this story', since: 'connected since',
+    notes: 'Spoken notes', noteOf: { memory: 'About a story', collection: 'About a collection', person: 'About someone close', dictate: 'A dictated line' },
     collections: 'Collections', readme: 'READ ME.txt', broken: 'COULD NOT BE READ.txt',
-    lines: ['This is your whole Vestigia archive: stories, voices, texts, questions from those close to you, what you have told about yourself, your family tree, and your notes about those close to you.', '', 'Unpack the archive and open "OPEN ME.html": it works without the internet, in any browser.', 'The recordings are in the folder "Stories", exactly as Vestigia keeps them. Questions asked with the voice are in "Questions", and your greeting is in "About me".', '', 'archive.json has the same for programs, with a SHA-256 checksum for every recording.', '', 'Stories deleted recently are not here. The stories of people close to you, and their voices in shared memories, stay with them.', 'The files are not encrypted. Keep them in a place you trust.'],
+    lines: ['This is your whole Vestigia archive: stories, voices, texts, questions from those close to you, what you have told about yourself, your family tree, and your notes about those close to you.', '', 'Unpack the archive and open "OPEN ME.html": it works without the internet, in any browser.', 'The recordings are in the folder "Stories", exactly as Vestigia keeps them. Questions asked with the voice are in "Questions", your greeting is in "About me", and descriptions and notes left as a voice are in "Spoken notes".', '', 'archive.json has the same for programs, with a SHA-256 checksum for every recording.', '', 'Stories deleted recently are not here. The stories of people close to you, and their voices in shared memories, stay with them.', 'The files are not encrypted. Keep them in a place you trust.'],
     kinds: { born: 'Place of birth', parents: 'Parents', grew: 'Childhood', lived: 'Places lived in', family: 'Family', studied: 'Studies', worked: 'Work', served: 'Service', languages: 'Languages', loves: 'Favourite things to do', travelled: 'Travels', proud: 'What I am proud of', dream: 'Dream', other: 'More about me' },
     roles: { great_grandparent: 'Great-grandparent', grandparent: 'Grandparent', parent: 'Mother or father', aunt_uncle: 'Aunt or uncle', spouse: 'Husband or wife', sibling: 'Brother or sister', child: 'Son or daughter', grandchild: 'Grandchild', other: 'Family and friends' },
   },
@@ -46,13 +49,13 @@ async function gather(s: Member) {
   const t = SAY[user.language]
   const day = (at: Date) => at.toISOString().slice(0, 10)
   const long = (at: Date) => new Intl.DateTimeFormat(user.language, { dateStyle: 'long' }).format(at)
-  const [memories, asks, about, events, collected, tree, close, self, circles] = await Promise.all([
+  const [memories, asks, about, events, collected, tree, close, self, circles, notes] = await Promise.all([
     s.db.memories.find({ owner_id: me, status: 'saved' }).sort({ recorded_at: 1, _id: 1 }).toArray(),
     s.db.asks.find({ $or: [{ from: me }, { to: me }] }).sort({ _id: 1 }).toArray(),
     aboutOf(s, me),
     s.db.events.find({ chain: userChain(me) }).sort({ seq: 1 }).toArray(),
     s.db.collections.find({ owner_id: me }).sort({ _id: 1 }).toArray(),
-    treeOf(s, me), peopleOf(s, me), s.db.abouts.findOne({ _id: me }), s.db.circles.find({ 'people.id': me }).sort({ _id: 1 }).toArray(),
+    treeOf(s, me), peopleOf(s, me), s.db.abouts.findOne({ _id: me }), s.db.circles.find({ 'people.id': me }).sort({ _id: 1 }).toArray(), s.db.notes.find({ owner_id: me }).sort({ _id: 1 }).toArray(),
   ])
   const others = [...new Set([...asks.flatMap((a) => [a.from, a.to]), ...memories.flatMap((m) => m.access.people?.map((p) => p.id) ?? []), ...collected.flatMap((c) => c.people), ...tree.flatMap((r) => r.person_id ?? []), ...circles.flatMap((c) => c.people.map((p) => p.id))])]
   const [users, agents] = await Promise.all([
@@ -113,15 +116,24 @@ async function gather(s: Member) {
   const greeted = greeting ? `<audio controls preload="none" src="${link(greeting.file)}"></audio>` : ''
   const family = `${relatives.length ? `<h2>${t.tree}</h2><ul>${relatives.map((r) => line(r.name, [r.label || t.roles[r.role], r.years], r.note)).join('')}</ul>` : ''}${people.length ? `<h2>${t.people}</h2><ul>${people.map((p) => line(p.name, [`${t.since} ${long(p.since)}`], p.note)).join('')}</ul>` : ''}`
 
+  // Voices that were never written down, or are to remain voices.
+  const spokenNotes = notes.map((n) => {
+    const about = n.kind === 'memory' ? memories.find((m) => m._id === n.of)?.title : n.kind === 'collection' ? collected.find((c) => c._id === n.of)?.title : n.kind === 'person' ? close.find((p) => n.of.includes(p.id))?.name : ''
+    const file = `${t.notes}/${day(n.created_at)} ${n._id.slice(-6)}.${extension(n.mime)}`
+    files.push({ name: file, size: n.size, open: () => getFile(s.storage, noteKey(s, n), notePath(n), n.size) })
+    return { kind: n.kind, about: about ?? '', file, mime: n.mime, size: n.size, duration_ms: n.duration_ms, sha256: n.sha256, text: noteText(s, n)?.after ?? '', recorded_at: n.created_at }
+  })
+  const saidAloud = spokenNotes.length ? `<h2>${t.notes}</h2><ul>${spokenNotes.map((n) => `<li>${html(t.noteOf[n.kind])}${n.about ? `: <b>${html(n.about)}</b>` : ''}${n.text ? `<br>${html(n.text)}` : ''}<audio controls preload="none" src="${link(n.file)}"></audio></li>`).join('')}</ul>` : ''
+
   const wishes = await legacyOf(s, me)
   const json = {
     format: 'vestigia-archive', version: 1, made_at: s.now(), source: 'https://github.com/fishan/vestigia',
     person: { display_name: user.display_name, name: user.name, email: user.email, language: user.language, speech_language: user.speech_language ?? user.language, joined_at: user.created_at, about, greeting, tree: relatives },
     close_people: people,
     wishes: { ...wishes, keepers: wishes.keepers.map((k) => ({ name: k.name, contact: k.contact, answer: k.answer })) },
-    stories, collections, conversations: circles.map((c) => ({ id: c._id, title: c.title, began_at: c.created_at, people: c.people.map((p) => nameOf(p.id)) })), questions, events: events.map((e) => ({ type: e.type, at: e.at, data: e.data })),
+    stories, collections, spoken_notes: spokenNotes, conversations: circles.map((c) => ({ id: c._id, title: c.title, began_at: c.created_at, people: c.people.map((p) => nameOf(p.id)) })), questions, events: events.map((e) => ({ type: e.type, at: e.at, data: e.data })),
   }
-  const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length || greeted ? `<h2>${t.about}</h2>${greeted}<ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}</li>`).join('')}</ul>` : ''}${family}${grouped}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`
+  const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length || greeted ? `<h2>${t.about}</h2>${greeted}<ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}</li>`).join('')}</ul>` : ''}${family}${grouped}${saidAloud}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`
   const first: Entry[] = [
     { name: t.readme, data: Buffer.from(`\uFEFF${t.lines.join('\r\n')}\r\n`) },
     { name: t.page, data: Buffer.from(page) },

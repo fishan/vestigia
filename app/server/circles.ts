@@ -5,6 +5,7 @@ import { newId } from './crypto.ts'
 import type { Ask, Circle, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
+import { understands } from './ai/speech.ts'
 import { removeErasedFiles, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { areClose, askWords, dropAsks, LEADS_AWAY, pairOf, putAsk, putSpokenAsk } from './people.ts'
@@ -315,7 +316,7 @@ export const circleRoutes: Route[] = [
       const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
       const c = await mayAsk(s, to)
       const _id = await putSpokenAsk(s, { to, about: null, circle: c._id }, mime, duration_ms)
-      if (s.config.assistant) await plan(s, undefined, { _id, owner_id: s.auth.user._id }, 'ask', null, true)
+      if (understands(s, s.auth.user.speech_language ?? s.auth.user.language)) await plan(s, undefined, { _id, owner_id: s.auth.user._id }, 'ask', null, true)
       return asked(s, c, to)
     },
   },

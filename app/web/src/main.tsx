@@ -193,9 +193,10 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
         </label>
         <label>{t.speech.label}
           <select name="speech_language" value={draft.speech_language} onChange={(e) => edit({ speech_language: e.target.value })}>
-            {speechList(user).map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
+            {speechList(t, user).map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
           </select>
         </label>
+        <p className="hint">{draft.speech_language === 'und' ? t.speech.otherLead : t.speech.missing}</p>
         <Problem>{error}</Problem>
         <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button> <span role="status">{saved && !error ? t.profile.saved : ''}</span></p>
       </Form>
@@ -432,7 +433,7 @@ function App() {
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
               : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
               : page.name === 'people' ? <>{knocking.state === 'ask' && <div className="notice"><KnockOffer t={t} knocking={knocking} /></div>}<People t={t} user={user} /></>
-              : page.name === 'person' ? <PersonPage key={page.detail} t={t} video={user.features.video} language={language} id={page.detail} />
+              : page.name === 'person' ? <PersonPage key={page.detail} t={t} video={user.features.video} able={user.features.understood} language={language} id={page.detail} />
               : page.name === 'circles' ? <CirclesPage t={t} />
               : page.name === 'circle' ? (page.extra ? <CirclePart key={page.detail + page.extra} t={t} user={user} onUser={setUser} id={page.detail} part={page.extra} /> : <CirclePage key={page.detail} t={t} language={language} id={page.detail} />)
               : page.name === 'about' ? <AboutPage t={t} user={user} language={language} />
@@ -445,12 +446,12 @@ function App() {
               : page.name === 'stories' ? <ShelfPage t={t} language={language} user={user} />
               : page.name === 'life' ? <LifePage t={t} language={language} />
               : page.name === 'collections' ? <CollectionsPage t={t} />
-              : page.name === 'collection' ? <CollectionPage key={page.detail} t={t} language={language} id={page.detail} />
+              : page.name === 'collection' ? <CollectionPage key={page.detail} able={user.features.understood} t={t} language={language} id={page.detail} />
               : page.name === 'question' ? <QuestionPage key={page.detail} t={t} language={language} id={page.detail} />
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
-              : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => { location.hash = '#/stories' }} />
+              : page.name === 'memory' ? <MemoryPage key={page.detail} able={user.features.understood} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => { location.hash = '#/stories' }} />
                 : page.name === 'memories' ? (
                   <>
                     <h1>{t.home.archive}</h1>

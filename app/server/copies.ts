@@ -4,7 +4,8 @@ import { createGunzip, createGzip } from 'node:zlib'
 import { BSON } from 'mongodb'
 import type { Cloud } from './cloud.ts'
 import { aboutKey, greetingPath } from './about.ts'
-import type { About, Ask, Db, MediaFile } from './db.ts'
+import type { About, Ask, Db, MediaFile, Note } from './db.ts'
+import { noteKey, notePath } from './notes.ts'
 import { keyOf, originalPath } from './memories.ts'
 import { askKey, askPath } from './people.ts'
 import type { LocalStorage, Storage } from './storage.ts'
@@ -75,6 +76,14 @@ function ofGreeting(s: Pick<Copying, 'db' | 'config' | 'now'>, a: About): Kept {
     },
   }
 }
+function ofNote(s: Pick<Copying, 'db' | 'config' | 'now'>, n: Note): Kept {
+  return {
+    path: notePath(n), key: noteKey(s as never, n), size: n.size, sha256: n.sha256,
+    async mark(provider, ok) {
+      return Boolean((await s.db.notes.updateOne({ _id: n._id }, { $set: { [`copies.${provider}`]: { checked_at: s.now(), ok } } })).matchedCount)
+    },
+  }
+}
 const GREETED = { greeting: { $type: 'object' as const } }
 
 /** Reads the whole recording and compares it with the hash taken when it was made. */
@@ -94,6 +103,7 @@ export async function sendNew(s: Copying) {
     ...(await s.db.media.find({ 'copies.provider': { $ne: 'cloud' } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((f) => () => ofMedia(s, f)),
     ...(await s.db.asks.find({ voice: { $exists: true }, 'voice.copies.cloud': { $exists: false } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((a) => async () => ofAsk(s, a)),
     ...(await s.db.abouts.find({ ...GREETED, 'greeting.copies.cloud': { $exists: false } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((a) => async () => ofGreeting(s, a)),
+    ...(await s.db.notes.find({ 'copies.cloud': { $exists: false } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((n) => async () => ofNote(s, n)),
   ]
   let sent = 0
   for (const one of waiting) {
@@ -156,8 +166,9 @@ export async function checkOld(s: Copying) {
   const media = await s.db.media.find({ copies: old, 'copies.provider': 'cloud' }).sort({ _id: 1 }).limit(10).toArray()
   const asks = await s.db.asks.find({ 'voice.copies.cloud.checked_at': { $lt: before } }).sort({ _id: 1 }).limit(10).toArray()
   const greetings = await s.db.abouts.find({ 'greeting.copies.cloud.checked_at': { $lt: before } }).sort({ _id: 1 }).limit(10).toArray()
+  const notes = await s.db.notes.find({ 'copies.cloud.checked_at': { $lt: before } }).sort({ _id: 1 }).limit(10).toArray()
   let healed = 0
-  for (const f of [...await Promise.all(media.map((m) => ofMedia(s, m))), ...asks.map((a) => ofAsk(s, a)), ...greetings.map((a) => ofGreeting(s, a))]) {
+  for (const f of [...await Promise.all(media.map((m) => ofMedia(s, m))), ...asks.map((a) => ofAsk(s, a)), ...greetings.map((a) => ofGreeting(s, a)), ...notes.map((n) => ofNote(s, n))]) {
     if (!f) continue
     const here = await isWhole(s.storage, f).catch(() => false)
     // A line that is down says nothing about the copy.
@@ -173,7 +184,7 @@ export async function checkOld(s: Copying) {
     await f.mark('local', here || there)
     await f.mark('cloud', here || there)
   }
-  return { checked: media.length + asks.length + greetings.length, healed }
+  return { checked: media.length + asks.length + greetings.length + notes.length, healed }
 }
 
 /** Brings everything back into an empty database and an empty folder, and checks every recording. */
@@ -211,5 +222,6 @@ export async function bringBack(s: Copying, chosen?: string) {
   for await (const m of s.db.media.find()) { const f = await ofMedia(s, m); if (f) await one(f) }
   for await (const a of s.db.asks.find({ voice: { $exists: true } })) await one(ofAsk(s, a))
   for await (const a of s.db.abouts.find(GREETED)) await one(ofGreeting(s, a))
+  for await (const n of s.db.notes.find()) await one(ofNote(s, n))
   return { from: new Date(timeOf(copy.path)), whole, lost, people: await s.db.users.countDocuments(), stories: await s.db.memories.countDocuments() }
 }

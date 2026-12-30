@@ -37,6 +37,8 @@ const STATUS = {
   agreement_changed: 409,
   others_speak: 409,
   circle_full: 409,
+  too_many_notes: 409,
+  language_unknown: 409,
   too_early: 409,
   invite_used: 409,
   friend_card_old: 409,

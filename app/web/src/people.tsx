@@ -7,6 +7,7 @@ import { Keeping } from './legacy.tsx'
 import { SharedCollections } from './life.tsx'
 import { AboutLines } from './own.tsx'
 import { FamilyTree } from './tree.tsx'
+import { Notes, SpeakNote } from './notes.tsx'
 import { recordShort, type Spoken } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason, Tell } from './tell.tsx'
@@ -540,47 +541,18 @@ export function People({ t, user }: { t: Text; user: User }) {
 }
 
 const NOTE_MAX_MS = 60_000
-/** Private reminder about who this close person is: spoken (auto-transcribed) or written. */
-function PersonNote({ t, person, onSaved }: { t: Text; person: Person; onSaved: (r: { note: string; note_pending: boolean }) => void }) {
+/** Private reminder about who this close person is: spoken or written. */
+function PersonNote({ t, person, able, onSaved }: { t: Text; person: Person; able: boolean; onSaved: (note: string) => void }) {
   const [editing, setEditing] = useState(false)
+  const [spoken, setSpoken] = useState(0)
   const [draft, setDraft] = useState(person.note ?? '')
-  const [live, setLive] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
-  const [problem, setProblem] = useState('')
   const { busy, error, run } = useAction(t)
   useEffect(() => { if (!editing) setDraft(person.note ?? '') }, [person.note, editing])
-  useEffect(() => () => live?.stop(), [live])
-  useAwake(live !== null)
-
-  const saveText = () => run(async () => {
-    const r = await api<{ note: string; note_pending: boolean }>('PUT', `/people/${person.id}/note`, { note: draft })
-    onSaved(r)
-    setEditing(false)
-  })
-  const speak = (mode: 'append' | 'replace') => run(async () => {
-    setProblem('')
-    try {
-      if (mode === 'append' && draft.trim() !== (person.note ?? '').trim()) {
-        onSaved(await api<{ note: string; note_pending: boolean }>('PUT', `/people/${person.id}/note`, { note: draft }))
-      }
-      setLive(await recordShort(NOTE_MAX_MS, (s) => {
-        setLive(null)
-        if (s.duration_ms <= 500) return
-        void run(async () => {
-          const r = await api<{ note: string; note_pending: boolean }>('POST', `/people/${person.id}/note/voice?mode=${mode}`, s.sound, { 'Content-Type': s.mime, 'X-Part-SHA256': await hashOf(await s.sound.arrayBuffer()) })
-          onSaved(r)
-          setEditing(false)
-        })
-      }))
-    } catch (e) {
-      setProblem(reason(t, e, 'audio'))
-    }
-  })
-
-  const hasText = Boolean(draft.trim() || person.note?.trim())
+  const save = async () => onSaved((await api<{ note: string }>('PUT', `/people/${person.id}/note`, { note: draft })).note)
   return (
     <div className="person-note-wrap">
       {person.note && !editing && <p className="person-note">{person.note}</p>}
-      {person.note_pending && <p className="person-note pending" role="status">{t.people.noteWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>}
+      <Notes t={t} kind="person" of={person.id} able={able} version={spoken} onWrite={() => setEditing(true)} onText={() => { api<Between>('GET', `/people/${person.id}`).then((r) => onSaved(r.person.note ?? ''), () => {}) }} />
       {!editing ? (
         <p className="person-note-btn">
           <button type="button" className="link" onClick={() => setEditing(true)}>{person.note ? t.people.noteEdit : t.people.noteAdd}</button>
@@ -588,25 +560,14 @@ function PersonNote({ t, person, onSaved }: { t: Text; person: Person; onSaved: 
       ) : (
         <div className="person-note-editor page-block pastel pastel-sky">
           <p className="hint after">{t.people.noteHint}</p>
-          {live ? (
-            <div className="panel">
-              <Live t={t} recording={live} paused={false} kind="audio" />
-              <div className="big"><button type="button" className="main" onClick={live.stop}>{t.people.noteReady}</button></div>
-            </div>
-          ) : hasText ? (
-            <div className="voice-choice">
-              <button type="button" className="speak-go" disabled={busy} onClick={() => speak('append')}>{t.people.noteAppend}</button>
-              <button type="button" className="quiet" disabled={busy} onClick={() => speak('replace')}>{t.people.noteReplace}</button>
-            </div>
-          ) : (
-            <div className="big"><button type="button" className="speak-go" disabled={busy} onClick={() => speak('replace')}>{t.people.noteVoice}</button></div>
-          )}
-          <Form onSubmit={saveText}>
+          <SpeakNote t={t} kind="person" of={person.id} longest={NOTE_MAX_MS} hasText={Boolean(draft.trim())} able={able} first={t.people.noteVoice}
+            before={async () => { if (draft.trim() !== (person.note ?? '').trim()) await save() }} onSent={() => { setSpoken((n) => n + 1); setEditing(false) }} />
+          <Form onSubmit={() => run(async () => { await save(); setEditing(false) })}>
             <label>{t.people.noteOrWrite}<textarea name="note" maxLength={300} rows={2} value={draft} placeholder={t.people.notePlaceholder} onChange={(e) => setDraft(e.target.value)} /></label>
-            <Problem>{problem || error}</Problem>
+            <Problem>{error}</Problem>
             <p className="row">
-              <button className="main" disabled={busy || Boolean(live)}>{t.profile.save}</button>
-              <button type="button" className="quiet" disabled={busy || Boolean(live)} onClick={() => setEditing(false)}>{t.confirm.cancel}</button>
+              <button className="main" disabled={busy}>{t.profile.save}</button>
+              <button type="button" className="quiet" disabled={busy} onClick={() => setEditing(false)}>{t.confirm.cancel}</button>
             </p>
           </Form>
         </div>
@@ -617,7 +578,7 @@ function PersonNote({ t, person, onSaved }: { t: Text; person: Person; onSaved: 
 
 const FEW = 6
 /** Everything between the two people in one place. */
-export function PersonPage({ t, language, id, video }: { t: Text; language: Language; id: string; video: boolean }) {
+export function PersonPage({ t, language, id, video, able }: { t: Text; language: Language; id: string; video: boolean; able: boolean }) {
   const [data, setData] = useState<Between | null | undefined>(undefined)
   const [asks] = useFresh<AskState>('/asks')
   const [leaving, setLeaving] = useState(false)
@@ -630,12 +591,6 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
     document.addEventListener('visibilitychange', look)
     return () => document.removeEventListener('visibilitychange', look)
   }, [load])
-  // Poll briefly while a spoken note is being turned into text.
-  useEffect(() => {
-    if (!data?.person.note_pending) return
-    const timer = setInterval(() => { load().catch(() => {}) }, 2000)
-    return () => clearInterval(timer)
-  }, [data?.person.note_pending, load])
   if (data === undefined) return null
   const back = <p className="links"><a className="link" href="#/people">{t.people.backToAll}</a></p>
   if (!data) return <section className="card"><Problem>{t.people.notClose}</Problem>{back}</section>
@@ -652,7 +607,7 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
   return (
     <section>
       <h1>{person.name}</h1>
-      <PersonNote t={t} person={person} onSaved={(r) => setData({ ...data, person: { ...person, ...r } })} />
+      <PersonNote t={t} person={person} able={able} onSaved={(note) => setData((cur) => cur && { ...cur, person: { ...cur.person, note } })} />
       <div className="big first"><a className="speak-go button center" href={`#/ask/${id}`}>{t.people.ask}</a></div>
       <Problem>{error}</Problem>
       <div className="page-blocks">

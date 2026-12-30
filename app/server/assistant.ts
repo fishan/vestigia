@@ -11,12 +11,11 @@ import { PAUSE_MS, paceOf } from './fair.ts'
 import { codeOf, MAX_ATTEMPTS, tally } from './tally.ts'
 import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript, Upload } from './db.ts'
 import { record, userChain } from './events.ts'
-import { englishName, wordsOf, type Speech } from './ai/speech.ts'
+import { englishName, understands, wordsOf, type Speech } from './ai/speech.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
-import { askKey, askPath, bondNoteKey, bondNotePath, LEADS_AWAY } from './people.ts'
-import { dictatePath } from './about.ts'
-import { collectionNoteKey, collectionNotePath } from './collections.ts'
-import { keyOf, memoryNotePath, openMemory, originalPath, participantsOf, partPath, questionOf } from './memories.ts'
+import { askKey, askPath, LEADS_AWAY } from './people.ts'
+import { hearNote, notUnderstood } from './notes.ts'
+import { keyOf, openMemory, originalPath, participantsOf, partPath, questionOf } from './memories.ts'
 import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
 const MINUTE = 60_000
@@ -72,7 +71,7 @@ export async function plan(s: Core, tx: ClientSession | undefined, memory: Pick<
 
 /** Called when a recording has been saved, in the same transaction. */
 export async function afterRecording(s: Core, tx: ClientSession, memory: Memory, media: MediaFile) {
-  if (!s.config.assistant) return
+  if (!understands(s, memory.language)) return
   // What was going to be heard during the recording is now heard together with its end.
   await s.db.jobs.deleteMany({ memory_id: memory._id, kind: { $in: ['follow', 'read'] }, media_id: media._id }, { session: tx })
   const owner = await s.db.users.findOne({ _id: memory.owner_id }, { session: tx })
@@ -98,7 +97,7 @@ export async function beginTalk(s: Core, tx: ClientSession, memory: Memory) {
 }
 /** Called while a recording is still going on. */
 export async function followRecording(s: Core, memory: Memory, upload: Upload) {
-  if (s.config.assistant && (await agreed(s, memory._id, 'ai_transcription'))) await plan(s, undefined, memory, 'follow', upload._id, Boolean(upload.talk) || (await inTalk(s, memory)))
+  if (understands(s, memory.language) && (await agreed(s, memory._id, 'ai_transcription'))) await plan(s, undefined, memory, 'follow', upload._id, Boolean(upload.talk) || (await inTalk(s, memory)))
 }
 
 async function takeJob(s: Core, kinds?: Job['kind'][]) {
@@ -111,7 +110,7 @@ async function takeJob(s: Core, kinds?: Job['kind'][]) {
 }
 
 /** Listening does not wait for thinking: while one model is still waking up, the other already writes down the words. */
-export const LINES: Job['kind'][][] = [['ask', 'person_note', 'memory_note', 'collection_note', 'dictate', 'follow', 'listen'], ['wake', 'topic', 'read', 'think', 'note']]
+export const LINES: Job['kind'][][] = [['ask', 'dictate', 'follow', 'listen'], ['wake', 'topic', 'read', 'think', 'note']]
 
 /** Does one piece of work. Returns false if there is nothing to do. */
 export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, kinds?: Job['kind'][]): Promise<boolean> {
@@ -125,10 +124,7 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
     if (job.kind === 'topic') await openTopic(s, ai.mind, job.memory_id)
     if (job.kind === 'follow') await follow(s, ai.ears, job)
     if (job.kind === 'ask') await hearAsk(s, ai.ears, job.memory_id)
-    if (job.kind === 'person_note') await hearPersonNote(s, ai.ears, job.memory_id, job.owner_id)
-    if (job.kind === 'memory_note') await hearMemoryNote(s, ai.ears, job.memory_id)
-    if (job.kind === 'collection_note') await hearCollectionNote(s, ai.ears, job.memory_id)
-    if (job.kind === 'dictate') await hearDictate(s, ai.ears, job.memory_id)
+    if (job.kind === 'dictate') await hearNote(s, ai.ears, job.memory_id)
     if (job.kind === 'read' && ai.mind) await readWhile(s, ai.mind, job)
     if (job.kind === 'note' && ai.mind) await takeNote(s, ai.mind, job.memory_id)
     const memory = (job.kind === 'listen' || job.kind === 'think') && (await s.db.memories.findOne({ _id: job.memory_id, status: 'saved' }))
@@ -144,6 +140,7 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
     // Never the content: only what went wrong.
     console.error(`The assistant could not finish "${job.kind}" (attempt ${job.attempts}):`, error instanceof Error ? error.message : 'unknown error')
     await s.db.jobs.updateOne(mine, { $set: { locked_until: null, error: codeOf(error), run_at: new Date(s.now().getTime() + job.attempts * MINUTE) } })
+    if (job.kind === 'dictate' && job.attempts >= MAX_ATTEMPTS) await notUnderstood(s, job.memory_id)
   }
   return true
 }
@@ -165,70 +162,6 @@ async function hearAsk(s: Core, ears: Ears, askId: string) {
     const media = await s.db.media.findOne({ memory_id: memory._id, 'question_voice.ask': ask._id }, { session: tx })
     if (media) await s.db.media.updateOne({ _id: media._id }, { $set: { question_sealed: seal(keyOf(s, memory), media._id, `${from.display_name}: ${words}`) } }, { session: tx })
   })
-}
-
-/** A short spoken reminder about a close person is turned into text and kept privately for its author. */
-async function hearPersonNote(s: Core, ears: Ears, bondId: string, userId: string) {
-  const bond = await s.db.bonds.findOne({ _id: bondId })
-  const entry = bond?.notes?.[userId]
-  const author = entry?.voice && (await s.db.users.findOne({ _id: userId }))
-  if (!entry?.voice || !author) return
-  const key = bondNoteKey(s, bondId, userId, entry.wrapped_key)
-  const path = bondNotePath(bondId, userId)
-  const { segments } = await ears.listen(getFile(s.storage, key, path, entry.voice.size), author.speech_language ?? author.language, { from_ms: 0, more: false })
-  const words = segments.map((x) => x.text).join(' ').trim()
-  const existing = entry.sealed ? (open(key, 'note', entry.sealed) as string).trim() : ''
-  const next = (entry.voice.mode === 'append' && existing ? `${existing} ${words}` : words).trim().slice(0, 300)
-  await s.db.bonds.updateOne(
-    { _id: bondId },
-    { $set: { [`notes.${userId}`]: { wrapped_key: entry.wrapped_key, sealed: seal(key, 'note', next), pending: false, voice: null } } },
-  )
-  await s.storage.remove(path).catch(() => {})
-}
-
-/** A spoken description of a story is turned into text and appended or saved in place. */
-async function hearMemoryNote(s: Core, ears: Ears, memoryId: string) {
-  const memory = await s.db.memories.findOne({ _id: memoryId, status: 'saved' })
-  if (!memory?.description_voice) return
-  const path = memoryNotePath(memory._id)
-  const { segments } = await ears.listen(getFile(s.storage, keyOf(s, memory), path, memory.description_voice.size), memory.language, { from_ms: 0, more: false })
-  const words = segments.map((x) => x.text).join(' ').trim()
-  const existing = memory.description.trim()
-  const next = (memory.description_voice.mode === 'append' && existing ? `${existing} ${words}` : words).trim().slice(0, 5000)
-  await s.db.memories.updateOne(
-    { _id: memory._id, status: 'saved' },
-    { $set: { description: next, description_voice: null, updated_at: s.now() }, $inc: { version: 1 } },
-  )
-  await s.storage.remove(path).catch(() => {})
-}
-
-/** A spoken description of a collection is turned into text and appended or saved in place. */
-async function hearCollectionNote(s: Core, ears: Ears, collectionId: string) {
-  const c = await s.db.collections.findOne({ _id: collectionId })
-  const owner = c?.description_voice && (await s.db.users.findOne({ _id: c.owner_id }))
-  if (!c?.description_voice || !owner) return
-  const path = collectionNotePath(c._id)
-  const key = collectionNoteKey(s, c._id, c.description_voice.wrapped_key)
-  const { segments } = await ears.listen(getFile(s.storage, key, path, c.description_voice.size), owner.speech_language ?? owner.language, { from_ms: 0, more: false })
-  const words = segments.map((x) => x.text).join(' ').trim()
-  const existing = (c.description ?? '').trim()
-  const next = (c.description_voice.mode === 'append' && existing ? `${existing} ${words}` : words).trim().slice(0, 2000)
-  await s.db.collections.updateOne({ _id: c._id }, { $set: { description: next, description_voice: null } })
-  await s.storage.remove(path).catch(() => {})
-}
-
-/** A short spoken note for "About me" or the family tree is turned into text, then its temporary audio is removed. */
-async function hearDictate(s: Core, ears: Ears, topicId: string) {
-  const topic = await s.db.topics.findOne({ _id: topicId })
-  if (!topic) return
-  const key = openKey(s.config.masterKey, topic._id, topic.wrapped_key)
-  const data = open(key, 'dictate', topic.sealed) as { ready: boolean; text: string; size: number }
-  if (data.ready) return
-  const path = dictatePath(topic._id)
-  const { segments } = await ears.listen(getFile(s.storage, key, path, data.size), topic.language, { from_ms: 0, more: false })
-  const text = segments.map((x) => x.text).join(' ').trim().slice(0, 500)
-  await s.db.topics.updateOne({ _id: topic._id }, { $set: { sealed: seal(key, 'dictate', { ready: true, text, size: 0 }) } })
-  await s.storage.remove(path).catch(() => {})
 }
 
 /** Most of a long answer is already written down when the person says the last word, so the next question comes sooner. */
@@ -563,7 +496,7 @@ async function stateOf(s: Member, memory: Memory) {
   const thoughts = thoughtsOf(s, memory, insight)
   const active = jobs.filter((j) => j.attempts < MAX_ATTEMPTS || j.locked_until)
   return {
-    available: s.config.assistant,
+    available: understands(s, memory.language),
     asked_before: allowed || s.auth.user.archive_preferences.assistant === 'never' || (await s.db.consents.countDocuments({ memory_id: memory._id, purpose: { $in: [...PURPOSES] } })) > 0,
     allowed,
     state: active.some((j) => j.kind === 'listen') ? 'listening' : active.length ? 'thinking' : jobs.length ? 'failed' : 'idle',
@@ -592,9 +525,10 @@ export const assistantRoutes: Route[] = [
     // Someone has come to talk: the models take a while to get ready.
     method: 'post', path: '/talk', who: 'member',
     async run(s) {
-      if (!s.config.assistant) return { available: false }
+      const language = s.auth.user.speech_language ?? s.auth.user.language
+      if (!understands(s, language)) return { available: false }
       await limit(s, 'talk', s.auth.user._id, 500, 24 * 60 * MINUTE)
-      await plan(s, undefined, { _id: 'wake', owner_id: 'wake' }, 'wake', s.auth.user.speech_language ?? s.auth.user.language, true)
+      await plan(s, undefined, { _id: 'wake', owner_id: 'wake' }, 'wake', language, true)
       return { available: true }
     },
   },
@@ -603,9 +537,9 @@ export const assistantRoutes: Route[] = [
     method: 'post', path: '/talk/topics', who: 'member',
     async run(s) {
       const { topic, before } = z.strictObject({ topic: z.string().trim().min(2).max(200).nullable().default(null), before: z.array(z.string().max(300)).max(20).default([]) }).parse(s.req.body)
-      if (!s.config.assistant) throw new ApiError('not_found', 'The assistant is not available here.')
       const { _id: me } = s.auth.user
       const language = s.auth.user.speech_language ?? s.auth.user.language
+      if (!understands(s, language)) throw new ApiError('not_found', 'The assistant is not available here.')
       await limit(s, 'topic', me, 200, 24 * 60 * MINUTE)
       const _id = newId(s.now().getTime())
       const wrapped_key = newKey(s.config.masterKey, _id)
@@ -629,7 +563,7 @@ export const assistantRoutes: Route[] = [
     async run(s) {
       const body = z.strictObject({ on: z.boolean() }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
-      if (body.on && !s.config.assistant) throw new ApiError('not_found', 'The assistant is not available here.')
+      if (body.on && !understands(s, memory.language)) throw new ApiError('not_found', 'The assistant is not available here.')
       await s.db.transaction(async (tx) => {
         if (body.on && !(await agreed(s, memory._id, 'ai_structuring', tx))) await setConsent(s, tx, memory, true)
         const media = await s.db.media.find({ memory_id: memory._id }, { session: tx }).sort({ part: 1, _id: 1 }).toArray()
@@ -666,7 +600,7 @@ export const assistantRoutes: Route[] = [
     async run(s) {
       const body = z.object({ assistant: z.boolean(), remember: z.boolean().default(false) }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
-      if (body.assistant && !s.config.assistant) throw new ApiError('not_found', 'The assistant is not available here.')
+      if (body.assistant && !understands(s, memory.language)) throw new ApiError('not_found', 'The assistant is not available here.')
       await s.db.transaction(async (tx) => {
         await setConsent(s, tx, memory, body.assistant)
         if (body.remember) await s.db.users.updateOne({ _id: memory.owner_id }, { $set: { 'archive_preferences.assistant': body.assistant ? 'always' : 'never' }, $inc: { version: 1 } }, { session: tx })

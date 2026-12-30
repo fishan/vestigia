@@ -1,6 +1,6 @@
 export type User = {
   /** What is turned on at this server. */
-  features: { video: boolean; /** For those who look after the server. */ panel: 'moderator' | 'admin' | null; /** The operator has closed the account: only the archive can be taken away. */ blocked: boolean; speech: string[] }
+  features: { video: boolean; /** For those who look after the server. */ panel: 'moderator' | 'admin' | null; /** The operator has closed the account: only the archive can be taken away. */ blocked: boolean; /** Whether the assistant can write down what this person says. */ understood: boolean; speech: string[] }
   id: string
   email: string | null
   name: string | null
@@ -20,7 +20,6 @@ export type Memory = {
   title: string
   /** What the story is about, in the owner's words; absent for listeners. */
   description?: string
-  description_pending?: boolean
   /** When it happened, in the words of the author; absent for listeners. */
   when?: string
   /** Other people who spoke in this recording. */
@@ -60,7 +59,7 @@ export type Circle = {
 }
 /** The copy for listening. Its long pauses may be skipped. */
 export type Listening = { duration_ms: number; pauses: [from_ms: number, to_ms: number][] } | null
-export type Person = { id: string; name: string; since: string; note?: string; note_pending?: boolean }
+export type Person = { id: string; name: string; since: string; note?: string }
 /** With what has passed between the two. */
 export type Close = Person & { stories: number; fresh: number; open: number; waiting: number; asks: number }
 /** What people tell about themselves, line by line. */

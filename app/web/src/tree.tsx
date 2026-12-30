@@ -1,71 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Close, type Relative, type RelativeRole, type User } from './api.ts'
-import { useAwake } from './awake.ts'
 import { Form, Problem, useAction } from './parts.tsx'
-import { recordShort } from './recorder.ts'
-import { hashOf } from './stories.ts'
-import { Live, reason } from './tell.tsx'
+import { DictateButton, settleDictated } from './notes.tsx'
 import type { Text } from './text.ts'
-
-const DICTATE_MAX_MS = 90_000
-
-/** Short voice-to-text button used inside "About me" and "Family tree" forms. */
-export function DictateButton({ t, onText, disabled }: { t: Text; onText: (words: string) => void; disabled?: boolean }) {
-  const [live, setLive] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
-  const [pending, setPending] = useState<string | null>(null)
-  const [problem, setProblem] = useState('')
-  const { busy, error, run } = useAction(t)
-  useEffect(() => () => live?.stop(), [live])
-  useAwake(live !== null)
-  useEffect(() => {
-    if (!pending) return
-    let active = true
-    const timer = setInterval(() => {
-      api<{ ready: boolean; text: string }>('GET', `/me/dictate/${pending}`).then((r) => {
-        if (!active || !r.ready) return
-        setPending(null)
-        if (r.text) onText(r.text)
-        else setProblem(t.tell.emptyRecording)
-      }, () => {})
-    }, 1500)
-    return () => { active = false; clearInterval(timer) }
-  }, [pending])
-
-  const start = () => run(async () => {
-    setProblem('')
-    try {
-      setLive(await recordShort(DICTATE_MAX_MS, (s) => {
-        setLive(null)
-        if (s.empty || s.duration_ms < 700) { setProblem(t.tell.emptyRecording); return }
-        void run(async () => {
-          const r = await api<{ id: string }>('POST', '/me/dictate', s.sound, { 'Content-Type': s.mime, 'X-Part-SHA256': await hashOf(await s.sound.arrayBuffer()) })
-          setPending(r.id)
-        })
-      }))
-    } catch (e) {
-      setProblem(reason(t, e, 'audio'))
-    }
-  })
-
-  if (live) {
-    return (
-      <div className="panel">
-        <Live t={t} recording={live} paused={false} kind="audio" />
-        <div className="big"><button type="button" className="main" onClick={live.stop}>{t.about.dictateDone}</button></div>
-      </div>
-    )
-  }
-  return (
-    <div className="dictate-wrap">
-      {pending ? (
-        <p className="person-note pending" role="status">{t.about.dictateWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>
-      ) : (
-        <button type="button" className="speak-go" disabled={busy || disabled} onClick={start}>{t.about.dictate}</button>
-      )}
-      <Problem>{problem || error}</Problem>
-    </div>
-  )
-}
 
 type LifePerson = { name: string; note: string; stories: { id: string; title: string }[] }
 
@@ -157,6 +94,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
     const exists = items.some((x) => x.id === clean.id)
     const next = exists ? items.map((x) => (x.id === clean.id ? clean : x)) : [...items, clean]
     const saved = await api<{ items: Relative[] }>('PUT', '/me/tree', { items: next })
+    settleDictated()
     setItems(saved.items)
     setSelected(clean.id)
     setEditing(null)
@@ -335,7 +273,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
               <label>{t.tree.roleLabel}<input maxLength={60} value={draft.label} placeholder={t.tree.roleLabelPlaceholder} onChange={(e) => setDraft({ ...draft, label: e.target.value })} /></label>
               <label>{t.tree.yearsField}<input maxLength={60} value={draft.years} placeholder={t.tree.yearsPlaceholder} onChange={(e) => setDraft({ ...draft, years: e.target.value })} /></label>
               <label>{t.tree.noteField}<textarea rows={2} maxLength={500} value={draft.note} placeholder={t.tree.notePlaceholder} onChange={(e) => setDraft({ ...draft, note: e.target.value })} /></label>
-              <DictateButton t={t} disabled={busy} onText={(words) => setDraft((cur) => ({ ...cur, note: cur.note.trim() ? `${cur.note.trim()} ${words}` : words }))} />
+              <DictateButton t={t} able={Boolean(user?.features.understood)} disabled={busy} onText={(words) => setDraft((cur) => ({ ...cur, note: cur.note.trim() ? `${cur.note.trim()} ${words}` : words }))} />
               {close.length > 0 && (
                 <label>{t.tree.linkClose}
                   <select value={draft.person_id ?? ''} onChange={(e) => setDraft({ ...draft, person_id: e.target.value || null })}>

@@ -91,7 +91,7 @@ A bond appears when one person accepts an invitation or a request from another. 
 
 ```ts
 interface Bond   { _id: string /* both ids */; users: [Id, Id]; created_at: Time; notes?: Record<Id, BondNote> }
-interface BondNote { wrapped_key: string; sealed: string; pending?: boolean; voice?: { size: number; mime: string; mode?: 'append' | 'replace' } | null }   // a reminder to oneself about someone close; never given to the other person
+interface BondNote { wrapped_key: string; sealed: string }   // a reminder to oneself about someone close; never given to the other person
 interface Invite { _id: string /* hash of the secret in the link */; from: Id; expires_at: Time }
 interface FriendCard { _id: Id /* its owner */; token_hash: string; turn: number }
 interface FriendRequest { _id: string /* from:to */; from: Id; to: Id; refused: boolean; created_at: Time; expires_at: Time }
@@ -104,7 +104,7 @@ interface AgentClient  { _id: string; name: string; redirect_uris: string[]; exp
 interface AgentRequest { _id: string; client_id: string; name: string; host: string; redirect_uri: string; state: string | null; challenge: string; expires_at: Time }
 interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'access' | 'refresh'; used_at: Time | null; redirect_uri: string | null; challenge: string | null; expires_at: Time }
 interface Reading      { _id: Id; token_hash: string; user_id: Id; memories: Id[]; created_at: Time; expires_at: Time; opened: number; last_at: Time | null }   // for a chat: a secret link to the text of chosen stories
-interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // something to talk about before there is a story, and the first question about it; kept for a day. A line dictated for the page about oneself or the tree is kept the same way, for an hour
+interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // something to talk about before there is a story, and the first question about it; kept for a day.
 interface Hearing      { _id: Id; memory_id: Id; owner_id: Id; parts: number; engine: string; sealed: string; updated_at: Time }   // what has been heard of a recording that is still going on; replaced by the transcript
 interface About {               // what a person tells about themselves; seen by close people only if `shown`
   _id: Id                       // the id of the user
@@ -165,7 +165,6 @@ interface Memory {
   when_sealed?: string | null   // when it happened, in the words of the author; encrypted with the key of the memory
   participants_sealed?: string | null   // who else speaks in the recording: { name, person_id, relative_id }[]; encrypted with the key of the memory
   circle?: Id                   // the family conversation in which it is a reply
-  description_voice?: { size: number; mime: string; mode: 'append' | 'replace' } | null   // a spoken description until it has become text
   access: {
     level: 'private' | 'selected'
     people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists
@@ -190,7 +189,7 @@ interface Fact {
   quote: { media_id: Id; start_ms: number; end_ms: number } | null
 }
 
-interface Collection { _id: Id; owner_id: Id; title: string; description?: string; description_voice?: { wrapped_key: string; size: number; mime: string; mode: 'append' | 'replace' } | null; memory_ids: Id[]; people: Id[]; created_at: Time }   // whoever a collection is open to hears its stories; access.people of the story itself still decides
+interface Collection { _id: Id; owner_id: Id; title: string; description?: string; memory_ids: Id[]; people: Id[]; created_at: Time }   // whoever a collection is open to hears its stories; access.people of the story itself still decides
 interface Circle {             // a family conversation; its replies are stories of their authors with this id in `circle`
   _id: Id
   owner_id: Id                 // who invites; when they leave, the next one in the list takes over
@@ -249,7 +248,12 @@ interface Upload {
   updated_at: Time
 }
 
-interface Erasure { _id: string; here?: boolean; after?: Time }  // a file whose key is destroyed and which still has to be removed; here: gone from the server, still in the second copy; after: a dictated note that goes at this time at the latest, even if it never became text
+interface Note {   // words spoken instead of being typed. The voice stays until the person has agreed with the text, or for good if it is to remain a voice
+  _id: Id; owner_id: Id; kind: 'memory' | 'collection' | 'person' | 'dictate'; of: string; mode: 'append' | 'replace'
+  state: 'waiting' | 'written' | 'unclear' | 'kept'; language: string; mime: string; size: number; duration_ms: number; sha256: string
+  wrapped_key: string; sealed: string | null; copies?: Record<string, { checked_at: Time; ok: boolean }>; created_at: Time; asked_at: Time
+}
+interface Erasure { _id: string; here?: boolean }  // a file whose key is destroyed and which still has to be removed; here: gone from the server, still in the second copy
 
 interface Transcript {
   _id: Id
@@ -277,7 +281,7 @@ interface Job {                 // work for the assistant; holds no content
   _id: Id
   memory_id: Id
   owner_id: Id
-  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'person_note' | 'memory_note' | 'collection_note' | 'dictate' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'dictate' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
   urgent?: boolean              // someone is waiting for it in a conversation
   media_id: Id | null
   ticket: string

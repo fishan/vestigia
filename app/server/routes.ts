@@ -1,9 +1,8 @@
 import { networkInterfaces } from 'node:os'
 import { MongoServerError, type ClientSession, type Filter } from 'mongodb'
 import { z } from 'zod'
-import { dictatePath, dropGreeting } from './about.ts'
-import { SPEECH, speechHere } from './ai/speech.ts'
-import { collectionNotePath } from './collections.ts'
+import { dropGreeting } from './about.ts'
+import { SPEECH, speechHere, understands } from './ai/speech.ts'
 import { isCardNumber, newCard, plain, sameName, type CardSecrets } from './card.ts'
 import { PROVIDERS, type ProviderName } from './config.ts'
 import { hmac, newCode, newId, newToken, sameHash, sha256 } from './crypto.ts'
@@ -12,7 +11,8 @@ import { record, userChain } from './events.ts'
 import { TERMS_VERSION } from './agreements.ts'
 import { mustBeHere, removeReports, reportedTo } from './farewell.ts'
 import { ApiError, CONFIRMATION_MS, countAttempt, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
-import { eraseNow, memoryNotePath, removeErasedFiles } from './memories.ts'
+import { removeErasedFiles } from './memories.ts'
+import { dropNotes } from './notes.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveEveryone } from './people.ts'
 import { tallyForever } from './tally.ts'
@@ -47,7 +47,7 @@ const secretName = z.object({ secret: z.string().max(200).default('') })
 
 const showUser = (s: Pick<Services, 'config'>, u: User) => ({
   // Whatever was chosen before stays on the list, even if nobody here understands it at the moment.
-  features: { video: s.config.video, panel: u.role === 'participant' ? null : u.role, blocked: Boolean(u.blocked_at), speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
+  features: { video: s.config.video, panel: u.role === 'participant' ? null : u.role, blocked: Boolean(u.blocked_at), understood: understands(s, u.speech_language ?? u.language), speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
   id: u._id,
   email: u.email,
   name: u.name,
@@ -392,9 +392,7 @@ async function removeAccount(s: Member) {
     const memories = await s.db.memories.find({ owner_id: id }, { session: tx }).toArray()
     const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
     const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`)]
-    const collections = await s.db.collections.find({ owner_id: id, description_voice: { $type: 'object' } }, { session: tx }).toArray()
-    const topics = await s.db.topics.find({ owner_id: id }, { session: tx }).toArray()
-    await eraseNow(s, tx, [...memories.filter((m) => m.description_voice).map((m) => memoryNotePath(m._id)), ...collections.map((c) => collectionNotePath(c._id)), ...topics.map((x) => dictatePath(x._id))])
+    await dropNotes(s, tx, { owner_id: id })
     if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
     for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs, s.db.topics, s.db.hearings, s.db.collections] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
     await s.db.consents.deleteMany({ user_id: id }, { session: tx })

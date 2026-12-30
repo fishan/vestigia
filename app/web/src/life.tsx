@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type AboutLine, type Memory } from './api.ts'
-import { useAwake } from './awake.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useFresh } from './people.tsx'
-import { recordShort } from './recorder.ts'
-import { hashOf } from './stories.ts'
-import { clock, Live, reason } from './tell.tsx'
+import { Notes, NotesHeard, SpeakNote } from './notes.tsx'
+import { clock } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 
 const day = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
@@ -184,7 +182,7 @@ export function LifePage({ t, language }: { t: Text; language: Language }) {
 type Mine = { id: string; title: string; memories: string[]; people: string[] }
 type Theirs = { id: string; title: string; owner: { id: string; name: string }; stories: number }
 type All = { mine: Mine[]; shared: Theirs[] }
-type One = { id: string; title: string; description?: string; description_pending?: boolean; owner: { id: string; name: string } | null; stories: { id: string; title: string; recorded_at: string; when: string; heard: boolean }[]; people: { id: string; name: string; open: boolean }[] }
+type One = { id: string; title: string; description?: string; owner: { id: string; name: string } | null; stories: { id: string; title: string; recorded_at: string; when: string; heard: boolean }[]; people: { id: string; name: string; open: boolean }[] }
 
 function NewCollection({ t, taken, memory, onMade }: { t: Text; taken: string[]; memory?: string; onMade: (id: string) => void }) {
   const [title, setTitle] = useState('')
@@ -249,14 +247,13 @@ export function SharedCollections({ t, person }: { t: Text; person?: string }) {
 
 const DESC_MAX_MS = 2 * 60_000
 
-export function CollectionPage({ t, language, id }: { t: Text; language: Language; id: string }) {
+export function CollectionPage({ t, language, id, able }: { t: Text; language: Language; id: string; able: boolean }) {
   const [one, setOne] = useState<One | null>(null)
   const [every, setEvery] = useState<Memory[] | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [saved, setSaved] = useState(false)
-  const [liveDesc, setLiveDesc] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
-  const [descProblem, setDescProblem] = useState('')
+  const [spoken, setSpoken] = useState(0)
   const [leaving, setLeaving] = useState(false)
   const { busy, error, run } = useAction(t)
   const put = (c: One) => { setOne(c); setTitle(c.title); setDescription(c.description ?? '') }
@@ -272,44 +269,12 @@ export function CollectionPage({ t, language, id }: { t: Text; language: Languag
     }
     setEvery(list)
   }) }, [id])
-  useEffect(() => () => liveDesc?.stop(), [liveDesc])
-  useAwake(liveDesc !== null)
-  // Poll briefly while a spoken description is being turned into text.
-  useEffect(() => {
-    if (!one?.description_pending) return
-    const timer = setInterval(() => {
-      api<One>('GET', `/collections/${id}`).then((c) => {
-        setOne(c)
-        if (!c.description_pending) setDescription(c.description ?? '')
-      }, () => {})
-    }, 2000)
-    return () => clearInterval(timer)
-  }, [one?.description_pending, id])
   const back = <p className="links"><a className="link" href="#/collections">{t.collections.back}</a></p>
   if (!one) return <section className="card"><Problem>{error}</Problem>{back}</section>
   const flip = (what: 'memories' | 'people', key: string, on: boolean) => run(async () => put(await api<One>(on ? 'PUT' : 'DELETE', `/collections/${id}/${what}/${key}`)))
   const saveDetails = () => run(async () => {
     put(await api<One>('PATCH', `/collections/${id}`, { title, description }))
     setSaved(true)
-  })
-  const speakDesc = (mode: 'append' | 'replace') => run(async () => {
-    setDescProblem('')
-    try {
-      if (mode === 'append' && description.trim() !== (one.description ?? '').trim()) {
-        put(await api<One>('PATCH', `/collections/${id}`, { description }))
-      }
-      setLiveDesc(await recordShort(DESC_MAX_MS, (s) => {
-        setLiveDesc(null)
-        if (s.duration_ms <= 500) return
-        void run(async () => {
-          const c = await api<One>('POST', `/collections/${id}/description/voice?mode=${mode}`, s.sound, { 'Content-Type': s.mime, 'X-Part-SHA256': await hashOf(await s.sound.arrayBuffer()) })
-          setOne(c)
-          setSaved(false)
-        })
-      }))
-    } catch (e) {
-      setDescProblem(reason(t, e, 'audio'))
-    }
   })
   const inside = new Set(one.stories.map((m) => m.id))
   const dirty = title.trim() !== one.title || description.trim() !== (one.description ?? '')
@@ -318,6 +283,7 @@ export function CollectionPage({ t, language, id }: { t: Text; language: Languag
       <h1>{one.title}</h1>
       {one.owner && <p>{t.people.tells} <a className="link" href={`#/person/${one.owner.id}`}><b>{one.owner.name}</b></a></p>}
       {one.description && <p className="story-desc">{one.description}</p>}
+      {one.owner && <NotesHeard t={t} of={id} />}
       <Problem>{error}</Problem>
 
       <div className="page-blocks">
@@ -361,24 +327,11 @@ export function CollectionPage({ t, language, id }: { t: Text; language: Languag
               <Form onSubmit={saveDetails}>
                 <label>{t.collections.name}<input name="title" required maxLength={100} value={title} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
                 <label>{t.collections.description}<textarea name="description" maxLength={2000} rows={3} value={description} placeholder={t.collections.descriptionPlaceholder} onChange={(e) => { setDescription(e.target.value); setSaved(false) }} /></label>
-                {one.description_pending && <p className="person-note pending" role="status">{t.memories.aboutWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>}
-                <div className="desc-voice">
-                  {liveDesc ? (
-                    <div className="panel">
-                      <Live t={t} recording={liveDesc} paused={false} kind="audio" />
-                      <div className="big"><button type="button" className="main" onClick={liveDesc.stop}>{t.people.noteReady}</button></div>
-                    </div>
-                  ) : description.trim() ? (
-                    <div className="voice-choice">
-                      <button type="button" className="speak-go" disabled={busy} onClick={() => speakDesc('append')}>{t.people.noteAppend}</button>
-                      <button type="button" className="quiet" disabled={busy} onClick={() => speakDesc('replace')}>{t.people.noteReplace}</button>
-                    </div>
-                  ) : (
-                    <button type="button" className="speak-go" disabled={busy} onClick={() => speakDesc('replace')}>{t.memories.aboutVoice}</button>
-                  )}
-                </div>
-                <Problem>{descProblem}</Problem>
-                <p className="row"><button className="main" disabled={busy || Boolean(liveDesc) || !title.trim() || !dirty}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
+                <SpeakNote t={t} kind="collection" of={id} longest={DESC_MAX_MS} hasText={Boolean(description.trim())} able={able} first={t.memories.aboutVoice} onSent={() => setSpoken((n) => n + 1)}
+                  before={async () => { if (description.trim() !== (one.description ?? '').trim()) put(await api<One>('PATCH', `/collections/${id}`, { description })) }} />
+                <Notes t={t} kind="collection" of={id} able={able} version={spoken} onText={() => run(async () => { const c = await api<One>('GET', `/collections/${id}`); setOne(c); setDescription(c.description ?? '') })}
+                  onWrite={() => document.querySelector<HTMLTextAreaElement>('[name=description]')?.focus()} />
+                <p className="row"><button className="main" disabled={busy || !title.trim() || !dirty}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
               </Form>
             </section>
 

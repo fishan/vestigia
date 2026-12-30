@@ -8,7 +8,9 @@ import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
 import { plan, textsOf } from './assistant.ts'
-import { checkSent, eraseLater, eraseNow, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
+import { dropNotes } from './notes.ts'
+import { understands } from './ai/speech.ts'
+import { checkSent, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveKeeping } from './legacy.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
@@ -32,12 +34,11 @@ export const pairOf = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a
 export const areClose = async (s: Core, a: string, b: string, tx?: ClientSession) => Boolean(await s.db.bonds.countDocuments({ _id: pairOf(a, b) }, { session: tx }))
 
 export const bondNoteKey = (s: Core, bondId: string, userId: string, wrapped: string) => openKey(s.config.masterKey, `bond-note:${bondId}:${userId}`, wrapped)
-export const bondNotePath = (bondId: string, userId: string) => `notes/${bondId.replaceAll(':', '_')}/${userId}`
-const readNote = (s: Core, bond: { _id: string; notes?: Record<string, { wrapped_key: string; sealed: string; pending?: boolean }> }, userId: string) => {
+const readNote = (s: Core, bond: { _id: string; notes?: Record<string, { wrapped_key: string; sealed: string }> }, userId: string) => {
   const entry = bond.notes?.[userId]
-  if (!entry) return { note: '', note_pending: false }
+  if (!entry) return { note: '' }
   const text = entry.sealed ? (open(bondNoteKey(s, bond._id, userId, entry.wrapped_key), 'note', entry.sealed) as string) : ''
-  return { note: text, note_pending: Boolean(entry.pending) }
+  return { note: text }
 }
 
 export async function peopleOf(s: Core, userId: string) {
@@ -263,9 +264,8 @@ async function changeAccess(s: Member, allow: boolean) {
 /** Everything the two could see of each other closes at the same moment, in both directions. */
 async function part(s: Core, tx: ClientSession, a: string, b: string) {
   const bondId = pairOf(a, b)
-  const bond = await s.db.bonds.findOneAndDelete({ _id: bondId }, { session: tx })
-  await eraseNow(s, tx, Object.entries(bond?.notes ?? {}).flatMap(([person, n]) => (n.voice ? [bondNotePath(bondId, person)] : [])))
-  await s.db.jobs.deleteMany({ memory_id: bondId, kind: 'person_note' }, { session: tx })
+  const { deletedCount } = await s.db.bonds.deleteOne({ _id: bondId }, { session: tx })
+  await dropNotes(s, tx, { kind: 'person', of: bondId })
   await partInCircles(s, tx, a, b)
   for (const [owner, other] of [[a, b], [b, a]] as const) {
     await s.db.memories.updateMany({ owner_id: owner, 'access.people.id': other }, { $pull: { 'access.people': { id: other } } }, { session: tx })
@@ -274,7 +274,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
     await untell(s, tx, { from: owner, to: other })
     await leaveKeeping(s, tx, owner, other)
   }
-  return bond !== null
+  return deletedCount > 0
 }
 
 /** For a deleted account. */
@@ -495,41 +495,12 @@ export const peopleRoutes: Route[] = [
       const note = z.strictObject({ note: z.string().trim().max(300) }).parse(s.req.body).note
       if (!note) {
         await s.db.bonds.updateOne({ _id: bondId }, { $unset: { [`notes.${me}`]: true } })
-        await s.db.jobs.deleteMany({ memory_id: bondId, owner_id: me, kind: 'person_note' })
-        return { note: '', note_pending: false }
+        return { note: '' }
       }
       const wrapped_key = bond.notes?.[me]?.wrapped_key ?? newKey(s.config.masterKey, `bond-note:${bondId}:${me}`)
       const key = bondNoteKey(s, bondId, me, wrapped_key)
-      await s.db.bonds.updateOne({ _id: bondId }, { $set: { [`notes.${me}`]: { wrapped_key, sealed: seal(key, 'note', note), pending: false, voice: null } } })
-      await s.db.jobs.deleteMany({ memory_id: bondId, owner_id: me, kind: 'person_note' })
-      return { note, note_pending: false }
-    },
-  },
-  {
-    // A spoken reminder about who this close person is; transcribed by the assistant and kept privately.
-    method: 'post', path: '/people/:person/note/voice', who: 'member',
-    async run(s) {
-      const person = id.parse(s.req.params.person)
-      const me = s.auth.user._id
-      const bondId = pairOf(me, person)
-      const bond = await s.db.bonds.findOne({ _id: bondId })
-      if (!bond) throw missing()
-      const mode = z.object({ mode: z.enum(['append', 'replace']).default('replace') }).parse(s.req.query).mode
-      const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
-      const sound = await readBody(s.req, MAX_VOICE)
-      checkSent(s.req, sound)
-      if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
-      const existing = readNote(s, bond, me).note
-      const wrapped_key = bond.notes?.[me]?.wrapped_key ?? newKey(s.config.masterKey, `bond-note:${bondId}:${me}`)
-      const key = bondNoteKey(s, bondId, me, wrapped_key)
-      await eraseLater(s, bondNotePath(bondId, me))
-      const file = await putFile(s.storage, key, bondNotePath(bondId, me), (async function* () { yield sound })())
-      await s.db.bonds.updateOne(
-        { _id: bondId },
-        { $set: { [`notes.${me}`]: { wrapped_key, sealed: seal(key, 'note', existing), pending: Boolean(s.config.assistant), voice: { size: file.size, mime, mode } } } },
-      )
-      if (s.config.assistant) await plan(s, undefined, { _id: bondId, owner_id: me }, 'person_note', null, true)
-      return { note: existing, note_pending: Boolean(s.config.assistant) }
+      await s.db.bonds.updateOne({ _id: bondId }, { $set: { [`notes.${me}`]: { wrapped_key, sealed: seal(key, 'note', note) } } })
+      return { note }
     },
   },
   {
@@ -552,7 +523,7 @@ export const peopleRoutes: Route[] = [
       const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
       await mayAsk(s, body)
       const _id = await putSpokenAsk(s, body, mime, duration_ms)
-      if (s.config.assistant) await plan(s, undefined, { _id, owner_id: s.auth.user._id }, 'ask', null, true)
+      if (understands(s, s.auth.user.speech_language ?? s.auth.user.language)) await plan(s, undefined, { _id, owner_id: s.auth.user._id }, 'ask', null, true)
       return asked(s, body.to, _id)
     },
   },

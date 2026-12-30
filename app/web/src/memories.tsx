@@ -2,14 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign } from './api.ts'
 import { AssistantFacts, AssistantPart, useAssistant } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
-import { useAwake } from './awake.ts'
 import { InCollections } from './life.tsx'
+import { Notes, SpeakNote } from './notes.tsx'
 import { Donate } from './own.tsx'
-import { recordShort } from './recorder.ts'
 import { Deck, originalOf } from './voice.tsx'
 import { FACES, Form, Named, Problem, useAction } from './parts.tsx'
-import { hashOf, useStories, type Kind } from './stories.ts'
-import { clock, delayed, Live, reason } from './tell.tsx'
+import { useStories, type Kind } from './stories.ts'
+import { clock, delayed } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { Recorded } from './words.tsx'
 
@@ -422,13 +421,12 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
   )
 }
 
-export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; language: Language; id: string; video: boolean; onLeave: () => void }) {
+export function MemoryPage({ t, language, id, video, able, onLeave }: { t: Text; language: Language; id: string; video: boolean; able: boolean; onLeave: () => void }) {
   const [memory, setMemory] = useState<Memory | null>(null)
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState('')
   const [description, setDescription] = useState('')
-  const [liveDesc, setLiveDesc] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
-  const [descProblem, setDescProblem] = useState('')
+  const [spoken, setSpoken] = useState(0)
   const [gathered, setGathered] = useState(0)
   const [saved, setSaved] = useState(false)
   const [shared, setShared] = useState(0)
@@ -441,19 +439,6 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
   const put = (m: Memory) => { setMemory(m); setTitle(m.title); setWhen(m.when ?? ''); setDescription(m.description ?? '') }
   useEffect(() => { run(async () => put((await api<{ memory: Memory }>('GET', `/memories/${id}`)).memory)) }, [id])
   useEffect(() => { if (latest) setMemory((cur) => (!cur || latest.media.length >= cur.media.length ? latest : cur)) }, [latest])
-  useEffect(() => () => liveDesc?.stop(), [liveDesc])
-  useAwake(liveDesc !== null)
-  // Poll briefly while a spoken description is being turned into text.
-  useEffect(() => {
-    if (!memory?.description_pending) return
-    const timer = setInterval(() => {
-      api<{ memory: Memory }>('GET', `/memories/${id}`).then((r) => {
-        setMemory(r.memory)
-        if (!r.memory.description_pending) setDescription(r.memory.description ?? '')
-      }, () => {})
-    }, 2000)
-    return () => clearInterval(timer)
-  }, [memory?.description_pending, id])
   const back = <p className="links"><a className="link" href="#/stories">{t.memories.back}</a></p>
   const file = memory?.media[0]
   if (!memory || !file) return <section className="card"><Problem>{error}</Problem>{back}</section>
@@ -461,25 +446,7 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
   if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
 
   const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name, when, description })).memory); setSaved(true) })
-  const speakDesc = (mode: 'append' | 'replace') => run(async () => {
-    setDescProblem('')
-    try {
-      if (mode === 'append' && description.trim() !== (memory.description ?? '').trim()) {
-        put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, description })).memory)
-      }
-      setLiveDesc(await recordShort(DESC_MAX_MS, (s) => {
-        setLiveDesc(null)
-        if (s.duration_ms <= 500) return
-        void run(async () => {
-          const r = await api<{ memory: Memory }>('POST', `/memories/${id}/description/voice?mode=${mode}`, s.sound, { 'Content-Type': s.mime, 'X-Part-SHA256': await hashOf(await s.sound.arrayBuffer()) })
-          setMemory(r.memory)
-          setSaved(false)
-        })
-      }))
-    } catch (e) {
-      setDescProblem(reason(t, e, 'audio'))
-    }
-  })
+  const write = () => { const field = document.querySelector<HTMLTextAreaElement>('[name=description]'); field?.focus(); field?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
   const waiting = stories.some((s) => s.memory === id)
   const dirty = title.trim() !== memory.title || when.trim() !== (memory.when ?? '') || description.trim() !== (memory.description ?? '')
   return (
@@ -507,24 +474,11 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
             <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
             <label>{t.life.when}<input name="when" maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => { setWhen(e.target.value); setSaved(false) }} /></label>
             <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => { setDescription(e.target.value); setSaved(false) }} /></label>
-            {memory.description_pending && <p className="person-note pending" role="status">{t.memories.aboutWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>}
-            <div className="desc-voice">
-              {liveDesc ? (
-                <div className="panel">
-                  <Live t={t} recording={liveDesc} paused={false} kind="audio" />
-                  <div className="big"><button type="button" className="main" onClick={liveDesc.stop}>{t.people.noteReady}</button></div>
-                </div>
-              ) : description.trim() ? (
-                <div className="voice-choice">
-                  <button type="button" className="speak-go" disabled={busy} onClick={() => speakDesc('append')}>{t.people.noteAppend}</button>
-                  <button type="button" className="quiet" disabled={busy} onClick={() => speakDesc('replace')}>{t.people.noteReplace}</button>
-                </div>
-              ) : (
-                <button type="button" className="speak-go" disabled={busy} onClick={() => speakDesc('replace')}>{t.memories.aboutVoice}</button>
-              )}
-            </div>
-            <Problem>{descProblem || error}</Problem>
-            <p className="row"><button className="main" disabled={busy || Boolean(liveDesc) || !dirty}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
+            <SpeakNote t={t} kind="memory" of={id} longest={DESC_MAX_MS} hasText={Boolean(description.trim())} able={able} first={t.memories.aboutVoice} onSent={() => setSpoken((n) => n + 1)}
+              before={async () => { if (description.trim() !== (memory.description ?? '').trim()) put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, description })).memory) }} />
+            <Notes t={t} kind="memory" of={id} able={able} version={spoken} onWrite={write} onText={() => run(async () => { const m = (await api<{ memory: Memory }>('GET', `/memories/${id}`)).memory; setMemory(m); setDescription(m.description ?? '') })} />
+            <Problem>{error}</Problem>
+            <p className="row"><button className="main" disabled={busy || !dirty}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
           </Form>
           <ParticipantsEditor t={t} memory={memory} onChange={setMemory} onShared={() => setGathered((n) => n + 1)} />
           <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />

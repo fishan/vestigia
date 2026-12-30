@@ -4,13 +4,15 @@ import { Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 
 /** Every language is called the way its own speakers call it. */
-export function nameOfSpeech(code: string) {
+export function nameOfSpeech(t: Text, code: string) {
+  if (code === 'und') return t.speech.other
   const name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code
   return name[0]!.toLocaleUpperCase(code) + name.slice(1)
 }
 /** By name. Those in Cyrillic letters stand where they would be if written in Latin ones, as on the site. */
 const LATIN: Record<string, string> = { ru: 'Russian', uk: 'Ukrainian', kk: 'Kazakh' }
-export const speechList = (user: User) => user.features.speech.map((code) => ({ code, name: nameOfSpeech(code) })).sort((a, b) => (LATIN[a.code] ?? a.name).localeCompare(LATIN[b.code] ?? b.name, 'en'))
+/** "Another language" comes last. */
+export const speechList = (t: Text, user: User) => user.features.speech.map((code) => ({ code, name: nameOfSpeech(t, code) })).sort((a, b) => Number(a.code === 'und') - Number(b.code === 'und') || (LATIN[a.code] ?? a.name).localeCompare(LATIN[b.code] ?? b.name, 'en'))
 
 /** The language of the story, in sight before the recording begins, because it may differ from the language of the pages. */
 export function SpeechChoice({ t, user, onUser }: { t: Text; user: User; onUser: (u: User) => void }) {
@@ -29,10 +31,11 @@ export function SpeechChoice({ t, user, onUser }: { t: Text; user: User; onUser:
       {open ? (
         <label>{t.speech.label}
           <select name="speech" autoFocus disabled={busy} value={user.speech_language} onChange={(e) => choose(e.target.value)}>
-            {speechList(user).map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
+            {speechList(t, user).map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
           </select>
         </label>
-      ) : <p className="subject">{t.speech.now}: <b lang={user.speech_language}>{nameOfSpeech(user.speech_language)}</b> <button type="button" className="link" onClick={() => setOpen(true)}>{t.talk.change}</button></p>}
+      ) : <p className="subject">{t.speech.now}: <b lang={user.speech_language}>{nameOfSpeech(t, user.speech_language)}</b> <button type="button" className="link" onClick={() => setOpen(true)}>{t.talk.change}</button></p>}
+      {(open || user.speech_language === 'und') && <p className="hint after">{user.speech_language === 'und' ? t.speech.otherLead : t.speech.missing}</p>}
       <Problem>{error}</Problem>
     </div>
   )

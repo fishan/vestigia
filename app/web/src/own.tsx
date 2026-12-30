@@ -8,7 +8,8 @@ import { recordShort } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { clock, Live, reason } from './tell.tsx'
 import type { Language, Text } from './text.ts'
-import { DictateButton, FamilyTree } from './tree.tsx'
+import { FamilyTree } from './tree.tsx'
+import { DictateButton, Notes, settleDictated } from './notes.tsx'
 import { Deck } from './voice.tsx'
 import { Confirm, useGuarded } from './ways.tsx'
 
@@ -86,6 +87,7 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
   const put = (change: Partial<About>) => run(async () => {
     const items = (change.items ?? about.items).toSorted((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))
     setAbout(await api<About>('PUT', '/me/about', { shown: change.shown ?? about.shown, items }))
+    if (change.items) settleDictated()
     setOpen(null)
   })
 
@@ -120,7 +122,7 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
       <Form onSubmit={() => put({ items: open.at < items.length ? items.map((x, i) => (i === open.at ? open.line : x)) : [...items, open.line] })}>
         <h3>{t.about.kinds[open.line.kind]}</h3>
         <label>{t.about.text}<textarea name="text" required autoFocus maxLength={500} rows={2} value={open.line.text} placeholder={t.about.examples[open.line.kind]} onChange={(e) => setOpen({ ...open, line: { ...open.line, text: e.target.value } })} /></label>
-        <DictateButton t={t} disabled={busy} onText={(words) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, text: cur.line.text.trim() ? `${cur.line.text.trim()} ${words}` : words } } : cur))} />
+        <DictateButton t={t} able={user.features.understood} disabled={busy} onText={(words) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, text: cur.line.text.trim() ? `${cur.line.text.trim()} ${words}` : words } } : cur))} />
         <label>{t.about.when}<input name="when" maxLength={60} value={open.line.when} placeholder={open.line.kind === 'parents' ? t.about.whenLived : t.about.whenExample} onChange={(e) => setOpen({ ...open, line: { ...open.line, when: e.target.value } })} /></label>
         <Problem>{error}</Problem>
         <p className="row" style={{ marginBottom: 0 }}>
@@ -135,6 +137,8 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
     <section>
       <h1>{tab === 'profile' ? t.about.title : tab === 'life' ? t.life.title : t.tree.title}</h1>
       <p className="lead">{tab === 'profile' ? t.about.lead : tab === 'life' ? t.life.lead : t.tree.lead}</p>
+
+      <Notes t={t} kind="dictate" able={user.features.understood} title={t.notes.left} onText={() => {}} />
 
       {/* Single hub switcher right on "About me" so the top menu stays uncluttered */}
       <div className="about-tabs" role="tablist" aria-label={t.about.title}>

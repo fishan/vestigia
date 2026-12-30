@@ -6,13 +6,14 @@ import { z } from 'zod'
 import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, plan, textsOf, withdrawDonations, type Opening } from './assistant.ts'
 import { circleFor, circlesOf, enterCircle, together } from './circles.ts'
 import { newId, sha256 } from './crypto.ts'
-import { SPEECH } from './ai/speech.ts'
+import { SPEECH, understands } from './ai/speech.ts'
 import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
 import { countDropped, countUse, sentToday } from './fair.ts'
 import { mustBeHere } from './farewell.ts'
 import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
 import { knock, tell, untell } from './news.ts'
+import { dropNotes, tellOfForgotten } from './notes.ts'
 import { answerAsk, areClose, dropAnswered } from './people.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -104,7 +105,6 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   status: m.status,
   title: m.title,
   description: m.description,
-  description_pending: Boolean(m.description_voice),
   when: whenOf(s, m),
   participants: participantsOf(s, m),
   circle: m.circle ?? null,
@@ -119,14 +119,9 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
 const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
 
 export const keyOf = (s: Core, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
-export const memoryNotePath = (memoryId: string) => `notes/memory_${memoryId}`
-
-/** A dictated note is a file only until it has become text. If that never happens, the file goes all the same. */
-export const NOTE_MS = 3 * 24 * HOUR
-export const eraseLater = (s: Core, path: string, ms = NOTE_MS) => s.db.erasures.updateOne({ _id: path }, { $set: { after: new Date(s.now().getTime() + ms) } }, { upsert: true })
+/** The file goes with the next cleaning, and from the second copy after it. */
 export const eraseNow = (s: Core, tx: ClientSession | undefined, paths: string[]) =>
-  paths.length ? s.db.erasures.bulkWrite(paths.map((_id) => ({ updateOne: { filter: { _id }, update: { $unset: { after: true as const } }, upsert: true } })), { session: tx }) : undefined
-
+  paths.length ? s.db.erasures.bulkWrite(paths.map((_id) => ({ updateOne: { filter: { _id }, update: { $set: { _id } }, upsert: true } })), { session: tx }) : undefined
 
 /** The header holds the SHA-256 of the body, so damage on the way is noticed at once. */
 export function checkSent(req: Request, body: Buffer) {
@@ -278,7 +273,7 @@ export async function eraseMemory(s: Services, memory: Memory) {
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
     for (const u of uploads) await s.db.erasures.insertOne({ _id: `uploads/${u._id}` }, { session: tx })
     await s.db.erasures.insertOne({ _id: `memories/${memory._id}` }, { session: tx })
-    if (memory.description_voice) await eraseNow(s, tx, [memoryNotePath(memory._id)])
+    await dropNotes(s, tx, { kind: 'memory', of: memory._id })
   })
 }
 
@@ -294,22 +289,12 @@ async function dropUpload(s: Services, upload: Upload) {
 }
 
 /** What server/copies.ts sends to the second place. */
-const COPIED = /^(memories|asks|about_greeting)\//
-
-/** The note was never turned into text. The page must not wait for it forever. */
-async function stopWaiting(s: Services, path: string) {
-  const [, kind, one] = path.match(/^notes\/(memory|collection)_(.+)$/) ?? []
-  if (kind === 'memory') await s.db.memories.updateOne({ _id: one! }, { $set: { description_voice: null } })
-  if (kind === 'collection') await s.db.collections.updateOne({ _id: one! }, { $set: { description_voice: null } })
-  const [, bond, person] = path.match(/^notes\/([\w-]+)\/([\w-]+)$/) ?? []
-  if (bond) await s.db.bonds.updateOne({ _id: bond.replace('_', ':'), [`notes.${person}`]: { $exists: true } }, { $set: { [`notes.${person}.pending`]: false, [`notes.${person}.voice`]: null } })
-}
+const COPIED = /^(memories|asks|about_greeting|notes)\//
 
 /** Removes files that no longer have a key. The list is kept until each one is really gone. */
 export async function removeErasedFiles(s: Services) {
-  for await (const { _id: path, after } of s.db.erasures.find({ here: { $ne: true }, $or: [{ after: { $exists: false } }, { after: { $lte: s.now() } }] })) {
+  for await (const { _id: path } of s.db.erasures.find({ here: { $ne: true } })) {
     try {
-      if (after) await stopWaiting(s, path)
       await s.storage.remove(path)
       // The second copy goes next; server/copies.ts takes care of it. Parts of unfinished recordings and documents of keepers are only here.
       if (s.config.secondCopy && COPIED.test(path)) await s.db.erasures.updateOne({ _id: path }, { $set: { here: true } })
@@ -336,6 +321,7 @@ export async function tidyUp(s: Services) {
   const empty = await s.db.memories.find({ status: 'draft', created_at: { $lt: new Date(now - ABANDONED_MS) } }).toArray()
   for (const m of empty) if (!(await s.db.uploads.countDocuments({ memory_id: m._id }))) await eraseMemory(s, m)
   for (const m of await s.db.memories.find({ status: 'deleted', deleted_at: { $lt: new Date(now - RESTORE_MS) } }).toArray()) await eraseMemory(s, m)
+  await tellOfForgotten(s)
   await removeErasedFiles(s)
 }
 
@@ -435,27 +421,6 @@ export const memoryRoutes: Route[] = [
     },
   },
   {
-    // A spoken description of a story: transcribed by the assistant and either appended or replacing the current text.
-    method: 'post', path: '/memories/:id/description/voice', who: 'member',
-    async run(s) {
-      const memory = await openMemory(s, s.req.params.id)
-      const mode = z.object({ mode: z.enum(['append', 'replace']).default('replace') }).parse(s.req.query).mode
-      const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
-      const sound = await readBody(s.req, 4 * 1024 ** 2)
-      checkSent(s.req, sound)
-      if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
-      await eraseLater(s, memoryNotePath(memory._id))
-      const file = await putFile(s.storage, keyOf(s, memory), memoryNotePath(memory._id), (async function* () { yield sound })())
-      const updated = (await s.db.memories.findOneAndUpdate(
-        { _id: memory._id, status: 'saved' },
-        { $set: { description_voice: s.config.assistant ? { size: file.size, mime, mode } : null, updated_at: s.now() } },
-        { returnDocument: 'after' },
-      ))!
-      if (s.config.assistant) await plan(s, undefined, { _id: memory._id, owner_id: memory.owner_id }, 'memory_note', null, true)
-      return { memory: await showOne(s, updated) }
-    },
-  },
-  {
     // No confirmation is asked for: everything can be brought back for two weeks.
     method: 'delete', path: '/memories/:id', who: 'member',
     async run(s) {
@@ -488,7 +453,7 @@ export const memoryRoutes: Route[] = [
       if (known) return { id: known._id, received: [], done: true, max_part: MAX_PART }
       const at = s.now()
       const upload: Upload = { _id: newId(at.getTime()), client_id, question_id, memory_id: memory._id, owner_id: memory.owner_id, ...media, parts: [], closing_at: null, created_at: at, updated_at: at }
-      if (talk && memory.status === 'draft' && s.config.assistant) upload.talk = seal(keyOf(s, memory), `talk:${upload._id}`, talk satisfies Opening)
+      if (talk && memory.status === 'draft' && understands(s, memory.language)) upload.talk = seal(keyOf(s, memory), `talk:${upload._id}`, talk satisfies Opening)
       try {
         await s.db.transaction(async (tx) => {
           await s.db.uploads.insertOne(upload, { session: tx })

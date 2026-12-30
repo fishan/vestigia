@@ -91,7 +91,7 @@ interface Limit    { _id: string /* keyed hash of who and when */; count: number
 
 ```ts
 interface Bond   { _id: string /* both ids */; users: [Id, Id]; created_at: Time; notes?: Record<Id, BondNote> }
-interface BondNote { wrapped_key: string; sealed: string; pending?: boolean; voice?: { size: number; mime: string; mode?: 'append' | 'replace' } | null }   // заметка для себя о близком; второму человеку не отдаётся никогда
+interface BondNote { wrapped_key: string; sealed: string }   // заметка для себя о близком; второму человеку не отдаётся никогда
 interface Invite { _id: string /* hash of the secret in the link */; from: Id; expires_at: Time }
 interface FriendCard { _id: Id /* its owner */; token_hash: string; turn: number }
 interface FriendRequest { _id: string /* from:to */; from: Id; to: Id; refused: boolean; created_at: Time; expires_at: Time }
@@ -104,7 +104,7 @@ interface AgentClient  { _id: string; name: string; redirect_uris: string[]; exp
 interface AgentRequest { _id: string; client_id: string; name: string; host: string; redirect_uri: string; state: string | null; challenge: string; expires_at: Time }
 interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'access' | 'refresh'; used_at: Time | null; redirect_uri: string | null; challenge: string | null; expires_at: Time }
 interface Reading      { _id: Id; token_hash: string; user_id: Id; memories: Id[]; created_at: Time; expires_at: Time; opened: number; last_at: Time | null }   // for a chat: a secret link to the text of chosen stories
-interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // тема беседы, пока рассказа ещё нет, и первый вопрос о ней; хранится один день. Так же, но один час, хранится надиктованная строка для «О себе» и древа
+interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // тема беседы, пока рассказа ещё нет, и первый вопрос о ней; хранится один день.
 interface Hearing      { _id: Id; memory_id: Id; owner_id: Id; parts: number; engine: string; sealed: string; updated_at: Time }   // что уже услышано в записи, которая ещё идёт; её место занимает расшифровка
 interface About {               // что человек рассказывает о себе; близкие видят, только если `shown`
   _id: Id                       // the id of the user
@@ -165,7 +165,6 @@ interface Memory {
   when_sealed?: string | null   // когда это было, словами автора; зашифровано ключом воспоминания
   participants_sealed?: string | null   // кто ещё говорит в записи: { name, person_id, relative_id }[]; зашифровано ключом воспоминания
   circle?: Id                   // семейная беседа, в которой это реплика
-  description_voice?: { size: number; mime: string; mode: 'append' | 'replace' } | null   // описание голосом, пока оно не стало текстом
   access: {
     level: 'private' | 'selected'
     people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists
@@ -190,7 +189,7 @@ interface Fact {
   quote: { media_id: Id; start_ms: number; end_ms: number } | null
 }
 
-interface Collection { _id: Id; owner_id: Id; title: string; description?: string; description_voice?: { wrapped_key: string; size: number; mime: string; mode: 'append' | 'replace' } | null; memory_ids: Id[]; people: Id[]; created_at: Time }   // кому открыта коллекция, тому открыты её рассказы; решает по-прежнему access.people самого рассказа
+interface Collection { _id: Id; owner_id: Id; title: string; description?: string; memory_ids: Id[]; people: Id[]; created_at: Time }   // кому открыта коллекция, тому открыты её рассказы; решает по-прежнему access.people самого рассказа
 interface Circle {             // семейная беседа; реплики — рассказы своих авторов с этим id в `circle`
   _id: Id
   owner_id: Id                 // кто приглашает; когда уходит, место занимает следующий по списку
@@ -249,7 +248,12 @@ interface Upload {
   updated_at: Time
 }
 
-interface Erasure { _id: string; here?: boolean; after?: Time }  // файл, ключ которого уничтожен, но который ещё надо удалить; here: здесь удалён, остался во второй копии; after: надиктованная заметка, которую сотрут не позже этого времени, даже если она не стала текстом
+interface Note {   // слова, сказанные вместо набора. Голос хранится, пока человек не согласился с текстом, или насовсем, если остаётся голосом
+  _id: Id; owner_id: Id; kind: 'memory' | 'collection' | 'person' | 'dictate'; of: string; mode: 'append' | 'replace'
+  state: 'waiting' | 'written' | 'unclear' | 'kept'; language: string; mime: string; size: number; duration_ms: number; sha256: string
+  wrapped_key: string; sealed: string | null; copies?: Record<string, { checked_at: Time; ok: boolean }>; created_at: Time; asked_at: Time
+}
+interface Erasure { _id: string; here?: boolean }  // файл, ключ которого уничтожен, но который ещё надо удалить; here: здесь удалён, остался во второй копии
 
 interface Transcript {
   _id: Id
@@ -277,7 +281,7 @@ interface Job {                 // work for the assistant; holds no content
   _id: Id
   memory_id: Id
   owner_id: Id
-  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'person_note' | 'memory_note' | 'collection_note' | 'dictate' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
+  kind: 'follow' | 'listen' | 'read' | 'think' | 'note' | 'ask' | 'dictate' | 'topic' | 'wake' /* belongs to no story: the models get ready for a conversation */
   urgent?: boolean              // someone is waiting for it in a conversation
   media_id: Id | null
   ticket: string
