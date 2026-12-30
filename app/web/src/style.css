@@ -697,3 +697,36 @@ meter { display: block; width: 100%; height: 1.1rem; margin-bottom: 0.7rem; }
 .entry.circle-reply .beside { background: inherit; }
 .entry.circle-reply .warmth { margin-top: 1.1rem; }
 .entry .quiet.button, .entry .entry-actions .quiet { background: var(--paper); border: 1.5px solid var(--soft-sep); color: var(--ink); }
+
+/* ---- My memories: every story has its place, its numbers, and its people ---- */
+.memories.rows { display: grid; gap: 0.65rem; }
+.page-block .memories.rows li, .page-block .memories.rows li:last-child { border: 1.5px solid var(--soft-sep); border-radius: 0.75rem; padding: 0.35rem 0.75rem; }
+.shelf-search > label { font-weight: 700; }
+.shelf-search .hint { margin: 0.4rem 0 1rem; }
+.shelf-sort { display: block; max-width: 18rem; margin: 1rem 0 0; }
+.shelf-sum { margin: 0 0 0.9rem; font-size: 1.1rem; }
+.shelf { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.2rem; }
+.shelf-item { border: 1.5px solid var(--soft-sep); border-radius: 0.95rem; padding: 1rem; }
+.shelf-item h2 { margin: 0; font-size: 1.45rem; line-height: 1.25; }
+.shelf-item h2 a { display: flex; align-items: flex-start; gap: 0.7rem; color: var(--ink); text-decoration: none; }
+.shelf-item h2 a:hover span { text-decoration: underline; }
+.shelf-when { margin: 0.35rem 0 0; color: var(--quiet); }
+.shelf-when b { color: var(--ink); }
+.shelf-about { margin: 0.7rem 0 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.shelf-found { margin: 0.7rem 0 0; padding: 0.6rem 0.8rem; border-radius: 0.65rem; background: var(--paper); }
+.shelf-item mark { background: var(--sun); color: inherit; border-radius: 0.2rem; }
+.shelf-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.65rem; margin: 0.9rem 0 0; }
+.shelf-facts > div { background: var(--paper); border: 1.5px solid var(--soft-sep); border-radius: 0.65rem; padding: 0.6rem 0.75rem; }
+.shelf-facts > .waits { background: var(--coral); }
+.shelf-facts dt { color: var(--quiet); }
+.shelf-facts dd { margin: 0; font-size: 1.3rem; font-weight: 700; line-height: 1.3; }
+.shelf-facts small { font-weight: 400; }
+.shelf-facts small .link, .shelf-person { display: block; }
+.shelf-with { margin: 0.9rem 0 0; }
+.shelf-actions { margin: 1rem 0 0; gap: 0.6rem; }
+.shelf-actions .button { display: inline-flex; align-items: center; gap: 0.5rem; }
+.shelf-actions .icon { width: 1.3rem; height: 1.3rem; }
+.shelf-manage { display: grid; gap: 0.9rem; margin-top: 1rem; }
+.shelf-manage .story-section { background: var(--paper); }
+.shelf-manage .section-sub { margin: 0; padding: 0; border: 0; }
+.shelf-gone { margin: 0; }

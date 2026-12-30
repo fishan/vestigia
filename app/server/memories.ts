@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
 import type { Request } from 'express'
-import { MongoServerError } from 'mongodb'
+import { MongoServerError, type ClientSession } from 'mongodb'
 import { z } from 'zod'
 import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, plan, textsOf, withdrawDonations, type Opening } from './assistant.ts'
 import { circleFor, circlesOf, enterCircle, together } from './circles.ts'
@@ -120,6 +120,13 @@ const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.fi
 
 export const keyOf = (s: Core, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
 export const memoryNotePath = (memoryId: string) => `notes/memory_${memoryId}`
+
+/** A dictated note is a file only until it has become text. If that never happens, the file goes all the same. */
+export const NOTE_MS = 3 * 24 * HOUR
+export const eraseLater = (s: Core, path: string, ms = NOTE_MS) => s.db.erasures.updateOne({ _id: path }, { $set: { after: new Date(s.now().getTime() + ms) } }, { upsert: true })
+export const eraseNow = (s: Core, tx: ClientSession | undefined, paths: string[]) =>
+  paths.length ? s.db.erasures.bulkWrite(paths.map((_id) => ({ updateOne: { filter: { _id }, update: { $unset: { after: true as const } }, upsert: true } })), { session: tx }) : undefined
+
 
 /** The header holds the SHA-256 of the body, so damage on the way is noticed at once. */
 export function checkSent(req: Request, body: Buffer) {
@@ -271,6 +278,7 @@ export async function eraseMemory(s: Services, memory: Memory) {
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
     for (const u of uploads) await s.db.erasures.insertOne({ _id: `uploads/${u._id}` }, { session: tx })
     await s.db.erasures.insertOne({ _id: `memories/${memory._id}` }, { session: tx })
+    if (memory.description_voice) await eraseNow(s, tx, [memoryNotePath(memory._id)])
   })
 }
 
@@ -288,10 +296,20 @@ async function dropUpload(s: Services, upload: Upload) {
 /** What server/copies.ts sends to the second place. */
 const COPIED = /^(memories|asks|about_greeting)\//
 
+/** The note was never turned into text. The page must not wait for it forever. */
+async function stopWaiting(s: Services, path: string) {
+  const [, kind, one] = path.match(/^notes\/(memory|collection)_(.+)$/) ?? []
+  if (kind === 'memory') await s.db.memories.updateOne({ _id: one! }, { $set: { description_voice: null } })
+  if (kind === 'collection') await s.db.collections.updateOne({ _id: one! }, { $set: { description_voice: null } })
+  const [, bond, person] = path.match(/^notes\/([\w-]+)\/([\w-]+)$/) ?? []
+  if (bond) await s.db.bonds.updateOne({ _id: bond.replace('_', ':'), [`notes.${person}`]: { $exists: true } }, { $set: { [`notes.${person}.pending`]: false, [`notes.${person}.voice`]: null } })
+}
+
 /** Removes files that no longer have a key. The list is kept until each one is really gone. */
 export async function removeErasedFiles(s: Services) {
-  for await (const { _id: path } of s.db.erasures.find({ here: { $ne: true } })) {
+  for await (const { _id: path, after } of s.db.erasures.find({ here: { $ne: true }, $or: [{ after: { $exists: false } }, { after: { $lte: s.now() } }] })) {
     try {
+      if (after) await stopWaiting(s, path)
       await s.storage.remove(path)
       // The second copy goes next; server/copies.ts takes care of it. Parts of unfinished recordings and documents of keepers are only here.
       if (s.config.secondCopy && COPIED.test(path)) await s.db.erasures.updateOne({ _id: path }, { $set: { here: true } })
@@ -426,6 +444,7 @@ export const memoryRoutes: Route[] = [
       const sound = await readBody(s.req, 4 * 1024 ** 2)
       checkSent(s.req, sound)
       if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+      await eraseLater(s, memoryNotePath(memory._id))
       const file = await putFile(s.storage, keyOf(s, memory), memoryNotePath(memory._id), (async function* () { yield sound })())
       const updated = (await s.db.memories.findOneAndUpdate(
         { _id: memory._id, status: 'saved' },

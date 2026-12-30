@@ -376,7 +376,7 @@ export type Db = {
   friendCards: Collection<FriendCard>
   friendRequests: Collection<FriendRequest>
   /** Files whose keys are destroyed and which still have to be removed. */
-  erasures: Collection<{ _id: string; /** Gone from this computer; the second copy is still to go. */ here?: boolean }>
+  erasures: Collection<{ _id: string; /** Gone from this computer; the second copy is still to go. */ here?: boolean; /** Not before this time: a dictated note has until then to become text. */ after?: Date }>
   events: Collection<Event>
   chains: Collection<Chain>
   limits: Collection<Limit>

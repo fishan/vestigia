@@ -249,7 +249,7 @@ interface Upload {
   updated_at: Time
 }
 
-interface Erasure { _id: string; here?: boolean }  // файл, ключ которого уничтожен, но который ещё надо удалить; here: здесь удалён, остался во второй копии
+interface Erasure { _id: string; here?: boolean; after?: Time }  // файл, ключ которого уничтожен, но который ещё надо удалить; here: здесь удалён, остался во второй копии; after: надиктованная заметка, которую сотрут не позже этого времени, даже если она не стала текстом
 
 interface Transcript {
   _id: Id

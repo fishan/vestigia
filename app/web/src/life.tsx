@@ -238,10 +238,10 @@ export function SharedCollections({ t, person }: { t: Text; person?: string }) {
   const [all] = useFresh<All>('/collections')
   const list = all?.shared.filter((c) => !person || c.owner.id === person) ?? []
   return list.length === 0 ? null : (
-    <section className="page-block pastel pastel-mint">
+    <section className="page-block">
       <h2>{t.collections.shared}</h2>
-      <ul className="list memories">
-        {list.map((c) => <li key={c.id}><a className="go" href={`#/collection/${c.id}`}><span>{!person && <b>{c.owner.name}</b>}<span className="said">{c.title}</span><small>{t.home.stories}: {c.stories}</small></span></a></li>)}
+      <ul className="list memories rows">
+        {list.map((c) => <li key={c.id} className="pastel pastel-cream"><a className="go" href={`#/collection/${c.id}`}><span>{!person && <b>{c.owner.name}</b>}<span className="said">{c.title}</span><small>{t.home.stories}: {c.stories}</small></span></a></li>)}
       </ul>
     </section>
   )

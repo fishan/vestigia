@@ -25,6 +25,7 @@ import { openDb, type Db, type Segment } from '../server/db.ts'
 import { findDamage, record, STAFF, userChain } from '../server/events.ts'
 import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
+import { shelfRoutes } from '../server/shelf.ts'
 import { eraseMemory, memoryRoutes, removeErasedFiles, tidyUp } from '../server/memories.ts'
 import { adminRoutes } from '../server/admin.ts'
 import { FRESH_MS, IDLE_MS } from '../server/panel.ts'
@@ -50,7 +51,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...circleRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...adminRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...shelfRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...circleRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...adminRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -2406,6 +2407,71 @@ test('what people tell about themselves is seen by those close to them only when
   assert.doesNotMatch(JSON.stringify(await db.abouts.find().toArray()), /Елатьма|Матвей/)
   await call('DELETE', '/me', {}, mary.cookie)
   assert.deepEqual([await db.abouts.countDocuments(), greetings().length], [0, 0])
+})
+
+test('a dictated note that never became text does not stay on the disk, and the page stops waiting for it', async () => {
+  const { mary, peter } = await family()
+  const { memory } = await tell(mary.cookie)
+  const collection = (await call('POST', '/collections', { title: 'Наш дом' }, mary.cookie)).body.id as string
+  const sound = Buffer.from('hello-voice')
+  const speak = async (path: string) => (await fetch(`${base}${path}`, { method: 'POST', body: new Uint8Array(sound), headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'audio/webm', 'X-Part-SHA256': createHash('sha256').update(sound).digest('hex') } })).status
+  const notes = () => allFiles().filter((f) => /[\\/]notes[\\/]/.test(f)).length
+  const all = [`/memories/${memory}/description/voice`, `/collections/${collection}/description/voice`, `/people/${peter.id}/note/voice`, '/me/dictate']
+  for (const path of all) assert.equal(await speak(path), 200)
+  assert.equal(notes(), 4)
+  await tidyUp(services)
+  assert.equal(notes(), 4)
+  clock += 2 * 3_600_000
+  await tidyUp(services)
+  assert.equal(notes(), 3)
+  clock += 3 * DAY
+  await tidyUp(services)
+  assert.equal(notes(), 0)
+  assert.equal((await db.memories.findOne({ _id: memory }))!.description_voice, null)
+  assert.equal((await db.collections.findOne({ _id: collection }))!.description_voice, null)
+  assert.deepEqual((await db.bonds.findOne())!.notes![mary.id]!.voice, null)
+  assert.equal(await db.erasures.countDocuments(), 0)
+  // Whoever leaves takes such files along at once.
+  await signIn('mary@example.com').then(({ cookie }) => { mary.cookie = cookie })
+  for (const path of all) assert.equal(await speak(path), 200)
+  assert.equal((await call('DELETE', '/me', {}, mary.cookie)).status, 200)
+  assert.equal(notes(), 0)
+})
+
+test('the author finds a story by any word in it and sees what has become of it', async () => {
+  const { mary, peter } = await family()
+  const look = async (body: object = {}, who = mary) => (await call('POST', '/memories/search', body, who.cookie)).body
+  const river = await tell(mary.cookie)
+  await allow(mary.cookie, river.memory)
+  await work(helpers({ said: ['Мы жили у реки, и отец по утрам чинил старую лодку. Самовар пел на кухне.'] }))
+  const wedding = await tell(mary.cookie)
+  await call('PATCH', `/memories/${wedding.memory}`, { version: (await get(mary, `/memories/${wedding.memory}`)).memory.version, title: 'Свадьба Алёны', when: 'лето 1968' }, mary.cookie)
+  await call('PUT', `/memories/${wedding.memory}/access/${peter.id}`, {}, mary.cookie)
+  await call('POST', '/asks', { to: mary.id, about: wedding.memory, text: 'Кто играл на гармони?' }, peter.cookie)
+  const collection = (await call('POST', '/collections', { title: 'Наш дом' }, mary.cookie)).body.id as string
+  await call('PUT', `/collections/${collection}/memories/${river.memory}`, {}, mary.cookie)
+
+  const all = await look()
+  assert.deepEqual([all.total, all.next, all.counts], [2, null, { all: 2, open: 1, closed: 1, waiting: 1, together: 0, loose: 1 }])
+  const one = all.items.find((x: { id: string }) => x.id === wedding.memory)
+  assert.deepEqual([one.questions, one.people, one.collections, one.recordings, one.when], [{ waiting: 1, close: 0, assistant: 0 }, [{ id: peter.id, name: 'Пётр', heard: false, sign: null }], [], 1, 'лето 1968'])
+  assert.deepEqual(all.items.find((x: { id: string }) => x.id === river.memory).collections, [{ id: collection, title: 'Наш дом' }])
+
+  const ids = async (body: object) => (await look(body)).items.map((x: { id: string }) => x.id)
+  // By what was said, by the name with another spelling, by the year, by the collection, and by all words at once.
+  assert.deepEqual(await ids({ text: 'САМОВАР' }), [river.memory])
+  assert.match((await look({ text: 'лодку' })).items[0].found, /чинил старую лодку/)
+  assert.deepEqual(await ids({ text: 'алена 1968' }), [])
+  assert.deepEqual(await ids({ text: 'алены 1968' }), [wedding.memory])
+  assert.deepEqual(await ids({ text: 'дом' }), [river.memory])
+  assert.deepEqual(await ids({ text: 'самовар свадьба' }), [])
+  assert.deepEqual(await ids({ show: 'waiting' }), [wedding.memory])
+  assert.deepEqual(await ids({ show: 'loose' }), [wedding.memory])
+  const first = await look({ limit: 1, sort: 'old' })
+  assert.deepEqual([first.items.length, first.next, (await look({ limit: 1, sort: 'old', skip: 1 })).next], [1, 1, null])
+  // Nobody else finds anything here, not even the one to whom the story is open.
+  assert.equal((await look({ text: 'свадьба' }, peter)).total, 0)
+  assert.equal((await call('POST', '/memories/search', { text: 'свадьба' })).status, 401)
 })
 
 test('a story is given to science or to AI only by a separate answer, and the assistant has nothing to do with it', async () => {

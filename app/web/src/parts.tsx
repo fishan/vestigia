@@ -49,6 +49,9 @@ export const Problem = ({ children }: { children: string }) => (children ? <p cl
 export const Named = ({ name, children }: { name?: string | null; children: string }) =>
   name && children.startsWith(`${name}: `) ? <><b>{name}:</b> {children.slice(name.length + 2)}</> : <>{children}</>
 
+/** How long somebody has spoken, in hours and minutes. */
+export const voiceTime = (t: Text, ms: number) => { const m = Math.round(ms / 60_000); return m < 1 ? t.home.lessThanMinute : m < 60 ? `${m} ${t.home.min}` : `${Math.floor(m / 60)} ${t.home.hour}${m % 60 ? ` ${m % 60} ${t.home.min}` : ''}` }
+
 /** Signs of warmth. The words are in text.ts. */
 export const FACES: Record<Sign, string> = { heart: '❤️', hug: '🤗', smile: '😊', flowers: '💐', bravo: '👏', thanks: '🙏' }
 

@@ -8,7 +8,7 @@ import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
 import { plan, textsOf } from './assistant.ts'
-import { checkSent, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
+import { checkSent, eraseLater, eraseNow, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveKeeping } from './legacy.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
@@ -263,7 +263,8 @@ async function changeAccess(s: Member, allow: boolean) {
 /** Everything the two could see of each other closes at the same moment, in both directions. */
 async function part(s: Core, tx: ClientSession, a: string, b: string) {
   const bondId = pairOf(a, b)
-  const { deletedCount } = await s.db.bonds.deleteOne({ _id: bondId }, { session: tx })
+  const bond = await s.db.bonds.findOneAndDelete({ _id: bondId }, { session: tx })
+  await eraseNow(s, tx, Object.entries(bond?.notes ?? {}).flatMap(([person, n]) => (n.voice ? [bondNotePath(bondId, person)] : [])))
   await s.db.jobs.deleteMany({ memory_id: bondId, kind: 'person_note' }, { session: tx })
   await partInCircles(s, tx, a, b)
   for (const [owner, other] of [[a, b], [b, a]] as const) {
@@ -273,7 +274,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
     await untell(s, tx, { from: owner, to: other })
     await leaveKeeping(s, tx, owner, other)
   }
-  return deletedCount > 0
+  return bond !== null
 }
 
 /** For a deleted account. */
@@ -521,6 +522,7 @@ export const peopleRoutes: Route[] = [
       const existing = readNote(s, bond, me).note
       const wrapped_key = bond.notes?.[me]?.wrapped_key ?? newKey(s.config.masterKey, `bond-note:${bondId}:${me}`)
       const key = bondNoteKey(s, bondId, me, wrapped_key)
+      await eraseLater(s, bondNotePath(bondId, me))
       const file = await putFile(s.storage, key, bondNotePath(bondId, me), (async function* () { yield sound })())
       await s.db.bonds.updateOne(
         { _id: bondId },

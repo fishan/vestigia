@@ -6,6 +6,7 @@ import { InstallOffer } from './install.tsx'
 import { Keeping } from './legacy.tsx'
 import { KnockOffer, NewsList, type Knocking, type NewsItem } from './news.tsx'
 import { AskedYou, FriendRequests, useFresh } from './people.tsx'
+import { voiceTime } from './parts.tsx'
 import { useStories } from './stories.ts'
 import type { Language, Text } from './text.ts'
 
@@ -40,7 +41,7 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
   const [asks] = useFresh<AskState>('/asks')
   const [ways, setWays] = useState<number | null>(null)
   useEffect(() => { api<Methods>('GET', '/auth/methods').then((m) => setWays((m.email ? 1 : 0) + (m.card.state === 'saved' ? 1 : 0) + m.providers.filter((p) => p.linked).length), () => {}) }, [user.version])
-  const lasting = (ms: number) => { const m = Math.round(ms / 60_000); return m < 1 ? t.home.lessThanMinute : m < 60 ? `${m} ${t.home.min}` : `${Math.floor(m / 60)} ${t.home.hour}${m % 60 ? ` ${m % 60} ${t.home.min}` : ''}` }
+  const lasting = (ms: number) => voiceTime(t, ms)
   const day = (at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
   const mine = all?.mine
   const unheardAnswers = asks?.from_me.filter((a) => a.answer && !a.answer.heard) ?? []
@@ -67,7 +68,7 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
           {mine && (
             <>
               <div className="tiles dash-tiles">
-                <Tile what={t.home.stories} how={mine.stories} to="#/memories" />
+                <Tile what={t.home.stories} how={mine.stories} to="#/stories" />
                 <Tile what={t.home.voice} how={lasting(mine.voice_ms)} />
                 <Tile what={t.home.closeCount} how={closeCount} to="#/people" />
                 <Tile what={t.home.questionsTotal} how={qTotal} to="#/people" />
@@ -82,7 +83,7 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
                   <ul className="list memories">
                     {mine.latest.map((m) => <li key={m.id}><a className="go" href={`#/memory/${m.id}`}><span><b>{m.title || t.memories.untitled}</b><small>{day(m.recorded_at)}</small></span></a></li>)}
                   </ul>
-                  <p className="row"><a className="quiet button" href="#/memories">{t.home.allStories}</a><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a></p>
+                  <p className="row"><a className="quiet button" href="#/stories">{t.home.allStories}</a><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a></p>
                 </>
               )}
             </>

@@ -16,6 +16,7 @@ import { AreYouWell, FarewellPage, type Reported } from './farewell.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
 import { Foot, isPaper, PaperPage, siteOf } from './papers.tsx'
 import { CirclePage, CirclePart, CirclesPage } from './circle.tsx'
+import { ShelfPage } from './shelf.tsx'
 import { CollectionPage, CollectionsPage, LifePage, SharedCollections } from './life.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { speechList } from './speech.tsx'
@@ -388,7 +389,7 @@ function App() {
         {user?.display_name && (card || user.features.blocked) && <nav className="few"><button className="link" onClick={() => signOut()}>{t.home.signOut}</button><ThemeSwitch t={t} /></nav>}
         {user?.display_name && !card && !user.features.blocked && (
           <Menu t={t} place={`${page.name}/${page.detail}`}>
-            <a className="link" href="#/memories" aria-current={['memories', 'life', 'collections', 'collection', 'legacy'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
+            <a className="link" href="#/memories" aria-current={['memories', 'stories', 'life', 'collections', 'collection', 'legacy'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
             <a className="link" href="#/people" aria-current={['people', 'person', 'question'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/circles" aria-current={['circles', 'circle'].includes(page.name) ? 'page' : undefined}>{t.circle.menu}</a>
             <a className="link" href="#/about" aria-current={page.name === 'about' ? 'page' : undefined}>{t.about.title}</a>
@@ -425,7 +426,7 @@ function App() {
           <>
             {reported && <AreYouWell t={t} language={language} reported={reported} onDone={() => setReported(null)} />}
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
-            {['memories', 'people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items.filter((n) => n.kind !== 'death')} />}
+            {['memories', 'stories', 'people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items.filter((n) => n.kind !== 'death')} />}
             {connect ? <ConnectScreen t={t} language={language} request={connect} onDone={() => setConnect('')} />
               : invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
@@ -441,6 +442,7 @@ function App() {
               : page.name === 'farewell' ? <FarewellPage key={page.detail} t={t} user={user} language={language} person={page.detail} />
               : page.name === 'admin' && user.features.panel ? <Suspense><AdminPage t={t} user={user} language={language} part={page.detail} waiting={news.items.filter((n) => n.kind === 'check').length} onDecided={() => news.seen([])} /></Suspense>
               : page.name === 'legacy' ? <LegacyPage t={t} user={user} />
+              : page.name === 'stories' ? <ShelfPage t={t} language={language} user={user} />
               : page.name === 'life' ? <LifePage t={t} language={language} />
               : page.name === 'collections' ? <CollectionsPage t={t} />
               : page.name === 'collection' ? <CollectionPage key={page.detail} t={t} language={language} id={page.detail} />
@@ -448,7 +450,7 @@ function App() {
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
-              : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => { location.hash = '#/memories' }} />
+              : page.name === 'memory' ? <MemoryPage key={page.detail} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => { location.hash = '#/stories' }} />
                 : page.name === 'memories' ? (
                   <>
                     <h1>{t.home.archive}</h1>
@@ -458,7 +460,7 @@ function App() {
                       <OtherViews t={t} />
                       <SharedCollections t={t} />
                       <SharedWithMe t={t} language={language} />
-                      <Memories t={t} language={language} user={user} />
+                      <Memories t={t} language={language} />
                     </div>
                   </>
                 ) : page.name !== 'settings' ? <Home t={t} user={user} language={language} news={news.items} onSeen={news.seen} knocking={knocking} /> : (

@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, type Memory, type Sign, type User } from './api.ts'
+import { InCollections } from './life.tsx'
+import { day, Icon, nameOf, OnTheWay, Talk, weight } from './memories.tsx'
+import { TakeAll } from './own.tsx'
+import { FACES, Problem, useAction, voiceTime } from './parts.tsx'
+import { Listeners } from './people.tsx'
+import { useStories } from './stories.ts'
+import { clock } from './tell.tsx'
+import type { Language, Text } from './text.ts'
+
+type Item = {
+  id: string; title: string; description: string; when: string; recorded_at: string; circle: string | null
+  kind: 'audio' | 'video'; recordings: number; duration_ms: number; size: number; participants: string[]
+  questions: { waiting: number; close: number; assistant: number }
+  people: { id: string; name: string; heard: boolean; sign: Sign | null }[]
+  collections: { id: string; title: string }[]
+  found: string
+}
+const KINDS = ['all', 'waiting', 'open', 'closed', 'together', 'loose'] as const
+const SORTS = ['new', 'old', 'long'] as const
+type Look = { text: string; show: (typeof KINDS)[number]; sort: (typeof SORTS)[number] }
+type Found = { total: number; voice_ms: number; counts: Record<Look['show'], number>; next: number | null; items: Item[] }
+
+/** Whoever opens a story and comes back finds the list as they left it. Kept only while the page is open. */
+let last: Look = { text: '', show: 'all', sort: 'new' }
+const search = (body: object) => api<Found>('POST', '/memories/search', body)
+
+/** What was looked for stands out in the words that were found. */
+function Marked({ text, look }: { text: string; look: string }) {
+  const plain = (x: string) => x.toLowerCase().replaceAll('ё', 'е')
+  const words = plain(look).split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  if (!words.length) return <>{text}</>
+  const parts: { text: string; hit: boolean }[] = []
+  let from = 0
+  for (const m of plain(text).matchAll(new RegExp(words.join('|'), 'g'))) {
+    parts.push({ text: text.slice(from, m.index), hit: false }, { text: text.slice(m.index, m.index + m[0].length), hit: true })
+    from = m.index + m[0].length
+  }
+  parts.push({ text: text.slice(from), hit: false })
+  return <>{parts.map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}</>
+}
+
+function Card({ t, language, item, look, onChanged }: { t: Text; language: Language; item: Item; look: string; onChanged: (id: string) => void }) {
+  const [managing, setManaging] = useState(false)
+  const open = useRef(item.people.length)
+  const s = t.shelf
+  const q = item.questions
+  return (
+    <li className="shelf-item pastel pastel-cream">
+      <h2><a href={`#/memory/${item.id}`}><Icon kind={item.kind} /><span><Marked text={nameOf(t, item)} look={look} /></span></a></h2>
+      <p className="shelf-when">{item.when && <><b><Marked text={item.when} look={look} /></b> · {t.life.recorded} </>}{day(language, item.recorded_at)}{item.circle && <> · <a className="link" href={`#/circle/${item.circle}`}>{t.circle.one}</a></>}</p>
+      {item.description && <p className="shelf-about"><Marked text={item.description} look={look} /></p>}
+      {item.found && <p className="shelf-found">«<Marked text={item.found} look={look} />»</p>}
+      <dl className="shelf-facts">
+        <div><dt>{s.lasts}</dt><dd>{item.duration_ms ? clock(item.duration_ms) : '…'}<small>{s.recordings}: {item.recordings} · {weight(language, item.size)}</small></dd></div>
+        <div className={q.waiting ? 'waits' : undefined}><dt>{s.questions}</dt><dd>{q.waiting + q.close + q.assistant}<small>{[q.waiting && <b key="w">{s.wait}: {q.waiting}</b>, q.close && `${s.fromClose}: ${q.close}`, q.assistant && `${s.fromHelper}: ${q.assistant}`].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]))}</small></dd></div>
+        <div><dt>{s.openTo}</dt><dd>{item.people.length || s.onlyYou}<small>{item.people.map((p) => <span key={p.id} className="shelf-person">{p.name}{p.sign ? ` ${FACES[p.sign]}` : ''} · {p.heard ? t.people.heard : t.people.notHeard}</span>)}</small></dd></div>
+        <div><dt>{t.collections.title}</dt><dd>{item.collections.length || s.none}<small>{item.collections.map((c) => <a key={c.id} className="link" href={`#/collection/${c.id}`}>{c.title}</a>)}</small></dd></div>
+      </dl>
+      {item.participants.length > 0 && <p className="shelf-with"><b>{t.memories.participantsHeader}:</b> {item.participants.join(', ')}</p>}
+      <p className="row shelf-actions">
+        <a className="main button" href={`#/memory/${item.id}`}>{q.waiting ? s.answer : s.look}</a>
+        <a className="quiet button" href={`#/answer/${item.id}`}><Icon kind="audio" />{s.add}</a>
+        <a className="quiet button" href={`#/talk/${item.id}`}><Talk />{t.memories.continueTalk}</a>
+        <button className="quiet" aria-expanded={managing} onClick={() => setManaging(!managing)}>{managing ? s.done : s.manage}</button>
+      </p>
+      {managing && (
+        <div className="shelf-manage">
+          <Listeners t={t} memory={item.id} onChange={(n) => { if (n !== open.current) { open.current = n; onChanged(item.id) } }} />
+          <section className="story-section"><InCollections t={t} memory={item.id} onChange={() => onChanged(item.id)} /></section>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function Deleted({ t, language, onBack }: { t: Text; language: Language; onBack: () => void }) {
+  const [gone, setGone] = useState<Memory[]>([])
+  const { busy, error, run } = useAction(t)
+  const load = useCallback(async () => setGone((await api<{ items: Memory[] }>('GET', '/memories?deleted=true&limit=100')).items), [])
+  useEffect(() => { run(load) }, [load])
+  return gone.length === 0 ? <Problem>{error}</Problem> : (
+    <section className="page-block">
+      <details className="shelf-gone">
+        <summary>{t.memories.deleted}: {gone.length}</summary>
+        <ul className="list">
+          {gone.map((m) => (
+            <li key={m.id}>
+              <span><b>{nameOf(t, m)}</b><small>{t.memories.erased} {day(language, m.erased_after!)}</small></span>
+              <button className="quiet" disabled={busy} onClick={() => run(async () => { await api('POST', `/memories/${m.id}/restore`); await load(); onBack() })}>{t.memories.restore}</button>
+            </li>
+          ))}
+        </ul>
+        <Problem>{error}</Problem>
+      </details>
+    </section>
+  )
+}
+
+/** "My memories": a serious page for the author, where every story has its place, its numbers, and its people. */
+export function ShelfPage({ t, language, user }: { t: Text; language: Language; user: User }) {
+  const [look, setLook] = useState(last)
+  const [found, setFound] = useState<Found | null>(null)
+  const [version, setVersion] = useState(0)
+  const { arrived } = useStories()
+  const { busy, error, run } = useAction(t)
+  const latest = useRef(0)
+  const s = t.shelf
+  useEffect(() => {
+    last = look
+    // Only the answer to the last question is shown, however long the earlier ones take.
+    const mine = ++latest.current
+    const timer = setTimeout(() => run(async () => { const r = await search(look); if (latest.current === mine) setFound(r) }), found ? 350 : 0)
+    return () => clearTimeout(timer)
+  }, [look, version, arrived])
+  const more = () => run(async () => {
+    const mine = latest.current
+    const r = await search({ ...look, skip: found!.next })
+    if (latest.current === mine) setFound((cur) => ({ ...r, items: [...cur!.items, ...r.items.filter((x) => !cur!.items.some((y) => y.id === x.id))] }))
+  })
+  // While a story is being looked after, it stays where it is, even if it no longer suits the choice above.
+  const again = (id: string) => run(async () => {
+    const [fresh] = (await search({ only: id })).items
+    if (fresh) setFound((cur) => cur && { ...cur, items: cur.items.map((x) => (x.id === id ? { ...fresh, found: x.found } : x)) })
+  })
+  const nothing = found?.total === 0 && !look.text && look.show === 'all'
+  return (
+    <>
+      <h1>{t.memories.title}</h1>
+      <div className="page-blocks">
+        <section className="page-block shelf-search">
+          <label>{s.search}<input type="search" name="search" maxLength={100} value={look.text} placeholder={s.example} onChange={(e) => setLook({ ...look, text: e.target.value })} /></label>
+          <p className="hint after">{s.hint}</p>
+          <div className="part-chips" role="group" aria-label={s.filter}>
+            {KINDS.filter((k) => k === 'all' || k === look.show || found?.counts[k]).map((k) => (
+              <button key={k} className={`part-chip${look.show === k ? ' active' : ''}`} aria-pressed={look.show === k} onClick={() => setLook({ ...look, show: k })}>{s.kinds[k]}{found && `: ${found.counts[k]}`}</button>
+            ))}
+          </div>
+          <label className="shelf-sort">{s.sort}<select name="sort" value={look.sort} onChange={(e) => setLook({ ...look, sort: e.target.value as Look['sort'] })}>{SORTS.map((k) => <option key={k} value={k}>{s.sorts[k]}</option>)}</select></label>
+        </section>
+        <OnTheWay t={t} />
+        <Problem>{error}</Problem>
+        {found && (
+          <section>
+            <p className="shelf-sum" role="status">{nothing ? t.memories.empty : found.total === 0 ? s.nothing : <>{t.home.stories}: <b>{found.total}</b>{found.voice_ms > 0 && <> · {s.voice}: <b>{voiceTime(t, found.voice_ms)}</b></>}</>}</p>
+            {nothing && <p className="row"><a className="main button" href="#/tell/audio">{t.memories.byVoice}</a></p>}
+            {found.total === 0 && !nothing && <p className="row"><button className="quiet" onClick={() => setLook({ ...look, text: '', show: 'all' })}>{s.reset}</button></p>}
+            <ul className="shelf">{found.items.map((x) => <Card key={x.id} t={t} language={language} item={x} look={look.text} onChanged={again} />)}</ul>
+            {found.next !== null && <p className="row"><button className="quiet" disabled={busy} onClick={more}>{t.log.more}</button></p>}
+          </section>
+        )}
+        <Deleted t={t} language={language} onBack={() => setVersion((n) => n + 1)} />
+        {Boolean(found?.items.length) && <TakeAll t={t} user={user} />}
+      </div>
+      <p className="links"><a className="link" href="#/memories">{t.home.archive}</a></p>
+    </>
+  )
+}

@@ -249,7 +249,7 @@ interface Upload {
   updated_at: Time
 }
 
-interface Erasure { _id: string; here?: boolean }  // a file whose key is destroyed and which still has to be removed; here: gone from the server, still in the second copy
+interface Erasure { _id: string; here?: boolean; after?: Time }  // a file whose key is destroyed and which still has to be removed; here: gone from the server, still in the second copy; after: a dictated note that goes at this time at the latest, even if it never became text
 
 interface Transcript {
   _id: Id

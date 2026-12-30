@@ -60,7 +60,8 @@ Status: draft v0.1.
 - [x] A second copy in another place, a monthly check of both copies, and a way back from it
 - [x] The cloud is connected on the live server, and the whole archive has been brought back from it once (2026-12-29)
 - [x] The voice greeting is in the second copy too; erased greetings and spoken questions are erased there as well
-- [ ] Dictation that was never turned into text does not stay on the disk
+- [x] Dictation that was never turned into text does not stay on the disk: it goes after three days at the latest
+- [x] "My memories": a search through the words of the stories, and everything about each story on one page
 
 ## Status of stage 3
 

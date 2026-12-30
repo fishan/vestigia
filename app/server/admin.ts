@@ -43,7 +43,7 @@ async function health(s: Member) {
     // The time of the local copy changes only when both copies are read through and compared.
     db.media.aggregate<{ at: Date }>([{ $match: inCloud }, { $unwind: '$copies' }, { $match: { 'copies.provider': 'local', $expr: { $gt: ['$copies.checked_at', { $add: ['$created_at', DAY] }] } } }, { $group: { _id: null, at: { $max: '$copies.checked_at' } } }]).toArray(),
     db.media.find(notInCloud).sort({ created_at: 1 }).limit(1).project<{ created_at: Date }>({ created_at: 1 }).toArray(),
-    db.erasures.countDocuments({ here: { $ne: true } }), db.erasures.countDocuments({ here: true }),
+    db.erasures.countDocuments({ here: { $ne: true }, $or: [{ after: { $exists: false } }, { after: { $lte: s.now() } }] }), db.erasures.countDocuments({ here: true }),
     db.jobs.aggregate<{ _id: string; waiting: number; held: number }>([{ $match: { attempts: { $lt: MAX_ATTEMPTS } } }, { $group: { _id: '$kind', waiting: { $sum: 1 }, held: { $sum: { $cond: [{ $eq: ['$held', true] }, 1, 0] } } } }]).toArray(),
     db.jobs.countDocuments(failedJobs(s)), db.media.countDocuments(failedCopies), tallies(s, DAY),
   ])

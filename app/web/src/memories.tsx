@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
+import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign } from './api.ts'
 import { AssistantFacts, AssistantPart, useAssistant } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { useAwake } from './awake.ts'
 import { InCollections } from './life.tsx'
-import { Donate, TakeAll } from './own.tsx'
+import { Donate } from './own.tsx'
 import { recordShort } from './recorder.ts'
 import { Deck, originalOf } from './voice.tsx'
 import { FACES, Form, Named, Problem, useAction } from './parts.tsx'
@@ -34,19 +34,19 @@ export const OtherViews = ({ t }: { t: Text }) => (
   </section>
 )
 
-const day = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
-const nameOf = (t: Text, m: { title: string }) => m.title || t.memories.untitled
+export const day = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
+export const nameOf = (t: Text, m: { title: string }) => m.title || t.memories.untitled
 
 const lasting = (m: Memory) => { const ms = m.media.reduce((sum, f) => sum + (f.duration_ms ?? 0), 0); return ms ? ` · ${clock(ms)}` : '' }
 
-const weight = (language: Language, bytes: number) => bytes < 1e6 ? new Intl.NumberFormat(language, { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 0 }).format(Math.max(1, bytes / 1e3)) : new Intl.NumberFormat(language, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 }).format(bytes / 1e6)
+export const weight = (language: Language, bytes: number) => bytes < 1e6 ? new Intl.NumberFormat(language, { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 0 }).format(Math.max(1, bytes / 1e3)) : new Intl.NumberFormat(language, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 }).format(bytes / 1e6)
 
-const Icon = ({ kind }: { kind: Kind }) => (
+export const Icon = ({ kind }: { kind: Kind }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     {kind === 'video' ? <path d="M3 7h12v10H3zM15 11l6-3v8l-6-3" /> : <path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3" />}
   </svg>
 )
-const Talk = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9.5h8M8 12.5h5" /></svg>
+export const Talk = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9.5h8M8 12.5h5" /></svg>
 const People = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14.8 14.2a4.6 4.6 0 0 1 6.7 4.3" /></svg>
 export function Choice({ t, video }: { t: Text; video: boolean }) {
   return (
@@ -99,61 +99,34 @@ export function OnTheWay({ t }: { t: Text }) {
   return stories.length > 0 && <div className="panel notice"><p><b>{t.memories.onTheWay}: {stories.length}.</b> {problem ? delayed(t, problem) : t.tell.sending}</p></div>
 }
 
-export function Memories({ t, language, user }: { t: Text; language: Language; user: User }) {
+const LATEST = 5
+/** The latest stories. All of them, with a search and everything about each, are on their own page; see shelf.tsx. */
+export function Memories({ t, language }: { t: Text; language: Language }) {
   const [items, setItems] = useState<Memory[] | null>(null)
-  const [cursor, setCursor] = useState<string | null>(null)
-  const [deleted, setDeleted] = useState<Memory[]>([])
   const { stories, arrived } = useStories()
-  const { busy, error, run } = useAction(t)
-  type Page = { items: Memory[]; next_cursor: string | null }
-  const load = useCallback(async () => {
-    const [page, gone] = await Promise.all([api<Page>('GET', '/memories'), api<Page>('GET', '/memories?deleted=true')])
-    setItems(page.items)
-    setCursor(page.next_cursor)
-    setDeleted(gone.items)
-  }, [])
-  useEffect(() => { run(load) }, [load, arrived])
-  const more = () => run(async () => {
-    const page = await api<Page>('GET', `/memories?cursor=${cursor}`)
-    setItems([...(items ?? []), ...page.items])
-    setCursor(page.next_cursor)
-  })
+  const { error, run } = useAction(t)
+  useEffect(() => { run(async () => setItems((await api<{ items: Memory[] }>('GET', `/memories?limit=${LATEST}`)).items)) }, [arrived])
   return (
-    <>
-      <section className="page-block pastel pastel-cream">
-        <h2>{t.memories.title}</h2>
-        <OnTheWay t={t} />
-        <Problem>{error}</Problem>
-        {items?.length === 0 && !stories.length && <p>{t.memories.empty}</p>}
-        <ul className="list memories">
-          {items?.map((m) => (
-            <li key={m.id} className="story-row">
-              <a href={`#/memory/${m.id}`}>
-                <Icon kind={m.media[0]?.kind ?? 'audio'} />
-                <span><b>{nameOf(t, m)}</b><small>{m.circle && `${t.circle.one} · `}{m.when && `${m.when} · `}{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
-                {m.access && m.access.signs.length > 0 && <span className="face" role="img" aria-label={[...new Set(m.access.signs)].map((x) => t.signs[x]).join(', ')}>{m.access.signs.map((x) => FACES[x]).join(' ')}</span>}
-              </a>
-              <a className="quiet button story-talk-btn" href={`#/talk/${m.id}`}>{t.memories.continueTalk}</a>
-            </li>
-          ))}
-        </ul>
-        {cursor && <button className="quiet" disabled={busy} onClick={more}>{t.log.more}</button>}
-        {deleted.length > 0 && (
-          <details>
-            <summary>{t.memories.deleted}: {deleted.length}</summary>
-            <ul className="list">
-              {deleted.map((m) => (
-                <li key={m.id}>
-                  <span><b>{nameOf(t, m)}</b><small>{t.memories.erased} {day(language, m.erased_after!)}</small></span>
-                  <button className="quiet" disabled={busy} onClick={() => run(async () => { await api('POST', `/memories/${m.id}/restore`); await load() })}>{t.memories.restore}</button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </section>
-      {Boolean(items?.length) && <TakeAll t={t} user={user} />}
-    </>
+    <section className="page-block">
+      <h2>{t.memories.title}</h2>
+      <OnTheWay t={t} />
+      <Problem>{error}</Problem>
+      {items?.length === 0 && !stories.length && <p>{t.memories.empty}</p>}
+      <ul className="list memories rows">
+        {items?.map((m) => (
+          <li key={m.id} className="story-row pastel pastel-cream">
+            <a href={`#/memory/${m.id}`}>
+              <Icon kind={m.media[0]?.kind ?? 'audio'} />
+              <span><b>{nameOf(t, m)}</b><small>{m.circle && `${t.circle.one} · `}{m.when && `${m.when} · `}{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
+              {m.access && m.access.signs.length > 0 && <span className="face" role="img" aria-label={[...new Set(m.access.signs)].map((x) => t.signs[x]).join(', ')}>{m.access.signs.map((x) => FACES[x]).join(' ')}</span>}
+            </a>
+            <a className="quiet button story-talk-btn" href={`#/talk/${m.id}`}>{t.memories.continueTalk}</a>
+          </li>
+        ))}
+      </ul>
+      {/* Deleted stories are there too, so the way stays open when there is nothing here. */}
+      {items && <p className="row"><a className="main button" href="#/stories">{t.shelf.all}</a></p>}
+    </section>
   )
 }
 
@@ -481,7 +454,7 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
     }, 2000)
     return () => clearInterval(timer)
   }, [memory?.description_pending, id])
-  const back = <p className="links"><a className="link" href="#/memories">{t.memories.back}</a></p>
+  const back = <p className="links"><a className="link" href="#/stories">{t.memories.back}</a></p>
   const file = memory?.media[0]
   if (!memory || !file) return <section className="card"><Problem>{error}</Problem>{back}</section>
 

@@ -5,7 +5,7 @@ import { newId } from './crypto.ts'
 import type { About } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
-import { checkSent, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
+import { checkSent, eraseLater, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose } from './people.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -208,6 +208,7 @@ export const aboutRoutes: Route[] = [
       const _id = newId(s.now().getTime())
       const wrapped_key = newKey(s.config.masterKey, _id)
       const key = openKey(s.config.masterKey, _id, wrapped_key)
+      await eraseLater(s, dictatePath(_id), HOUR)
       const file = await putFile(s.storage, key, dictatePath(_id), (async function* () { yield sound })())
       const language = s.auth.user.speech_language ?? s.auth.user.language
       await s.db.topics.insertOne({

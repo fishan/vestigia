@@ -5,7 +5,7 @@ import { newId } from './crypto.ts'
 import type { Collected } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, type Core, type Member, type Route } from './http.ts'
-import { checkSent, openMemory, readBody, showShared, TYPES, whenOf } from './memories.ts'
+import { checkSent, eraseLater, eraseNow, openMemory, readBody, showShared, TYPES, whenOf } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { together } from './circles.ts'
 import { areClose, peopleOf, setAccess } from './people.ts'
@@ -131,6 +131,7 @@ export const collectionRoutes: Route[] = [
       checkSent(s.req, sound)
       if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
       const wrapped_key = c.description_voice?.wrapped_key ?? newKey(s.config.masterKey, `collection-note:${c._id}`)
+      await eraseLater(s, collectionNotePath(c._id))
       const file = await putFile(s.storage, collectionNoteKey(s, c._id, wrapped_key), collectionNotePath(c._id), (async function* () { yield sound })())
       const updated = (await s.db.collections.findOneAndUpdate(
         { _id: c._id, owner_id: s.auth.user._id },
@@ -150,6 +151,7 @@ export const collectionRoutes: Route[] = [
         const gone = await s.db.collections.findOneAndDelete({ _id: c._id }, { session: tx })
         if (!gone) return
         await s.db.jobs.deleteMany({ memory_id: c._id, kind: 'collection_note' }, { session: tx })
+        if (gone.description_voice) await eraseNow(s, tx, [collectionNotePath(c._id)])
         for (const person of gone.people) await closeTo(s, tx, person, gone, gone.memory_ids)
         await untell(s, tx, { subject: c._id })
         if (gone.people.length) await log(s, tx, 'CollectionUnshared', gone)

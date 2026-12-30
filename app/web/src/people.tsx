@@ -361,7 +361,7 @@ export function SharedWithMe({ t, language }: { t: Text; language: Language }) {
   }).sort((a, b) => (a.topRank - b.topRank) || (b.activeCount - a.activeCount) || a.name.localeCompare(b.name))
 
   return (
-    <section className="page-block pastel pastel-mint">
+    <section className="page-block">
       <h2>{t.people.shared}</h2>
       <div className="shared-groups">
         {groups.map((g, idx) => (
