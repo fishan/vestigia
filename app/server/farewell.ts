@@ -6,6 +6,7 @@ import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
 import { aliveLetter } from './mail.ts'
 import { checkSent, readBody, sendRecording } from './memories.ts'
+import { mishap } from './mishap.ts'
 import { knock, tell, untell } from './news.ts'
 import { act, reason } from './panel.ts'
 import { newKey, openKey, putFile } from './vault.ts'
@@ -88,7 +89,7 @@ async function askThePerson(s: Services, d: Death) {
   await tell(s, undefined, d.user_id, 'death', null)
   knock(s, d.user_id)
   const user = await s.db.users.findOne({ _id: d.user_id })
-  if (user?.email) await s.mailer({ to: user.email, ...aliveLetter(user.language, user.display_name, s.config.origin) }).catch((e) => console.error('A letter was not sent:', e instanceof Error ? e.message : 'unknown error'))
+  if (user?.email) await s.mailer({ to: user.email, ...aliveLetter(user.language, user.display_name, s.config.origin) }).catch((e) => console.error('A letter was not sent:', mishap(e)))
 }
 
 /** Regular work: silence may only mean that the person has not looked yet. */

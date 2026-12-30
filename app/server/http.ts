@@ -4,6 +4,7 @@ import type { Config } from './config.ts'
 import { hmac, newId, sha256 } from './crypto.ts'
 import type { Db, Session, User } from './db.ts'
 import type { Mailer } from './mail.ts'
+import { mishap } from './mishap.ts'
 import type { Providers } from './providers.ts'
 import type { Push } from './push.ts'
 import type { Storage } from './storage.ts'
@@ -184,7 +185,7 @@ export function createApi(services: Services, routes: Route[]) {
     else if (error instanceof ZodError) known = new ApiError('invalid_request', `Please check: ${[...new Set(error.issues.map((i) => i.path.join('.')))].join(', ')}`)
     else if (error instanceof Error && 'type' in error && String(error.type).startsWith('entity.')) known = new ApiError('invalid_request', 'The request could not be read.')
     else {
-      console.error(res.locals.requestId, error instanceof Error ? (error.stack ?? error.message) : 'unknown error')
+      console.error(res.locals.requestId, mishap(error, true))
       res.status(500).json({ error: { code: 'internal', message: 'Something went wrong on our side.', request_id: res.locals.requestId } })
       return
     }

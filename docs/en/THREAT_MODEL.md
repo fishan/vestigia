@@ -45,7 +45,7 @@ The API trusts neither the device nor the content of files. Processing receives 
 | T5 | A recording is lost before or after upload | The device keeps its copy until the server confirms the hash; upload in parts; 3–2–1 copies; regular restore tests | A lost or broken device before the upload finishes |
 | T6 | The original is changed unnoticed | Originals are write-once; SHA-256; scheduled checks; a linked event log | Public proof appears only with the Merkle root, after the MVP |
 | T7 | A malicious file attacks the media processor or a listener | Type and size checks; processing in an isolated container without network access; files are never served as web pages | Unknown flaws in media libraries, so they need prompt updates. For now the converter is a separate process that may read only its input; full isolation is needed before launch |
-| T8 | Private text leaks through logs, error reports, or emails | No names, titles, or transcripts in technical logs; emails contain only a link | — |
+| T8 | Private text leaks through logs, error reports, or emails | No names, titles, or transcripts in technical logs; emails contain only a link. Of errors that may quote a piece of a story or an address, only the kind gets into the log | — |
 | T9 | An AI guess is taken for the author’s words | A fact is shown only if its words are found in the story; it stores its source and the place in the recording; it counts as the author’s only after confirmation | The author may confirm without reading carefully |
 | T10 | Text inside a story gives commands to the AI | The story is passed as data; the model has no access to actions; its answer is checked against a strict format | The model may still suggest a wrong fact |
 | T11 | A recording goes to an outside AI company without permission | Outside processing is off by default and needs separate consent naming the company | We cannot check what happens on the company’s side |
@@ -96,11 +96,11 @@ The API trusts neither the device nor the content of files. Processing receives 
 
 ## Checks before launch
 
-- [ ] Access tests cover every route and every level
+- [x] Access tests cover every route: a visitor who is not signed in, a stranger, and someone close without permission. A new route with somebody's number in its address gets into the check by itself (2026-12-31)
 - [ ] A backup has been restored on a clean server
 - [x] Originals match their hashes after restoration (2026-12-29, on the same computer, in a separate folder)
-- [ ] Deletion has been checked in the database, storage, and keys
-- [ ] Technical logs contain no private text
+- [x] Deletion has been checked in the database, storage, and keys; copies of the database in the cloud are erased within 30 days (2026-12-31)
+- [x] Technical logs contain no private text, names, addresses, or numbers of people (2026-12-31)
 - [ ] Two-factor protection is on for all project accounts
 - [ ] A second trusted person can restore the project
 - [ ] There is a plan for a leak: who acts, whom we notify, and when

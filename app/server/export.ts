@@ -7,6 +7,7 @@ import { record, userChain } from './events.ts'
 import { legacyOf } from './legacy.ts'
 import { limit, type Member, type Route } from './http.ts'
 import { EXTENSIONS, keyOf, originalPath, participantsOf, questionOf, whenOf } from './memories.ts'
+import { mishap } from './mishap.ts'
 import { askKey, askPath, askWords, peopleOf } from './people.ts'
 import { noteKey, notePath, noteText } from './notes.ts'
 import { getFile, open } from './vault.ts'
@@ -162,7 +163,7 @@ export const exportRoutes: Route[] = [
         // Without the length in advance a download that was cut off is still noticed by the browser.
         await pipeline(Readable.from(zip(all(), s.now(), (name) => { lost.push(name); console.error('A recording could not be read for an archive') })), s.res)
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('An archive was not sent:', error instanceof Error ? error.message : 'unknown error')
+        if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('An archive was not sent:', mishap(error))
         s.res.destroy()
       }
     },

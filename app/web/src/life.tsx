@@ -26,7 +26,7 @@ function When({ t, language, story, onSaved }: { t: Text; language: Language; st
   const [when, setWhen] = useState(story.when)
   const { busy, error, run } = useAction(t)
   return (
-    <li>
+    <li className="pastel pastel-cream">
       <span><a className="link" href={`#/memory/${story.id}`}><b>{called(t, story)}</b></a><small>{t.life.recorded} {day(language, story.recorded_at)}</small></span>
       <Form onSubmit={() => run(async () => { await api('PATCH', `/memories/${story.id}`, { version: story.version, when }); await onSaved() })}>
         <span className="row"><input name="when" aria-label={t.life.when} maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => setWhen(e.target.value)} /><button className="quiet" disabled={busy || when.trim() === story.when}>{t.tell.done}</button></span>
@@ -157,7 +157,7 @@ export function LifeView({ t, language, showAboutHint = true }: { t: Text; langu
         <section className="page-block">
           <h2>{t.life.when}</h2>
           <p>{t.life.undatedLead}</p>
-          <ul className="list undated">{undated.map((m) => <When key={`${m.id}${m.version}`} t={t} language={language} story={m} onSaved={load} />)}</ul>
+          <ul className="list rows undated">{undated.map((m) => <When key={`${m.id}${m.version}`} t={t} language={language} story={m} onSaved={load} />)}</ul>
         </section>
       )}
       <Cloud t={t} title={t.home.names} hint={t.life.peopleHint} tone="pastel-cream" list={life.people} />

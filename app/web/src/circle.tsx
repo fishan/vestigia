@@ -62,13 +62,22 @@ export function CirclesPage({ t }: { t: Text }) {
           <h2>{t.circle.begin}</h2>
           {close?.items.length === 0 ? <p>{t.circle.nobody} <a className="link" href="#/people">{t.people.invite}</a></p> : close && (
             <Form onSubmit={begin}>
-              <label>{t.circle.about}<input name="title" required minLength={2} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-              <p className="part-chips">{t.circle.ideas.map((x) => <button key={x} type="button" className={`part-chip${title === x ? ' active' : ''}`} aria-pressed={title === x} onClick={() => setTitle(x)}>{x}</button>)}</p>
-              <h3>{t.circle.whom}</h3>
-              <ul className="list">
-                {close.items.map((p) => <li key={p.id}><label className="tick"><input type="checkbox" name={p.id} checked={people.includes(p.id)} onChange={() => setPeople(people.includes(p.id) ? people.filter((x) => x !== p.id) : [...people, p.id])} /><b>{p.name}</b></label></li>)}
-              </ul>
-              <p className="hint after">{t.circle.whomHint}</p>
+              <div className="topic-parts">
+                <div className="topic-part pastel pastel-cream">
+                  <label>{t.circle.about}<input name="title" required minLength={2} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+                </div>
+                <div className="topic-part pastel pastel-lavender">
+                  <h3>{t.people.ideasTitle}</h3>
+                  <p className="part-chips">{t.circle.ideas.map((x) => <button key={x} type="button" className={`part-chip${title === x ? ' active' : ''}`} aria-pressed={title === x} onClick={() => setTitle(x)}>{x}</button>)}</p>
+                </div>
+                <div className="topic-part pastel pastel-mint">
+                  <h3>{t.circle.whom}</h3>
+                  <ul className="list rows">
+                    {close.items.map((p) => <li key={p.id}><label className="tick"><input type="checkbox" name={p.id} checked={people.includes(p.id)} onChange={() => setPeople(people.includes(p.id) ? people.filter((x) => x !== p.id) : [...people, p.id])} /><b>{p.name}</b></label></li>)}
+                  </ul>
+                  <p className="hint after">{t.circle.whomHint}</p>
+                </div>
+              </div>
               <Problem>{error}</Problem>
               <div className="big"><button className="speak-go" disabled={busy || title.trim().length < 2 || !people.length}>{t.circle.go}</button></div>
             </Form>

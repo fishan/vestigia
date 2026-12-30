@@ -12,6 +12,7 @@ import { TERMS_VERSION } from './agreements.ts'
 import { mustBeHere, removeReports, reportedTo } from './farewell.ts'
 import { ApiError, CONFIRMATION_MS, countAttempt, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { removeErasedFiles } from './memories.ts'
+import { mishap } from './mishap.ts'
 import { dropNotes } from './notes.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveEveryone } from './people.ts'
@@ -181,7 +182,7 @@ async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userI
   try {
     trip = await s.providers.start(name, purpose, relayed ? s.config.phoneOrigin! : undefined)
   } catch (error) {
-    console.error(`${name} did not answer:`, error instanceof Error ? error.message : 'unknown error')
+    console.error(`${name} did not answer:`, mishap(error))
     throw new ApiError('provider_unavailable', 'This service does not answer. Please try again later or sign in another way.')
   }
   await s.db.providerRequests.insertOne({
@@ -208,7 +209,7 @@ async function returnFromProvider(s: Guest): Promise<Outcome> {
     const query = s.req.originalUrl.slice(s.req.originalUrl.indexOf('?'))
     account = { provider, ...(await s.providers.finish(provider, query, { state, verifier: request.verifier, nonce: request.nonce, relayed: request.relayed ?? false })) }
   } catch (error) {
-    console.error(`Sign-in with ${provider} failed:`, error instanceof Error ? error.message : 'unknown error')
+    console.error(`Sign-in with ${provider} failed:`, mishap(error))
     return 'failed'
   }
   const identity = await s.db.identities.findOne({ provider, subject: account.subject })
@@ -485,7 +486,7 @@ export const routes: Route[] = [
       try {
         await s.mailer({ to: body.email, ...codeLetter(body.language, value) })
       } catch (error) {
-        console.error('Sign-in letter was not sent:', error instanceof Error ? error.message : 'unknown error')
+        console.error('Sign-in letter was not sent:', mishap(error))
         throw new ApiError('letter_not_sent', 'The letter could not be sent. Please try again later.')
       }
     },
@@ -708,7 +709,7 @@ export const routes: Route[] = [
       try {
         outcome = await returnFromProvider(s)
       } catch (error) {
-        console.error(s.res.locals.requestId, error instanceof Error ? (error.stack ?? error.message) : 'unknown error')
+        console.error(s.res.locals.requestId, mishap(error, true))
       }
       s.res.redirect(303, `${atHome(s) ? s.config.phoneOrigin : s.config.origin}/?sign_in=${outcome}`)
     },

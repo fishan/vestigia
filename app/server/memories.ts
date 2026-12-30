@@ -12,6 +12,7 @@ import { record, userChain } from './events.ts'
 import { countDropped, countUse, sentToday } from './fair.ts'
 import { mustBeHere } from './farewell.ts'
 import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
+import { mishap } from './mishap.ts'
 import { knock, tell, untell } from './news.ts'
 import { dropNotes, tellOfForgotten } from './notes.ts'
 import { answerAsk, areClose, dropAnswered } from './people.ts'
@@ -168,7 +169,7 @@ export async function sendRecording(s: Member, key: Buffer, path: string, file: 
     await pipeline(getFile(s.storage, key, path, file.size, start, end), res)
   } catch (error) {
     // People close the player all the time; anything else is worth knowing about.
-    if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('A recording could not be read:', error instanceof Error ? error.message : 'unknown error')
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('A recording could not be read:', mishap(error))
     res.destroy()
   }
 }
@@ -241,7 +242,7 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
       return done && s.db.memories.findOne({ _id: done._id }, { session: tx })
     })
     for (const person of knockFor) knock(s, person)
-    await s.storage.remove(`uploads/${uploadId}`).catch((e) => console.error('Leftover parts were not removed:', e instanceof Error ? e.message : ''))
+    await s.storage.remove(`uploads/${uploadId}`).catch((e) => console.error('Leftover parts were not removed:', mishap(e)))
     return saved
   } catch (error) {
     await reopen()
@@ -300,7 +301,7 @@ export async function removeErasedFiles(s: Services) {
       if (s.config.secondCopy && COPIED.test(path)) await s.db.erasures.updateOne({ _id: path }, { $set: { here: true } })
       else await s.db.erasures.deleteOne({ _id: path })
     } catch (error) {
-      console.error('An erased file was not removed yet:', error instanceof Error ? error.message : 'unknown error')
+      console.error('An erased file was not removed yet:', mishap(error))
     }
   }
 }
@@ -315,7 +316,7 @@ export async function tidyUp(s: Services) {
       else if (memory?.status === 'draft') await eraseMemory(s, memory)
       else await dropUpload(s, u)
     } catch (error) {
-      console.error('An unfinished recording could not be saved:', error instanceof Error ? error.message : 'unknown error')
+      console.error('An unfinished recording could not be saved:', mishap(error))
     }
   }
   const empty = await s.db.memories.find({ status: 'draft', created_at: { $lt: new Date(now - ABANDONED_MS) } }).toArray()
@@ -514,7 +515,7 @@ export const memoryRoutes: Route[] = [
         throw missing()
       }
       // Listening while the person speaks only saves time later, so a failure here must not disturb the recording.
-      if (n > 1) await followRecording(s, memory, upload).catch((e) => console.error('Could not follow a recording:', e instanceof Error ? e.message : ''))
+      if (n > 1) await followRecording(s, memory, upload).catch((e) => console.error('Could not follow a recording:', mishap(e)))
     },
   },
   {

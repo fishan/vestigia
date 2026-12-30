@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { record, STAFF, userChain } from './events.ts'
 import { ApiError, limit, type Member, type Route } from './http.ts'
 import { panelLetter } from './mail.ts'
+import { mishap } from './mishap.ts'
 
 /**
  * The door of the operator panel, and the two logs that everything done there goes to. See docs/en/ADMIN.md.
@@ -57,7 +58,7 @@ export async function enter(s: Member) {
     return was?.panel_at
   })
   if (!before && user.email) {
-    await s.mailer({ to: user.email, ...panelLetter(user.language, session.device, s.now(), s.config.origin) }).catch((e) => console.error('A letter about the panel was not sent:', e instanceof Error ? e.message : 'unknown error'))
+    await s.mailer({ to: user.email, ...panelLetter(user.language, session.device, s.now(), s.config.origin) }).catch((e) => console.error('A letter about the panel was not sent:', mishap(e)))
   }
   return { role: user.role }
 }

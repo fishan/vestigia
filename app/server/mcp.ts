@@ -8,6 +8,7 @@ import { newId, newToken, sameHash, sha256 } from './crypto.ts'
 import type { Agent, Memory, User } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, countAttempt, limit, type Services } from './http.ts'
+import { mishap } from './mishap.ts'
 import { putAsk } from './people.ts'
 import { storyText } from './reading.ts'
 
@@ -358,7 +359,7 @@ export function createMcp(s: Services) {
     } catch (error) {
       if (error instanceof RpcError) return void res.status(error.status).json({ jsonrpc: '2.0', id, error: { code: error.code, message: error.message, ...(error.data ? { data: error.data } : {}) } })
       if (error instanceof ApiError) return void res.status(429).json({ jsonrpc: '2.0', id, error: { code: -32000, message: error.message } })
-      console.error('An AI was not answered:', error instanceof Error ? (error.stack ?? error.message) : 'unknown error')
+      console.error('An AI was not answered:', mishap(error, true))
       res.status(500).json({ jsonrpc: '2.0', id, error: { code: -32603, message: 'Something went wrong on our side.' } })
     }
   })
@@ -368,7 +369,7 @@ export function createMcp(s: Services) {
     if (res.headersSent) return next(error)
     if (error instanceof ApiError) return fail(res, 429, 'slow_down', error.message)
     if (error instanceof Error && 'type' in error && String(error.type).startsWith('entity.')) return fail(res, 400, 'invalid_request', 'The request could not be read.')
-    console.error('Connecting an AI failed:', error instanceof Error ? (error.stack ?? error.message) : 'unknown error')
+    console.error('Connecting an AI failed:', mishap(error, true))
     fail(res, 500, 'server_error', 'Something went wrong on our side.')
   })
   return router

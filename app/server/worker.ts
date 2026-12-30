@@ -6,6 +6,7 @@ import { LINES, workOnce } from './assistant.ts'
 import { readConfig } from './config.ts'
 import { prepareOne, tryAgain } from './listening.ts'
 import { openDb } from './db.ts'
+import { mishap } from './mishap.ts'
 import { localStorage } from './storage.ts'
 
 const config = readConfig(process.env)
@@ -23,7 +24,7 @@ process.once('exit', () => mind?.rest())
 async function keepAt(work: () => Promise<boolean>, rest_ms: number) {
   while (working) {
     const busy = await work().catch((error) => {
-      console.error('The assistant stumbled:', error instanceof Error ? error.message : 'unknown error')
+      console.error('The assistant stumbled:', mishap(error))
       return false
     })
     if (!busy) await new Promise((r) => setTimeout(r, rest_ms))

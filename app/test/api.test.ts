@@ -25,6 +25,7 @@ import { openDb, type Db, type Segment } from '../server/db.ts'
 import { findDamage, record, STAFF, userChain } from '../server/events.ts'
 import type { Services } from '../server/http.ts'
 import type { Mail } from '../server/mail.ts'
+import { mishap } from '../server/mishap.ts'
 import { shelfRoutes } from '../server/shelf.ts'
 import { noteRoutes } from '../server/notes.ts'
 import { eraseMemory, memoryRoutes, removeErasedFiles, tidyUp } from '../server/memories.ts'
@@ -3615,4 +3616,153 @@ test('those who check documents learn about a report in their own account, and a
   assert.deepEqual([(await reports(admin)).length, (await reports(checker)).length], [0, 1])
   await call('POST', '/me/alive', {}, mary.cookie)
   assert.equal((await reports(checker)).length, 0, 'the person is well, so it is no longer news')
+})
+
+// ---- Before the launch: nobody passes, nothing stays, and the log says nothing about people
+
+/** Words that belong to Mary alone. They are looked for in every answer, in the log, and in what is left after her. */
+const HERS = /Мария|mary@|Сосновка|Касимов|Елатьма|Рыбак|Наш дом|Сад у реки|Иван Петрович|самовар/i
+/** An archive with something in every corner. */
+async function fullLife() {
+  const { mary, peter } = await family()
+  const story = await tell(mary.cookie)
+  await call('PATCH', `/memories/${story.memory}`, { version: 1, title: 'Сад у реки', description: 'Про самовар' }, mary.cookie)
+  await allow(mary.cookie, story.memory)
+  await work()
+  const gone = await tell(mary.cookie, [Buffer.from('gone')])
+  await call('DELETE', `/memories/${gone.memory}`, {}, mary.cookie)
+  const open = await startStory(mary.cookie)
+  await sendPart(mary.cookie, open.upload, 1, Buffer.from('half'))
+  const collection = (await call('POST', '/collections', { title: 'Наш дом', memory: story.memory }, mary.cookie)).body.id as string
+  const circle = (await call('POST', '/circles', { title: 'Наш дом летом', people: [peter.id] }, mary.cookie)).body.id as string
+  await replyIn(mary, circle)
+  const question = (await askAloud(mary, peter, Buffer.from('aloud'))).body
+  const asked = (await db.asks.findOne({ from: mary.id }))!._id
+  assert.ok(question)
+  const note = (await sayNote(mary, `kind=memory&of=${story.memory}`)).body.note?.id ?? (await db.notes.findOne({ owner_id: mary.id }))!._id
+  const topic = (await call('POST', '/talk/topics', { topic: 'Елатьма' }, mary.cookie)).body.id as string
+  await call('POST', '/readings', { memories: [story.memory] }, mary.cookie)
+  const reading = (await get(mary, '/readings')).links[0].id as string
+  await connect(mary.cookie, { memories: [story.memory], fresh: true })
+  const agent = (await db.agents.findOne({ user_id: mary.id }))!._id
+  await call('PUT', '/me/about', { shown: false, items: [{ kind: 'born', text: 'Елатьма', when: '1948' }] }, mary.cookie)
+  await call('PUT', '/me/tree', { items: [{ id: 'r1', role: 'grandparent', label: '', name: 'Матвей', years: '', note: 'Рыбак', person_id: null }] }, mary.cookie)
+  const sound = Buffer.from('greeting')
+  await fetch(`${base}/me/about/greeting?duration_ms=4200`, { method: 'POST', body: new Uint8Array(sound), headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'audio/webm', 'X-Part-SHA256': sha(sound) } })
+  await call('PUT', `/people/${peter.id}/note`, { note: 'Рыбак из Касимова' }, mary.cookie)
+  await call('PUT', '/me/legacy', { version: 0, main: { person_id: peter.id, name: '', contact: '' }, second: null, mode: 'archive_all', collections: [], letter: 'Береги самовар', donations: false }, mary.cookie)
+  await device(mary, 'mary-phone')
+  const session = (await db.sessions.findOne({ user_id: mary.id }))!._id
+  return { mary, peter, story, ids: { memories: story.memory, uploads: open.upload, media: story.upload, collections: collection, circles: circle, asks: asked, notes: note, 'talk/topics': topic, readings: reading, agents: agent, 'auth/sessions': session } as Record<string, string> }
+}
+/** Everything that is kept, without what counts attempts and remembers that a session is alive. */
+async function whole() {
+  const all: string[] = []
+  for await (const { name, doc } of db.everything(['limits', 'counters', 'sessions', 'uses'])) all.push(`${name} ${JSON.stringify(doc)}`)
+  return all
+}
+
+test('nobody opens or changes what belongs to another, at any address', async () => {
+  const { mary, peter, ids } = await fullLife()
+  const stranger = await named('x@example.com', 'Чужой')
+  /** What a request needs to be understood, so that it is refused for the right reason. */
+  const bodies: Record<string, unknown> = {
+    'put /agents/:id': { memories: [], fresh: false }, 'put /memories/:id/talk': { on: true }, 'put /memories/:id/language': { language: 'en' }, 'put /memories/:id/consents': { assistant: true },
+    'put /memories/:id/donations': { science: true, ai_training: true, version: AGREEMENT_VERSION }, 'post /memories/:id/assistant/skip': { question_id: randomUUID() }, 'post /memories/:id/confirm': { facts: [] },
+    'put /memories/:id/transcript': { media_id: ids.media, version: 1, texts: [] }, 'patch /circles/:id': { title: 'Чужое' }, 'put /circles/:id/newcomers/:person': { open: true },
+    'post /circles/:id/asks': { to: mary.id, text: 'Что было потом?' }, 'patch /collections/:id': { title: 'Чужое' }, 'patch /memories/:id': { version: 1, title: 'Чужое' },
+    'post /memories/:id/uploads': { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, 'post /uploads/:id/complete': { parts: 1, duration_ms: 900 }, 'put /memories/:id/sign': { sign: 'heart' }, 'put /people/:person/note': { note: 'Чужое' },
+  }
+  /** These agree to forget what is not there and tell nothing: the answer is the same for a made-up number. */
+  const silent = ['delete /readings/:id', 'delete /asks/:id', 'delete /auth/sessions/:id', 'delete /friends/requests/:person', 'delete /agents/:id', 'delete /people/:person', 'delete /keeping/:person']
+  const sound = Buffer.from('not hers')
+  const own = routes.filter((r) => r.who !== 'anyone' && /:(id|person)/.test(r.path) && !r.path.startsWith('/admin') && !r.path.startsWith('/agents/requests'))
+  assert.ok(own.length > 60)
+  const before = await whole()
+  const wrong: string[] = []
+  const attempt = async (who: Someone, r: (typeof own)[number]) => {
+    const name = `${r.method} ${r.path}`
+    const [, kind] = r.path.match(/^\/(.+?)\/:/)!
+    const path = r.path.replace(':id', ids[kind!] ?? 'missing').replace(':person', mary.id).replace(':memory', ids.memories!).replace(':media', ids.media!).replace(':n', '2')
+    assert.ok(!path.includes('missing'), `Say what belongs to Mary at ${name}`)
+    const raw = /\/voice$|\/parts\/|\/document$/.test(r.path) && r.method !== 'get'
+    const reply = await fetch(`${base}${path}${r.path.endsWith('asks/voice') ? `?to=${mary.id}&duration_ms=3000` : ''}`, {
+      method: r.method.toUpperCase(), headers: { Origin: ORIGIN, Cookie: who.cookie, ...(raw ? { 'Content-Type': r.path.endsWith('document') ? 'application/pdf' : 'audio/webm', 'X-Part-SHA256': sha(sound) } : r.method === 'get' ? {} : { 'Content-Type': 'application/json' }) },
+      ...(r.method === 'get' ? {} : { body: raw ? new Uint8Array(sound) : JSON.stringify(bodies[name] ?? {}) }),
+    })
+    const text = await reply.text()
+    if (!(reply.status === 404 || (silent.includes(name) && reply.status === 200)) || HERS.test(text)) wrong.push(`${name}: ${reply.status} ${text.slice(0, 160)}`)
+  }
+  for (const r of own) await attempt(stranger, r)
+  assert.equal(wrong.join('\n'), '', 'a stranger')
+  // Being close opens nothing by itself.
+  for (const r of own.filter((r) => /^\/(memories|uploads|collections|notes|agents|talk|readings|auth)\//.test(r.path))) await attempt(peter, r)
+  assert.equal(wrong.join('\n'), '', 'someone close')
+  // Lists without a number in the address know only their own owner.
+  for (const r of routes.filter((r) => r.who === 'member' && r.method === 'get' && !r.path.includes(':') && !r.path.startsWith('/admin'))) {
+    const text = await (await fetch(base + r.path, { headers: { Cookie: stranger.cookie } })).text()
+    if (HERS.test(text) || Object.values(ids).some((id) => text.includes(id)) || text.includes(mary.id)) wrong.push(`${r.path}: ${text.slice(0, 160)}`)
+  }
+  assert.deepEqual(wrong, [])
+  // The card for making friends is drawn for the visitor when they look at it, and it is their own.
+  const now = (await whole()).filter((x) => !x.startsWith(`friend_cards {"_id":"${stranger.id}"`))
+  assert.deepEqual([now.filter((x) => !before.includes(x)), before.filter((x) => !now.includes(x))], [[], []], 'nothing has changed')
+})
+
+test('after an account is deleted there is nothing of it in the database, in the storage, or among the keys', async () => {
+  const { mary, peter, ids } = await fullLife()
+  const his = await tell(peter.cookie)
+  assert.ok((await whole()).some((x) => x.includes(mary.id)))
+  assert.equal((await call('DELETE', '/me', {}, mary.cookie)).status, 200)
+  await removeErasedFiles(services)
+  await tidyUp(services)
+  const left: string[] = []
+  for await (const { name, doc } of db.everything([])) {
+    const text = JSON.stringify(doc)
+    // The others go on remembering together under the same title, and nothing in it says who began.
+    if (name === 'circles' && !text.includes(mary.id)) continue
+    // Nobody may rewrite the log of another person. The number of the one who left leads nowhere any more.
+    if (name === 'events' && (doc as { chain: string }).chain === `user:${peter.id}` && !HERS.test(text)) continue
+    if (HERS.test(text) || [mary.id, ...Object.values(ids)].some((id) => text.includes(id))) left.push(`${name} ${text.slice(0, 300)}`)
+  }
+  assert.deepEqual(left, [])
+  assert.ok((await listen(peter.cookie, his)).bytes.equals(his.whole))
+  assert.equal(allFiles().length, 1, 'only the recording of Peter')
+})
+
+test('the technical log holds no words, names, addresses, or numbers of people', async () => {
+  const said: string[] = []
+  const kept = { log: console.log, error: console.error }
+  console.log = (...x: unknown[]) => { said.push(x.map(String).join(' ')) }
+  console.error = console.log
+  services.config.production = true
+  try {
+    const { mary, peter, story, ids } = await fullLife()
+    // A model that answers with a piece of the story instead of what it was asked for.
+    const lost = helpers({ said: ['Мой отец Иван Петрович ставил самовар'] })
+    lost.mind.answer = async () => JSON.parse('Мой отец Иван Петрович ставил самовар')
+    await call('PUT', `/memories/${story.memory}/language`, { language: 'en' }, mary.cookie)
+    for (let i = 0; i < 4; i++) { await work(lost); clock += 10 * 60_000 }
+    assert.ok(said.some((x) => /could not finish "think".*SyntaxError/.test(x)), 'the failure itself is seen')
+    // A failure of our own that nobody foresaw.
+    const find = db.collections.find
+    db.collections.find = (() => { throw new SyntaxError('Unexpected "самовар"') }) as never
+    assert.equal((await call('GET', '/collections', undefined, mary.cookie)).status, 500)
+    db.collections.find = find
+    await call('GET', `/memories/${story.memory}?word=самовар`, undefined, peter.cookie)
+    const text = said.join('\n')
+    assert.ok(text.includes('"path":"/memories/:id"') && /\n\s+at /.test(text))
+    assert.doesNotMatch(text, HERS)
+    for (const id of [mary.id, peter.id, ...Object.values(ids)]) assert.ok(!text.includes(id), id)
+    assert.doesNotMatch(text, /@example|127\.0\.0\.1:\d+\/|session=/)
+  } finally {
+    Object.assign(console, kept)
+    services.config.production = false
+  }
+  // The database quotes the address that is already taken.
+  const refused = await db.users.insertOne({ _id: 'one', email: 'mary@example.com' } as never).then(() => null, (e: unknown) => e)
+  assert.match(String(refused), /mary@/)
+  assert.match(mishap(refused, true), /^MongoServerError 11000\n\s+at /)
+  assert.doesNotMatch(mishap(refused, true), /mary@/)
+  assert.equal(mishap(new Error('Resend answered 500')), 'Resend answered 500')
 })

@@ -5,6 +5,7 @@ import { BSON } from 'mongodb'
 import type { Cloud } from './cloud.ts'
 import { aboutKey, greetingPath } from './about.ts'
 import type { About, Ask, Db, MediaFile, Note } from './db.ts'
+import { mishap } from './mishap.ts'
 import { noteKey, notePath } from './notes.ts'
 import { keyOf, originalPath } from './memories.ts'
 import { askKey, askPath } from './people.ts'
@@ -27,7 +28,7 @@ export const AT_ONCE = 50
 const FLEETING = ['sessions', 'sign_in_codes', 'limits', 'provider_requests', 'pending_joins', 'agent_requests', 'hearings', 'devices']
 
 const databaseKey = (master: Buffer) => Buffer.from(hkdfSync('sha256', master, '', 'copy of the database', 32))
-const complain = (what: string, error: unknown) => console.error(`${what}:`, error instanceof Error ? error.message : 'unknown error')
+const complain = (what: string, error: unknown) => console.error(`${what}:`, mishap(error))
 
 /** Unlike `pipe`, a failure at the beginning reaches the one who reads at the end. */
 const through = (source: AsyncIterable<unknown>, change: Transform) => pipeline(Readable.from(source), change, () => {}) as unknown as AsyncIterable<Buffer>

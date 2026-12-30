@@ -367,6 +367,9 @@ a.tile:hover span { text-decoration: underline; }
 
 /* ---- Softer, lighter primary buttons in dark theme ---- */
 [data-theme='dark'] .main { background: #626982; color: #f5f6fa; }
+/* What is chosen stays bright yellow with dark letters: brown under them could not be read. */
+[data-theme='dark'] :is(.about-tab, .era-pill, .cloud-btn).active, [data-theme='dark'] :is(.era-pill, .cloud-btn, .chip-add):hover, [data-theme='dark'] .role-btn.picked, [data-theme='dark'] :is(.font-option, .faces button)[aria-pressed='true'],
+[data-theme='dark'] :is(.new, .decade-badge, .voice, .hear, .st-badge.st-new, .rel-card.is-me, .avatar-circle, .trunk-node) { --sun: #ffce3a; --ink: #2f2871; --quiet: #55517a; color: var(--ink); }
 [data-theme='dark'] .main:hover:not(:disabled) { background: #707894; }
 [data-theme='dark'] .pastel .main, [data-theme='dark'] .entry .main { background: #545b82; color: #fff; }
 [data-theme='dark'] .pastel .main:hover:not(:disabled), [data-theme='dark'] .entry .main:hover:not(:disabled) { background: #626a96; }
@@ -703,6 +706,13 @@ meter { display: block; width: 100%; height: 1.1rem; margin-bottom: 0.7rem; }
 .big .button { text-align: center; }
 .entry-top > .big { margin-top: 1rem; }
 .circle-more { margin-top: 1.2rem; padding-top: 1.2rem; border-top: 2px dashed var(--soft-sep); }
+.topic-parts { display: grid; gap: 0.9rem; margin-bottom: 1.2rem; }
+.topic-part { border: 1.5px solid var(--soft-sep); border-radius: 0.85rem; padding: 1rem 0.9rem; }
+.topic-part > * { margin: 0; }
+.topic-part > * + *, .topic-part > * + .hint.after { margin-top: 0.8rem; }
+.topic-part h3, .topic-part label:not(.tick) { font-size: 1.2rem; font-weight: 700; }
+.topic-part .part-chip { font-size: 1.05rem; padding: 0.5rem 1rem; }
+.page-block .topic-part .list.rows li { background: var(--paper); padding: 0.65rem 0.85rem; }
 .circle-heard { margin: 0.9rem 0 0; font-weight: 600; }
 .entry.circle-reply .beside { background: inherit; }
 .entry.circle-reply .warmth { margin-top: 1.1rem; }

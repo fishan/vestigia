@@ -4,6 +4,7 @@ import { newId, sha256 } from './crypto.ts'
 import { waitingFor } from './farewell.ts'
 import type { Language, News, Sign } from './db.ts'
 import { ApiError, type Core, type Member, type Route, type Services } from './http.ts'
+import { mishap } from './mishap.ts'
 import { isPushAddress } from './push.ts'
 
 /** What has come from people close to the person. Shown in the application and, if they agreed, on the locked screen. */
@@ -35,7 +36,7 @@ export function knock(s: Services, to: string) {
       if (!here || (await s.push.knock(device.endpoint).catch(complain)) === 'gone') await s.db.devices.deleteOne({ _id: device._id })
     }
   }
-  const complain = (error: unknown) => { console.error('A notification was not sent:', error instanceof Error ? error.message : 'unknown error') }
+  const complain = (error: unknown) => { console.error('A notification was not sent:', mishap(error)) }
   void work().catch(complain)
 }
 

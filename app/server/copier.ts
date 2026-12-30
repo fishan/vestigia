@@ -4,6 +4,7 @@ import { createCloud } from './cloud.ts'
 import { readConfig } from './config.ts'
 import { AT_ONCE, checkOld, copyDatabase, sendNew, thinOut } from './copies.ts'
 import { openDb } from './db.ts'
+import { mishap } from './mishap.ts'
 import { localStorage } from './storage.ts'
 
 const config = readConfig(process.env)
@@ -38,7 +39,7 @@ while (working) {
   } catch (error) {
     failures++
     // A short break in the connection is not worth a word.
-    if (failures === 3 || failures % 100 === 0 || !copied) console.error('The second copy is waiting:', error instanceof Error ? error.message : 'unknown error')
+    if (failures === 3 || failures % 100 === 0 || !copied) console.error('The second copy is waiting:', mishap(error))
   }
   // At first there may be many recordings to send.
   await new Promise((r) => setTimeout(r, sent >= AT_ONCE ? 1000 : 5 * 60_000))

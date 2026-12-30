@@ -470,5 +470,6 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 2. A deleted memory disappears for everyone at once and can be restored for 14 days.
 3. Then its files, transcripts, facts, and key are destroyed. Old backups become unreadable without the key; the keys’ own backups are kept for no more than 30 days.
 4. If an account is deleted, its votes and comments remain without a name ([question 6](OPEN_QUESTIONS.md)).
+5. After an account is deleted, only two things are left. The others go on with a shared memory under the same title, but without the voice and the name of the one who has left. The personal logs of other people keep a number that leads nowhere any more: nobody may rewrite the log of another person. A test checks that there is no third thing.
 
 The periods are provisional parameters.

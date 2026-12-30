@@ -8,6 +8,7 @@ import { beginWith, gistOf, isCannedQuestion, nameFor, nextQuestion, noteOn, rea
 import { AGREEMENT_VERSION } from './agreements.ts'
 import { newId } from './crypto.ts'
 import { PAUSE_MS, paceOf } from './fair.ts'
+import { mishap } from './mishap.ts'
 import { codeOf, MAX_ATTEMPTS, tally } from './tally.ts'
 import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript, Upload } from './db.ts'
 import { record, userChain } from './events.ts'
@@ -138,7 +139,7 @@ export async function workOnce(s: Core, ai: { ears: Ears; mind: Mind | null }, k
     await tally(s, `job:${job.kind}`, performance.now() - began)
   } catch (error) {
     // Never the content: only what went wrong.
-    console.error(`The assistant could not finish "${job.kind}" (attempt ${job.attempts}):`, error instanceof Error ? error.message : 'unknown error')
+    console.error(`The assistant could not finish "${job.kind}" (attempt ${job.attempts}):`, mishap(error))
     await s.db.jobs.updateOne(mine, { $set: { locked_until: null, error: codeOf(error), run_at: new Date(s.now().getTime() + job.attempts * MINUTE) } })
     if (job.kind === 'dictate' && job.attempts >= MAX_ATTEMPTS) await notUnderstood(s, job.memory_id)
   }

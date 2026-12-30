@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream/promises'
 import type { MediaFile } from './db.ts'
 import type { Core } from './http.ts'
 import { keyOf, listeningPath, originalPath } from './memories.ts'
+import { mishap } from './mishap.ts'
 import { codeOf, MAX_TRIES } from './tally.ts'
 import { getFile, putFile } from './vault.ts'
 
@@ -130,7 +131,7 @@ export async function prepareOne(s: Core, ffmpeg: string): Promise<boolean> {
   } catch (error) {
     work.stop()
     await s.db.media.updateOne({ _id: media._id }, { $set: { listening_error: codeOf(error) } })
-    console.error('A copy for listening was not made:', error instanceof Error ? error.message : 'unknown error')
+    console.error('A copy for listening was not made:', mishap(error))
   }
   return true
 }
