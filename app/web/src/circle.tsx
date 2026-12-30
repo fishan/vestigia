@@ -82,7 +82,7 @@ export function CirclesPage({ t }: { t: Text }) {
 /** One voice. The colour belongs to the person, and the name stands above in large letters. */
 function Reply({ t, language, circle, reply }: { t: Text; language: Language; circle: string; reply: CircleReply }) {
   const [told, setTold] = useState(reply.heard)
-  const [thanks, setThanks] = useState(Boolean(reply.sign))
+  const [thanks, setThanks] = useState(false)
   const { person, question } = reply
   const heard = () => { if (!told) { setTold(true); api('POST', `/memories/${reply.id}/heard`).catch(() => setTold(false)) } }
   return (
@@ -110,7 +110,7 @@ function Reply({ t, language, circle, reply }: { t: Text; language: Language; ci
           </>
         ) : thanks ? <Warmth t={t} memory={reply} name={person.name} /> : (
           <div className="entry-actions row">
-            <button type="button" className="quiet" onClick={() => setThanks(true)}>{t.circle.thank}</button>
+            <button type="button" className="quiet" onClick={() => setThanks(true)}>{reply.sign ? `${FACES[reply.sign]} ${t.signs[reply.sign]}` : t.circle.thank}</button>
             <a className="quiet button" href={at(circle, `ask:${person.id}`)}>{t.circle.askThis}</a>
           </div>
         )}
