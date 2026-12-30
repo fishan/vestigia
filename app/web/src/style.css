@@ -120,6 +120,16 @@ span.said { display: block; }
 .memories a.story-talk-btn { flex: none; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.95rem; font-size: 0.95rem; background: var(--sky); border: 1.5px solid var(--soft-sep); }
 .memories a.story-talk-btn:hover { background: var(--sun); }
 .memories a.story-talk-btn .icon { width: 1.25rem; height: 1.25rem; }
+/* A page explains itself in place. The button stands in the same corner everywhere. */
+.help { margin-bottom: 1.2rem; }
+.help-button { display: flex; align-items: center; gap: 0.6rem; margin-left: auto; padding: 0.35rem 1.1rem 0.35rem 0.4rem; background: var(--paper); border: 2px solid var(--line); }
+.help-button > span { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--sky); font-weight: 700; }
+.section-sub .help { margin: 0.9rem 0 0; }
+.section-sub .help-button { margin-left: 0; }
+.help-words { margin-top: 0.8rem; padding: 1.1rem 1.1rem 1.2rem; border-radius: 0.95rem; background: var(--surface); border: 1.5px solid var(--divider); }
+.help-words dl { margin: 0 0 1.1rem; display: grid; gap: 0.9rem; }
+.help-words dt { font-weight: 700; }
+.help-words dd { margin: 0.1rem 0 0; font-size: 1.1rem; max-width: 42rem; text-wrap: pretty; }
 summary { cursor: pointer; font-weight: 600; padding: 0.5rem 0; }
 details { margin-top: 1.5rem; }
 .idea { background: var(--sky); border-radius: 0.8rem; padding: 1.1rem 1.3rem 0.6rem; margin-bottom: 1.4rem; font-size: 1.15rem; }

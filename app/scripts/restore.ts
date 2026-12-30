@@ -1,11 +1,12 @@
 // Brings the application back from the second copy into a new folder and checks every recording. Nothing is changed in the cloud
 // or in the folder of the working application. "npm run restore -- E:/somewhere/new", and, if needed, the time of an older copy.
+// "npm run restore -- list" shows the times of all copies. The whole way, step by step: docs/en/RESTORE.md.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import { createCloud } from '../server/cloud.ts'
 import { readConfig } from '../server/config.ts'
-import { bringBack } from '../server/copies.ts'
+import { bringBack, copiesOfDatabase } from '../server/copies.ts'
 import { openDb } from '../server/db.ts'
 import { localStorage } from '../server/storage.ts'
 import { startMongo } from './mongo.ts'
@@ -18,10 +19,16 @@ function stopWith(message: string): never {
 }
 if (!to) stopWith('Where to? For example: npm run restore -- .data/restored')
 const folder = resolve(to)
-if (existsSync(folder) && readdirSync(folder).length) stopWith(`${folder} is not empty. Choose a new folder.`)
+const listing = to === 'list'
+if (!listing && existsSync(folder) && readdirSync(folder).length) stopWith(`${folder} is not empty. Choose a new folder.`)
 if (!existsSync(secrets)) stopWith('The file app/.env.live with the keys is missing. Put it back from your copy: without it nobody can open the recordings.')
 const { cloud, masterKey } = readConfig({ ...process.env, ...parseEnv(readFileSync(secrets, 'utf8')), NODE_ENV: 'development' })
 if (!cloud) stopWith('COPY_URL, COPY_KEY_ID, and COPY_SECRET are missing in app/.env.')
+
+if (listing) {
+  for (const { time, at } of await copiesOfDatabase(createCloud(cloud))) console.log(`${time}  ${at.toLocaleString()}`)
+  process.exit()
+}
 
 mkdirSync(folder, { recursive: true })
 const mongo = await startMongo(join(folder, 'mongo'), 27021)

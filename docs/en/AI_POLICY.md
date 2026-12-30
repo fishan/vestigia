@@ -56,6 +56,25 @@ By default, the original recording, the transcript, and the structured informati
 
 Short texts can be dictated too: a description of a story or a collection, a line about oneself, a note for the family tree or about someone close. The assistant only turns them into words on the Vestigia server and adds nothing of its own. The voice stays until the person confirms the text, because the assistant may mishear; it may also be left instead of a text. If the assistant does not know the language, this is said before the recording, and the voice is kept all the same.
 
+### If the language of a story is changed
+
+The language can be put right on the page of the story, under "Story details", on any day and as many times as needed. The screen itself explains this too, under the button "How it works".
+
+| What | What happens to it |
+|---|---|
+| The voice | never changes |
+| Text corrected by the author | stays |
+| Names, places, and dates confirmed by the author | stay |
+| Text written by the program | stays until the new one is ready; an empty result does not replace it |
+| Unconfirmed guesses, a suggested name, an unanswered question | go, and the assistant thinks of them anew |
+| A conversation with the assistant, if one is going on | ends; what was said is saved, and it can be started again |
+| Those to whom the story is open | hear it as before and see the new text when it is ready |
+
+- The assistant listens again only if the author has allowed it to listen to this story.
+- "Another language" means that the assistant does not know it. The story stays as a voice, and the text written by the program is removed, because it did not understand the words. Text corrected by the author stays.
+- Parakeet recognises the language by itself among its 25. So after a change from one of them to another the text may stay almost the same, while the questions, names of stories, and people found will be in the new language.
+- The change of the language is recorded in the event log.
+
 ## Stated and inferred
 
 Three states are distinguished: stated by the person, inferred by AI, and unknown. The fields are described in [EVIDENCE.md](EVIDENCE.md). Even years later, authors must be able to see which details they gave themselves and which the model suggested.

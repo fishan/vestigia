@@ -10,7 +10,7 @@ import { dropGreeting, greetingPath } from '../server/about.ts'
 import { dropNotes } from '../server/notes.ts'
 import { createCloud } from '../server/cloud.ts'
 import { readConfig } from '../server/config.ts'
-import { bringBack, checkOld, copyDatabase, sendNew, thinOut, type Copying } from '../server/copies.ts'
+import { bringBack, checkOld, copiesOfDatabase, copyDatabase, sendNew, thinOut, type Copying } from '../server/copies.ts'
 import { newId } from '../server/crypto.ts'
 import { openDb, type Db } from '../server/db.ts'
 import type { Services } from '../server/http.ts'
@@ -194,6 +194,8 @@ test('everything comes back into an empty place from the cloud and the master ke
   assert.equal(await copyDatabase(s, mark), mark)
   assert.equal([...kept.keys()].filter((k) => k.startsWith('database/')).length, 1, 'the same is not sent twice')
 
+  const [copy] = await copiesOfDatabase(s.cloud)
+  assert.equal(`database/${copy!.time}`, name)
   const other = await openDb({ mongoUrl: mongo.url, mongoDb: 'there' })
   const storage = localStorage(join(folder, 'back'))
   const back = await bringBack({ ...s, db: other, storage })
@@ -203,6 +205,7 @@ test('everything comes back into an empty place from the cloud and the master ke
   assert.deepEqual([(await other.users.findOne())!.used_bytes, await other.sessions.countDocuments()], [5_000_000_000, 0])
   for (const path of [one.path, two.path, asked, hello, said]) assert.ok(readFileSync(join(folder, 'back', path)).equals(readFileSync(here(path))))
   await assert.rejects(bringBack({ ...s, db: other, storage }), /not empty/)
+  await assert.rejects(bringBack({ ...s, db: other, storage }, '20200101T000000Z'), /no copy with the time/)
   const third = await openDb({ mongoUrl: mongo.url, mongoDb: 'third' })
   await assert.rejects(bringBack({ ...s, db: third, storage, config: { masterKey: randomBytes(32) } }), 'another key opens nothing')
   kept.set(name, kept.get(name)!.subarray(0, 400))
@@ -248,4 +251,20 @@ test('old copies of the database go away in time, but never the last one', async
   kept.set(at(90), Buffer.from('x'))
   await thinOut(s)
   assert.equal(kept.size, 1)
+})
+
+test('what was brought back on one port is opened by the application on another, and again after that', async () => {
+  const place = join(folder, 'moved')
+  const first = await startMongo(place, 27944)
+  const made = await openDb({ mongoUrl: first.url, mongoDb: 'vestigia' })
+  await made.erasures.insertOne({ _id: 'x', here: true } as never)
+  await made.close()
+  await first.stop()
+  for (const port of [27945, 27945]) {
+    const again = await startMongo(place, port)
+    const opened = await openDb({ mongoUrl: again.url, mongoDb: 'vestigia' })
+    assert.equal(await opened.erasures.countDocuments(), 1)
+    await opened.close()
+    await again.stop()
+  }
 })

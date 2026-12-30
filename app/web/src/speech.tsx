@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, ApiFailure, type Assistant, type Memory, type User } from './api.ts'
+import { Help } from './help.tsx'
 import { Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 
@@ -36,6 +37,7 @@ export function StoryLanguage({ t, user, memory, onChange }: { t: Text; user: Us
         </label>
       ) : <p><b lang={memory.language}>{nameOfSpeech(t, memory.language)}</b> <button type="button" className="link" onClick={() => setOpen(true)}>{t.talk.change}</button></p>}
       <p className="hint after">{memory.language === 'und' && !open ? t.speech.otherLead : t.speech.anew}</p>
+      <Help t={t} topic="language" />
       <Problem>{error}</Problem>
     </div>
   )

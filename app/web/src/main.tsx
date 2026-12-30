@@ -10,6 +10,7 @@ import { ChatPage, keptQuestion, QuestionScreen, takeQuestionFromAddress } from 
 import { KnockOffer, KnockSetting, NewsBar, useKnocking, useNews } from './news.tsx'
 import { AskPage, InviteBanner, InviteScreen, People, PersonPage, QuestionPage, Reply, SharedWithMe, keptInvite, takeFriendFromAddress, takeInviteFromAddress, useFriend, FriendBanner, FriendScreen, useInvite } from './people.tsx'
 import { InstallSetting } from './install.tsx'
+import { Help, helpFor } from './help.tsx'
 import { Menu, ThemeSwitch } from './menu.tsx'
 import { LegacyPage } from './legacy.tsx'
 import { AreYouWell, FarewellPage, type Reported } from './farewell.tsx'
@@ -361,6 +362,8 @@ function App() {
 
   const news = useNews(user?.id)
   // Whoever has come to the story knows about it already.
+  // An invitation or a question that came with a link takes the place of the page.
+  const topic = connect || question || friend || (invite && invite.state !== 'open') ? null : helpFor(page.name)
   const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : page.name === 'collection' ? news.items.find((n) => n.collection?.id === page.detail)?.id : page.name === 'circle' ? news.items.find((n) => n.circle?.id === page.detail)?.id : undefined
   useEffect(() => { if (known) news.seen([known]) }, [known])
   // Whoever looks at the list of documents has seen that there is a new report.
@@ -427,6 +430,7 @@ function App() {
           <>
             {reported && <AreYouWell t={t} language={language} reported={reported} onDone={() => setReported(null)} />}
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
+            {topic && <Help t={t} topic={topic} />}
             {['memories', 'stories', 'people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items.filter((n) => n.kind !== 'death')} />}
             {connect ? <ConnectScreen t={t} language={language} request={connect} onDone={() => setConnect('')} />
               : invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />

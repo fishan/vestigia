@@ -42,7 +42,7 @@ How it works now:
 - **Checks.** Once a month every recording is read whole in both places and compared with its SHA-256. A damaged copy is replaced with the good one.
 - **Deletion.** What is erased on the server is erased in the cloud. An empty or damaged database cannot erase the copy: only what is named one by one is removed.
 - **Access.** Only a separate program, `server/copier.ts`, has the key of the cloud. The server itself does not know it.
-- **The way back.** `npm run restore -- a/new/folder` brings back the database and the recordings, and every recording is compared with its SHA-256. It needs the keys of the cloud and the file with the master key, which is kept apart. The working folder is not touched.
+- **The way back.** `npm run restore -- a/new/folder` brings back the database and the recordings, and every recording is compared with its SHA-256. It needs the keys of the cloud and the file with the master key, which is kept apart. The working folder is not touched. The whole way, step by step, for anyone who is trusted with it: [how to bring the archive back on another computer](RESTORE.md).
 
 Any storage that speaks S3 will do. This is the second copy; the third, on another kind of medium, is still ahead. The settings are described in `app/.env.example`.
 

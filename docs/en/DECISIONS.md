@@ -116,6 +116,9 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-30 | One's own stories have a page with a search: every story deserves attention, not a line in a list. The server does the searching, because the texts in the database are encrypted and there is no ready index of words |
 | 2026-12-30 | In the app a family conversation is called “Shared memories”, and a talk with the assistant “Remember with the assistant”: the word “conversation” meant both at once |
 | 2026-12-30 | A story in which others are marked is not given to science or AI: one person cannot give away the voices of others. The app only reminds to ask everybody whether they agree. A reply in a family conversation is one person's own recording, and its author may tick it if they wish |
+| 2026-12-31 | The app explains itself on the same screen: the button “How it works” stands in the same place on its pages, and the explanation unfolds there and stays closed until it is asked for. Nobody should have to look for instructions elsewhere. Whoever changes a page changes its explanation too |
+| 2026-12-31 | When the language of a story is changed, nothing made by the person is lost: not the voice, not the corrected text, not the confirmed names. Only the guesses of the program go |
+| 2026-12-31 | Bringing the archive back is described for someone who is not a programmer: [RESTORE.md](RESTORE.md). The archive must not depend on one person |
 
 ## The name
 

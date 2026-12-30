@@ -3,6 +3,7 @@ import { api, type Assistant, type Close, type Listener, type Memory, type Parti
 import { AssistantFacts, AssistantPart, useAssistant } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { InCollections } from './life.tsx'
+import { Help } from './help.tsx'
 import { StoryLanguage } from './speech.tsx'
 import { Notes, SpeakNote } from './notes.tsx'
 import { Donate } from './own.tsx'
@@ -281,6 +282,7 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
   const heard = () => { if (!told) { setTold(true); api('POST', `/memories/${memory.id}/heard`).catch(() => setTold(false)) } }
   return (
     <section className="card wide">
+      <Help t={t} topic="heard" />
       <h1>{nameOf(t, memory)}</h1>
       <p>{t.people.tells} <a className="link" href={`#/person/${owner.id}`}><b>{owner.name}</b></a><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
       {memory.participants && memory.participants.length > 0 && (
@@ -452,6 +454,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
   const dirty = title.trim() !== memory.title || when.trim() !== (memory.when ?? '') || description.trim() !== (memory.description ?? '')
   return (
     <section className="card wide">
+      <Help t={t} topic="memory" />
       <h1>{nameOf(t, memory)}</h1>
       <p>{memory.when && <><b>{memory.when}</b><br /></>}{memory.when && `${t.life.recorded} `}{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
       {memory.participants && memory.participants.length > 0 && (

@@ -147,9 +147,15 @@ export async function copyDatabase(s: Copying, last = '') {
   }
 }
 
+/** The newest comes first. `time` is its name for "npm run restore". */
+export async function copiesOfDatabase(cloud: Cloud) {
+  return (await cloud.list('database/')).map((f) => ({ ...f, time: f.path.slice('database/'.length), at: new Date(timeOf(f.path)) }))
+    .filter((f) => !Number.isNaN(f.at.getTime())).sort((a, b) => b.at.getTime() - a.at.getTime())
+}
+
 /** Every copy of the last two days, then one for each day, and nothing older than a month. The newest always stays. */
 export async function thinOut(s: Copying) {
-  const all = (await s.cloud.list('database/')).filter((f) => !Number.isNaN(timeOf(f.path))).sort((a, b) => timeOf(b.path) - timeOf(a.path))
+  const all = await copiesOfDatabase(s.cloud)
   const days = new Set<string>()
   for (const { path } of all.slice(1)) {
     const age = s.now().getTime() - timeOf(path)
@@ -189,9 +195,9 @@ export async function checkOld(s: Copying) {
 
 /** Brings everything back into an empty database and an empty folder, and checks every recording. */
 export async function bringBack(s: Copying, chosen?: string) {
-  const copies = (await s.cloud.list('database/')).filter((f) => !Number.isNaN(timeOf(f.path))).sort((a, b) => timeOf(b.path) - timeOf(a.path))
-  const copy = chosen ? copies.find((c) => c.path === `database/${chosen}`) : copies[0]
-  if (!copy) throw new Error('There is no copy of the database in the cloud')
+  const copies = await copiesOfDatabase(s.cloud)
+  const copy = chosen ? copies.find((c) => c.time === chosen) : copies[0]
+  if (!copy) throw new Error(chosen ? `There is no copy with the time ${chosen}` : 'There is no copy of the database in the cloud')
   if (await s.db.users.countDocuments()) throw new Error('The database is not empty')
   const plain = through(getFile(s.cloud, databaseKey(s.config.masterKey), copy.path, plainSize(copy.size)), createGunzip())
   const waiting = new Map<string, object[]>()

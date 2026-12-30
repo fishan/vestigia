@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { MongoClient } from 'mongodb'
+import { MongoClient, MongoNetworkError, type Document } from 'mongodb'
 
 /** Finds the MongoDB server: the MONGOD variable, the standard Windows folder, or the system path. */
 function findMongod() {
@@ -26,12 +26,27 @@ export async function startMongo(folder: string, port: number) {
   const client = new MongoClient(`mongodb://127.0.0.1:${port}/?directConnection=true`, { serverSelectionTimeoutMS: 30_000 })
   await Promise.race([client.connect(), failed])
   const admin = client.db('admin')
+  const host = `127.0.0.1:${port}`
+  // Connections break off while the database is finding its place, and that is not a failure.
+  async function ask(command: Document) {
+    for (const end = Date.now() + 30_000; ;) {
+      try {
+        return await Promise.race([admin.command(command), failed])
+      } catch (error) {
+        if (!(error instanceof MongoNetworkError) || Date.now() > end) throw error
+        await new Promise((r) => setTimeout(r, 100))
+      }
+    }
+  }
   try {
-    await admin.command({ replSetInitiate: { _id: 'vestigia', members: [{ _id: 0, host: `127.0.0.1:${port}` }] } })
+    await ask({ replSetInitiate: { _id: 'vestigia', members: [{ _id: 0, host }] } })
   } catch (error) {
     if ((error as { codeName?: string }).codeName !== 'AlreadyInitialized') throw error
+    // A folder remembers the port it was made on. One that came back from the second copy is opened on another.
+    const { config } = await ask({ replSetGetConfig: 1 })
+    if (config.members[0].host !== host) await ask({ replSetReconfig: { ...config, version: config.version + 1, members: [{ ...config.members[0], host }] }, force: true })
   }
-  while (!(await admin.command({ hello: 1 })).isWritablePrimary) await new Promise((r) => setTimeout(r, 100))
+  while (!(await ask({ hello: 1 })).isWritablePrimary) await new Promise((r) => setTimeout(r, 100))
   await client.close()
   return {
     url: `mongodb://127.0.0.1:${port}/?replicaSet=vestigia`,
