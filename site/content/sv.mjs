@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Varje liv lämnar ett spår',
-    lead: 'Vi vet knappt hur våra gammelföräldrars röster lät — hur de skrattade, vad de drömde om, vad livet lärde dem. Det som gått förlorat kommer aldrig tillbaka. Men i dag har vi chansen att inte beröva dem som kommer efter oss det: att bevara vår levande röst, berättelser om våra föräldrar och vår hembygd och varma ord på vägen — för barn, barnbarn och framtida generationer.',
+    lead: 'Vi vet knappt hur våra gammelföräldrars röster lät — hur de skrattade, vad de drömde om, vad livet lärde dem. Det som gått förlorat kommer aldrig tillbaka. Men i dag har vi chansen att inte beröva våra arvingar det: att bevara vår levande röst, berättelser om våra föräldrar och vår hembygd och varma ord på vägen — för barn, barnbarn och framtida generationer.',
     primary: 'Jag vill vara med',
     secondary: 'Vad vi bygger',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Vad vi bygger',
     text: 'Ett familjearkiv av levande röster som tillhör dem som berättar dem, skapat för att hålla genom generationer.',
     groups: [
-      ['Familjens och efterkommandes minne', [
+      ['Minnen för familjen och arvingarna', [
         'Barn, barnbarn och barnbarnsbarn får höra din riktiga röst — din värme, ditt skratt, dina tankar och råd',
         'Förfädernas erfarenhet och visdom stannar i familjen i stället för att försvinna som så mycket ur det förflutna',
         'En berättelse hörs bara av de närstående som du själv öppnar den för',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Vanliga frågor',
     items: [
-      ['Mitt liv är vanligt. Vem bryr sig?', 'Dina barn, barnbarn och barnbarnsbarn. Tänk på vad du i dag skulle ge för att få höra din gammelmorfars eller mormors röst, deras tankar och livserfarenhet — men det som gått förlorat kommer inte tillbaka. Enkla berättelser om hemmet, naturen, kärleken, arbetet och misstagen blir en levande familjehistoria som inte finns i någon bok. Missa inte chansen att lämna den till dina efterkommande.'],
+      ['Mitt liv är vanligt. Vem bryr sig?', 'Dina barn, barnbarn och barnbarnsbarn. Tänk på vad du i dag skulle ge för att få höra din gammelmorfars eller mormors röst, deras tankar och livserfarenhet — men det som gått förlorat kommer inte tillbaka. Enkla berättelser om hemmet, naturen, kärleken, arbetet och misstagen blir en levande familjehistoria som inte finns i någon bok. Missa inte chansen att lämna den till dina arvingar.'],
       ['Kan jag spela in en berättelse redan nu?', 'Ja, ett försök pågår och nya personer kommer på inbjudan. Vill du prova, <a href="#contact">skriv till oss</a>. Skicka inga inspelningar med e-post: man berättar i själva Vestigia, där allt är krypterat.'],
       ['Är det ett socialt nätverk?', 'Nej. Det blir ingen reklam, inga topplistor och inget flöde som bestämmer vad du ska se. Berättelserna hörs bara av de närstående som du öppnar dem för. Här finns inga offentliga sidor.'],
       ['Kommer inspelningarna verkligen att finnas kvar länge — och om projektet läggs ner?', 'Att bevara minnet genom generationer är hela vårt mål. Ingen i världen kan ge en juridisk garanti för evighet, men vi gör allt vi förmår och har en god chans att lyckas: kopior på olika platser, en oberoende ideell bevarandefond och framtida flytt till strömlösa medier som 5D-glas. Och skulle projektet någon gång stänga är koden och formatet öppna, du kan alltid ladda ner hela ditt arkiv, och enligt grundlagen går arkivet och fonden till en ideell organisation, aldrig till en privat köpare.'],

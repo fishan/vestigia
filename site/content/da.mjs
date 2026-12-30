@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Hvert liv sætter sit spor',
-    lead: 'Vi ved knap nok, hvordan vores oldeforældres stemmer lød — hvordan de lo, hvad de drømte om, hvad livet lærte dem. Det tabte kommer aldrig tilbage. Men i dag har vi chancen for ikke at snyde dem, der kommer efter os: at gemme vores levende stemme, historier om vores forældre og vores hjemstavn og varme ord på vejen — til børn, børnebørn og kommende generationer.',
+    lead: 'Vi ved knap nok, hvordan vores oldeforældres stemmer lød — hvordan de lo, hvad de drømte om, hvad livet lærte dem. Det tabte kommer aldrig tilbage. Men i dag har vi chancen for ikke at snyde vores arvinger: at gemme vores levende stemme, historier om vores forældre og vores hjemstavn og varme ord på vejen — til børn, børnebørn og kommende generationer.',
     primary: 'Jeg vil være med',
     secondary: 'Det bygger vi',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Det bygger vi',
     text: 'Et familiearkiv af levende stemmer, der tilhører dem, der fortæller dem, skabt til at leve videre gennem generationer.',
     groups: [
-      ['Familiens og efterkommernes erindring', [
+      ['Minder til familien og arvingerne', [
         'Børn, børnebørn og oldebørn vil høre din rigtige stemme — din varme, din latter, dine tanker og dine råd',
         'Forfædrenes erfaring og visdom bliver i familien i stedet for at forsvinde som så meget fra fortiden',
         'En historie høres kun af de nære, du selv åbner den for',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Ofte stillede spørgsmål',
     items: [
-      ['Mit liv er helt almindeligt. Hvem interesserer det?', 'Dine børn, børnebørn og oldebørn. Tænk på, hvad du i dag ville give for at høre din oldefars eller mormors stemme, kende deres tanker og livserfaring — men det tabte kommer ikke tilbage. Enkle historier om hjemmet, naturen, kærligheden, arbejdet og fejlene bliver til en levende familiehistorie, som ikke findes i nogen bog. Gå ikke glip af chancen for at give den videre til dine efterkommere.'],
+      ['Mit liv er helt almindeligt. Hvem interesserer det?', 'Dine børn, børnebørn og oldebørn. Tænk på, hvad du i dag ville give for at høre din oldefars eller mormors stemme, kende deres tanker og livserfaring — men det tabte kommer ikke tilbage. Enkle historier om hjemmet, naturen, kærligheden, arbejdet og fejlene bliver til en levende familiehistorie, som ikke findes i nogen bog. Gå ikke glip af chancen for at give den videre til dine arvinger.'],
       ['Kan jeg allerede optage en historie?', 'Ja, en afprøvning er i gang, og nye mennesker kommer på invitation. Vil du prøve, så <a href="#contact">skriv til os</a>. Send venligst ikke optagelser på e-mail: Man fortæller i selve Vestigia, hvor alt er krypteret.'],
       ['Er det et socialt netværk?', 'Nej. Der kommer ingen reklamer, ranglister eller feed, der bestemmer, hvad du skal se. Historierne høres kun af de nære, du åbner dem for. Her er ingen offentlige sider.'],
       ['Vil optagelserne virkelig holde længe — og hvad hvis projektet lukker?', 'At bevare minderne gennem generationer er hele vores mål. Ingen i verden kan give en juridisk garanti for evighed, men vi gør alt, hvad vi kan, og har en god reel chance: kopier forskellige steder, en uafhængig almennyttig bevaringsfond og fremtidig flytning til strømløse medier som 5D-glas. Og skulle projektet engang lukke, er koden og formatet åbne, du kan altid hente hele dit arkiv, og efter forfatningen går arkivet og fonden til en almennyttig organisation, aldrig til en privat køber.'],

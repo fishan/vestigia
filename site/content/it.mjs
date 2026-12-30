@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Ogni vita lascia una traccia',
-    lead: 'Non sappiamo quasi nulla di come suonavano le voci dei nostri bisnonni: come ridevano, che cosa sognavano, che cosa aveva insegnato loro la vita. Ciò che è perduto non torna più. Oggi però abbiamo l’occasione di non privarne i nostri discendenti: custodire la nostra voce viva, le storie dei genitori e dei nostri luoghi, e parole affettuose per figli, nipoti e chi verrà dopo di noi.',
+    lead: 'Non sappiamo quasi nulla di come suonavano le voci dei nostri bisnonni: come ridevano, che cosa sognavano, che cosa aveva insegnato loro la vita. Ciò che è perduto non torna più. Oggi però abbiamo l’occasione di non privarne i nostri eredi: custodire la nostra voce viva, le storie dei genitori e dei nostri luoghi, e parole affettuose per figli, nipoti e chi verrà dopo di noi.',
     primary: 'Voglio partecipare',
     secondary: 'Che cosa costruiamo',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Che cosa costruiamo',
     text: 'Un archivio di famiglia fatto di voci vive, che appartiene a chi le racconta ed è pensato per attraversare le generazioni.',
     groups: [
-      ['La memoria della famiglia e dei discendenti', [
+      ['Una memoria per la famiglia e gli eredi', [
         'Figli, nipoti e pronipoti ascolteranno la sua vera voce: il suo tono, il suo sorriso, i suoi pensieri e i suoi consigli',
         'L’esperienza e la saggezza degli antenati restano in famiglia invece di svanire come tanto del passato',
         'Una storia la ascoltano solo le persone care a cui lei stesso la apre',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Domande frequenti',
     items: [
-      ['La mia vita è normale. A chi può interessare?', 'Ai suoi figli, nipoti e pronipoti. Pensi a quanto darebbe oggi per ascoltare la voce del suo bisnonno o di sua nonna, conoscere i loro pensieri e la loro esperienza di vita — ma ciò che è perduto non torna più. I racconti semplici sulla casa, la natura, l’amore, il lavoro e gli errori formano una storia di famiglia viva che non esiste in nessun libro. Non perda l’occasione di lasciarla ai suoi discendenti.'],
+      ['La mia vita è normale. A chi può interessare?', 'Ai suoi figli, nipoti e pronipoti. Pensi a quanto darebbe oggi per ascoltare la voce del suo bisnonno o di sua nonna, conoscere i loro pensieri e la loro esperienza di vita — ma ciò che è perduto non torna più. I racconti semplici sulla casa, la natura, l’amore, il lavoro e gli errori formano una storia di famiglia viva che non esiste in nessun libro. Non perda l’occasione di lasciarla ai suoi eredi.'],
       ['Si può già registrare una storia?', 'Sì, è in corso una prova e le persone nuove arrivano su invito. Se vuole provare, <a href="#contact">ci scriva</a>. Per favore non mandi registrazioni per e-mail: si racconta direttamente in Vestigia, dove tutto è cifrato.'],
       ['È un social network?', 'No. Non ci saranno pubblicità, classifiche né un flusso che decide che cosa guardare. Le storie le ascoltano solo le persone care a cui lei le apre. Qui non ci sono pagine pubbliche.'],
       ['Le registrazioni dureranno davvero a lungo — e se il progetto chiude?', 'Custodire la memoria delle generazioni è il nostro vero scopo. Nessuno al mondo può dare una garanzia legale di eternità, ma facciamo tutto il possibile per arrivarci e abbiamo una buona occasione di riuscirci: copie in luoghi diversi, un fondo indipendente senza scopo di lucro e il futuro passaggio a supporti senza elettricità come il vetro 5D. E se il progetto dovesse mai chiudere, il codice e il formato sono aperti, potrà scaricare tutto il suo archivio in qualsiasi momento, e secondo la costituzione l’archivio e il suo fondo passano a un’organizzazione senza scopo di lucro, mai a un acquirente privato.'],

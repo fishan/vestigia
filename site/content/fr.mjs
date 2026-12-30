@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Chaque vie laisse une trace',
-    lead: 'Nous ne savons presque rien de la voix de nos arrière-grands-parents — comment ils riaient, ce dont ils rêvaient, ce que la vie leur avait appris. Ce qui est perdu ne reviendra pas. Aujourd’hui, nous avons la chance de ne pas en priver ceux qui viendront après nous : préserver notre voix vivante, les récits de nos parents et de nos lieux, et des paroles chaleureuses pour nos enfants, petits-enfants et générations futures.',
+    lead: 'Nous ne savons presque rien de la voix de nos arrière-grands-parents — comment ils riaient, ce dont ils rêvaient, ce que la vie leur avait appris. Ce qui est perdu ne reviendra pas. Aujourd’hui, nous avons la chance de ne pas en priver nos héritiers : préserver notre voix vivante, les récits de nos parents et de nos lieux, et des paroles chaleureuses pour nos enfants, petits-enfants et générations futures.',
     primary: 'Je veux participer',
     secondary: 'Ce que nous construisons',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Ce que nous construisons',
     text: 'Une archive familiale de voix vivantes qui appartient à celles et ceux qui les racontent, pensée pour traverser les générations.',
     groups: [
-      ['La mémoire de la famille et des descendants', [
+      ['Une mémoire pour la famille et les héritiers', [
         'Vos enfants, petits-enfants et arrière-petits-enfants entendront votre vraie voix — vos rires, vos pensées et vos paroles à transmettre',
         'L’expérience et la sagesse des aînés restent dans la famille au lieu de disparaître comme tant de choses du passé',
         'Une histoire n’est entendue que par les proches à qui vous l’ouvrez vous-même',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Questions fréquentes',
     items: [
-      ['Ma vie est ordinaire. Qui cela peut-il intéresser ?', 'Vos enfants, petits-enfants et arrière-petits-enfants. Songez à ce que vous donneriez aujourd’hui pour entendre la voix de votre arrière-grand-père ou de votre grand-mère, connaître leurs pensées et leur expérience — mais ce qui est perdu ne revient plus. Des récits simples sur la maison, la nature, l’amour, le travail et les erreurs forment l’histoire vivante de votre famille, qu’aucun manuel ne raconte. Ne manquez pas cette chance de la laisser à vos descendants.'],
+      ['Ma vie est ordinaire. Qui cela peut-il intéresser ?', 'Vos enfants, petits-enfants et arrière-petits-enfants. Songez à ce que vous donneriez aujourd’hui pour entendre la voix de votre arrière-grand-père ou de votre grand-mère, connaître leurs pensées et leur expérience — mais ce qui est perdu ne revient plus. Des récits simples sur la maison, la nature, l’amour, le travail et les erreurs forment l’histoire vivante de votre famille, qu’aucun manuel ne raconte. Ne manquez pas cette chance de la laisser à vos héritiers.'],
       ['Peut-on déjà enregistrer une histoire ?', 'Oui, un essai est en cours, et l’on y entre sur invitation. Si vous souhaitez essayer, <a href="#contact">écrivez-nous</a>. Merci de ne pas envoyer d’enregistrements par e-mail : on raconte dans Vestigia même, où tout est chiffré.'],
       ['Est-ce un réseau social ?', 'Non. Il n’y aura ni publicité, ni classement, ni fil qui décide de ce que vous devez regarder. Les histoires ne sont entendues que par les proches à qui vous les ouvrez. Il n’y a pas de pages publiques ici.'],
       ['Les enregistrements dureront-ils vraiment — et si le projet s’arrête ?', 'Préserver la mémoire à travers les générations est notre raison d’être. Personne au monde ne peut donner une garantie juridique d’éternité, mais nous faisons tout notre possible pour y parvenir et avons une vraie chance d’y réussir : copies en plusieurs lieux, fonds de conservation indépendant à but non lucratif et futur transfert vers des supports sans électricité comme le verre 5D. Et si le projet s’arrêtait un jour, le code et le format sont ouverts, vous pouvez télécharger toute votre archive à tout moment, et selon la constitution l’archive et son fonds passent à une organisation sans but lucratif, jamais à un acheteur privé.'],

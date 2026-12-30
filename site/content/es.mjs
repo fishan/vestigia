@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Cada vida deja una huella',
-    lead: 'Apenas sabemos cómo sonaban las voces de nuestros bisabuelos: cómo reían, con qué soñaban, qué les enseñó la vida. Lo perdido ya no vuelve. Pero hoy tenemos la oportunidad de no privar de ello a nuestros descendientes: conservar nuestra voz viva, las historias de nuestros padres y nuestra tierra, y palabras afectuosas para nuestros hijos, nietos y quienes vendrán después.',
+    lead: 'Apenas sabemos cómo sonaban las voces de nuestros bisabuelos: cómo reían, con qué soñaban, qué les enseñó la vida. Lo perdido ya no vuelve. Pero hoy tenemos la oportunidad de no privar de ello a nuestros herederos: conservar nuestra voz viva, las historias de nuestros padres y nuestra tierra, y palabras afectuosas para nuestros hijos, nietos y quienes vendrán después.',
     primary: 'Quiero participar',
     secondary: 'Qué construimos',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Qué construimos',
     text: 'Un archivo familiar de voces vivas que pertenece a quienes las cuentan, creado para perdurar a través de las generaciones.',
     groups: [
-      ['La memoria de la familia y los descendientes', [
+      ['Memoria para la familia y los herederos', [
         'Sus hijos, nietos y bisnietos oirán su voz real: su tono, su risa, sus pensamientos y sus consejos',
         'La experiencia y la sabiduría de los antepasados permanecen en la familia en lugar de perderse como tanto del pasado',
         'Una historia la escuchan solo los seres queridos a quienes usted mismo la abre',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Preguntas frecuentes',
     items: [
-      ['Mi vida es corriente. ¿A quién le interesa?', 'A sus hijos, nietos y bisnietos. Piense en cuánto daría hoy por oír la voz de su bisabuelo o de su abuela, por conocer sus pensamientos y su experiencia de vida; pero lo perdido ya no vuelve. Los relatos sencillos sobre la casa, la naturaleza, el amor, el trabajo y los errores forman una historia familiar viva que no existe en ningún libro. No deje pasar la oportunidad de dejársela a sus descendientes.'],
+      ['Mi vida es corriente. ¿A quién le interesa?', 'A sus hijos, nietos y bisnietos. Piense en cuánto daría hoy por oír la voz de su bisabuelo o de su abuela, por conocer sus pensamientos y su experiencia de vida; pero lo perdido ya no vuelve. Los relatos sencillos sobre la casa, la naturaleza, el amor, el trabajo y los errores forman una historia familiar viva que no existe en ningún libro. No deje pasar la oportunidad de dejársela a sus herederos.'],
       ['¿Ya puedo grabar una historia?', 'Sí, estamos en fase de prueba y las personas nuevas llegan por invitación. Si quiere probar, <a href="#contact">escríbanos</a>. Por favor, no envíe grabaciones por correo: se cuentan en la propia Vestigia, donde todo está cifrado.'],
       ['¿Es una red social?', 'No. No habrá anuncios, clasificaciones ni un muro que decida qué debe ver. Las historias las escuchan solo los seres queridos a quienes usted las abre. Aquí no hay páginas públicas.'],
       ['¿Se conservarán de verdad las grabaciones mucho tiempo — y si el proyecto se cierra?', 'Conservar la memoria de las generaciones es nuestra razón de ser. Nadie en el mundo puede dar una garantía legal de eternidad, pero nos esforzamos al máximo por lograrlo y tenemos una oportunidad real: copias en lugares distintos, un fondo independiente sin ánimo de lucro y el futuro traslado a soportes sin electricidad como el vidrio 5D. Y si el proyecto llegara a cerrar, el código y el formato son abiertos, podrá descargar todo su archivo en cualquier momento, y según la constitución el archivo y su fondo pasan a una organización sin ánimo de lucro, nunca a un comprador privado.'],

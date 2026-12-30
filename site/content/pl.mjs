@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Każde życie zostawia ślad',
-    lead: 'Prawie nie wiemy, jak brzmiały głosy naszych pradziadków — jak się śmiali, o czym marzyli, czego nauczyło ich życie. Tego, co utracone, już nie odzyskamy. Dziś jednak mamy szansę nie pozbawiać tego naszych potomków: zachować żywy głos, opowieści o rodzicach i rodzinnych stronach oraz ciepłe słowa na drogę — dla dzieci, wnuków i przyszłych pokoleń.',
+    lead: 'Prawie nie wiemy, jak brzmiały głosy naszych pradziadków — jak się śmiali, o czym marzyli, czego nauczyło ich życie. Tego, co utracone, już nie odzyskamy. Dziś jednak mamy szansę nie pozbawiać tego naszych spadkobierców: zachować żywy głos, opowieści o rodzicach i rodzinnych stronach oraz ciepłe słowa na drogę — dla dzieci, wnuków i przyszłych pokoleń.',
     primary: 'Chcę wziąć udział',
     secondary: 'Co budujemy',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Co budujemy',
     text: 'Rodzinne archiwum żywych głosów, które należy do tych, którzy je opowiadają, i powstaje z myślą o kolejnych pokoleniach.',
     groups: [
-      ['Pamięć rodziny i potomków', [
+      ['Pamięć dla rodziny i spadkobierców', [
         'Dzieci, wnuki i prawnuki usłyszą prawdziwy głos — intonację, śmiech, myśli i rady na drogę',
         'Doświadczenie i mądrość przodków zostają w rodzinie zamiast znikać bez śladu jak tak wiele z przeszłości',
         'Opowieści słuchają tylko bliscy, którym autor sam ją otworzy',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Częste pytania',
     items: [
-      ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Dzieci, wnuki i prawnuki. Pomyśl, ile dalibyśmy dziś za to, żeby usłyszeć głos swojego pradziadka albo babci, poznać ich myśli i życiowe doświadczenie — ale tego, co przepadło, nie da się już odzyskać. Z prostych opowieści o domu, przyrodzie, miłości, pracy i błędach powstaje żywa historia rodziny, której nie ma w żadnym podręczniku. Nie przegap szansy, by zostawić ją potomnym.'],
+      ['Moje życie jest zwyczajne. Kogo to zainteresuje?', 'Dzieci, wnuki i prawnuki. Pomyśl, ile dalibyśmy dziś za to, żeby usłyszeć głos swojego pradziadka albo babci, poznać ich myśli i życiowe doświadczenie — ale tego, co przepadło, nie da się już odzyskać. Z prostych opowieści o domu, przyrodzie, miłości, pracy i błędach powstaje żywa historia rodziny, której nie ma w żadnym podręczniku. Nie przegap szansy, by zostawić ją swoim spadkobiercom.'],
       ['Czy można już nagrać opowieść?', 'Tak, trwają próby, a nowe osoby przychodzą z zaproszeniem. Jeśli chcą Państwo spróbować, <a href="#contact">prosimy o wiadomość</a>. Prosimy nie wysyłać nagrań e-mailem: opowiada się w samej Vestigii, tam wszystko jest szyfrowane.'],
       ['Czy to serwis społecznościowy?', 'Nie. Nie będzie reklam, rankingów ani strumienia, który decyduje, co oglądać. Opowieści słuchają tylko bliscy, którym autor je otworzył. Publicznych stron tu nie ma.'],
       ['Czy nagrania naprawdę przetrwają długo — a co, jeśli projekt się skończy?', 'Zachowanie pamięci pokoleń to nasz główny cel. Nikt na świecie nie może dać papierowej gwarancji wieczności, ale ze wszystkich sił do tego dążymy i mamy realną szansę: kopie w różnych miejscach, niezależny fundusz non profit i przyszłe przenoszenie archiwów na trwałe nośniki bez prądu, takie jak szkło 5D. A gdyby projekt kiedyś się zakończył, kod i format są otwarte, całe archiwum zawsze można pobrać do siebie, zaś zgodnie z konstytucją archiwum i jego fundusz przejdą do organizacji non profit, nigdy do prywatnego nabywcy.'],

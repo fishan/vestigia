@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Hvert liv setter spor',
-    lead: 'Vi vet knapt hvordan stemmene til oldeforeldrene våre hørtes ut — hvordan de lo, hva de drømte om, hva livet lærte dem. Det som er tapt, kommer aldri tilbake. Men i dag har vi sjansen til ikke å frarøve dem som kommer etter oss dette: å ta vare på vår levende stemme, historier om foreldre og hjemsted og varme ord på veien — til barn, barnebarn og kommende generasjoner.',
+    lead: 'Vi vet knapt hvordan stemmene til oldeforeldrene våre hørtes ut — hvordan de lo, hva de drømte om, hva livet lærte dem. Det som er tapt, kommer aldri tilbake. Men i dag har vi sjansen til ikke å frarøve arvingene våre dette: å ta vare på vår levende stemme, historier om foreldre og hjemsted og varme ord på veien — til barn, barnebarn og kommende generasjoner.',
     primary: 'Jeg vil bli med',
     secondary: 'Hva vi bygger',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Hva vi bygger',
     text: 'Et familiearkiv av levende stemmer som tilhører dem som forteller dem, skapt for å vare gjennom generasjoner.',
     groups: [
-      ['Familiens og etterkommernes minne', [
+      ['Minner til familien og arvingene', [
         'Barn, barnebarn og oldebarn vil høre din ekte stemme — varmen, latteren, tankene og rådene dine',
         'Forfedrenes erfaring og visdom blir værende i familien i stedet for å forsvinne som så mye fra fortiden',
         'En historie høres bare av de nære du selv åpner den for',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Vanlige spørsmål',
     items: [
-      ['Livet mitt er helt vanlig. Hvem bryr seg?', 'Barna, barnebarna og oldebarna dine. Tenk på hva du i dag ville gitt for å høre stemmen til oldefaren eller mormoren din, kjenne tankene og livserfaringen deres — men det tapte kommer ikke tilbake. Enkle historier om hjemmet, naturen, kjærligheten, arbeidet og feilene blir til en levende familiehistorie som ikke står i noen bok. Ikke gå glipp av sjansen til å gi den videre til etterkommerne dine.'],
+      ['Livet mitt er helt vanlig. Hvem bryr seg?', 'Barna, barnebarna og oldebarna dine. Tenk på hva du i dag ville gitt for å høre stemmen til oldefaren eller mormoren din, kjenne tankene og livserfaringen deres — men det tapte kommer ikke tilbake. Enkle historier om hjemmet, naturen, kjærligheten, arbeidet og feilene blir til en levende familiehistorie som ikke står i noen bok. Ikke gå glipp av sjansen til å gi den videre til arvingene dine.'],
       ['Kan jeg ta opp en historie allerede nå?', 'Ja, en utprøving er i gang, og nye mennesker kommer på invitasjon. Vil du prøve, <a href="#contact">skriv til oss</a>. Vennligst ikke send opptak på e-post: Man forteller i selve Vestigia, der alt er kryptert.'],
       ['Er dette et sosialt nettverk?', 'Nei. Det blir ingen reklame, rangering eller strøm som bestemmer hva du skal se. Historiene høres bare av de nære du åpner dem for. Her finnes ingen offentlige sider.'],
       ['Vil opptakene virkelig vare lenge — og hva om prosjektet legges ned?', 'Å bevare minnene gjennom generasjoner er hele målet vårt. Ingen i verden kan gi en juridisk garanti for evighet, men vi gjør alt vi kan og har en god, reell sjanse: kopier på ulike steder, et uavhengig ideelt bevaringsfond og framtidig flytting til strømløse medier som 5D-glass. Og skulle prosjektet noen gang stenge, er koden og formatet åpne, du kan alltid laste ned hele arkivet ditt, og etter grunnloven går arkivet og fondet til en ideell organisasjon, aldri til en privat kjøper.'],

@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Jedes Leben hinterlässt eine Spur',
-    lead: 'Wir wissen kaum noch, wie die Stimmen unserer Urgroßeltern klangen – wie sie lachten, wovon sie träumten, was das Leben sie gelehrt hat. Was verloren ist, lässt sich nicht zurückholen. Heute aber haben wir die Chance, denen nach uns das nicht vorzuenthalten: unsere lebendige Stimme, Geschichten über Eltern und Heimat und gute Worte für den Weg zu bewahren – für unsere Kinder, Enkel und künftige Generationen.',
+    lead: 'Wir wissen kaum noch, wie die Stimmen unserer Urgroßeltern klangen – wie sie lachten, wovon sie träumten, was das Leben sie gelehrt hat. Was verloren ist, lässt sich nicht zurückholen. Heute aber haben wir die Chance, unseren Erben das nicht vorzuenthalten: unsere lebendige Stimme, Geschichten über Eltern und Heimat und gute Worte für den Weg zu bewahren – für unsere Kinder, Enkel und künftige Generationen.',
     primary: 'Ich möchte mitmachen',
     secondary: 'Was wir bauen',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Was wir bauen',
     text: 'Ein Familienarchiv lebendiger Stimmen, das denen gehört, die sie erzählen – geschaffen, um Generationen zu überdauern.',
     groups: [
-      ['Gedächtnis der Familie und der Nachkommen', [
+      ['Erinnerungen für Familie und Erben', [
         'Kinder, Enkel und Urenkel werden Ihre echte Stimme hören – Ihre Wärme, Ihr Lachen, Ihre Gedanken und guten Worte',
         'Erfahrung und Wissen der Vorfahren bleiben in der Familie, statt spurlos zu verschwinden wie so vieles aus der Vergangenheit',
         'Eine Geschichte hören nur die vertrauten Menschen, für die Sie sie selbst öffnen',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Häufige Fragen',
     items: [
-      ['Mein Leben ist ganz gewöhnlich. Wen interessiert das?', 'Ihre Kinder, Enkel und Urenkel. Denken Sie daran, was Sie heute geben würden, um die Stimme Ihres Urgroßvaters oder Ihrer Großmutter zu hören, ihre Gedanken und ihre Lebenserfahrung zu kennen – doch was verloren ist, kommt nicht zurück. Aus einfachen Erzählungen über Zuhause, Natur, Liebe, Arbeit und Fehler entsteht eine lebendige Familiengeschichte, die in keinem Schulbuch steht. Lassen Sie sich die Chance nicht entgehen, das Ihren Nachkommen zu hinterlassen.'],
+      ['Mein Leben ist ganz gewöhnlich. Wen interessiert das?', 'Ihre Kinder, Enkel und Urenkel. Denken Sie daran, was Sie heute geben würden, um die Stimme Ihres Urgroßvaters oder Ihrer Großmutter zu hören, ihre Gedanken und ihre Lebenserfahrung zu kennen – doch was verloren ist, kommt nicht zurück. Aus einfachen Erzählungen über Zuhause, Natur, Liebe, Arbeit und Fehler entsteht eine lebendige Familiengeschichte, die in keinem Schulbuch steht. Lassen Sie sich die Chance nicht entgehen, das Ihren Erben zu hinterlassen.'],
       ['Kann ich schon eine Geschichte aufnehmen?', 'Ja, die Erprobung läuft, und neue Menschen kommen auf Einladung dazu. Wenn Sie es ausprobieren möchten, <a href="#contact">schreiben Sie uns</a>. Bitte schicken Sie uns keine Aufnahmen per E-Mail: Erzählt wird in Vestigia selbst, dort ist alles verschlüsselt.'],
       ['Ist das ein soziales Netzwerk?', 'Nein. Es gibt keine Werbung, keine Ranglisten und keinen Feed, der entscheidet, was Sie sehen sollen. Geschichten hören nur die vertrauten Menschen, für die Sie sie öffnen. Öffentliche Seiten gibt es hier nicht.'],
       ['Bleiben die Aufnahmen wirklich lange erhalten – und was, wenn das Projekt endet?', 'Die Erinnerung der Generationen zu bewahren ist unser ganzes Ziel. Niemand auf der Welt kann eine juristische Garantie für die Ewigkeit geben, aber wir setzen alles daran und haben eine echte Chance: Kopien an getrennten Orten, ein unabhängiger gemeinnütziger Bewahrungsfonds und der künftige Umzug auf stromlose Datenträger wie 5D-Glas. Und falls das Projekt je endet, sind Code und Format offen, Sie können Ihr ganzes Archiv jederzeit herunterladen, und laut Verfassung gehen Archiv und Fonds an eine gemeinnützige Organisation, nie an einen privaten Käufer.'],

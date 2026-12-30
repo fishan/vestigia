@@ -6,7 +6,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 
 | No. | Decision |
 |---|---|
-| 1 | People, above all older people, leave audio and video memories for their descendants |
+| 1 | People, above all older people, leave audio and video memories for their heirs |
 | 2 | This is a place to leave one's humanity, not a chat |
 | 3 | People can choose to make recordings open, including for training neural networks |
 | 4 | Smart recording: remove pauses, add tags, take older people into account |

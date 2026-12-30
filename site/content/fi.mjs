@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Jokainen elämä jättää jäljen',
-    lead: 'Emme juuri tiedä, miltä esivanhempiemme äänet kuulostivat — miten he nauroivat, mistä he unelmoivat, mitä elämä heille opetti. Menetettyä ei voi saada takaisin. Mutta tänään meillä on mahdollisuus olla jättämättä jälkipolviamme ilman tätä: säilyttää oma elävä ääni, tarinat vanhemmista ja kotiseudusta sekä lämpimät evästykset lapsille, lapsenlapsille ja tuleville sukupolville.',
+    lead: 'Emme juuri tiedä, miltä esivanhempiemme äänet kuulostivat — miten he nauroivat, mistä he unelmoivat, mitä elämä heille opetti. Menetettyä ei voi saada takaisin. Mutta tänään meillä on mahdollisuus olla jättämättä perillisiämme ilman tätä: säilyttää oma elävä ääni, tarinat vanhemmista ja kotiseudusta sekä lämpimät evästykset lapsille, lapsenlapsille ja tuleville sukupolville.',
     primary: 'Haluan mukaan',
     secondary: 'Mitä rakennamme',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Mitä rakennamme',
     text: 'Perheen elävien äänien arkisto, joka kuuluu kertojilleen ja on rakennettu kestämään sukupolvelta toiselle.',
     groups: [
-      ['Perheen ja jälkipolvien muisti', [
+      ['Muistot perheelle ja perillisille', [
         'Lapset, lapsenlapset ja heidän lapsensa kuulevat aidon äänesi — lämpösi, naurusi, ajatuksesi ja evästyksesi',
         'Esivanhempien kokemus ja viisaus jäävät sukuun eivätkä katoa jäljettömiin kuten niin paljon menneisyydestä',
         'Tarinan kuulevat vain ne läheiset, joille itse avaat sen',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Usein kysyttyä',
     items: [
-      ['Elämäni on tavallinen. Ketä se kiinnostaa?', 'Lapsiasi, lapsenlapsiasi ja heidän lapsiaan. Mieti, mitä antaisit tänään kuullaksesi isoisoisäsi tai mummosi äänen, heidän ajatuksensa ja elämänkokemuksensa — mutta menetettyä ei enää saa takaisin. Tavallisista kertomuksista kodista, luonnosta, rakkaudesta, työstä ja erehdyksistä syntyy elävä sukuhistoria, jota ei ole missään kirjassa. Älä jätä tätä mahdollisuutta käyttämättä jälkipolviesi hyväksi.'],
+      ['Elämäni on tavallinen. Ketä se kiinnostaa?', 'Lapsiasi, lapsenlapsiasi ja heidän lapsiaan. Mieti, mitä antaisit tänään kuullaksesi isoisoisäsi tai mummosi äänen, heidän ajatuksensa ja elämänkokemuksensa — mutta menetettyä ei enää saa takaisin. Tavallisista kertomuksista kodista, luonnosta, rakkaudesta, työstä ja erehdyksistä syntyy elävä sukuhistoria, jota ei ole missään kirjassa. Älä jätä tätä mahdollisuutta käyttämättä perillistesi hyväksi.'],
       ['Voinko jo äänittää tarinan?', 'Kyllä, kokeilu on käynnissä, ja uudet ihmiset tulevat kutsusta. Jos haluat kokeilla, <a href="#contact">kirjoita meille</a>. Älä lähetä äänitteitä sähköpostilla: tarinat kerrotaan itse Vestigiassa, jossa kaikki on salattu.'],
       ['Onko tämä sosiaalinen verkosto?', 'Ei. Täällä ei ole mainoksia, suosituimmuuslistoja eikä syötettä, joka päättää, mitä katsot. Tarinat kuulevat vain ne läheiset, joille avaat ne. Julkisia sivuja täällä ei ole.'],
       ['Säilyvätkö äänitteet todella pitkään — ja entä jos hanke loppuu?', 'Muistojen säilyttäminen sukupolvien yli on koko tarkoituksemme. Kukaan maailmassa ei voi antaa paperista takuuta ikuisuudesta, mutta teemme kaikkemme sen eteen ja meillä on hyvä todellinen mahdollisuus onnistua: kopiot eri paikoissa, riippumaton voittoa tavoittelematon säilytysrahasto ja tuleva siirto sähköttömille tallennusvälineille kuten 5D-lasille. Ja jos hanke joskus päättyisi, koodi ja tiedostomuoto ovat avoimia, voit ladata koko arkistosi milloin tahansa, ja perussäännön mukaan arkisto rahastoineen siirtyy voittoa tavoittelemattomalle järjestölle, ei koskaan yksityiselle ostajalle.'],

@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Fiecare viață lasă o urmă',
-    lead: 'Nu știm aproape nimic despre cum sunau vocile străbunicilor noștri — cum râdeau, la ce visau, ce i-a învățat viața. Ce s-a pierdut nu se mai întoarce. Dar astăzi avem șansa de a nu-i lipsi de asta pe urmașii noștri: să păstrăm vocea noastră vie, poveștile despre părinți și locurile natale și vorbe calde — pentru copii, nepoți și cei care vor veni după noi.',
+    lead: 'Nu știm aproape nimic despre cum sunau vocile străbunicilor noștri — cum râdeau, la ce visau, ce i-a învățat viața. Ce s-a pierdut nu se mai întoarce. Dar astăzi avem șansa de a nu-i lipsi de asta pe moștenitorii noștri: să păstrăm vocea noastră vie, poveștile despre părinți și locurile natale și vorbe calde — pentru copii, nepoți și cei care vor veni după noi.',
     primary: 'Vreau să particip',
     secondary: 'Ce construim',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Ce construim',
     text: 'O arhivă de familie plină de voci vii, care aparține celor care povestesc și este gândită să dăinuie peste generații.',
     groups: [
-      ['Memoria familiei și a urmașilor', [
+      ['Memorie pentru familie și moștenitori', [
         'Copiii, nepoții și strănepoții vor auzi vocea dumneavoastră adevărată — râsul, tonul, gândurile și sfaturile',
         'Experiența și înțelepciunea strămoșilor rămân în familie, în loc să se piardă ca atâtea lucruri din trecut',
         'O poveste este ascultată doar de cei dragi cărora le-o deschideți dumneavoastră',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Întrebări frecvente',
     items: [
-      ['Viața mea este obișnuită. Pe cine ar interesa?', 'Pe copii, nepoți și strănepoți. Gândiți-vă cât ați da astăzi să auziți vocea străbunicului sau a bunicii, să le cunoașteți gândurile și experiența de viață — dar ce s-a pierdut nu se mai întoarce. Din povești simple despre casă, natură, iubire, muncă și greșeli se alcătuiește o istorie vie a familiei, care nu există în niciun manual. Nu ratați șansa de a o lăsa urmașilor.'],
+      ['Viața mea este obișnuită. Pe cine ar interesa?', 'Pe copii, nepoți și strănepoți. Gândiți-vă cât ați da astăzi să auziți vocea străbunicului sau a bunicii, să le cunoașteți gândurile și experiența de viață — dar ce s-a pierdut nu se mai întoarce. Din povești simple despre casă, natură, iubire, muncă și greșeli se alcătuiește o istorie vie a familiei, care nu există în niciun manual. Nu ratați șansa de a o lăsa moștenitorilor.'],
       ['Pot înregistra deja o poveste?', 'Da, suntem în perioada de probă, iar oamenii noi vin pe bază de invitație. Dacă doriți să încercați, <a href="#contact">scrieți-ne</a>. Vă rugăm să nu trimiteți înregistrări prin e-mail: se povestește chiar în Vestigia, unde totul este criptat.'],
       ['Este o rețea socială?', 'Nu. Nu vor exista reclame, clasamente sau un flux care să hotărască la ce să vă uitați. Poveștile sunt ascultate doar de cei dragi cărora le deschideți. Aici nu există pagini publice.'],
       ['Vor rezista cu adevărat înregistrările — și ce se întâmplă dacă proiectul se închide?', 'Păstrarea memoriei peste generații este rostul nostru. Nimeni pe lume nu poate oferi o garanție juridică a veșniciei, dar ne străduim din toate puterile și avem o șansă reală: copii în locuri diferite, un fond independent nonprofit și viitoarea mutare pe suporturi fără electricitate precum sticla 5D. Iar dacă proiectul s-ar închide vreodată, codul și formatul sunt deschise, vă puteți descărca oricând toată arhiva, și potrivit constituției arhiva împreună cu fondul trec la o organizație nonprofit, niciodată la un cumpărător privat.'],

@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Every life leaves a trace',
-    lead: 'We barely know how our great-grandparents’ voices sounded — how they laughed, what they dreamed of, what life taught them. What was lost can never be brought back. Today we have a chance not to deprive those who come after us: to leave our living voice, stories of our parents and home, and warm words of guidance — for our children, grandchildren, and future generations.',
+    lead: 'We barely know how our great-grandparents’ voices sounded — how they laughed, what they dreamed of, what life taught them. What was lost can never be brought back. Today we have a chance not to deprive our heirs: to leave our living voice, stories of our parents and home, and warm words of guidance — for our children, grandchildren, and future generations.',
     primary: 'I want to take part',
     secondary: 'What we’re building',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'What we’re building',
     text: 'A family archive of living voices that belongs to the people who tell them, built to endure across generations.',
     groups: [
-      ['Family memory and descendants', [
+      ['Memory for your family and heirs', [
         'Children, grandchildren, and great-grandchildren will hear your real voice — your warmth, laughter, thoughts, and guidance',
         'The experience and wisdom of ancestors stay in the family instead of vanishing like so much of the past',
         'A story is heard only by the loved ones you choose to open it to',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Common questions',
     items: [
-      ['My life is ordinary. Who would care?', 'Your children, grandchildren, and great-grandchildren. Think of what you would give today to hear your great-grandfather’s or grandmother’s voice, their thoughts and life experience — yet what was lost cannot be brought back. Simple stories about home, nature, love, work, and mistakes form a living family history found in no textbook. Do not miss the chance to leave it to your descendants.'],
+      ['My life is ordinary. Who would care?', 'Your children, grandchildren, and great-grandchildren. Think of what you would give today to hear your great-grandfather’s or grandmother’s voice, their thoughts and life experience — yet what was lost cannot be brought back. Simple stories about home, nature, love, work, and mistakes form a living family history found in no textbook. Do not miss the chance to leave it to your heirs.'],
       ['Can I record a story already?', 'Yes, a trial is going on, and new people come by invitation. If you would like to try it, <a href="#contact">write to us</a>. Please do not email us recordings: stories are told in Vestigia itself, where they are encrypted.'],
       ['Is this a social network?', 'No. There will be no ads, ratings, or feed that decides what you should watch. Stories are heard only by the close people you open them to. There are no public pages here.'],
       ['Will the recordings truly last — and what if the project closes?', 'Preserving memory across generations is our whole purpose. Nobody on earth can give a legal guarantee of eternity, yet we do everything in our power to strive for it and have a real chance to succeed: copies in separate places, an independent non-profit preservation fund, and future migration onto zero-power media such as 5D glass. And if the project ever closes, the code and format are open, you can download your whole archive at any time, and under the constitution the archive and its fund pass to a non-profit organization, never to a private buyer.'],

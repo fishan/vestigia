@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Elk leven laat een spoor na',
-    lead: 'We weten nauwelijks hoe de stemmen van onze overgrootouders klonken — hoe ze lachten, waarvan ze droomden, wat het leven hun leerde. Wat verloren is, komt nooit terug. Vandaag hebben we de kans om dat onze nakomelingen niet te onthouden: onze levende stem, verhalen over onze ouders en thuis, en warme woorden te bewaren voor onze kinderen, kleinkinderen en latere generaties.',
+    lead: 'We weten nauwelijks hoe de stemmen van onze overgrootouders klonken — hoe ze lachten, waarvan ze droomden, wat het leven hun leerde. Wat verloren is, komt nooit terug. Vandaag hebben we de kans om dat onze erfgenamen niet te onthouden: onze levende stem, verhalen over onze ouders en thuis, en warme woorden te bewaren voor onze kinderen, kleinkinderen en latere generaties.',
     primary: 'Ik wil meedoen',
     secondary: 'Wat we bouwen',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'Wat we bouwen',
     text: 'Een familiearchief van levende stemmen dat toebehoort aan wie ze vertelt, gebouwd om generaties te overleven.',
     groups: [
-      ['Het geheugen van familie en nakomelingen', [
+      ['Herinneringen voor familie en erfgenamen', [
         'Kinderen, kleinkinderen en achterkleinkinderen horen uw echte stem — uw warmte, lach, gedachten en raad',
         'De ervaring en wijsheid van voorouders blijven in de familie in plaats van te verdwijnen zoals zoveel uit het verleden',
         'Een verhaal horen alleen de dierbaren voor wie u het zelf opent',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Veelgestelde vragen',
     items: [
-      ['Mijn leven is heel gewoon. Wie zit daarop te wachten?', 'Uw kinderen, kleinkinderen en achterkleinkinderen. Bedenk wat u vandaag zou geven om de stem van uw overgrootvader of oma te horen, hun gedachten en levenservaring te kennen — maar wat verloren is, komt niet terug. Eenvoudige verhalen over thuis, de natuur, liefde, werk en fouten vormen een levende familiegeschiedenis die in geen enkel boek staat. Mis de kans niet om dat aan uw nakomelingen na te laten.'],
+      ['Mijn leven is heel gewoon. Wie zit daarop te wachten?', 'Uw kinderen, kleinkinderen en achterkleinkinderen. Bedenk wat u vandaag zou geven om de stem van uw overgrootvader of oma te horen, hun gedachten en levenservaring te kennen — maar wat verloren is, komt niet terug. Eenvoudige verhalen over thuis, de natuur, liefde, werk en fouten vormen een levende familiegeschiedenis die in geen enkel boek staat. Mis de kans niet om dat aan uw erfgenamen na te laten.'],
       ['Kan ik al een verhaal opnemen?', 'Ja, er loopt een proef en nieuwe mensen komen op uitnodiging. Wilt u het proberen, <a href="#contact">schrijf ons dan</a>. Stuur alstublieft geen opnamen per e-mail: vertellen doet u in Vestigia zelf, daar is alles versleuteld.'],
       ['Is dit een sociaal netwerk?', 'Nee. Er komen geen advertenties, ranglijsten of tijdlijn die bepaalt wat u moet bekijken. Verhalen horen alleen de dierbaren voor wie u ze opent. Openbare pagina’s zijn er niet.'],
       ['Blijven de opnamen echt lang bewaard — en wat als het project stopt?', 'Herinneringen doorgeven over generaties is ons hele doel. Niemand ter wereld kan een juridische garantie voor de eeuwigheid geven, maar we zetten alles op alles om dat te bereiken en hebben een goede kans van slagen: kopieën op verschillende plaatsen, een onafhankelijk bewaarfonds zonder winstoogmerk en een toekomstige overstap naar stroomloze dragers zoals 5D-glas. En mocht het project ooit stoppen, dan zijn code en formaat open, kunt u uw hele archief altijd downloaden en gaan archief en fonds volgens de grondwet naar een organisatie zonder winstoogmerk, nooit naar een particuliere koper.'],

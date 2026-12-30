@@ -13,7 +13,7 @@ export default {
 
   hero: {
     heading: 'Cada vida deixa um rasto',
-    lead: 'Quase não sabemos como soavam as vozes dos nossos bisavós — como riam, com que sonhavam, o que a vida lhes ensinou. O que se perdeu já não volta. Mas hoje temos a oportunidade de não privar disso os nossos descendentes: guardar a nossa voz viva, as histórias dos pais e dos nossos lugares, e palavras de carinho para os filhos, os netos e quem vier depois de nós.',
+    lead: 'Quase não sabemos como soavam as vozes dos nossos bisavós — como riam, com que sonhavam, o que a vida lhes ensinou. O que se perdeu já não volta. Mas hoje temos a oportunidade de não privar disso os nossos herdeiros: guardar a nossa voz viva, as histórias dos pais e dos nossos lugares, e palavras de carinho para os filhos, os netos e quem vier depois de nós.',
     primary: 'Quero participar',
     secondary: 'O que construímos',
     voices: [
@@ -94,7 +94,7 @@ export default {
     heading: 'O que construímos',
     text: 'Um arquivo familiar de vozes vivas que pertence a quem as conta, pensado para atravessar gerações.',
     groups: [
-      ['A memória da família e dos descendentes', [
+      ['Memória para a família e os herdeiros', [
         'Os seus filhos, netos e bisnetos ouvirão a sua voz verdadeira — o riso, o tom, os pensamentos e os conselhos',
         'A experiência e a sabedoria dos antepassados ficam na família em vez de se perderem como tanto do passado',
         'Uma história é ouvida apenas pelos entes queridos a quem a abre',
@@ -140,7 +140,7 @@ export default {
   faq: {
     heading: 'Perguntas frequentes',
     items: [
-      ['A minha vida é comum. A quem interessa?', 'Aos seus filhos, netos e bisnetos. Pense no que daria hoje para ouvir a voz do seu bisavô ou da sua avó, conhecer os seus pensamentos e a sua experiência de vida — mas o que se perdeu já não volta. As histórias simples sobre a casa, a natureza, o amor, o trabalho e os erros formam uma história de família viva que não vem em nenhum livro. Não perca a oportunidade de a deixar aos seus descendentes.'],
+      ['A minha vida é comum. A quem interessa?', 'Aos seus filhos, netos e bisnetos. Pense no que daria hoje para ouvir a voz do seu bisavô ou da sua avó, conhecer os seus pensamentos e a sua experiência de vida — mas o que se perdeu já não volta. As histórias simples sobre a casa, a natureza, o amor, o trabalho e os erros formam uma história de família viva que não vem em nenhum livro. Não perca a oportunidade de a deixar aos seus herdeiros.'],
       ['Já posso gravar uma história?', 'Sim, está a decorrer um período de teste, e as pessoas novas chegam por convite. Se quiser experimentar, <a href="#contact">escreva-nos</a>. Por favor, não envie gravações por e-mail: conta-se na própria Vestigia, onde tudo está cifrado.'],
       ['Isto é uma rede social?', 'Não. Não haverá anúncios, classificações nem um feed que decida o que deve ver. As histórias são ouvidas apenas pelos entes queridos a quem as abre. Aqui não há páginas públicas.'],
       ['As gravações vão mesmo durar muito tempo — e se o projeto acabar?', 'Preservar a memória das gerações é a nossa verdadeira missão. Ninguém no mundo pode dar uma garantia jurídica de eternidade, mas empenhamo-nos com todas as forças para o conseguir e temos uma boa hipótese real: cópias em locais diferentes, um fundo independente sem fins lucrativos e a futura passagem para suportes sem eletricidade como o vidro 5D. E se o projeto algum dia terminar, o código e o formato são abertos, pode descarregar todo o seu arquivo a qualquer momento, e segundo a constituição o arquivo e o seu fundo passam para uma organização sem fins lucrativos, nunca para um comprador privado.'],
