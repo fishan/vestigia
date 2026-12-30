@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type AskState, type Assistant, type Memory, type User } from './api.ts'
 import { useAssistant } from './assistant.tsx'
-import { Form, Problem, useAction } from './parts.tsx'
+import { Form, Named, Problem, useAction } from './parts.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import { useFresh } from './people.tsx'
@@ -93,7 +93,7 @@ function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text
         <section className="later">
           <h2>{t.talk.closeAsk}</h2>
           <ul className="list memories">
-            {close.map((a) => <li key={a.id}><button className="go plain" onClick={() => onStart({ topic: '', question: a.text || t.people.spoken, ask: a.id })}><span><b>{a.text || t.people.spoken}</b><small>{a.own ? t.chat.ownQuestion.replace(/:$/, '') : a.person.name}</small></span></button></li>)}
+            {close.map((a) => <li key={a.id}><button className="go plain" onClick={() => onStart({ topic: '', question: a.text || t.people.spoken, ask: a.id })}><span>{a.own ? <small>{t.chat.ownQuestion.replace(/:$/, '')}</small> : <b>{a.person.name}</b>}<span className="said">{a.text || t.people.spoken}</span></span></button></li>)}
           </ul>
         </section>
       )}
@@ -213,7 +213,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
         const said = words(m.id)
         return (
           <div key={m.id} className="turn">
-            {m.question && <div className="says">{m.question}{m.question_voice && !voice.recording && <AskVoice t={t} ask={m.question_voice} />}</div>}
+            {m.question && <div className="says"><Named name={m.question_by}>{m.question}</Named>{m.question_voice && !voice.recording && <AskVoice t={t} ask={m.question_voice} />}</div>}
             <div className="told">
               <p>{said || (said === '' ? t.assistant.noWords : t.talk.voiceOnly)}</p>
               {/* An old answer must not sound into the recording of a new one. */}
@@ -224,7 +224,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
       })}
       {question && !sent && (
         <div className="says now" aria-live="polite">
-          {close && <small>{close.person.name} {t.people.asks}:</small>}
+          {close && <small><b>{close.person.name}</b> {t.people.asks}:</small>}
           {question.text}
           {close?.voice && !voice.recording && <AskVoice t={t} ask={close.id} ms={close.voice.duration_ms} big />}
         </div>

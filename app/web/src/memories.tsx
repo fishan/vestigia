@@ -5,7 +5,7 @@ import { AskedAbout, AskedYou, Listeners } from './people.tsx'
 import { InCollections } from './life.tsx'
 import { Donate, TakeAll } from './own.tsx'
 import { AskVoice, originalOf } from './voice.tsx'
-import { FACES, Form, Problem, useAction } from './parts.tsx'
+import { FACES, Form, Named, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
 import { clock, delayed } from './tell.tsx'
 import type { Language, Text } from './text.ts'
@@ -97,13 +97,13 @@ export function Memories({ t, language, user }: { t: Text; language: Language; u
 }
 
 /** The author has the texts from the assistant, together with the right to correct them. */
-function Recordings({ t, memory, onPlay, own }: { t: Text; memory: Memory; onPlay?: () => void; own?: { state: Assistant | null; onChange: (s: Assistant) => void } }) {
+function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKnown?: () => void; own?: { state: Assistant | null; onChange: (s: Assistant) => void } }) {
   const textOf = (media: string) => own?.state?.transcript.find((x) => x.media_id === media)
   return memory.media.map((f, i) => (
     <div key={f.id} className="recorded">
-      {(f.question || i > 0) && <h3>{f.question ?? t.assistant.addition}</h3>}
+      {f.question ? <h3 className="said"><Named name={f.question_by}>{f.question}</Named></h3> : i > 0 && <h3>{t.assistant.addition}</h3>}
       {f.question_voice && <AskVoice t={t} ask={f.question_voice} />}
-      <Recorded t={t} memory={memory.id} file={f} words={own ? textOf(f.id) : f.words} onPlay={onPlay} fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }} />
+      <Recorded t={t} memory={memory.id} file={f} words={own ? textOf(f.id) : f.words} onKnown={onKnown} fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }} />
     </div>
   ))
 }
@@ -135,11 +135,8 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
     <section className="card wide">
       <h1>{nameOf(t, memory)}</h1>
       <p>{t.people.tells} <a className="link" href={`#/person/${owner.id}`}><b>{owner.name}</b></a><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
-      <Recordings t={t} memory={memory} onPlay={heard} />
-      <div className="having-read">
-        <p className="hint after" role="status">{told ? t.people.toldHint : t.people.heardHint}</p>
-        {!told && memory.media.some((f) => f.words?.segments.length) && <button className="quiet" onClick={heard}>{t.people.haveRead}</button>}
-      </div>
+      <Recordings t={t} memory={memory} onKnown={heard} />
+      <p className="hint after">{t.people.heardHint}</p>
       <Warmth t={t} memory={memory} name={owner.name} />
       <p className="big later"><a className="main button" href={`#/ask/${owner.id}/${memory.id}`}>{t.people.askAbout}</a></p>
       <AskedAbout t={t} memory={memory.id} />
@@ -196,7 +193,7 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
         <ul className="list">
           {memory.media.map((f, i) => (
             <li key={f.id}>
-              <span><b>{memory.media.length > 1 && `${i + 1}. `}{f.question ?? (i ? t.assistant.addition : t.memories.itself)}</b><small>{f.duration_ms ? `${clock(f.duration_ms)} · ` : ''}{weight(language, f.size)}</small></span>
+              <span><span className="said">{memory.media.length > 1 && `${i + 1}. `}{f.question ? <Named name={f.question_by}>{f.question}</Named> : i ? t.assistant.addition : t.memories.itself}</span><small>{f.duration_ms ? `${clock(f.duration_ms)} · ` : ''}{weight(language, f.size)}</small></span>
               <a className="quiet button" href={originalOf(memory.id, f.id)} download>{t.memories.download}</a>
             </li>
           ))}

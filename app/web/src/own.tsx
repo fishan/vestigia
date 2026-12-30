@@ -10,7 +10,7 @@ import { Confirm, useGuarded } from './ways.tsx'
 const KINDS: AboutLine['kind'][] = ['born', 'parents', 'grew', 'lived', 'family', 'studied', 'worked', 'served', 'languages', 'loves', 'travelled', 'proud', 'dream', 'other']
 
 function Line({ t, line }: { t: Text; line: AboutLine }) {
-  return <span><small>{t.about.kinds[line.kind]}{line.when && ` · ${line.when}`}</small><b>{line.text}</b></span>
+  return <span><small>{t.about.kinds[line.kind]}{line.when && ` · ${line.when}`}</small><span className="said">{line.text}</span></span>
 }
 export const AboutLines = ({ t, items }: { t: Text; items: AboutLine[] }) => <ul className="list about-lines">{items.map((x, i) => <li key={i}><Line t={t} line={x} /></li>)}</ul>
 

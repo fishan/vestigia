@@ -1266,7 +1266,7 @@ test('a question from someone close is answered with a story, and the author dec
   const [question] = (await get(mary, '/asks')).to_me
   assert.deepEqual([question.text, question.person.name], ['Каким был прадедушка?', 'Пётр'])
   const story = await answer(mary, question.id)
-  assert.equal(story.saved.media[0].question, 'Пётр: Каким был прадедушка?')
+  assert.deepEqual([story.saved.media[0].question, story.saved.media[0].question_by], ['Пётр: Каким был прадедушка?', 'Пётр'])
   assert.deepEqual([(await get(mary, '/asks')).to_me.length, (await get(peter, '/asks')).from_me[0].answer], [0, null])
   assert.equal((await listen(peter.cookie, story)).status, 404)
   assert.deepEqual((await get(mary, `/memories/${story.memory}/access`)).people.map((p: any) => [p.name, p.open, p.waiting]), [['Пётр', false, true]])

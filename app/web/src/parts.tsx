@@ -45,6 +45,10 @@ export const shareText = (data: ShareData) => navigator.share(data).catch((e) =>
 
 export const Problem = ({ children }: { children: string }) => (children ? <p className="problem" role="alert">{children}</p> : null)
 
+/** Names are bold, and what people say is not, so that one is easily told from the other. */
+export const Named = ({ name, children }: { name?: string | null; children: string }) =>
+  name && children.startsWith(`${name}: `) ? <><b>{name}:</b> {children.slice(name.length + 2)}</> : <>{children}</>
+
 /** Signs of warmth. The words are in text.ts. */
 export const FACES: Record<Sign, string> = { heart: '❤️', hug: '🤗', smile: '😊', flowers: '💐', bravo: '👏', thanks: '🙏' }
 

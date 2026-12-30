@@ -64,6 +64,9 @@ export async function showShared(s: Member, list: Memory[]) {
 /** Which question a recording answers. */
 export const questionOf = (s: Core, m: Memory, f: MediaFile) => (f.question_sealed ? open(keyOf(s, m), f._id, f.question_sealed) as string : null)
 
+/** Who asked it: the name stands before the question. The assistant has no name. */
+const askedBy = (f: MediaFile, question: string | null) => ((f.ask || f.question_voice) && question?.match(/^([^:?\n]{1,80}): /)?.[1]) || null
+
 /** The copy for listening, if it is ready. */
 export const listeningOf = (f: MediaFile) => (f.listening ? { duration_ms: f.listening.duration_ms, pauses: f.listening.pauses } : null)
 
@@ -82,7 +85,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   recorded_at: m.recorded_at,
   deleted_at: m.deleted_at,
   erased_after: m.deleted_at && new Date(m.deleted_at.getTime() + RESTORE_MS),
-  media: media.map((f) => ({ id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f), question_voice: f.question_voice?.ask ?? null, listening: listeningOf(f) })),
+  media: media.map((f) => ({ question_by: askedBy(f, questionOf(s, m, f)), id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f), question_voice: f.question_voice?.ask ?? null, listening: listeningOf(f) })),
 })
 const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
 

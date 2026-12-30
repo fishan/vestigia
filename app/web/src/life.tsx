@@ -68,7 +68,7 @@ export function LifePage({ t, language }: { t: Text; language: Language }) {
               <li key={x.story?.id ?? `${x.line!.kind}${x.from}${x.line!.text}`}>
                 <b className="year">{x.from === x.to ? x.from : `${x.from}–${x.to}`}</b>
                 {x.story ? <a className="go" href={`#/memory/${x.story.id}`}><span><b>{called(t, x.story)}</b><small>{words(x)}</small></span></a>
-                  : <span><small>{t.about.kinds[x.line!.kind]}</small>{x.line!.text}</span>}
+                  : <span><small>{t.about.kinds[x.line!.kind]}</small><span className="said">{x.line!.text}</span></span>}
               </li>
             ))}
           </ol>
@@ -145,7 +145,7 @@ export function SharedCollections({ t, person }: { t: Text; person?: string }) {
     <section className="shared">
       <h2>{t.collections.shared}</h2>
       <ul className="list memories">
-        {list.map((c) => <li key={c.id}><a className="go" href={`#/collection/${c.id}`}><span><b>{c.title}</b><small>{!person && `${c.owner.name} · `}{t.home.stories}: {c.stories}</small></span></a></li>)}
+        {list.map((c) => <li key={c.id}><a className="go" href={`#/collection/${c.id}`}><span>{!person && <b>{c.owner.name}</b>}<span className="said">{c.title}</span><small>{t.home.stories}: {c.stories}</small></span></a></li>)}
       </ul>
     </section>
   )
@@ -182,8 +182,7 @@ export function CollectionPage({ t, language, id }: { t: Text; language: Languag
       <ul className="list memories">
         {one.stories.map((m) => (
           <li key={m.id}><a className="go" href={`#/memory/${m.id}`}>
-            <span><b>{called(t, m)}</b><small>{m.when || day(language, m.recorded_at)}</small></span>
-            {!m.heard && <span className="new">{t.people.fresh}</span>}
+            <span><b>{called(t, m)}</b><small>{m.when || day(language, m.recorded_at)}</small>{!m.heard && <span className="new">{t.people.fresh}</span>}</span>
           </a></li>
         ))}
       </ul>
@@ -204,7 +203,7 @@ export function CollectionPage({ t, language, id }: { t: Text; language: Languag
             <h2>{t.people.whoHears}</h2>
             {one.people.length === 0 ? <p>{t.people.onlyYou} <a className="link" href="#/people">{t.people.invite}</a></p> : <p>{t.collections.hearsLead}</p>}
             <ul className="list">
-              {one.people.map((p) => <li key={p.id}><label className="tick"><input type="checkbox" checked={p.open} disabled={busy} onChange={() => flip('people', p.id, !p.open)} /><span>{p.name}</span></label></li>)}
+              {one.people.map((p) => <li key={p.id}><label className="tick"><input type="checkbox" checked={p.open} disabled={busy} onChange={() => flip('people', p.id, !p.open)} /><b>{p.name}</b></label></li>)}
             </ul>
           </section>
           <section className="block">

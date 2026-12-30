@@ -129,7 +129,7 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
           {/* The question is what the person has come for, so nothing on the page is larger. */}
           {answer?.question ? (
             <div className="asked-you">
-              {answer.from && <p>{answer.from.name} {t.people.asks}:</p>}
+              {answer.from && <p><b>{answer.from.name}</b> {t.people.asks}:</p>}
               <h1>{answer.question.text || t.people.spoken}</h1>
               {answer.question.voice && <AskVoice t={t} ask={answer.question.id} ms={answer.question.voice.duration_ms} big />}
             </div>

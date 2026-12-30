@@ -57,11 +57,11 @@ async function newsOf(s: Member) {
     const collection = collections.find((c) => c._id === n.subject)
     const what = n.kind === 'story' && answers.includes(n.subject) ? 'answer' : n.kind
     if ((n.from && !person) || ((['story', 'heard', 'sign'].includes(n.kind)) && !memory) || (n.kind === 'collection' && !collection) || (n.kind === 'report' && role === 'participant')) return []
-    return [{ id: n._id, kind: n.kind, text: person ? `${person.display_name}: ${n.sign ? `${FACES[n.sign]} ` : ''}${SAY[language][what]}` : SAY[language][what], memory: memory ? { id: memory._id, title: memory.title } : null, collection: collection ? { id: collection._id, title: collection.title } : null }]
+    return [{ id: n._id, kind: n.kind, who: person?.display_name ?? null, text: person ? `${person.display_name}: ${n.sign ? `${FACES[n.sign]} ` : ''}${SAY[language][what]}` : SAY[language][what], memory: memory ? { id: memory._id, title: memory.title } : null, collection: collection ? { id: collection._id, title: collection.title } : null }]
   })
   if (role === 'participant') return { items }
   // It is not marked as seen: it goes away when the person has decided.
-  const checks = (await waitingFor(s, me)).map((d) => ({ id: d._id, kind: 'check' as const, text: SAY[language].check, memory: null, collection: null }))
+  const checks = (await waitingFor(s, me)).map((d) => ({ id: d._id, kind: 'check' as const, who: null, text: SAY[language].check, memory: null, collection: null }))
   // Only a question whether the person is alive is more urgent.
   return { items: [...items.filter((n) => n.kind === 'death'), ...checks, ...items.filter((n) => n.kind !== 'death')] }
 }

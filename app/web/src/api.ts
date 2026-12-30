@@ -29,7 +29,7 @@ export type Memory = {
   owner?: { id: string; name: string }
   heard?: boolean
   sign?: Sign | null
-  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening; /** Only in a memory of someone else; the author has it from the assistant. */ words?: Words | null }[]
+  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The name at the beginning of the question. */ question_by?: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening; /** Only in a memory of someone else; the author has it from the assistant. */ words?: Words | null }[]
 }
 /** The copy for listening. Its long pauses may be skipped. */
 export type Listening = { duration_ms: number; pauses: [from_ms: number, to_ms: number][] } | null

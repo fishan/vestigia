@@ -10,7 +10,7 @@ import { recordShort, type Spoken } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason, Tell } from './tell.tsx'
 import type { Language, Text } from './text.ts'
-import { AskVoice } from './voice.tsx'
+import { AskVoice, Deck } from './voice.tsx'
 import { Recorded } from './words.tsx'
 
 // ---- An invitation that has just been opened
@@ -248,8 +248,8 @@ export function SharedWithMe({ t, language }: { t: Text; language: Language }) {
       <ul className="list memories">
         {data.items.map((m) => (
           <li key={m.id}><a className="go" href={`#/memory/${m.id}`}>
-            <span><b>{m.title || t.memories.untitled}</b><small>{m.owner!.name} · {new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(m.recorded_at))}</small></span>
-            {!m.heard && <span className="new">{t.people.fresh}</span>}
+            <span><b>{m.owner!.name}</b><span className="said">{m.title || t.memories.untitled}</span><small>{new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(m.recorded_at))}</small>
+              {!m.heard && <span className="new">{t.people.fresh}</span>}</span>
           </a></li>
         ))}
       </ul>
@@ -302,7 +302,7 @@ function Questions({ t, asks, named = false, here, onDrop }: { t: Text; asks: Mi
         const story = a.answer ?? a.about
         return (
           <li key={a.id} className="ask-row">
-            <a className="go" href={`#/question/${a.id}`}><span><b>{a.text || t.people.spoken}</b><small>{[named && a.person.name, story && story.id !== here && `${t.people.story} «${story.title || t.memories.untitled}»`].filter(Boolean).join(' · ')}</small>
+            <a className="go" href={`#/question/${a.id}`}><span>{named && <b>{a.person.name}</b>}<span className="said">{a.text || t.people.spoken}</span>{story && story.id !== here && <small>{t.people.story} «{story.title || t.memories.untitled}»</small>}
               <span className={a.answer ? 'new' : 'asked'}>{a.answer ? t.people.answered : t.people.waiting}</span></span></a>
             {a.voice && <AskVoice t={t} ask={a.id} ms={a.voice.duration_ms} />}
             {!a.answer && onDrop && <button className="link" onClick={() => onDrop(a.id)}>{t.assistant.drop}</button>}
@@ -397,8 +397,8 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
         <ul className="list memories">
           {stories.map((m) => (
             <li key={m.id}><a className="go" href={`#/memory/${m.id}`}>
-              <span><b>{m.title || t.memories.untitled}</b><small>{day(m.recorded_at)}</small></span>
-              {!m.heard ? <span className="new">{t.people.fresh}</span> : m.sign && <span className="face" role="img" aria-label={t.signs[m.sign]}>{FACES[m.sign]}</span>}
+              <span><span className="said">{m.title || t.memories.untitled}</span><small>{day(m.recorded_at)}</small>{!m.heard && <span className="new">{t.people.fresh}</span>}</span>
+              {m.heard && m.sign && <span className="face" role="img" aria-label={t.signs[m.sign]}>{FACES[m.sign]}</span>}
             </a></li>
           ))}
         </ul>
@@ -416,7 +416,7 @@ export function PersonPage({ t, language, id, video }: { t: Text; language: Lang
           <ul className="list memories">
             {answered.map((a) => (
               <li key={a.id}><a className="go" href={`#/question/${a.id}`}>
-                <span><b>{a.text || t.people.spoken}</b><small>{t.people.story} «{a.answer.title || t.memories.untitled}»</small>
+                <span><span className="said">{a.text || t.people.spoken}</span><small>{t.people.story} «{a.answer.title || t.memories.untitled}»</small>
                   <span className={a.open ? 'new' : 'asked'}>{a.open ? t.people.isOpen : t.people.isClosed}</span></span>
               </a></li>
             ))}
@@ -471,7 +471,7 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
       {ask.voice && <p><AskVoice t={t} ask={ask.id} ms={ask.voice.duration_ms} big /></p>}
       <section className="block">
         <h2>{ask.answered ? t.people.theAnswer : t.people.waiting}</h2>
-        {recording && <Recorded t={t} memory={answer!.id} file={recording} words={recording.words} onPlay={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
+        {recording && <Recorded t={t} memory={answer!.id} file={recording} words={recording.words} onKnown={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
         {!ask.answered && (mine ? <p>{t.people.waitingLead}</p> : <div className="big"><a className="main button" href={`#/reply/${ask.id}`}>{t.assistant.answer}</a></div>)}
         {tale && <p>{answer ? t.people.answerIn : t.people.questionAbout} <a className="link" href={`#/memory/${tale.id}`}>«{tale.title || t.memories.untitled}»</a></p>}
       </section>
@@ -552,7 +552,7 @@ function AskAloud({ t, to, about, onSent }: { t: Text; to: string; about?: strin
         </div>
       ) : spoken ? (
         <div className="panel">
-          <audio className="player" controls src={spoken.url} />
+          <Deck t={t} src={spoken.url} ms={spoken.duration_ms} />
           <div className="big">
             <button className="main" disabled={busy} onClick={send}>{t.people.sendQuestion}</button>
             <button className="link" disabled={busy} onClick={start}>{t.people.askAgain}</button>
@@ -615,7 +615,7 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
         {people.map((p) => (
           <li key={p.id}>
             <label className="tick"><input type="checkbox" checked={p.open} disabled={busy} onChange={() => change(p)} />
-              <span>{p.name}{(p.waiting || p.open) && <small>{p.waiting ? t.people.waitsForStory : p.sign ? t.signs[p.sign] : p.heard_at ? t.people.heard : t.people.notHeard}</small>}</span>
+              <span><b>{p.name}</b>{(p.waiting || p.open) && <small>{p.waiting ? t.people.waitsForStory : p.sign ? t.signs[p.sign] : p.heard_at ? t.people.heard : t.people.notHeard}</small>}</span>
               {p.sign && <span className="face" aria-hidden="true">{FACES[p.sign]}</span>}
             </label>
           </li>
@@ -623,7 +623,7 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
         {agents.map((a) => (
           <li key={a.id}>
             <label className="tick"><input type="checkbox" checked={a.open} disabled={busy} onChange={() => run(async () => setAgents((await api<{ agents: Reader[] }>(a.open ? 'DELETE' : 'PUT', `/agents/${a.id}/memories/${memory}`)).agents))} />
-              <span>{a.name}<small>{t.ai.readsText}</small></span>
+              <span><b>{a.name}</b><small>{t.ai.readsText}</small></span>
             </label>
           </li>
         ))}
