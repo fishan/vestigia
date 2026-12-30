@@ -201,6 +201,7 @@ a.tile:hover span { text-decoration: underline; }
 /* In the window with the slider: they move the same recording. */
 .deck-steps { margin-top: 0.8rem; }
 .deck-steps .deck-key { flex-direction: row; gap: clamp(0.2rem, 1.5vw, 0.6rem); min-height: 3.4rem; padding-inline: 0.2rem; white-space: nowrap; }
+@media (max-width: 22rem) { .deck { padding-inline: 0.6rem; } .deck-window { padding-inline: 0.6rem; } .deck-steps .deck-icon { width: 1.1rem; height: 1.1rem; } }
 .deck-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; min-height: 4.1rem; padding: 0.65rem 0.5rem; border: 2px solid var(--ink); border-radius: 0.85rem; background: var(--paper); color: var(--ink); font-size: 1.05rem; font-weight: 700; line-height: 1.15; box-shadow: 0 3px 0 var(--ink); transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease; }
 .deck-key:hover:not(:disabled) { background: var(--sky); }
 .deck-key:active:not(:disabled), .deck-key.active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
