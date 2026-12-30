@@ -69,7 +69,7 @@ Status: draft v0.1.
 - [x] Speech into text on our own side, in 25 European languages
 - [x] One fitting question at a time, answered by voice
 - [x] People, places, and dates found in the story and confirmed by the author
-- [x] The text of the story can be corrected
+- [x] The text of the story can be corrected; so can its language, and then the assistant listens to it once more
 - [x] A timeline of life by decades, with milestones from the page about oneself, people and places from the stories
 - [x] Invite your own AI for conversations (MCP)
 - [x] Give stories to any chat by a link or as text

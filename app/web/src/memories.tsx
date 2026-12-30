@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign } from './api.ts'
+import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
 import { AssistantFacts, AssistantPart, useAssistant } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { InCollections } from './life.tsx'
+import { StoryLanguage } from './speech.tsx'
 import { Notes, SpeakNote } from './notes.tsx'
 import { Donate } from './own.tsx'
 import { Deck, originalOf } from './voice.tsx'
@@ -421,7 +422,7 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
   )
 }
 
-export function MemoryPage({ t, language, id, video, able, onLeave }: { t: Text; language: Language; id: string; video: boolean; able: boolean; onLeave: () => void }) {
+export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t: Text; user: User; language: Language; id: string; video: boolean; able: boolean; onLeave: () => void }) {
   const [memory, setMemory] = useState<Memory | null>(null)
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState('')
@@ -480,6 +481,7 @@ export function MemoryPage({ t, language, id, video, able, onLeave }: { t: Text;
             <Problem>{error}</Problem>
             <p className="row"><button className="main" disabled={busy || !dirty}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
           </Form>
+          <StoryLanguage t={t} user={user} memory={memory} onChange={(m, a) => { setMemory(m); setHelper(a) }} />
           <ParticipantsEditor t={t} memory={memory} onChange={setMemory} onShared={() => setGathered((n) => n + 1)} />
           <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />
           {helper && <AssistantFacts t={t} state={helper} memory={memory.id} onChange={setHelper} />}

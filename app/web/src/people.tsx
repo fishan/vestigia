@@ -508,12 +508,12 @@ export function People({ t, user }: { t: Text; user: User }) {
         <FriendRequests t={t} onAccept={() => run(async () => setPeople(await api('GET', '/people')))} />
         <Keeping t={t} all />
 
-        <section className="page-block pastel pastel-mint">
+        <section className="page-block">
           <h2>{t.people.yourClose}</h2>
           {people?.items.length === 0 && <p>{t.people.nobody}</p>}
-          <ul className="list memories">
+          <ul className="list memories rows">
             {people?.items.map((p) => (
-              <li key={p.id}><a className="go" href={`#/person/${p.id}`}>
+              <li key={p.id} className="pastel pastel-cream"><a className="go" href={`#/person/${p.id}`}>
                 <span>
                   <b className="name">{p.name}</b>
                   {p.note && <span className="person-subnote">{p.note}</span>}
@@ -612,7 +612,7 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
       <Problem>{error}</Problem>
       <div className="page-blocks">
         {(about.length > 0 || greeting) && (
-          <section className="page-block pastel pastel-cream">
+          <section className="page-block">
             <h2>{t.people.aboutPerson} · {person.name}</h2>
             {greeting && (
               <div className="greeting-box" style={{ marginTop: 0, marginBottom: about.length ? '0.9rem' : 0 }}>
@@ -633,7 +633,7 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
 
         <SharedCollections t={t} person={id} />
 
-        <section className="page-block pastel pastel-mint">
+        <section className="page-block">
           <h2>{t.people.shared}</h2>
           {orderedStories.length === 0 ? <p>{t.people.noStories}</p> : (
             <ul className="list memories shared-list">
@@ -676,12 +676,12 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
           </section>
         )}
 
-        <section className="page-block pastel pastel-cream">
+        <section className="page-block">
           <h2>{t.people.mayHear}</h2>
           {mine.length === 0 ? <p>{t.memories.empty}</p> : <p>{t.people.mayHearLead} {t.people.textToo}</p>}
-          <ul className="list">
+          <ul className="list rows">
             {shown.map((m) => (
-              <li key={m.id} className="pick">
+              <li key={m.id} className="pick pastel pastel-cream">
                 <label className="tick"><input type="checkbox" checked={m.open} disabled={busy} onChange={() => flip(m)} />
                   <span>{m.title || t.memories.untitled}<small>{day(m.recorded_at)}{m.open && ` · ${m.sign ? t.signs[m.sign] : m.heard_at ? t.people.heard : t.people.notHeard}`}</small></span>
                   {m.sign && <span className="face" aria-hidden="true">{FACES[m.sign]}</span>}
@@ -693,7 +693,7 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
           {shown.length < mine.length && <button className="quiet" onClick={() => setEvery(true)}>{t.people.allMine}: {mine.length}</button>}
         </section>
 
-        <section className="page-block pastel pastel-coral">
+        <section className="page-block">
           <h2>{t.people.removeTitle}</h2>
           {leaving ? (
             <div className="confirm-inline">

@@ -2525,6 +2525,41 @@ test('in a language that the assistant does not know, the voice is kept, and nob
   assert.equal((await get(mary, `/memories/${memory.id}`)).memory.description, 'Про сад')
 })
 
+test('the language of a story can be put right, and the assistant listens to it once more', async () => {
+  const { mary, peter } = await family()
+  const story = await tell(mary.cookie)
+  const path = `/memories/${story.memory}`
+  await allow(mary.cookie, story.memory)
+  await work(helpers({ said: ['Абра кадабра'] }))
+  const texts = async () => (await assistant(mary.cookie, story.memory)).transcript.map((x: any) => [x.version, x.segments.map((y: any) => y.text).join(' ')])
+  const speak = (language: string, who = mary) => call('PUT', `${path}/language`, { language }, who.cookie)
+  assert.deepEqual(await texts(), [[1, 'Абра кадабра']])
+  assert.equal((await speak('pl', peter)).status, 404)
+  assert.equal((await speak('xx')).status, 400)
+  assert.equal((await speak('kk')).status, 400, 'nobody here understands Kazakh')
+
+  // The old text stays until there is a better one, and for good if nothing better comes.
+  assert.equal((await speak('pl')).body.assistant.state, 'listening')
+  assert.deepEqual(await texts(), [[1, 'Абра кадабра']])
+  await work(helpers({ said: [] }))
+  assert.deepEqual(await texts(), [[1, 'Абра кадабра']])
+  await speak('uk')
+  await work(helpers({ said: ['Моя бабуся мала сад.'] }))
+  assert.deepEqual(await texts(), [[2, 'Моя бабуся мала сад.']])
+
+  // Nobody knows the language: the text goes, the voice stays.
+  const unknown = (await speak('und')).body
+  assert.deepEqual([unknown.language, unknown.assistant.available, unknown.assistant.transcript.length, await db.jobs.countDocuments()], ['und', false, 0, 0])
+  assert.equal(allFiles().length, 1)
+  await speak('uk')
+  await work(helpers({ said: ['Моя бабуся мала сад.'] }))
+  const [[version]] = await texts()
+  assert.equal((await call('PUT', `${path}/transcript`, { media_id: story.upload, version, texts: ['Моя бабуся мала великий сад.'] }, mary.cookie)).status, 200)
+  // What the author has written is not touched by anybody.
+  for (const language of ['und', 'ru']) { await speak(language); await work(helpers({ said: ['Другое'] })) }
+  assert.match((await texts())[0][1], /великий сад/)
+})
+
 test('the author finds a story by any word in it and sees what has become of it', async () => {
   const { mary, peter } = await family()
   const look = async (body: object = {}, who = mary) => (await call('POST', '/memories/search', body, who.cookie)).body

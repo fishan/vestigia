@@ -699,8 +699,8 @@ meter { display: block; width: 100%; height: 1.1rem; margin-bottom: 0.7rem; }
 .entry .quiet.button, .entry .entry-actions .quiet { background: var(--paper); border: 1.5px solid var(--soft-sep); color: var(--ink); }
 
 /* ---- My memories: every story has its place, its numbers, and its people ---- */
-.memories.rows { display: grid; gap: 0.65rem; }
-.page-block .memories.rows li, .page-block .memories.rows li:last-child { border: 1.5px solid var(--soft-sep); border-radius: 0.75rem; padding: 0.35rem 0.75rem; }
+.list.rows { display: grid; gap: 0.65rem; }
+.page-block .list.rows li, .page-block .list.rows li:last-child { border: 1.5px solid var(--soft-sep); border-radius: 0.75rem; padding: 0.35rem 0.75rem; }
 .shelf-search > label { font-weight: 700; }
 .shelf-search .hint { margin: 0.4rem 0 1rem; }
 .shelf-sort { display: block; max-width: 18rem; margin: 1rem 0 0; }

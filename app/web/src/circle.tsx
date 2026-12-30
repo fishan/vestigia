@@ -19,9 +19,9 @@ const namesOf = (people: CirclePerson[]) => people.map((p) => p.name).join(', ')
 const Name = ({ t, person }: { t: Text; person: CirclePerson }) => <b>{person.me ? `${person.name} (${t.circle.you})` : person.name}</b>
 
 const Rows = ({ t, rows }: { t: Text; rows: Row[] }) => (
-  <ul className="list memories">
+  <ul className="list memories rows">
     {rows.map((c) => (
-      <li key={c.id}><a className="go" href={at(c.id)}>
+      <li key={c.id} className="pastel pastel-cream"><a className="go" href={at(c.id)}>
         <span>
           <b>{c.title}</b>
           <small>{[c.people.join(', '), `${t.circle.replies}: ${c.replies}`].filter(Boolean).join(' · ')}</small>
@@ -37,7 +37,7 @@ const Rows = ({ t, rows }: { t: Text; rows: Row[] }) => (
 export function Circles({ t }: { t: Text }) {
   const [all] = useFresh<{ items: Row[] }>('/circles', useStories().arrived)
   return !all?.items.length ? null : (
-    <section className="page-block pastel pastel-mint">
+    <section className="page-block">
       <h2>{t.circle.title}</h2>
       <Rows t={t} rows={all.items.slice(0, 5)} />
       <p className="row"><a className="quiet button" href="#/circles">{t.circle.begin}</a></p>
@@ -57,7 +57,7 @@ export function CirclesPage({ t }: { t: Text }) {
       <h1>{t.circle.title}</h1>
       <p className="lead">{t.circle.lead}</p>
       <div className="page-blocks">
-        {Boolean(all?.items.length) && <section className="page-block pastel pastel-mint"><h2>{t.circle.yours}</h2><Rows t={t} rows={all!.items} /></section>}
+        {Boolean(all?.items.length) && <section className="page-block"><h2>{t.circle.yours}</h2><Rows t={t} rows={all!.items} /></section>}
         <section className="page-block">
           <h2>{t.circle.begin}</h2>
           {close?.items.length === 0 ? <p>{t.circle.nobody} <a className="link" href="#/people">{t.people.invite}</a></p> : close && (

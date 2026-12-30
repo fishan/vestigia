@@ -164,6 +164,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `GET /talk/topics/{id}` | U | The first `question` about it, or `null` while the assistant is thinking. Kept encrypted for a day |
 | `PUT /memories/{id}/talk` | O | Begin a conversation (`on`), in which every answer brings the next question, or end it. Beginning is the consent to the assistant |
 | `POST /memories/{id}/confirm` | O | “Everything is right”: people, places, and dates become the author’s own words |
+| `PUT /memories/{id}/language` | O | Put right the language of a story: the assistant listens once more. The old text stays until there is a new one; what the author has corrected does not change |
 | `PUT /memories/{id}/transcript` | O | Save a corrected text of the recording `media_id`; the machine one is kept |
 
 ### Shared memories (family conversations)

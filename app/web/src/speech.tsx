@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, ApiFailure, type User } from './api.ts'
+import { api, ApiFailure, type Assistant, type Memory, type User } from './api.ts'
 import { Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 
@@ -13,6 +13,33 @@ export function nameOfSpeech(t: Text, code: string) {
 const LATIN: Record<string, string> = { ru: 'Russian', uk: 'Ukrainian', kk: 'Kazakh' }
 /** "Another language" comes last. */
 export const speechList = (t: Text, user: User) => user.features.speech.map((code) => ({ code, name: nameOfSpeech(t, code) })).sort((a, b) => Number(a.code === 'und') - Number(b.code === 'und') || (LATIN[a.code] ?? a.name).localeCompare(LATIN[b.code] ?? b.name, 'en'))
+
+/** The language of a story that has been told already. */
+export function StoryLanguage({ t, user, memory, onChange }: { t: Text; user: User; memory: Memory; onChange: (m: Memory, a: Assistant) => void }) {
+  const [open, setOpen] = useState(false)
+  const { busy, error, run } = useAction(t)
+  const choose = (language: string) => run(async () => {
+    const r = await api<{ language: string; version: number; assistant: Assistant }>('PUT', `/memories/${memory.id}/language`, { language })
+    onChange({ ...memory, language: r.language, version: r.version }, r.assistant)
+    setOpen(false)
+  })
+  const list = speechList(t, user)
+  return (
+    <div className="section-sub">
+      <h3>{t.speech.now}</h3>
+      {open ? (
+        <label>{t.speech.told}
+          <select name="story_language" autoFocus disabled={busy} value={memory.language} onChange={(e) => choose(e.target.value)}>
+            {!list.some((l) => l.code === memory.language) && <option value={memory.language}>{nameOfSpeech(t, memory.language)}</option>}
+            {list.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
+          </select>
+        </label>
+      ) : <p><b lang={memory.language}>{nameOfSpeech(t, memory.language)}</b> <button type="button" className="link" onClick={() => setOpen(true)}>{t.talk.change}</button></p>}
+      <p className="hint after">{memory.language === 'und' && !open ? t.speech.otherLead : t.speech.anew}</p>
+      <Problem>{error}</Problem>
+    </div>
+  )
+}
 
 /** The language of the story, in sight before the recording begins, because it may differ from the language of the pages. */
 export function SpeechChoice({ t, user, onUser }: { t: Text; user: User; onUser: (u: User) => void }) {

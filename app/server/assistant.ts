@@ -11,7 +11,7 @@ import { PAUSE_MS, paceOf } from './fair.ts'
 import { codeOf, MAX_ATTEMPTS, tally } from './tally.ts'
 import type { Consent, Fact, Insight, Job, Language, MediaFile, Memory, Segment, Transcript, Upload } from './db.ts'
 import { record, userChain } from './events.ts'
-import { englishName, understands, wordsOf, type Speech } from './ai/speech.ts'
+import { englishName, speechHere, understands, wordsOf, type Speech } from './ai/speech.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { askKey, askPath, LEADS_AWAY } from './people.ts'
 import { hearNote, notUnderstood } from './notes.ts'
@@ -256,18 +256,21 @@ async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
   const media = await s.db.media.findOne({ _id: mediaId, memory_id: memory._id })
   if (!media) return
   const key = keyOf(s, memory)
-  const done = await s.db.transcripts.countDocuments({ media_id: media._id })
+  // What the author has corrected is never written over; what a machine heard in another language is.
+  const known = await s.db.transcripts.find({ media_id: media._id }).sort({ version: -1 }).toArray()
+  const done = known.some((x) => x.kind === 'corrected' || x.language === memory.language)
   const before = await heardSoFar(s, ears, memory, media._id)
   const segments = done ? null : [...before.segments, ...(await ears.listen(getFile(s.storage, key, originalPath(media), media.size), memory.language, { from_ms: before.upto_ms, more: false })).segments]
   await s.db.transaction(async (tx) => {
     // The person may have deleted the story or changed their mind while we were listening.
     const current = await s.db.memories.findOne({ _id: memory._id, status: 'saved' }, { session: tx })
-    if (!current || !(await agreed(s, memory._id, 'ai_transcription', tx))) return
-    if (segments) {
+    if (!current || current.language !== memory.language || !(await agreed(s, memory._id, 'ai_transcription', tx))) return
+    // Nothing never takes the place of something.
+    if (segments && (!known.length || segments.some((x) => x.text.trim()))) {
       const _id = newId(s.now().getTime())
       await s.db.transcripts.insertOne({
         _id, memory_id: memory._id, owner_id: memory.owner_id, media_id: media._id, kind: 'machine', language: memory.language,
-        engine: ears.of(memory.language), sealed: seal(key, _id, segments), version: 1, created_at: s.now(),
+        engine: ears.of(memory.language), sealed: seal(key, _id, segments), version: (known[0]?.version ?? 0) + 1, created_at: s.now(),
       }, { session: tx })
       await s.db.hearings.deleteOne({ _id: media._id }, { session: tx })
     }
@@ -592,6 +595,34 @@ export const assistantRoutes: Route[] = [
     method: 'get', path: '/memories/:id/assistant', who: 'member',
     async run(s) {
       return stateOf(s, await openMemory(s, s.req.params.id))
+    },
+  },
+  {
+    // The story was told in another language than we thought, or the assistant has learned the language since. It listens once more.
+    method: 'put', path: '/memories/:id/language', who: 'member',
+    async run(s) {
+      const memory = await openMemory(s, s.req.params.id)
+      const language = z.enum(speechHere(s.config.ai) as [Speech, ...Speech[]]).parse(s.req.body?.language)
+      if (language !== memory.language) await s.db.transaction(async (tx) => {
+        const now = await s.db.memories.findOneAndUpdate({ _id: memory._id, status: 'saved' }, { $set: { language, updated_at: s.now() }, $inc: { version: 1 } }, { returnDocument: 'after', session: tx })
+        if (!now) throw new ApiError('not_found', 'Not found.')
+        await s.db.hearings.deleteMany({ memory_id: now._id }, { session: tx })
+        await s.db.jobs.deleteMany({ memory_id: now._id }, { session: tx })
+        // Guesses from words that were misheard go. What the author has confirmed stays.
+        const insight = await s.db.insights.findOne({ _id: now._id }, { session: tx })
+        if (insight) {
+          const thoughts = thoughtsOf(s, now, insight)
+          await keepThoughts(s, tx, now, { ...thoughts, title: '', facts: thoughts.facts.filter((f) => f.confirmed_by_author), question: null, skipped: [], talk: false, notes: undefined })
+        }
+        const media = await s.db.media.find({ memory_id: now._id }, { session: tx }).toArray()
+        const corrected = await s.db.transcripts.distinct('media_id', { memory_id: now._id, kind: 'corrected' }, { session: tx })
+        // Nobody here knows this language, so what a machine wrote down was not understood either. The voice is untouched.
+        if (!understands(s, language)) await s.db.transcripts.deleteMany({ memory_id: now._id, kind: 'machine', media_id: { $nin: corrected } }, { session: tx })
+        else if (await agreed(s, now._id, 'ai_transcription', tx)) for (const m of media) if (!corrected.includes(m._id)) await plan(s, tx, now, 'listen', m._id, true)
+        await record(s.db, tx, { chain: userChain(now.owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: now.owner_id }, subject: { kind: 'memory', id: now._id }, data: { fields: ['language'] }, at: s.now() })
+      })
+      const now = await openMemory(s, memory._id)
+      return { language: now.language, version: now.version, assistant: await stateOf(s, now) }
     },
   },
   {

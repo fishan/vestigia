@@ -106,7 +106,7 @@ export function useKnocking(t: Text, user: User | null | undefined): Knocking {
 }
 
 export const KnockOffer = ({ t, knocking }: { t: Text; knocking: Knocking }) => knocking.state !== 'ask' ? null : (
-  <section className="page-block pastel pastel-mint">
+  <section className="page-block">
     <h2>{t.news.title}</h2>
     <p>{t.news.offer}</p>
     <Problem>{knocking.error}</Problem>

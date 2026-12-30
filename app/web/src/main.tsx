@@ -451,7 +451,7 @@ function App() {
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
-              : page.name === 'memory' ? <MemoryPage key={page.detail} able={user.features.understood} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => { location.hash = '#/stories' }} />
+              : page.name === 'memory' ? <MemoryPage key={page.detail} user={user} able={user.features.understood} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => { location.hash = '#/stories' }} />
                 : page.name === 'memories' ? (
                   <>
                     <h1>{t.home.archive}</h1>

@@ -1,7 +1,7 @@
 const en = {
   languageName: 'English',
   speech: {
-    label: 'I tell my stories in', now: 'Language of the story', other: 'Another language', missing: 'Is your language not here? Choose “Another language”: your voice will be kept, and those you open the story to will hear it.',
+    label: 'I tell my stories in', now: 'Language of the story', told: 'This story is told in', anew: 'If you change it, the assistant listens to the story once more. Your voice and the texts you have corrected stay as they are.', other: 'Another language', missing: 'Is your language not here? Choose “Another language”: your voice will be kept, and those you open the story to will hear it.',
     otherLead: 'Your voice will be kept, and those you open the story to will hear it. The assistant does not know your language yet, so it cannot write down your words or talk with you.', noTalk: 'The assistant does not know this language yet, so it cannot talk with you. You can tell your story right away: your voice will be kept, and those you open the story to will hear it.',
   },
   notes: {
@@ -337,7 +337,7 @@ export type Text = typeof en
 const ru: Text = {
   languageName: 'Русский',
   speech: {
-    label: 'Язык, на котором вы рассказываете', now: 'Язык рассказа', other: 'Другой язык', missing: 'Нет вашего языка? Выберите «Другой язык»: голос сохранится, и его услышат те, кому вы откроете рассказ.',
+    label: 'Язык, на котором вы рассказываете', now: 'Язык рассказа', told: 'Этот рассказ на языке', anew: 'Если изменить язык, помощник послушает рассказ заново. Ваш голос и тексты, которые вы исправили, останутся как есть.', other: 'Другой язык', missing: 'Нет вашего языка? Выберите «Другой язык»: голос сохранится, и его услышат те, кому вы откроете рассказ.',
     otherLead: 'Ваш голос сохранится, и его услышат те, кому вы откроете рассказ. Помощник пока не знает вашего языка, поэтому не может записать ваши слова текстом и беседовать с вами.', noTalk: 'Помощник пока не знает этого языка и не может беседовать с вами. Вы можете рассказать сразу: голос сохранится, и его услышат те, кому вы откроете рассказ.',
   },
   notes: {
