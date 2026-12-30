@@ -7,6 +7,7 @@ import { adminRoutes } from './admin.ts'
 import { memoryRoutes } from './memories.ts'
 import { aboutRoutes } from './about.ts'
 import { agentRoutes } from './agents.ts'
+import { circleRoutes } from './circles.ts'
 import { collectionRoutes } from './collections.ts'
 import { exportRoutes } from './export.ts'
 import { farewellRoutes } from './farewell.ts'
@@ -41,7 +42,7 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...exportRoutes, ...adminRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...collectionRoutes, ...circleRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...exportRoutes, ...adminRoutes]))
   app.use(createReading(services))
   app.use(createMcp(services))
 

@@ -23,6 +23,8 @@ export type Story = {
   /** For an answer or an addition: the memory it belongs to, and the question. */
   memory?: string
   question?: string | null
+  /** The family conversation in which it is a reply. */
+  circle?: string
   /** The beginning of a conversation: the question it began with and its subject. */
   talk?: { opening: string | null; title: string }
 }
@@ -129,7 +131,17 @@ async function send(story: Story) {
   let there = 0
   let size = 0
   if (!upload) {
-    const memory = story.memory ? null : (await api<{ memory: Memory }>('POST', '/memories', { client_id: story.client_id, language: story.language, recorded_at: story.recorded_at })).memory
+    const created = story.memory ? null : await api<{ memory: Memory }>('POST', '/memories', { client_id: story.client_id, language: story.language, recorded_at: story.recorded_at, circle: story.circle }).catch((e) => {
+      if (!story.circle || !(e instanceof ApiFailure) || e.code !== 'not_found') throw e
+      return 'left' as const
+    })
+    if (created === 'left') {
+      // The person is no longer in that conversation. The words are not lost: they stay in their own archive.
+      await update(story.id, { circle: undefined })
+      again = true
+      return
+    }
+    const memory = created?.memory ?? null
     if (memory && memory.status !== 'draft') {
       saved = memory
       there = memory.media[0]?.size ?? 0

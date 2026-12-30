@@ -114,7 +114,7 @@ type Given = { language: string; version: string; stories: number; voice_ms: num
 type Numbers = {
   people: { total: number; new_7: number; new_30: number; active_7: number; active_30: number; removed: number; ways: Record<string, number>; terms: { version: string | null; people: number }[] }
   volume: { stories: number; voice_ms: number; bytes: number; average_bytes: number; p95_bytes: number; grown_7: number; grown_30: number; languages: { language: string; stories: number; voice_ms: number }[] }
-  family: { bonds: number; questions: number; answered: number; keepers: number; exports: number }
+  family: { bonds: number; questions: number; answered: number; circles: number; keepers: number; exports: number }
   corpus: { science: Given; ai_training: Given }
 }
 function NumbersPart(p: P) {
@@ -135,7 +135,7 @@ function NumbersPart(p: P) {
           <Lines items={[[x.average, size(a, n.volume.average_bytes)], [x.p95, size(a, n.volume.p95_bytes)], [x.grown, `${size(a, n.volume.grown_7)} / ${size(a, n.volume.grown_30)}`], [x.languages, n.volume.languages.length ? n.volume.languages.map((l) => <span key={l.language} className="line-of">{nameOf(language, l.language)}: {l.stories}, {hours(a, l.voice_ms)}</span>) : a.none]]} />
         </section>
         <section className="block"><h2>{x.family}</h2>
-          <Lines items={[[x.bonds, n.family.bonds], [x.questions, `${n.family.questions}${n.family.questions ? `, ${x.answered} ${Math.round((n.family.answered / n.family.questions) * 100)}%` : ''}`], [x.keepers, n.family.keepers], [x.exports, n.family.exports]]} />
+          <Lines items={[[x.bonds, n.family.bonds], [x.questions, `${n.family.questions}${n.family.questions ? `, ${x.answered} ${Math.round((n.family.answered / n.family.questions) * 100)}%` : ''}`], [x.circles, n.family.circles], [x.keepers, n.family.keepers], [x.exports, n.family.exports]]} />
         </section>
         <section className="block"><h2>{x.corpus}</h2><Lines items={[[x.science, given(n.corpus.science)], [x.ai_training, given(n.corpus.ai_training)]]} /></section>
       </>}

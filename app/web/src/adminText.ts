@@ -11,7 +11,7 @@ const en = {
   numbers: {
     people: 'People', total: 'Accounts', fresh: 'New in 7 / 30 days', active: 'Active in 7 / 30 days', removed: 'Deleted since this count began', ways: 'How they sign in', email: 'Email', only_card: 'Only a paper card', terms: 'Accepted terms', noTerms: 'came before there were terms',
     volume: 'Stories and space', stories: 'Stories', voice: 'Hours of voice', space: 'Space taken', average: 'Average per person', p95: '95 of 100 people take less than', grown: 'Added in 7 / 30 days', languages: 'Languages of the stories',
-    family: 'Families', bonds: 'Bonds between close people', questions: 'Questions to each other', answered: 'answered', keepers: 'Keepers who have agreed', exports: 'Archives downloaded', corpus: 'Given of their own will', science: 'For science', ai_training: 'For training AI', agreement: 'agreement',
+    family: 'Families', bonds: 'Bonds between close people', questions: 'Questions to each other', answered: 'answered', circles: 'Family conversations', keepers: 'Keepers who have agreed', exports: 'Archives downloaded', corpus: 'Given of their own will', science: 'For science', ai_training: 'For training AI', agreement: 'agreement',
   },
   people: {
     invites: 'Invitations from the project', invitesLead: 'One link lets in one person and works for two weeks.', note: 'A short note for yourself, for example “test family 4”', issue: 'Make an invitation', link: 'Send this link. We cannot show it again.', copy: 'Copy the link', copied: 'Copied', revoke: 'Take back', states: { waiting: 'waiting', used: 'used', expired: 'expired', revoked: 'taken back' }, until: 'until',
@@ -41,7 +41,7 @@ const ru: AdminText = {
   numbers: {
     people: 'Люди', total: 'Аккаунтов', fresh: 'Новых за 7 / 30 дней', active: 'Активных за 7 / 30 дней', removed: 'Удалено с начала подсчёта', ways: 'Как входят', email: 'Почта', only_card: 'Только бумажная карточка', terms: 'Приняли условия', noTerms: 'пришли раньше условий',
     volume: 'Рассказы и место', stories: 'Рассказов', voice: 'Часов голоса', space: 'Занято', average: 'В среднем на человека', p95: '95 человек из 100 занимают не больше', grown: 'Прибавилось за 7 / 30 дней', languages: 'Языки рассказов',
-    family: 'Семьи', bonds: 'Связей между близкими', questions: 'Вопросов друг другу', answered: 'с ответом', keepers: 'Согласившихся хранителей', exports: 'Скачано архивов', corpus: 'Отдано по доброй воле', science: 'Для науки', ai_training: 'Для нейросетей', agreement: 'соглашение',
+    family: 'Семьи', bonds: 'Связей между близкими', questions: 'Вопросов друг другу', answered: 'с ответом', circles: 'Семейных бесед', keepers: 'Согласившихся хранителей', exports: 'Скачано архивов', corpus: 'Отдано по доброй воле', science: 'Для науки', ai_training: 'Для нейросетей', agreement: 'соглашение',
   },
   people: {
     invites: 'Приглашения от проекта', invitesLead: 'Одна ссылка впускает одного человека и действует две недели.', note: 'Короткая пометка для себя, например «тестовая семья №4»', issue: 'Сделать приглашение', link: 'Отправьте эту ссылку. Показать её ещё раз мы не сможем.', copy: 'Скопировать ссылку', copied: 'Скопировано', revoke: 'Отозвать', states: { waiting: 'ожидает', used: 'использовано', expired: 'истекло', revoked: 'отозвано' }, until: 'до',

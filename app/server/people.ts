@@ -1,6 +1,7 @@
 import type { ClientSession, Filter } from 'mongodb'
 import { z } from 'zod'
 import { aboutOf, greetingOf, treeOf } from './about.ts'
+import { circlesOf, leaveCircles, meetInCircles, partInCircles, together } from './circles.ts'
 import { hmac, newId, newToken, sha256 } from './crypto.ts'
 import { agentsFor, removeAgents } from './agents.ts'
 import type { Ask, Memory } from './db.ts'
@@ -27,7 +28,7 @@ const MAX_REQUESTS = 50
 const id = z.uuid()
 const missing = () => new ApiError('not_found', 'Not found.')
 
-const pairOf = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`)
+export const pairOf = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`)
 export const areClose = async (s: Core, a: string, b: string, tx?: ClientSession) => Boolean(await s.db.bonds.countDocuments({ _id: pairOf(a, b) }, { session: tx }))
 
 export const bondNoteKey = (s: Core, bondId: string, userId: string, wrapped: string) => openKey(s.config.masterKey, `bond-note:${bondId}:${userId}`, wrapped)
@@ -57,7 +58,7 @@ export const askPath = (a: Pick<Ask, '_id'>) => `asks/${a._id}`
 export const askWords = (s: Core, a: Ask) => open(askKey(s, a), 'ask', a.sealed) as string
 
 /** With a question goes its recording. */
-async function dropAsks(s: Core, tx: ClientSession | undefined, which: Filter<Ask>) {
+export async function dropAsks(s: Core, tx: ClientSession | undefined, which: Filter<Ask>) {
   const list = await s.db.asks.find(which, { session: tx }).toArray()
   if (!list.length) return 0
   const spoken = list.filter((a) => a.voice).map((a) => a._id)
@@ -73,7 +74,7 @@ export const dropAnswered = (s: Core, tx: ClientSession, memoryId: string) => dr
 
 /** The person has recorded an answer. The one who asked hears it only after the owner opens the story to them. */
 export async function answerAsk(s: Core, tx: ClientSession, memory: Memory, askId: string): Promise<{ text: string; voice?: { ask: string; from: string } } | null> {
-  const ask = await s.db.asks.findOneAndUpdate({ _id: askId, to: memory.owner_id, answer: null }, { $set: { answer: memory._id } }, { session: tx })
+  const ask = await s.db.asks.findOneAndUpdate({ _id: askId, to: memory.owner_id, answer: null, circle: memory.circle ?? { $exists: false } }, { $set: { answer: memory._id } }, { session: tx })
   if (!ask) return null
   await untell(s, tx, { subject: ask._id })
   // A question the person brought from a conversation is nobody else's.
@@ -90,7 +91,21 @@ export async function answerAsk(s: Core, tx: ClientSession, memory: Memory, askI
 /** Swindlers lead people away to other places. A question about life needs neither links nor phone or card numbers. */
 export const LEADS_AWAY = /:\/\/|www\.|@|(?:\d[\s()+-]*){10,}/i
 
-export async function putAsk(s: Core, ask: Pick<Ask, 'from' | 'to' | 'about'> & { text: string }) {
+/** A question asked with the voice: the recording is the raw body, and the header holds its SHA-256, so damage on the way is noticed at once. */
+export async function putSpokenAsk(s: Member, ask: Pick<Ask, 'to' | 'about' | 'circle'>, mime: string, duration_ms: number) {
+  const sound = await readBody(s.req, MAX_VOICE)
+  checkSent(s.req, sound)
+  if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+  const at = s.now()
+  const _id = newId(at.getTime())
+  const wrapped_key = newKey(s.config.masterKey, _id)
+  const key = askKey(s, { _id, wrapped_key })
+  const file = await putFile(s.storage, key, askPath({ _id }), (async function* () { yield sound })())
+  await s.db.asks.insertOne({ _id, from: s.auth.user._id, ...ask, answer: null, voice: { mime, duration_ms, ...file }, wrapped_key, sealed: seal(key, 'ask', ''), created_at: at })
+  return _id
+}
+
+export async function putAsk(s: Core, ask: Pick<Ask, 'from' | 'to' | 'about' | 'circle'> & { text: string }) {
   const { text, ...rest } = ask
   if (LEADS_AWAY.test(text)) throw new ApiError('no_contacts', 'Links, addresses, and long numbers cannot be sent in a question.')
   const _id = newId(s.now().getTime())
@@ -113,9 +128,14 @@ async function lookAt(s: Member, asks: Ask[]) {
   return { nameOf, opened, seen, view }
 }
 
+/** What was asked in a family conversation is seen there. */
+const ALONE = { circle: { $exists: false } }
+/** Stories opened to me, without the replies in conversations where I am: those are heard there. */
+const openToMe = async (s: Member) => ({ circle: { $nin: await circlesOf(s, s.auth.user._id) }, 'access.people.id': s.auth.user._id })
+
 async function asksOf(s: Member) {
   const me = s.auth.user._id
-  const asks = await s.db.asks.find({ $or: [{ to: me }, { from: me }] }).sort({ _id: -1 }).limit(200).toArray()
+  const asks = await s.db.asks.find({ ...ALONE, $or: [{ to: me }, { from: me }] }).sort({ _id: -1 }).limit(200).toArray()
   const { nameOf, seen, view } = await lookAt(s, asks)
   return {
     to_me: asks.filter((a) => a.to === me && !a.answer && nameOf(a.from) !== undefined).map((a) => view(a, a.from)),
@@ -127,7 +147,7 @@ async function asksOf(s: Member) {
 /** One question with its answer, if this person may hear it. */
 async function oneAsk(s: Member) {
   const me = s.auth.user._id
-  const ask = await s.db.asks.findOne({ _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] })
+  const ask = await s.db.asks.findOne({ _id: String(s.req.params.id), ...ALONE, $or: [{ to: me }, { from: me }] })
   if (!ask) throw missing()
   const mine = ask.from === me && ask.to !== me
   const { nameOf, opened, seen, view } = await lookAt(s, [ask])
@@ -152,7 +172,7 @@ async function withCounts(s: Member) {
   const people = await peopleOf(s, me)
   const ids = people.map((p) => p.id)
   const [stories, { to_me, from_me }] = await Promise.all([
-    s.db.memories.find({ status: 'saved', $or: [{ owner_id: { $in: ids }, 'access.people.id': me }, { owner_id: me, 'access.people.id': { $in: ids } }] }, { projection: { owner_id: 1, 'access.people': 1 } }).toArray(),
+    s.db.memories.find({ status: 'saved', $or: [{ owner_id: { $in: ids }, ...(await openToMe(s)) }, { owner_id: me, 'access.people.id': { $in: ids } }] }, { projection: { owner_id: 1, 'access.people': 1 } }).toArray(),
     asksOf(s),
   ])
   return people.map((p) => {
@@ -174,10 +194,10 @@ async function personPage(s: Member) {
   const person = (await peopleOf(s, me)).find((p) => p.id === s.req.params.person)
   if (!person) throw missing()
   const [theirs, mine, asks, answered] = await Promise.all([
-    s.db.memories.find({ owner_id: person.id, status: 'saved', 'access.people.id': me }).sort({ _id: -1 }).limit(300).toArray(),
+    s.db.memories.find({ owner_id: person.id, status: 'saved', ...(await openToMe(s)) }).sort({ _id: -1 }).limit(300).toArray(),
     s.db.memories.find({ owner_id: me, status: 'saved' }, { projection: { title: 1, recorded_at: 1, 'access.people': 1 } }).sort({ _id: -1 }).limit(1000).toArray(),
     asksOf(s),
-    s.db.asks.find({ from: person.id, to: me, answer: { $ne: null } }).sort({ _id: -1 }).limit(100).toArray(),
+    s.db.asks.find({ from: person.id, to: me, answer: { $ne: null }, ...ALONE }).sort({ _id: -1 }).limit(100).toArray(),
   ])
   const given = (m: Pick<Memory, 'access'>) => m.access.people?.find((p) => p.id === person.id)
   return {
@@ -198,7 +218,10 @@ async function personPage(s: Member) {
 // ---- Who may listen to a story
 
 async function accessOf(s: Core, memory: Memory) {
-  const [people, asks] = await Promise.all([peopleOf(s, memory.owner_id), s.db.asks.find({ answer: memory._id }).toArray()])
+  const [close, asks] = await Promise.all([peopleOf(s, memory.owner_id), s.db.asks.find({ answer: memory._id }).toArray()])
+  // Those who hear it in a family conversation may not be close to the author, but the author sees them all the same.
+  const others = (memory.access.people ?? []).filter((p) => !close.some((c) => c.id === p.id)).map((p) => p.id)
+  const people = [...close, ...(await s.db.users.find({ _id: { $in: others } }, { projection: { display_name: 1 } }).toArray()).map((u) => ({ id: u._id, name: u.display_name }))]
   return {
     agents: await agentsFor(s, memory),
     people: people.map(({ id: person, name }) => {
@@ -228,7 +251,7 @@ async function changeAccess(s: Member, allow: boolean) {
   const person = id.parse(s.req.params.person)
   const me = s.auth.user._id
   const changed = await s.db.transaction(async (tx) => {
-    if (allow && !(await areClose(s, me, person, tx))) throw missing()
+    if (allow && !(await areClose(s, me, person, tx)) && !(await together(s, memory.circle, me, person, tx))) throw missing()
     return setAccess(s, tx, memory._id, person, allow)
   })
   if (changed && allow) knock(s, person)
@@ -242,6 +265,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
   const bondId = pairOf(a, b)
   const { deletedCount } = await s.db.bonds.deleteOne({ _id: bondId }, { session: tx })
   await s.db.jobs.deleteMany({ memory_id: bondId, kind: 'person_note' }, { session: tx })
+  await partInCircles(s, tx, a, b)
   for (const [owner, other] of [[a, b], [b, a]] as const) {
     await s.db.memories.updateMany({ owner_id: owner, 'access.people.id': other }, { $pull: { 'access.people': { id: other } } }, { session: tx })
     await s.db.collections.updateMany({ owner_id: owner, people: other }, { $pull: { people: other } }, { session: tx })
@@ -254,6 +278,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
 
 /** For a deleted account. */
 export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) {
+  await leaveCircles(s, tx, userId)
   for (const b of await s.db.bonds.find({ users: userId }, { session: tx }).toArray()) await part(s, tx, b.users[0]!, b.users[1]!)
   await s.db.invites.deleteMany({ from: userId }, { session: tx })
   await s.db.friendRequests.deleteMany({ $or: [{ from: userId }, { to: userId }] }, { session: tx })
@@ -278,6 +303,7 @@ async function befriend(s: Core, tx: ClientSession, me: string, other: string) {
   await s.db.bonds.insertOne({ _id, users: _id.split(':'), created_at: at }, { session: tx })
   await s.db.friendRequests.deleteMany({ _id: { $in: [`${me}:${other}`, `${other}:${me}`] } }, { session: tx })
   for (const [from, to] of [[me, other], [other, me]] as const) await untell(s, tx, { from, to, kind: 'friend' })
+  await meetInCircles(s, tx, me, other)
   await tell(s, tx, other, 'friends', me)
   for (const user of [me, other]) await record(s.db, tx, { chain: userChain(user), type: 'PersonAdded', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: user === me ? other : me }, at })
 }
@@ -518,33 +544,24 @@ export const peopleRoutes: Route[] = [
     },
   },
   {
-    // The recording is the raw body; the header holds its SHA-256, so damage on the way is noticed at once.
     method: 'post', path: '/asks/voice', who: 'member',
     async run(s) {
       const { duration_ms, ...body } = whom.extend({ duration_ms: z.coerce.number().int().min(300).max(5 * 60_000) }).parse(s.req.query)
       const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
       await mayAsk(s, body)
-      const sound = await readBody(s.req, MAX_VOICE)
-      checkSent(s.req, sound)
-      if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
-      const at = s.now()
-      const _id = newId(at.getTime())
-      const from = s.auth.user._id
-      const wrapped_key = newKey(s.config.masterKey, _id)
-      const key = askKey(s, { _id, wrapped_key })
-      const file = await putFile(s.storage, key, askPath({ _id }), (async function* () { yield sound })())
-      await s.db.asks.insertOne({ _id, from, ...body, answer: null, voice: { mime, duration_ms, ...file }, wrapped_key, sealed: seal(key, 'ask', ''), created_at: at })
-      if (s.config.assistant) await plan(s, undefined, { _id, owner_id: from }, 'ask', null, true)
+      const _id = await putSpokenAsk(s, body, mime, duration_ms)
+      if (s.config.assistant) await plan(s, undefined, { _id, owner_id: s.auth.user._id }, 'ask', null, true)
       return asked(s, body.to, _id)
     },
   },
   {
-    // Heard only by the one who asked and the one who was asked.
+    // Heard only by the one who asked and the one who was asked, or by everyone in the family conversation where it was asked.
     method: 'get', path: '/asks/:id/voice', who: 'member',
     async run(s) {
       const me = s.auth.user._id
-      const ask = await s.db.asks.findOne({ _id: String(s.req.params.id), $or: [{ to: me }, { from: me }] })
-      if (!ask?.voice) throw missing()
+      const ask = await s.db.asks.findOne({ _id: String(s.req.params.id) })
+      const mine = ask && (ask.from === me || ask.to === me || ((await together(s, ask.circle, me, ask.from)) && (await together(s, ask.circle, me, ask.to))))
+      if (!ask?.voice || !mine) throw missing()
       await sendRecording(s, askKey(s, ask), askPath(ask), ask.voice)
     },
   },

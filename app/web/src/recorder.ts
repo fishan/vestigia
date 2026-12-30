@@ -88,7 +88,7 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
 }
 
 /** `onEnd` is called if the recording stops by itself, for example when a phone call takes the microphone. */
-export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk'>, onEnd: (story: Story | null, deviceFull: boolean) => void): Promise<Recording> {
+export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk' | 'circle'>, onEnd: (story: Story | null, deviceFull: boolean) => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: VOICE,
     video: kind === 'video' ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,

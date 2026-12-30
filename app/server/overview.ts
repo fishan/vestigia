@@ -18,8 +18,8 @@ export const overviewRoutes: Route[] = [
         s.db.insights.find({ owner_id: me, _id: { $in: ids } }).sort({ updated_at: -1 }).toArray(),
         s.db.users.countDocuments({ display_name: { $ne: '' } }),
         s.db.bonds.countDocuments({ users: me }),
-        s.db.asks.countDocuments({ to: me }),
-        s.db.asks.countDocuments({ to: me, answer: { $ne: null } }),
+        s.db.asks.countDocuments({ to: me, circle: { $exists: false } }),
+        s.db.asks.countDocuments({ to: me, answer: { $ne: null }, circle: { $exists: false } }),
       ])
       const known = insights.map((i) => { const memory = stories.find((m) => m._id === i._id)!; return { memory, thoughts: thoughtsOf(s, memory, i) } })
       // Only what the person has confirmed: guesses of a program are not counted as their life.

@@ -11,6 +11,7 @@ import { recordShort, type Spoken } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason, Tell } from './tell.tsx'
 import type { Language, Text } from './text.ts'
+import { Circles } from './circle.tsx'
 import { AskVoice, Deck } from './voice.tsx'
 import { Recorded } from './words.tsx'
 
@@ -523,6 +524,7 @@ export function People({ t, user }: { t: Text; user: User }) {
           </ul>
         </section>
 
+        <Circles t={t} />
         <AskedYou t={t} video={user.features.video} all />
         <Problem>{error}</Problem>
 
@@ -856,7 +858,7 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
 
 const LONGEST_MS = 2 * 60_000
 /** A question with the voice of the one who asks. It can be heard before it is sent. */
-function AskAloud({ t, to, about, onSent }: { t: Text; to: string; about?: string; onSent: () => void }) {
+export function AskAloud({ t, to, about, path = '/asks/voice', onSent }: { t: Text; to: string; about?: string; path?: string; onSent: () => void }) {
   const [live, setLive] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
   const [spoken, setSpoken] = useState<(Spoken & { url: string }) | null>(null)
   const [problem, setProblem] = useState('')
@@ -880,7 +882,7 @@ function AskAloud({ t, to, about, onSent }: { t: Text; to: string; about?: strin
   const send = () => run(async () => {
     const { sound, mime, duration_ms } = spoken!
     const query = new URLSearchParams({ to, duration_ms: String(Math.min(duration_ms, LONGEST_MS + 5000)), ...(about ? { about } : {}) })
-    await api('POST', `/asks/voice?${query}`, sound, { 'Content-Type': mime, 'X-Part-SHA256': await hashOf(await sound.arrayBuffer()) })
+    await api('POST', `${path}?${query}`, sound, { 'Content-Type': mime, 'X-Part-SHA256': await hashOf(await sound.arrayBuffer()) })
     onSent()
   })
   return (

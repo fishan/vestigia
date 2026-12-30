@@ -15,6 +15,7 @@ import { LegacyPage } from './legacy.tsx'
 import { AreYouWell, FarewellPage, type Reported } from './farewell.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
 import { Foot, isPaper, PaperPage, siteOf } from './papers.tsx'
+import { CirclePage, CirclePart, CirclesPage } from './circle.tsx'
 import { CollectionPage, CollectionsPage, LifePage, SharedCollections } from './life.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { speechList } from './speech.tsx'
@@ -358,7 +359,7 @@ function App() {
 
   const news = useNews(user?.id)
   // Whoever has come to the story knows about it already.
-  const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : page.name === 'collection' ? news.items.find((n) => n.collection?.id === page.detail)?.id : undefined
+  const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : page.name === 'collection' ? news.items.find((n) => n.collection?.id === page.detail)?.id : page.name === 'circle' ? news.items.find((n) => n.circle?.id === page.detail)?.id : undefined
   useEffect(() => { if (known) news.seen([known]) }, [known])
   // Whoever looks at the list of documents has seen that there is a new report.
   const reports = page.name === 'admin' && page.detail === 'deaths' ? news.items.filter((n) => n.kind === 'report').map((n) => n.id).join() : ''
@@ -389,6 +390,7 @@ function App() {
           <Menu t={t} place={`${page.name}/${page.detail}`}>
             <a className="link" href="#/memories" aria-current={['memories', 'life', 'collections', 'collection', 'legacy'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
             <a className="link" href="#/people" aria-current={['people', 'person', 'question'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
+            <a className="link" href="#/circles" aria-current={['circles', 'circle'].includes(page.name) ? 'page' : undefined}>{t.circle.menu}</a>
             <a className="link" href="#/about" aria-current={page.name === 'about' ? 'page' : undefined}>{t.about.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
             {user.features.panel && <a className="link" href="#/admin" aria-current={page.name === 'admin' ? 'page' : undefined}>{t.home.panel}</a>}
@@ -430,6 +432,8 @@ function App() {
               : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
               : page.name === 'people' ? <>{knocking.state === 'ask' && <div className="notice"><KnockOffer t={t} knocking={knocking} /></div>}<People t={t} user={user} /></>
               : page.name === 'person' ? <PersonPage key={page.detail} t={t} video={user.features.video} language={language} id={page.detail} />
+              : page.name === 'circles' ? <CirclesPage t={t} />
+              : page.name === 'circle' ? (page.extra ? <CirclePart key={page.detail + page.extra} t={t} user={user} onUser={setUser} id={page.detail} part={page.extra} /> : <CirclePage key={page.detail} t={t} language={language} id={page.detail} />)
               : page.name === 'about' ? <AboutPage t={t} user={user} language={language} />
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />

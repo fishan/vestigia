@@ -34,12 +34,29 @@ export type Memory = {
   erased_after: string | null
   /** How many people the owner has opened it to; absent for listeners. */
   access?: { level: 'private' | 'selected'; people: number; signs: Sign[] }
+  /** The family conversation in which this story is a reply; absent for listeners. */
+  circle?: string | null
   /** Only in a memory of someone else. */
   owner?: { id: string; name: string }
   heard?: boolean
   heard_at?: string | null
   sign?: Sign | null
   media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The name at the beginning of the question. */ question_by?: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening; /** Only in a memory of someone else; the author has it from the assistant. */ words?: Words | null }[]
+}
+export type CirclePerson = { id: string; name: string; me: boolean; tint: number }
+type CircleQuestion = { id: string; from: CirclePerson; to: CirclePerson; text: string; voice: { duration_ms: number } | null }
+/** `heard_by` is only in one's own replies. */
+export type CircleReply = { kind: 'reply'; id: string; at: string; person: CirclePerson; heard: boolean; sign: Sign | null; heard_by: { name: string; sign: Sign | null }[]; question: CircleQuestion | null; media: Memory['media'] }
+export type Circle = {
+  id: string
+  title: string
+  mine: boolean
+  begun_by: CirclePerson
+  people: CirclePerson[]
+  /** Those who will hear my next reply. */
+  hear: CirclePerson[]
+  newcomers: CirclePerson[]
+  items: (CircleReply | (CircleQuestion & { kind: 'question'; at: string }))[]
 }
 /** The copy for listening. Its long pauses may be skipped. */
 export type Listening = { duration_ms: number; pauses: [from_ms: number, to_ms: number][] } | null

@@ -34,6 +34,7 @@ import { inParts, readingRoutes } from '../server/reading.ts'
 import { overviewRoutes } from '../server/overview.ts'
 import { aboutRoutes } from '../server/about.ts'
 import { exportRoutes } from '../server/export.ts'
+import { circleRoutes } from '../server/circles.ts'
 import { collectionRoutes } from '../server/collections.ts'
 import { AGREEMENT_VERSION, TERMS_VERSION } from '../server/agreements.ts'
 import { askAgain, farewellRoutes, WAIT_MS } from '../server/farewell.ts'
@@ -49,7 +50,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...adminRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...circleRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...adminRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -91,7 +92,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.legacies, db.deaths, db.uses, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings, db.counters, db.issued].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.circles, db.legacies, db.deaths, db.uses, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings, db.counters, db.issued].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -2574,6 +2575,185 @@ test('the line of life holds what the author has written or confirmed, in order'
   assert.deepEqual((await get(peter, '/life')).placed, [])
 })
 
+/** Mary is close to Peter and to Olga, who do not know each other here. */
+async function table() {
+  const { mary, peter } = await family()
+  const olga = await named('olga@example.com', 'Ольга')
+  await call('POST', '/invites/accept', { token: await invite(mary) }, olga.cookie)
+  const circle = (await call('POST', '/circles', { title: 'Лето на даче', people: [peter.id, olga.id] }, mary.cookie)).body.id as string
+  return { mary, peter, olga, circle }
+}
+async function replyIn(who: Someone, circle: string, question_id: string | null = null) {
+  clock += 1000
+  const memory = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock), circle }, who.cookie)).body.memory.id as string
+  const upload = (await call('POST', `/memories/${memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID(), question_id }, who.cookie)).body.id as string
+  await sendPart(who.cookie, upload, 1, randomBytes(500))
+  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, who.cookie)
+  assert.equal(done.status, 200)
+  return { memory, upload, saved: done.body.memory }
+}
+const inside = async (who: Someone, circle: string) => (await get(who, `/circles/${circle}`)).items as any[]
+const hears = async (who: Someone, r: { memory: string; upload: string }) => (await listen(who.cookie, r)).status === 200
+
+test('in a family conversation everyone hears everyone, and each reply belongs to the one who recorded it', async () => {
+  const { mary, peter, olga, circle } = await table()
+  const stranger = await named('x@example.com', 'Чужой')
+  // Only close people can be invited, and only by the one who began.
+  for (const [who, people] of [[peter, [olga.id]], [mary, [stranger.id]], [mary, [mary.id]]] as const) assert.equal((await call('POST', '/circles', { title: 'Наш дед', people }, who.cookie)).status, 404)
+  assert.equal((await call('POST', '/circles', { title: 'Наш дед', people: [] }, mary.cookie)).status, 400)
+  assert.equal((await call('POST', '/circles', { title: 'Звоните +7 900 123 45 67', people: [peter.id] }, mary.cookie)).body.error.code, 'no_contacts')
+  assert.equal((await call('PATCH', `/circles/${circle}`, { title: 'Иначе' }, peter.cookie)).status, 404)
+  assert.equal((await call('GET', `/circles/${circle}`, undefined, stranger.cookie)).status, 404)
+  assert.equal((await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock), circle }, stranger.cookie)).status, 404)
+  const [invited] = (await get(peter, '/news')).items.filter((n: any) => n.kind === 'circle')
+  assert.deepEqual([invited.text, invited.circle], ['Мария: invites you to a family conversation', { id: circle, title: 'Лето на даче' }])
+
+  const page = await get(peter, `/circles/${circle}`)
+  assert.deepEqual([page.mine, page.begun_by.name, page.people.map((p: any) => [p.name, p.me, p.tint]), page.hear.map((p: any) => p.name), page.items], [false, 'Мария', [['Мария', false, 0], ['Пётр', true, 1], ['Ольга', false, 2]], ['Мария', 'Ольга'], []])
+  assert.equal((await get(peter, '/news')).items.filter((n: any) => n.kind === 'circle').length, 0, 'whoever has looked knows')
+
+  await device(mary, 'mary')
+  const his = await replyIn(peter, circle), hers = await replyIn(olga, circle)
+  assert.deepEqual([his.saved.title, his.saved.circle], ['Лето на даче', circle])
+  for (const r of [his, hers]) for (const who of [mary, peter, olga]) assert.ok(await hears(who, r))
+  assert.ok(!(await hears(stranger, his)))
+  await soon(() => knocks.length >= 2)
+  assert.deepEqual((await get(mary, '/news')).items.filter((n: any) => n.kind !== 'friends').map((n: any) => `${n.kind} ${n.who}`).sort(), ['circle_reply Ольга', 'circle_reply Пётр'])
+  assert.deepEqual((await inside(mary, circle)).map((x) => [x.kind, x.person.name, x.heard, x.heard_by.length]), [['reply', 'Пётр', false, 0], ['reply', 'Ольга', false, 0]])
+  assert.deepEqual((await get(mary, '/circles')).items.map((c: any) => [c.title, c.people, c.replies, c.fresh, c.asks]), [['Лето на даче', ['Пётр', 'Ольга'], 2, 2, 0]])
+
+  // Only the author learns who has listened and who has said thanks, and there is no news about every listener.
+  await call('POST', `/memories/${his.memory}/heard`, {}, mary.cookie)
+  await call('PUT', `/memories/${his.memory}/sign`, { sign: 'heart' }, mary.cookie)
+  assert.deepEqual((await inside(peter, circle))[0].heard_by, [{ name: 'Мария', sign: 'heart' }])
+  assert.deepEqual([(await inside(olga, circle))[0].heard_by, (await inside(mary, circle))[0].heard], [[], true])
+  assert.deepEqual((await get(peter, '/news')).items.map((n: any) => n.kind).filter((k: string) => k !== 'friends'), ['sign'], 'the page was open, so only the sign is news')
+
+  // It is a story of its author: in their archive, space, and hands. The others do not see it twice.
+  assert.deepEqual([(await get(peter, '/memories')).items.map((m: any) => m.circle), (await get(mary, '/memories?shared=true')).items, (await get(mary, `/people/${peter.id}`)).stories], [[circle], [], []])
+  assert.ok((await usedBytes(peter.cookie)) >= 500 && (await usedBytes(mary.cookie)) === 0)
+  assert.equal((await call('DELETE', `/memories/${his.memory}`, {}, mary.cookie)).status, 404)
+  assert.deepEqual((await get(peter, `/memories/${his.memory}/access`)).people.map((p: any) => [p.name, p.open]), [['Мария', true], ['Ольга', true]], 'the author sees everyone who hears')
+  // One person's own voice may serve science if that person wishes.
+  assert.equal((await call('PUT', `/memories/${his.memory}/donations`, { science: true, ai_training: false, version: AGREEMENT_VERSION }, peter.cookie)).body.science, true)
+  // The text stands under a reply for everyone, once its author has allowed the assistant.
+  await allow(olga.cookie, hers.memory)
+  await work()
+  assert.equal((await inside(peter, circle))[1].media[0].words.segments.length, SAID.length)
+  await call('DELETE', `/memories/${his.memory}`, {}, peter.cookie)
+  assert.deepEqual([(await inside(mary, circle)).length, await hears(mary, his)], [1, false])
+  await call('POST', `/memories/${his.memory}/restore`, {}, peter.cookie)
+  assert.equal((await inside(mary, circle)).length, 2)
+  assert.deepEqual(await findDamage(db, userChain(peter.id)), null)
+})
+
+test('a question in a family conversation goes to one person, and everyone hears the answer', async () => {
+  const { mary, peter, olga, circle } = await table()
+  const stranger = await named('x@example.com', 'Чужой')
+  const put = (who: Someone, to: Someone, text = 'Кто построил дом?') => call('POST', `/circles/${circle}/asks`, { to: to.id, text }, who.cookie)
+  // Peter and Olga are not close to each other, but here they may ask.
+  assert.equal((await put(peter, olga)).status, 200)
+  for (const [who, to] of [[peter, peter], [peter, stranger], [stranger, peter]] as const) assert.equal((await put(who, to)).status, 404)
+  assert.equal((await put(peter, olga, 'Пиши на www.example.com')).body.error.code, 'no_contacts')
+  assert.deepEqual((await get(olga, '/news')).items.map((n: any) => `${n.kind} ${n.who}`).sort(), ['circle Мария', 'circle_question Пётр'])
+  assert.equal((await get(olga, '/circles')).items[0].asks, 1)
+  const [asked] = await inside(mary, circle)
+  assert.deepEqual([asked.kind, asked.from.name, asked.to.name, asked.text], ['question', 'Пётр', 'Ольга', 'Кто построил дом?'])
+  // It is seen only here.
+  assert.deepEqual([(await get(olga, '/asks')).to_me, (await get(peter, '/asks')).from_me, (await call('GET', `/asks/${asked.id}`, undefined, olga.cookie)).status, (await get(olga, '/overview')).mine.questions_total], [[], [], 404, 0])
+  // Only the one who was asked can answer it, and only here.
+  assert.equal((await replyIn(mary, circle, asked.id)).saved.media[0].question, null)
+  assert.equal((await answer(olga, asked.id)).saved.media[0].question, null)
+  const told = await replyIn(olga, circle, asked.id)
+  assert.equal(told.saved.media[0].question, 'Пётр: Кто построил дом?')
+  const seen = (await inside(mary, circle)).find((x) => x.id === told.memory)
+  assert.deepEqual([seen.question.from.name, seen.question.text, await hears(peter, told)], ['Пётр', 'Кто построил дом?', true])
+
+  const sound = randomBytes(3000)
+  const aloud = await fetch(`${base}/circles/${circle}/asks/voice?${new URLSearchParams({ to: mary.id, duration_ms: '3000' })}`, { method: 'POST', body: new Uint8Array(sound), headers: { Origin: ORIGIN, Cookie: olga.cookie, 'Content-Type': 'audio/webm', 'X-Part-SHA256': createHash('sha256').update(sound).digest('hex') } })
+  const spoken = ((await aloud.json()) as any).items.find((x: any) => x.kind === 'question')
+  for (const who of [mary, peter, olga]) assert.ok((await hearAsk(who, spoken.id)).bytes.equals(sound))
+  assert.equal((await hearAsk(stranger, spoken.id)).status, 404)
+})
+
+test('whoever comes later hears what was said before only from those who agree', async () => {
+  const { mary, peter, olga, circle } = await table()
+  const ivan = await named('ivan@example.com', 'Иван')
+  await call('POST', '/invites/accept', { token: await invite(mary) }, ivan.cookie)
+  const [hers, his] = [await replyIn(olga, circle), await replyIn(peter, circle)]
+  clock += 60_000
+  assert.equal((await call('PUT', `/circles/${circle}/people/${ivan.id}`, {}, peter.cookie)).status, 404)
+  assert.equal((await call('PUT', `/circles/${circle}/people/${ivan.id}`, {}, mary.cookie)).body.people.length, 4)
+  assert.deepEqual(await inside(ivan, circle), [])
+  assert.deepEqual([(await get(peter, `/circles/${circle}`)).newcomers.map((p: any) => p.name), (await get(mary, `/circles/${circle}`)).newcomers], [['Иван'], []])
+  const decide = (who: Someone, open: boolean) => call('PUT', `/circles/${circle}/newcomers/${ivan.id}`, { open }, who.cookie)
+  assert.deepEqual([(await decide(peter, true)).body.newcomers, (await decide(olga, false)).body.newcomers], [[], []])
+  assert.deepEqual([await hears(ivan, his), await hears(ivan, hers)], [true, false])
+  clock += 60_000
+  assert.ok(await hears(ivan, await replyIn(olga, circle)), 'what is said from now on is heard by all')
+  // Coming back begins anew.
+  await call('DELETE', `/circles/${circle}/people/${ivan.id}`, {}, mary.cookie)
+  assert.ok(!(await hears(ivan, his)))
+  clock += 60_000
+  await call('PUT', `/circles/${circle}/people/${ivan.id}`, {}, mary.cookie)
+  assert.deepEqual((await get(olga, `/circles/${circle}`)).newcomers.map((p: any) => p.name), ['Иван'])
+})
+
+test('whoever leaves a family conversation takes their own words along', async () => {
+  const { mary, peter, olga, circle } = await table()
+  const [ours, his, hers] = [await replyIn(mary, circle), await replyIn(peter, circle), await replyIn(olga, circle)]
+  await call('POST', `/circles/${circle}/asks`, { to: olga.id, text: 'Кто построил дом?' }, mary.cookie)
+  await share(mary, ours.memory, olga)
+  const { id: grouped } = (await call('POST', '/collections', { title: 'Внукам', memory: ours.memory }, mary.cookie)).body
+  await call('PUT', `/collections/${grouped}/people/${olga.id}`, {}, mary.cookie)
+  // The one who began goes, and the conversation of the others goes on.
+  assert.deepEqual((await call('DELETE', `/circles/${circle}/people/${mary.id}`, {}, mary.cookie)).body, { items: [] })
+  assert.deepEqual([await hears(peter, ours), await hears(mary, his), await hears(mary, hers), await hears(olga, his), await hears(peter, hers)], [false, false, false, true, true])
+  assert.ok(await hears(olga, ours), 'a collection still opens it')
+  const left = await get(peter, `/circles/${circle}`)
+  assert.deepEqual([left.mine, left.people.length, left.items.length], [true, 2, 2])
+  assert.equal((await get(mary, `/memories/${ours.memory}`)).memory.circle, null)
+  assert.equal((await call('GET', `/circles/${circle}`, undefined, mary.cookie)).status, 404)
+  // A recording that was on its way when its author left becomes a story of their own.
+  const late = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock), circle }, olga.cookie)).body.memory.id
+  const upload = (await call('POST', `/memories/${late}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, olga.cookie)).body.id
+  await sendPart(olga.cookie, upload, 1, randomBytes(300))
+  await call('DELETE', `/circles/${circle}/people/${olga.id}`, {}, peter.cookie)
+  const saved = (await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, olga.cookie)).body.memory
+  assert.deepEqual([saved.status, saved.circle, saved.access.people], ['saved', null, 0])
+  await call('DELETE', `/circles/${circle}/people/${peter.id}`, {}, peter.cookie)
+  assert.equal(await db.circles.countDocuments(), 0)
+  assert.equal(await db.memories.countDocuments(), 4, 'every reply is still in the archive of its author')
+})
+
+test('people who have parted do not hear each other in a family conversation, and a deleted account leaves the others together', async () => {
+  const { mary, peter, olga, circle } = await table()
+  await call('POST', '/invites/accept', { token: await invite(peter) }, olga.cookie)
+  const [ours, his, hers] = [await replyIn(mary, circle), await replyIn(peter, circle), await replyIn(olga, circle)]
+  await call('DELETE', `/people/${olga.id}`, {}, peter.cookie)
+  assert.deepEqual([await hears(peter, hers), await hears(olga, his), await hears(mary, his), await hears(mary, hers), await hears(olga, ours)], [false, false, true, true, true])
+  const next = await replyIn(peter, circle)
+  assert.deepEqual([await hears(olga, next), await hears(mary, next), (await get(peter, `/circles/${circle}`)).hear.map((p: any) => p.name)], [false, true, ['Мария']])
+  assert.equal((await call('POST', `/circles/${circle}/asks`, { to: olga.id, text: 'Кто построил дом?' }, peter.cookie)).status, 404)
+  // Friends again: from now on they hear each other here too.
+  await call('POST', '/invites/accept', { token: await invite(peter) }, olga.cookie)
+  assert.ok(await hears(olga, await replyIn(peter, circle)))
+
+  // The archive for taking away says where a story comes from, and holds no voices of others.
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  const files = unzip(Buffer.from(await (await fetch(`${base}/me/export`, { headers: { Cookie: olga.cookie } })).arrayBuffer()))
+  const data = JSON.parse(files.get('archive.json')!.toString())
+  assert.deepEqual([data.conversations.map((c: any) => [c.title, c.people]), data.stories.map((x: any) => x.conversation)], [[['Лето на даче', ['Мария', 'Пётр', 'Ольга']]], [circle]])
+  assert.equal([...files.keys()].filter((n) => n.endsWith('.webm')).length, 1)
+
+  // Mary began the conversation, and without her it goes on.
+  assert.equal((await call('DELETE', '/me', {}, mary.cookie)).status, 200)
+  assert.deepEqual([(await get(peter, `/circles/${circle}`)).people.map((p: any) => p.name), await hears(peter, await replyIn(olga, circle))], [['Пётр', 'Ольга'], true])
+  // With the one who began a conversation, parting means leaving it.
+  await call('DELETE', `/people/${peter.id}`, {}, olga.cookie)
+  assert.deepEqual([(await get(olga, '/circles')).items.length, (await get(peter, `/circles/${circle}`)).people.length], [0, 1])
+})
+
 test('wishes for the archive are only written down, and nobody becomes a keeper without agreeing', async () => {
   const { mary, peter } = await family()
   const stranger = await named('x@example.com', 'Чужой')
@@ -2879,7 +3059,7 @@ test('the whole archive can be taken away at any time and needs no Vestigia', as
   assert.deepEqual(data.collections, [{ id: grouped, title: 'Внукам', description: 'Всё о нашем саде', open_to: ['Пётр'], stories: [one.memory] }])
   assert.deepEqual(data.person.tree, [{ role: 'parent', label: '', name: 'Анна <Иванова>', years: '1920', note: 'Пекла хлеб', close: null }, { role: 'sibling', label: 'Брат', name: 'Петя', years: '', note: '', close: 'Пётр' }])
   assert.deepEqual(data.close_people.map((p: any) => [p.name, p.note]), [['Пётр', 'Любит рыбалку']])
-  assert.deepEqual(data.stories.map((x: any) => x.participants), [['Дядя Коля'], []])
+  assert.deepEqual([one, two].map((o) => data.stories.find((x: any) => x.id === o.memory).participants), [['Дядя Коля'], []])
   assert.deepEqual([data.person.greeting.file, files.get(data.person.greeting.file)!.equals(hello), data.person.greeting.sha256], ['О себе/приветствие.webm', true, createHash('sha256').update(hello).digest('hex')])
   const [recording] = data.stories.find((x: any) => x.id === one.memory).recordings
   assert.equal(createHash('sha256').update(files.get(recording.file)!).digest('hex'), recording.sha256)
@@ -3215,7 +3395,7 @@ test('the operator sees how the server is doing: in numbers, and in one word for
   assert.deepEqual([numbers.people.total, numbers.people.new_7, numbers.people.active_7, numbers.people.removed, numbers.people.terms], [3, 3, 3, 1, [{ version: TERMS_VERSION, people: 3 }]])
   const bytes = story.whole.length + second.whole.length
   assert.deepEqual([numbers.volume.stories, numbers.volume.voice_ms, numbers.volume.bytes, numbers.volume.p95_bytes, numbers.volume.grown_7, numbers.volume.languages], [2, 24_000, bytes, bytes, bytes, [{ language: 'ru', stories: 2, voice_ms: 24_000 }]])
-  assert.deepEqual(numbers.family, { bonds: 1, questions: 1, answered: 0, keepers: 0, exports: 1 })
+  assert.deepEqual(numbers.family, { bonds: 1, questions: 1, answered: 0, circles: 0, keepers: 0, exports: 1 })
   assert.deepEqual(numbers.corpus, { science: [{ language: 'ru', version: AGREEMENT_VERSION, stories: 1, voice_ms: 12_000 }], ai_training: [] })
 
   // Whoever takes the texts and deletes the voices is seen by number only.

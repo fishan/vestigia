@@ -4,6 +4,7 @@ import type { Request } from 'express'
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
 import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, plan, textsOf, withdrawDonations, type Opening } from './assistant.ts'
+import { circleFor, circlesOf, enterCircle, together } from './circles.ts'
 import { newId, sha256 } from './crypto.ts'
 import { SPEECH } from './ai/speech.ts'
 import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
@@ -42,12 +43,12 @@ export async function openMemory(s: Member, memoryId: unknown, statuses: Memory[
   return memory
 }
 
-/** The only place that decides who may listen: the owner, and those the owner has opened the memory to, while they are close. */
+/** The only place that decides who may listen: the owner, and those the owner has opened the memory to, while they are close or take part in the same family conversation. */
 async function openToHear(s: Member, memoryId: unknown, statuses: Memory['status'][] = ['saved']) {
   const me = s.auth.user._id
   const parsed = id.safeParse(memoryId)
   const memory = parsed.success && (await s.db.memories.findOne({ _id: parsed.data, $or: [{ owner_id: me, status: { $in: statuses } }, { 'access.people.id': me, status: 'saved' }] }))
-  if (!memory || (memory.owner_id !== me && !(await areClose(s, me, memory.owner_id)))) throw missing()
+  if (!memory || (memory.owner_id !== me && !(await areClose(s, me, memory.owner_id)) && !(await together(s, memory.circle, me, memory.owner_id)))) throw missing()
   return memory
 }
 
@@ -106,6 +107,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   description_pending: Boolean(m.description_voice),
   when: whenOf(s, m),
   participants: participantsOf(s, m),
+  circle: m.circle ?? null,
   language: m.language,
   access: { level: m.access.people?.length ? 'selected' : 'private', people: m.access.people?.length ?? 0, signs: m.access.people?.flatMap((p) => p.sign ?? []) ?? [] },
   version: m.version,
@@ -211,6 +213,7 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
     if (check.digest('hex') !== media.sha256) throw new Error('The stored original differs from what was received')
     media.copies = [{ provider: s.storage.name, path, checked_at: s.now(), ok: true }]
 
+    let knockFor: string[] = []
     const saved = await s.db.transaction(async (tx) => {
       const { deletedCount } = await s.db.uploads.deleteOne({ _id: uploadId, closing_at: now }, { session: tx })
       if (!deletedCount) throw new Error('Another process is finishing this recording')
@@ -231,8 +234,11 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
       const unused = parts.reduce((sum, p) => sum + p.size, 0) - media.size
       if (unused) await s.db.users.updateOne({ _id: upload.owner_id }, { $inc: { used_bytes: -unused } }, { session: tx })
       await record(s.db, tx, { chain: userChain(upload.owner_id), type: others ? 'MemoryExtended' : 'MemoryCreated', actor: { kind: expected ? 'user' : 'system', id: expected ? upload.owner_id : null }, subject: { kind: 'memory', id: memory._id }, data: { kind: media.kind, sha256: media.sha256 }, at: s.now() })
-      return s.db.memories.findOneAndUpdate({ _id: memory._id, status: { $ne: 'deleted' } }, { $set: { status: 'saved', updated_at: s.now(), ...(talk?.title && !memory.title ? { title: talk.title } : {}) } }, { returnDocument: 'after', session: tx })
+      const done = await s.db.memories.findOneAndUpdate({ _id: memory._id, status: { $ne: 'deleted' } }, { $set: { status: 'saved', updated_at: s.now(), ...(talk?.title && !memory.title ? { title: talk.title } : {}) } }, { returnDocument: 'after', session: tx })
+      knockFor = done?.circle && !others ? await enterCircle(s, tx, done) : []
+      return done && s.db.memories.findOne({ _id: done._id }, { session: tx })
     })
+    for (const person of knockFor) knock(s, person)
     await s.storage.remove(`uploads/${uploadId}`).catch((e) => console.error('Leftover parts were not removed:', e instanceof Error ? e.message : ''))
     return saved
   } catch (error) {
@@ -337,12 +343,14 @@ export const memoryRoutes: Route[] = [
     // `client_id` is made on the device, so a repeated request after a lost answer does not create a second memory.
     method: 'post', path: '/memories', who: 'member',
     async run(s) {
-      const body = z.object({ client_id: id, language: z.enum(SPEECH), recorded_at: z.coerce.date(), title: title.default('') }).parse(s.req.body)
+      const body = z.object({ client_id: id, language: z.enum(SPEECH), recorded_at: z.coerce.date(), title: title.default(''), circle: id.optional() }).parse(s.req.body)
       const at = s.now()
       const owner_id = s.auth.user._id
       const _id = newId(at.getTime())
+      // A reply in a family conversation is a story like any other, named after its subject.
+      const reply = body.circle ? await circleFor(s, body.circle) : null
       const memory: Memory = {
-        _id, owner_id, client_id: body.client_id, status: 'draft', title: body.title, description: '', language: body.language,
+        _id, owner_id, client_id: body.client_id, status: 'draft', title: body.title || (reply?.title ?? ''), ...(reply ? { circle: reply.circle } : {}), description: '', language: body.language,
         access: { level: 'private' }, wrapped_key: newKey(s.config.masterKey, _id), version: 1,
         recorded_at: body.recorded_at < at ? body.recorded_at : at, created_at: at, updated_at: at, deleted_at: null,
       }
@@ -362,7 +370,7 @@ export const memoryRoutes: Route[] = [
       const q = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30), cursor: id.optional(), deleted: z.literal('true').optional(), shared: z.literal('true').optional() }).parse(s.req.query)
       const me = s.auth.user._id
       const list = await s.db.memories
-        .find({ ...(q.shared ? { 'access.people.id': me, status: 'saved' as const } : { owner_id: me, status: q.deleted ? 'deleted' as const : 'saved' as const }), ...(q.cursor ? { _id: { $lt: q.cursor } } : {}) })
+        .find({ ...(q.shared ? { 'access.people.id': me, status: 'saved' as const, circle: { $nin: await circlesOf(s, me) } } : { owner_id: me, status: q.deleted ? 'deleted' as const : 'saved' as const }), ...(q.cursor ? { _id: { $lt: q.cursor } } : {}) })
         .sort({ _id: -1 }).limit(q.limit + 1).toArray()
       const items = list.slice(0, q.limit)
       if (q.shared) return { items: await showShared(s, items), next_cursor: list.length > q.limit ? items.at(-1)!._id : null }
@@ -549,6 +557,8 @@ export const memoryRoutes: Route[] = [
       const { modifiedCount } = await s.db.memories.updateOne({ _id: memory._id, 'access.people': { $elemMatch: { id: s.auth.user._id, heard_at: null } } }, { $set: { 'access.people.$.heard_at': s.now() } })
       if (!modifiedCount) return
       await untell(s, undefined, { to: s.auth.user._id, subject: memory._id })
+      // In a conversation of many this would be news without end; the author sees it there.
+      if (memory.circle) return
       await tell(s, undefined, memory.owner_id, 'heard', s.auth.user._id, memory._id)
       knock(s, memory.owner_id)
     },

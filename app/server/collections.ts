@@ -7,6 +7,7 @@ import { record, userChain } from './events.ts'
 import { ApiError, type Core, type Member, type Route } from './http.ts'
 import { checkSent, openMemory, readBody, showShared, TYPES, whenOf } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
+import { together } from './circles.ts'
 import { areClose, peopleOf, setAccess } from './people.ts'
 import { newKey, openKey, putFile } from './vault.ts'
 
@@ -58,10 +59,15 @@ async function list(s: Member) {
   }
 }
 
-/** Closes stories to one person, except those that another open collection holds. */
+/** Closes stories to one person, except those that another open collection or a family conversation holds. */
 async function closeTo(s: Member, tx: ClientSession, person: string, c: Collected, memories: string[]) {
   const others = await s.db.collections.find({ _id: { $ne: c._id }, owner_id: c.owner_id, people: person }, { session: tx }).toArray()
-  for (const m of memories) if (!others.some((o) => o.memory_ids.includes(m))) await setAccess(s, tx, m, person, false)
+  // A reply in a family conversation stays open to those who take part in it.
+  const replies = await s.db.memories.find({ _id: { $in: memories }, circle: { $exists: true } }, { projection: { circle: 1 }, session: tx }).toArray()
+  for (const m of memories) {
+    if (others.some((o) => o.memory_ids.includes(m)) || (await together(s, replies.find((r) => r._id === m)?.circle, c.owner_id, person, tx))) continue
+    await setAccess(s, tx, m, person, false)
+  }
 }
 
 const log = (s: Member, tx: ClientSession, type: string, c: Collected, data = {}) =>

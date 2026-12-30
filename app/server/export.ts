@@ -15,17 +15,17 @@ const DAY = 24 * 3_600_000
 const SAY = {
   ru: {
     title: 'Архив Vestigia', of: 'Архив', made: 'Скачан', page: 'ОТКРОЙТЕ МЕНЯ.html', stories: 'Рассказы', questions: 'Вопросы', about: 'О себе', untitled: 'Рассказ без названия', question: 'Вопрос', toMe: 'Вопросы вам', fromMe: 'Ваши вопросы', byVoice: 'вопрос голосом', text: 'рассказ.txt', voice: 'голос', guess: 'записано программой, возможны ошибки',
-    greeting: 'приветствие', tree: 'Древо рода', people: 'Близкие люди', together: 'В рассказе участвуют', since: 'на связи с',
+    circle: 'Из семейной беседы', greeting: 'приветствие', tree: 'Древо рода', people: 'Близкие люди', together: 'В рассказе участвуют', since: 'на связи с',
     collections: 'Коллекции', readme: 'ПРОЧТИТЕ.txt', broken: 'НЕ УДАЛОСЬ ПРОЧИТАТЬ.txt',
-    lines: ['Это весь ваш архив Vestigia: рассказы, голоса, тексты, вопросы близких, сведения о вас, древо рода и ваши заметки о близких.', '', 'Распакуйте архив и откройте файл «ОТКРОЙТЕ МЕНЯ.html»: он работает без интернета, в любом браузере.', 'Записи голоса лежат в папке «Рассказы» точно такими, какими их сохранила Vestigia. Вопросы голосом лежат в папке «Вопросы», ваше приветствие в папке «О себе».', '', 'archive.json: те же сведения для программ. Для каждой записи там указана контрольная сумма SHA-256.', '', 'Недавно удалённых рассказов здесь нет. Рассказы ваших близких остаются у них.', 'Файлы не зашифрованы. Храните их там, где доверяете.'],
+    lines: ['Это весь ваш архив Vestigia: рассказы, голоса, тексты, вопросы близких, сведения о вас, древо рода и ваши заметки о близких.', '', 'Распакуйте архив и откройте файл «ОТКРОЙТЕ МЕНЯ.html»: он работает без интернета, в любом браузере.', 'Записи голоса лежат в папке «Рассказы» точно такими, какими их сохранила Vestigia. Вопросы голосом лежат в папке «Вопросы», ваше приветствие в папке «О себе».', '', 'archive.json: те же сведения для программ. Для каждой записи там указана контрольная сумма SHA-256.', '', 'Недавно удалённых рассказов здесь нет. Рассказы ваших близких и их ответы в семейных беседах остаются у них.', 'Файлы не зашифрованы. Храните их там, где доверяете.'],
     kinds: { born: 'Место рождения', parents: 'Родители', grew: 'Детство', lived: 'Места жизни', family: 'Семья', studied: 'Учёба', worked: 'Работа', served: 'Служба', languages: 'Языки', loves: 'Любимые занятия', travelled: 'Путешествия', proud: 'Чем горжусь', dream: 'Мечта', other: 'Ещё о себе' },
     roles: { great_grandparent: 'Прабабушка или прадедушка', grandparent: 'Бабушка или дедушка', parent: 'Мама или папа', aunt_uncle: 'Тётя или дядя', spouse: 'Супруг или супруга', sibling: 'Брат или сестра', child: 'Сын или дочь', grandchild: 'Внук или внучка', other: 'Родные и друзья' },
   },
   en: {
     title: 'Vestigia archive', of: 'Archive of', made: 'Downloaded', page: 'OPEN ME.html', stories: 'Stories', questions: 'Questions', about: 'About me', untitled: 'Untitled story', question: 'Question', toMe: 'Questions to you', fromMe: 'Your questions', byVoice: 'asked with the voice', text: 'story.txt', voice: 'voice', guess: 'written down by a program, there may be mistakes',
-    greeting: 'greeting', tree: 'Family tree', people: 'People close to you', together: 'In this story', since: 'connected since',
+    circle: 'From a family conversation', greeting: 'greeting', tree: 'Family tree', people: 'People close to you', together: 'In this story', since: 'connected since',
     collections: 'Collections', readme: 'READ ME.txt', broken: 'COULD NOT BE READ.txt',
-    lines: ['This is your whole Vestigia archive: stories, voices, texts, questions from those close to you, what you have told about yourself, your family tree, and your notes about those close to you.', '', 'Unpack the archive and open "OPEN ME.html": it works without the internet, in any browser.', 'The recordings are in the folder "Stories", exactly as Vestigia keeps them. Questions asked with the voice are in "Questions", and your greeting is in "About me".', '', 'archive.json has the same for programs, with a SHA-256 checksum for every recording.', '', 'Stories deleted recently are not here. The stories of people close to you stay with them.', 'The files are not encrypted. Keep them in a place you trust.'],
+    lines: ['This is your whole Vestigia archive: stories, voices, texts, questions from those close to you, what you have told about yourself, your family tree, and your notes about those close to you.', '', 'Unpack the archive and open "OPEN ME.html": it works without the internet, in any browser.', 'The recordings are in the folder "Stories", exactly as Vestigia keeps them. Questions asked with the voice are in "Questions", and your greeting is in "About me".', '', 'archive.json has the same for programs, with a SHA-256 checksum for every recording.', '', 'Stories deleted recently are not here. The stories of people close to you, and their replies in family conversations, stay with them.', 'The files are not encrypted. Keep them in a place you trust.'],
     kinds: { born: 'Place of birth', parents: 'Parents', grew: 'Childhood', lived: 'Places lived in', family: 'Family', studied: 'Studies', worked: 'Work', served: 'Service', languages: 'Languages', loves: 'Favourite things to do', travelled: 'Travels', proud: 'What I am proud of', dream: 'Dream', other: 'More about me' },
     roles: { great_grandparent: 'Great-grandparent', grandparent: 'Grandparent', parent: 'Mother or father', aunt_uncle: 'Aunt or uncle', spouse: 'Husband or wife', sibling: 'Brother or sister', child: 'Son or daughter', grandchild: 'Grandchild', other: 'Family and friends' },
   },
@@ -46,15 +46,15 @@ async function gather(s: Member) {
   const t = SAY[user.language]
   const day = (at: Date) => at.toISOString().slice(0, 10)
   const long = (at: Date) => new Intl.DateTimeFormat(user.language, { dateStyle: 'long' }).format(at)
-  const [memories, asks, about, events, collected, tree, close, self] = await Promise.all([
+  const [memories, asks, about, events, collected, tree, close, self, circles] = await Promise.all([
     s.db.memories.find({ owner_id: me, status: 'saved' }).sort({ recorded_at: 1, _id: 1 }).toArray(),
     s.db.asks.find({ $or: [{ from: me }, { to: me }] }).sort({ _id: 1 }).toArray(),
     aboutOf(s, me),
     s.db.events.find({ chain: userChain(me) }).sort({ seq: 1 }).toArray(),
     s.db.collections.find({ owner_id: me }).sort({ _id: 1 }).toArray(),
-    treeOf(s, me), peopleOf(s, me), s.db.abouts.findOne({ _id: me }),
+    treeOf(s, me), peopleOf(s, me), s.db.abouts.findOne({ _id: me }), s.db.circles.find({ 'people.id': me }).sort({ _id: 1 }).toArray(),
   ])
-  const others = [...new Set([...asks.flatMap((a) => [a.from, a.to]), ...memories.flatMap((m) => m.access.people?.map((p) => p.id) ?? []), ...collected.flatMap((c) => c.people), ...tree.flatMap((r) => r.person_id ?? [])])]
+  const others = [...new Set([...asks.flatMap((a) => [a.from, a.to]), ...memories.flatMap((m) => m.access.people?.map((p) => p.id) ?? []), ...collected.flatMap((c) => c.people), ...tree.flatMap((r) => r.person_id ?? []), ...circles.flatMap((c) => c.people.map((p) => p.id))])]
   const [users, agents] = await Promise.all([
     s.db.users.find({ _id: { $in: others } }, { projection: { display_name: 1 } }).toArray(),
     s.db.agents.find({ _id: { $in: others }, user_id: me }, { projection: { name: 1 } }).toArray(),
@@ -76,7 +76,8 @@ async function gather(s: Member) {
     ])
     const title = m.title || t.untitled
     const participants = participantsOf(s, m).map((p) => p.name)
-    const together = participants.length ? [`${t.together}: ${participants.join(', ')}`] : []
+    const circle = circles.find((c) => c._id === m.circle)
+    const together = [...(circle ? [`${t.circle} «${circle.title}»: ${circle.people.map((p) => nameOf(p.id)).join(', ')}`] : []), ...(participants.length ? [`${t.together}: ${participants.join(', ')}`] : [])]
     const base = `${t.stories}/${day(m.recorded_at)} ${safe(title) || t.untitled}`
     let folder = base
     for (let n = 2; taken.has(folder.toLowerCase()); n++) folder = `${base} (${n})`
@@ -87,7 +88,7 @@ async function gather(s: Member) {
     if (texts.length) files.push({ name: `${folder}/${t.text}`, data: Buffer.from(`\uFEFF${[title, ...(whenOf(s, m) ? [whenOf(s, m)] : []), long(m.recorded_at), ...together, ...media.flatMap((f) => [...(questionOf(s, m, f) ? [`\r\n${t.question}: ${questionOf(s, m, f)}`] : ['']), wordsOf(f)]), '', `(${t.guess})`].join('\r\n')}\r\n`) })
     const thoughts = thoughtsOf(s, m, insight)
     stories.push({
-      id: m._id, title: m.title, when: whenOf(s, m), description: m.description, participants, language: m.language, recorded_at: m.recorded_at, created_at: m.created_at,
+      id: m._id, title: m.title, when: whenOf(s, m), description: m.description, participants, conversation: circle?._id ?? null, language: m.language, recorded_at: m.recorded_at, created_at: m.created_at,
       open_to: m.access.people?.map((p) => ({ name: nameOf(p.id), heard_at: p.heard_at })) ?? [], donated: donations, facts: thoughts.facts,
       recordings: media.map((f) => ({
         file: path(f), mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f),
@@ -118,7 +119,7 @@ async function gather(s: Member) {
     person: { display_name: user.display_name, name: user.name, email: user.email, language: user.language, speech_language: user.speech_language ?? user.language, joined_at: user.created_at, about, greeting, tree: relatives },
     close_people: people,
     wishes: { ...wishes, keepers: wishes.keepers.map((k) => ({ name: k.name, contact: k.contact, answer: k.answer })) },
-    stories, collections, questions, events: events.map((e) => ({ type: e.type, at: e.at, data: e.data })),
+    stories, collections, conversations: circles.map((c) => ({ id: c._id, title: c.title, began_at: c.created_at, people: c.people.map((p) => nameOf(p.id)) })), questions, events: events.map((e) => ({ type: e.type, at: e.at, data: e.data })),
   }
   const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length || greeted ? `<h2>${t.about}</h2>${greeted}<ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}</li>`).join('')}</ul>` : ''}${family}${grouped}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`
   const first: Entry[] = [

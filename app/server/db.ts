@@ -65,6 +65,8 @@ export type Memory = {
   language: Speech
   /** Closed unless the owner has opened it to someone. `heard_at` is when that person first listened. */
   access: { level: 'private'; people?: { id: string; at: Date; heard_at: Date | null; sign?: Sign | null }[] }
+  /** The family conversation in which this story is a reply; see circles.ts. */
+  circle?: string
   wrapped_key: string
   version: number
   recorded_at: Date
@@ -266,8 +268,8 @@ export type AgentKey = { _id: string; agent_id: string; kind: 'code' | 'access' 
 export type Topic = { _id: string; owner_id: string; language: Speech; wrapped_key: string; sealed: string; expires_at: Date }
 /** A secret link to the text of chosen stories, for a chat that a person talks with. */
 export type Reading = { _id: string; token_hash: string; user_id: string; memories: string[]; created_at: Date; expires_at: Date; opened: number; last_at: Date | null }
-/** `subject` is the memory, the collection, or the question it is about. */
-export type News = { _id: string; to: string; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked' | /** For those who check documents. */ 'report'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
+/** `subject` is the memory, the collection, the family conversation, or the question it is about. */
+export type News = { _id: string; to: string; kind: 'question' | 'story' | 'collection' | 'circle' | 'circle_reply' | 'circle_question' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked' | /** For those who check documents. */ 'report'; sign?: Sign; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
 /** Wishes for the archive in the time after its owner. Who the keepers are and whether they agree is outside the seal, because they answer themselves. */
 export type Legacy = { _id: string; keepers: { person: string | null; answer: 'waiting' | 'yes' | 'no' }[]; collections: string[]; wrapped_key: string; sealed: string; updated_at: Date }
 /** A keeper says that the person has died; see farewell.ts. The document is sealed with its own key and destroyed when the report ends. */
@@ -301,11 +303,23 @@ export type Collected = {
   people: string[]
   created_at: Date
 }
+/** A family conversation. The replies are stories of their authors with this id in `circle`; `apart` holds pairs who have parted elsewhere. */
+export type Circle = {
+  _id: string
+  /** Who invites people. When they leave, the next one in the list takes it over. */
+  owner_id: string
+  title: string
+  /** `closed`: people who came later and do not hear what this person had said before. */
+  people: { id: string; added_at: Date; tint: number; closed?: string[] }[]
+  apart?: string[]
+  created_at: Date
+  updated_at: Date
+}
 /** Where to knock when there is something new; the id is the hash of the address. */
 export type Device = { _id: string; user_id: string; session_id: string; endpoint: string }
 /** A question from one person to another; the text is sealed with its own key.
  * A question asked with the voice has a recording. Its text is written down later by the program and is empty until then. */
-export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> }; wrapped_key: string; sealed: string; created_at: Date }
+export type Ask = { _id: string; from: string; to: string; about: string | null; /** Asked in a family conversation, so everyone there sees it. */ circle?: string; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> }; wrapped_key: string; sealed: string; created_at: Date }
 /** What people tell about themselves. Those close to them see it only if `shown`. */
 export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; tree_sealed?: string | null; greeting?: { /** Every greeting is a new file. The first ones have no `path`; see `greetingPath` in about.ts. */ path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null; updated_at: Date }
 export type Event = {
@@ -346,6 +360,7 @@ export type Db = {
   asks: Collection<Ask>
   abouts: Collection<About>
   collections: Collection<Collected>
+  circles: Collection<Circle>
   legacies: Collection<Legacy>
   deaths: Collection<Death>
   uses: Collection<Use>
@@ -400,6 +415,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     asks: base.collection('asks'),
     abouts: base.collection('abouts'),
     collections: base.collection('collections'),
+    circles: base.collection('circles'),
     legacies: base.collection('legacies'),
     deaths: base.collection('deaths'),
     uses: base.collection('uses'),
@@ -455,6 +471,9 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.memories.createIndex({ 'access.people.id': 1, _id: -1 }),
     db.collections.createIndex({ owner_id: 1 }),
     db.collections.createIndex({ people: 1 }),
+    db.circles.createIndex({ 'people.id': 1, updated_at: -1 }),
+    db.memories.createIndex({ circle: 1 }, { sparse: true }),
+    db.asks.createIndex({ circle: 1 }, { sparse: true }),
     db.legacies.createIndex({ 'keepers.person': 1 }),
     db.deaths.createIndex({ user_id: 1, status: 1 }),
     db.deaths.createIndex({ by: 1, status: 1 }),

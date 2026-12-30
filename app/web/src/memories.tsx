@@ -47,11 +47,12 @@ const Icon = ({ kind }: { kind: Kind }) => (
   </svg>
 )
 const Talk = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9.5h8M8 12.5h5" /></svg>
+const People = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14.8 14.2a4.6 4.6 0 0 1 6.7 4.3" /></svg>
 export function Choice({ t, video }: { t: Text; video: boolean }) {
   return (
     <section className="page-block">
       <h2>{t.memories.newStory}</h2>
-      <div className="sub-grid">
+      <div className="sub-grid three">
         <div className="sub-card pastel pastel-cream">
           <h3>{t.memories.tellNow}</h3>
           <p>{t.memories.tellNowLead}</p>
@@ -65,6 +66,13 @@ export function Choice({ t, video }: { t: Text; video: boolean }) {
           <p>{t.memories.talkStartLead}</p>
           <div className="sub-actions">
             <a className="choice-btn talk" href="#/talk"><Talk />{t.talk.title}</a>
+          </div>
+        </div>
+        <div className="sub-card pastel pastel-mint">
+          <h3>{t.circle.together}</h3>
+          <p>{t.circle.togetherLead}</p>
+          <div className="sub-actions">
+            <a className="choice-btn talk" href="#/circles"><People />{t.circle.title}</a>
           </div>
         </div>
       </div>
@@ -122,7 +130,7 @@ export function Memories({ t, language, user }: { t: Text; language: Language; u
             <li key={m.id} className="story-row">
               <a href={`#/memory/${m.id}`}>
                 <Icon kind={m.media[0]?.kind ?? 'audio'} />
-                <span><b>{nameOf(t, m)}</b><small>{m.when && `${m.when} · `}{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
+                <span><b>{nameOf(t, m)}</b><small>{m.circle && `${t.circle.one} · `}{m.when && `${m.when} · `}{day(language, m.recorded_at)}{lasting(m)}{Boolean(m.access?.people) && ` · ${t.people.openTo}: ${m.access!.people}`}</small></span>
                 {m.access && m.access.signs.length > 0 && <span className="face" role="img" aria-label={[...new Set(m.access.signs)].map((x) => t.signs[x]).join(', ')}>{m.access.signs.map((x) => FACES[x]).join(' ')}</span>}
               </a>
               <a className="quiet button story-talk-btn" href={`#/talk/${m.id}`}>{t.memories.continueTalk}</a>
@@ -276,7 +284,7 @@ function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKn
 }
 
 /** Thanks without a word to type. Pressing the same one again takes it back. */
-function Warmth({ t, memory, name }: { t: Text; memory: Memory; name: string }) {
+export function Warmth({ t, memory, name }: { t: Text; memory: Pick<Memory, 'id' | 'sign'>; name: string }) {
   const [sign, setSign] = useState(memory.sign ?? null)
   const { busy, error, run } = useAction(t)
   const give = (next: Sign | null) => run(async () => setSign((await api<{ sign: Sign | null }>('PUT', `/memories/${memory.id}/sign`, { sign: next })).sign))
@@ -508,6 +516,7 @@ export function MemoryPage({ t, language, id, video, onLeave }: { t: Text; langu
       {memory.participants && memory.participants.length > 0 && (
         <p className="story-participants"><b>{t.memories.participantsHeader}:</b> {memory.participants.map((p) => p.name).join(', ')}</p>
       )}
+      {memory.circle && <p><a className="quiet button" href={`#/circle/${memory.circle}`}>{t.circle.partOf}</a></p>}
       {memory.description && <p className="story-desc">{memory.description}</p>}
       <Legend t={t} showWaiting />
       <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper }} />

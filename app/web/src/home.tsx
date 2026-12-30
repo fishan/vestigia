@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type AskState, type Close, type Methods, type User } from './api.ts'
+import { Circles } from './circle.tsx'
 import { Choice, OnTheWay } from './memories.tsx'
 import { InstallOffer } from './install.tsx'
 import { Keeping } from './legacy.tsx'
@@ -88,6 +89,8 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
           )}
           {ways === 1 && <p className="panel">{t.home.oneWay} <a className="link" href="#/settings">{t.home.addWay}</a></p>}
         </section>
+
+        <Circles t={t} />
 
         {/* Unanswered questions waiting for your voice */}
         <AskedYou t={t} video={user.features.video} />

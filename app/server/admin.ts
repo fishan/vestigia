@@ -98,7 +98,7 @@ async function statistics(s: Member) {
   const seen = (days: number) => db.sessions.distinct('user_id', { expires_at: { $gt: new Date(s.now().getTime() + SESSION_MS - days * DAY) } }).then((x) => x.length)
   const grown = (days: number) => db.media.aggregate<{ bytes: number }>([{ $match: { created_at: { $gt: ago(s, days * DAY) } } }, { $group: { _id: null, bytes: { $sum: '$size' } } }]).toArray().then((x) => x[0]?.bytes ?? 0)
   const sound = [{ $lookup: { from: 'media_files', localField: '_id', foreignField: 'memory_id', pipeline: [{ $project: { duration_ms: 1, size: 1 } }], as: 'media' } }, { $set: { ms: { $sum: '$media.duration_ms' }, bytes: { $sum: '$media.size' } } }]
-  const [people, new7, new30, active7, active30, removed, withEmail, providers, onlyCard, terms, used, languages, bytes7, bytes30, bonds, asked, answered, keepers, exports, corpus] = await Promise.all([
+  const [people, new7, new30, active7, active30, removed, withEmail, providers, onlyCard, terms, used, languages, bytes7, bytes30, bonds, asked, answered, circles, keepers, exports, corpus] = await Promise.all([
     db.users.countDocuments(), db.users.countDocuments({ created_at: { $gt: ago(s, 7 * DAY) } }), db.users.countDocuments({ created_at: { $gt: ago(s, 30 * DAY) } }), seen(7), seen(30),
     db.counters.findOne({ _id: 'accounts-removed' }), db.users.countDocuments({ email: { $type: 'string' } }),
     db.identities.aggregate<{ _id: string; count: number }>([{ $group: { _id: '$provider', count: { $sum: 1 } } }]).toArray(),
@@ -109,6 +109,7 @@ async function statistics(s: Member) {
     grown(7), grown(30), db.bonds.countDocuments(),
     // A question is left by a person, not by their AI, and to someone else.
     db.asks.countDocuments({ $expr: { $ne: ['$from', '$to'] } }), db.asks.countDocuments({ answer: { $ne: null }, $expr: { $ne: ['$from', '$to'] } }),
+    db.circles.countDocuments(),
     db.legacies.aggregate<{ count: number }>([{ $unwind: '$keepers' }, { $match: { 'keepers.answer': 'yes' } }, { $count: 'count' }]).toArray(), db.events.countDocuments({ type: 'ArchiveTaken' }),
     db.consents.aggregate<{ _id: { purpose: 'science' | 'ai_training'; language: string; version: string } } & Sum>([
       { $match: { purpose: { $in: ['science', 'ai_training'] } } }, { $sort: { memory_id: 1, purpose: 1, _id: -1 } },
@@ -132,7 +133,7 @@ async function statistics(s: Member) {
       average_bytes: used.length ? Math.round(total / used.length) : 0, p95_bytes: used[Math.max(0, Math.ceil(used.length * 0.95) - 1)] ?? 0, grown_7: bytes7, grown_30: bytes30,
       languages: languages.map((x) => ({ language: x._id, stories: x.count, voice_ms: x.ms })),
     },
-    family: { bonds, questions: asked, answered, keepers: keepers[0]?.count ?? 0, exports },
+    family: { bonds, questions: asked, answered, circles, keepers: keepers[0]?.count ?? 0, exports },
     corpus: { science: given('science'), ai_training: given('ai_training') },
   }
 }

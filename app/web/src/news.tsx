@@ -3,7 +3,7 @@ import { api, type User } from './api.ts'
 import { Named, Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 
-export type NewsItem = { id: string; who: string | null; kind: 'question' | 'story' | 'collection' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked' | 'report' | 'check'; text: string; memory: { id: string; title: string } | null; collection: { id: string; title: string } | null }
+export type NewsItem = { id: string; who: string | null; kind: 'question' | 'story' | 'collection' | 'circle' | 'circle_reply' | 'circle_question' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked' | 'report' | 'check'; text: string; memory: { id: string; title: string } | null; collection: { id: string; title: string } | null; circle: { id: string; title: string } | null }
 type News = { items: NewsItem[] }
 
 /** Where those who check documents look at them. */
@@ -43,21 +43,22 @@ export function NewsList({ t, items, onSeen }: { t: Text; items: NewsItem[]; onS
     document.addEventListener('visibilitychange', look)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look) }
   }, [others, onSeen])
-  return items.filter((n) => ['story', 'collection', 'friends', 'heard', 'sign', 'keeper_yes', 'keeper_no', 'keeper_free', 'alive', 'death_document', 'death_checked', 'report', 'check'].includes(n.kind)).map((n) => (
+  return items.filter((n) => ['story', 'collection', 'circle', 'circle_reply', 'circle_question', 'friends', 'heard', 'sign', 'keeper_yes', 'keeper_no', 'keeper_free', 'alive', 'death_document', 'death_checked', 'report', 'check'].includes(n.kind)).map((n) => (
     <section key={n.id} className="panel ask notice news">
-      <p className="said"><Named name={n.who}>{n.text}</Named>{n.memory && ` · ${n.memory.title || t.memories.untitled}`}{n.collection && ` · ${n.collection.title}`}</p>
+      <p className="said"><Named name={n.who}>{n.text}</Named>{n.memory && ` · ${n.memory.title || t.memories.untitled}`}{n.collection && ` · ${n.collection.title}`}{n.circle && ` · ${n.circle.title}`}</p>
+      {n.circle && <div className="big"><a className="main button" href={`#/circle/${n.circle.id}`} onClick={() => onSeen([n.id])}>{t.circle.look}</a></div>}
       {n.collection && <div className="big"><a className="main button" href={`#/collection/${n.collection.id}`} onClick={() => onSeen([n.id])}>{t.people.hear}</a></div>}
       {n.kind === 'story' && <div className="big"><a className="main button" href={`#/memory/${n.memory!.id}`} onClick={() => onSeen([n.id])}>{t.people.hear}</a></div>}
       {(n.kind === 'keeper_no' || n.kind === 'keeper_free') && <div className="big"><a className="main button" href="#/legacy" onClick={() => onSeen([n.id])}>{t.news.look}</a></div>}
       {(n.kind === 'check' || n.kind === 'report') && <div className="big"><a className="main button" href={DOCUMENTS}>{n.kind === 'check' ? t.news.toCheck : t.news.look}</a></div>}
-      {n.kind !== 'check' && <p className="links"><button className="link" onClick={() => onSeen([n.id])}>{n.kind === 'story' || n.collection ? t.card.later : t.news.good}</button></p>}
+      {n.kind !== 'check' && <p className="links"><button className="link" onClick={() => onSeen([n.id])}>{n.kind === 'story' || n.collection || n.circle ? t.card.later : t.news.good}</button></p>}
     </section>
   ))
 }
 
 /** On other pages one line is enough. */
 export const NewsBar = ({ t, items }: { t: Text; items: NewsItem[] }) => items.length > 0 && (
-  <p className="newsbar" role="status"><span><Named name={items[0]!.who}>{items[0]!.text}</Named></span> <a className="link" href={['check', 'report'].includes(items[0]!.kind) ? DOCUMENTS : items[0]!.kind === 'question' && items[0]!.memory ? `#/memory/${items[0]!.memory.id}` : '#/'}>{t.news.look}</a></p>
+  <p className="newsbar" role="status"><span><Named name={items[0]!.who}>{items[0]!.text}</Named></span> <a className="link" href={['check', 'report'].includes(items[0]!.kind) ? DOCUMENTS : items[0]!.circle ? `#/circle/${items[0]!.circle.id}` : items[0]!.kind === 'question' && items[0]!.memory ? `#/memory/${items[0]!.memory.id}` : '#/'}>{t.news.look}</a></p>
 )
 
 // ---- Knocking on the device
