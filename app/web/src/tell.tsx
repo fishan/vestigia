@@ -143,6 +143,7 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
             </div>
           ) : <h1>{answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>}
           <p>{t.tell.lead}</p>
+          <p className="hint">{t.tell.together}</p>
           {!answer?.memory && <SpeechChoice t={t} user={user} onUser={onUser} />}
         </>
       )}

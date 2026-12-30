@@ -16,7 +16,7 @@ import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { askKey, askPath, bondNoteKey, bondNotePath, LEADS_AWAY } from './people.ts'
 import { dictatePath } from './about.ts'
 import { collectionNoteKey, collectionNotePath } from './collections.ts'
-import { keyOf, memoryNotePath, openMemory, originalPath, partPath, questionOf } from './memories.ts'
+import { keyOf, memoryNotePath, openMemory, originalPath, participantsOf, partPath, questionOf } from './memories.ts'
 import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
 const MINUTE = 60_000
@@ -43,7 +43,16 @@ async function setConsent(s: Core, tx: ClientSession, memory: Memory, granted: b
   await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'ConsentChanged', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { purposes: [...purposes], granted, text_version }, at })
 }
 
-export const donationsOf = async (s: Core, memory: Memory) => ({ science: await agreed(s, memory._id, 'science'), ai_training: await agreed(s, memory._id, 'ai_training') })
+/** One person cannot give away the voices of others, so a story where others speak serves neither science nor AI. */
+const onlyOwn = (s: Core, memory: Memory) => !participantsOf(s, memory).length
+export async function donationsOf(s: Core, memory: Memory) {
+  const own = onlyOwn(s, memory)
+  return { science: own && (await agreed(s, memory._id, 'science')), ai_training: own && (await agreed(s, memory._id, 'ai_training')) }
+}
+/** Others are named in the story, so what was allowed before is taken back. */
+export async function withdrawDonations(s: Core, tx: ClientSession, memory: Memory) {
+  for (const purpose of DONATIONS) if (await agreed(s, memory._id, purpose, tx)) await setConsent(s, tx, memory, false, [purpose], AGREEMENT_VERSION)
+}
 
 // ---- Work to do
 
@@ -684,6 +693,7 @@ export const assistantRoutes: Route[] = [
       // `version` is of the agreement that was on the screen. To say "no" nothing has to be read.
       const body = z.strictObject({ science: z.boolean(), ai_training: z.boolean(), version: z.string().max(20).optional() }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
+      if ((body.science || body.ai_training) && !onlyOwn(s, memory)) throw new ApiError('others_speak', 'Others speak in this story, so it is not given to science or AI.')
       await s.db.transaction(async (tx) => {
         for (const purpose of DONATIONS) {
           if (body[purpose] === (await agreed(s, memory._id, purpose, tx))) continue

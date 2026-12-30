@@ -112,7 +112,8 @@ interface About {               // what a person tells about themselves; seen by
   wrapped_key: string
   sealed: string                // { kind, text, when }[]
   tree_sealed?: string | null   // the family tree: { id, role, label, name, years, note, person_id }[]
-  greeting?: { mime: string; size: number; duration_ms: number; sha256: string } | null   // the voice greeting; its file is encrypted with the same key
+  // the voice greeting; its file is encrypted with the same key, and every new one has its own `path`; `copies`: where the copies are and when they were checked
+  greeting?: { path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null
   updated_at: Time
 }
 interface Legacy {              // wishes for the archive in the future; only written down

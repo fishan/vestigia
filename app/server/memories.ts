@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import type { Request } from 'express'
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
-import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, plan, textsOf, type Opening } from './assistant.ts'
+import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, plan, textsOf, withdrawDonations, type Opening } from './assistant.ts'
 import { newId, sha256 } from './crypto.ts'
 import { SPEECH } from './ai/speech.ts'
 import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
@@ -279,13 +279,16 @@ async function dropUpload(s: Services, upload: Upload) {
   })
 }
 
+/** What server/copies.ts sends to the second place. */
+const COPIED = /^(memories|asks|about_greeting)\//
+
 /** Removes files that no longer have a key. The list is kept until each one is really gone. */
 export async function removeErasedFiles(s: Services) {
   for await (const { _id: path } of s.db.erasures.find({ here: { $ne: true } })) {
     try {
       await s.storage.remove(path)
       // The second copy goes next; server/copies.ts takes care of it. Parts of unfinished recordings and documents of keepers are only here.
-      if (s.config.secondCopy && path.startsWith('memories/')) await s.db.erasures.updateOne({ _id: path }, { $set: { here: true } })
+      if (s.config.secondCopy && COPIED.test(path)) await s.db.erasures.updateOne({ _id: path }, { $set: { here: true } })
       else await s.db.erasures.deleteOne({ _id: path })
     } catch (error) {
       console.error('An erased file was not removed yet:', error instanceof Error ? error.message : 'unknown error')
@@ -398,6 +401,7 @@ export const memoryRoutes: Route[] = [
         const m = await s.db.memories.findOneAndUpdate({ _id: memory._id, status: 'saved', version }, { $set: { ...change, updated_at: s.now() }, $inc: { version: 1 } }, { returnDocument: 'after', session: tx })
         if (!m) throw new ApiError('version_conflict', 'This memory was changed on another device. Please reload it.')
         const fields = [...Object.keys(rest), ...(when === undefined ? [] : ['when']), ...(participants === undefined ? [] : ['participants'])].sort()
+        if (participants?.length) await withdrawDonations(s, tx, m)
         await record(s.db, tx, { chain: userChain(userId), type: 'MemoryUpdated', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, data: { fields }, at: s.now() })
         return m
       })

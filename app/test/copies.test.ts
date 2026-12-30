@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
+import { dropGreeting, greetingPath } from '../server/about.ts'
 import { createCloud } from '../server/cloud.ts'
 import { readConfig } from '../server/config.ts'
 import { bringBack, checkOld, copyDatabase, sendNew, thinOut, type Copying } from '../server/copies.ts'
@@ -77,7 +78,7 @@ beforeEach(async () => {
   requests = []
   clock = Date.now()
   kept.clear()
-  await Promise.all([db.memories, db.media, db.asks, db.users, db.erasures, db.sessions].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.memories, db.media, db.asks, db.abouts, db.users, db.erasures, db.sessions].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 const DAY = 24 * 3_600_000
@@ -96,6 +97,13 @@ async function question() {
   const file = await putFile(s.storage, key, `asks/${_id}`, once(sound))
   await db.asks.insertOne({ _id, from: 'peter', to: 'mary', about: null, answer: null, voice: { mime: 'audio/webm', duration_ms: 900, ...file }, wrapped_key, sealed: seal(key, 'ask', 'Каким был сад?'), created_at: new Date(clock) })
   return `asks/${_id}`
+}
+async function greeting(userId = 'mary', old = false) {
+  const sound = randomBytes(4000), wrapped_key = newKey(config.masterKey, userId), key = openKey(config.masterKey, userId, wrapped_key)
+  const path = `about_greeting/${old ? userId : newId(clock)}`
+  const file = await putFile(s.storage, key, path, once(sound))
+  await db.abouts.insertOne({ _id: userId, shown: false, wrapped_key, sealed: seal(key, 'about', []), greeting: { ...(old ? {} : { path }), mime: 'audio/webm', duration_ms: 900, ...file }, updated_at: new Date(clock) })
+  return path
 }
 const here = (path: string) => join(files, path)
 const spoil = (data: Buffer) => { const copy = Buffer.from(data); copy[1000]! ^= 1; return copy }
@@ -130,6 +138,31 @@ test('what is erased here is erased there, and only that', async () => {
   assert.equal(kept.size, 1)
 })
 
+test('greetings and spoken questions have a second copy too, and it goes when they go', async () => {
+  const [mine, first, asked] = [await greeting(), await greeting('peter', true), await question()]
+  assert.equal(await sendNew(s), 3)
+  for (const path of [mine, first, asked]) assert.ok(kept.get(path)!.equals(readFileSync(here(path))))
+  assert.deepEqual((await db.abouts.find().sort({ _id: 1 }).toArray()).map((a) => [greetingPath(a), a.greeting!.copies!.cloud!.ok]), [[mine, true], [first, true]])
+  assert.equal(await sendNew(s), 0)
+
+  // A damaged copy is made anew, wherever it is.
+  clock += 31 * DAY
+  kept.set(mine, spoil(kept.get(mine)!))
+  writeFileSync(here(first), spoil(readFileSync(here(first))))
+  assert.deepEqual(await checkOld(s), { checked: 3, healed: 2 })
+  for (const path of [mine, first]) assert.ok(kept.get(path)!.equals(readFileSync(here(path))))
+
+  await db.transaction(async (tx) => {
+    for (const about of await db.abouts.find().toArray()) await dropGreeting(s as unknown as Services, tx, about)
+    await db.erasures.insertOne({ _id: asked }, { session: tx })
+    await db.abouts.deleteMany({}, { session: tx })
+    await db.asks.deleteMany({}, { session: tx })
+  })
+  await removeErasedFiles(s as unknown as Services)
+  await sendNew(s)
+  assert.deepEqual([[...kept.keys()], [mine, first, asked].some((p) => existsSync(here(p))), await db.erasures.countDocuments()], [[], false, 0])
+})
+
 test('one missing recording does not keep the others', async () => {
   const [one, two] = [await story(), await story()]
   rmSync(here(one.path))
@@ -139,7 +172,7 @@ test('one missing recording does not keep the others', async () => {
 
 test('everything comes back into an empty place from the cloud and the master key', async () => {
   const [one, two] = [await story(), await story()]
-  const asked = await question()
+  const [asked, hello] = [await question(), await greeting()]
   await db.users.insertOne({ _id: 'mary', display_name: 'Мария', used_bytes: 5_000_000_000, version: 1, created_at: new Date(clock) } as never)
   await db.sessions.insertOne({ _id: 'x', token_hash: 'x' } as never)
   await sendNew(s)
@@ -156,11 +189,11 @@ test('everything comes back into an empty place from the cloud and the master ke
   const other = await openDb({ mongoUrl: mongo.url, mongoDb: 'there' })
   const storage = localStorage(join(folder, 'back'))
   const back = await bringBack({ ...s, db: other, storage })
-  assert.deepEqual([back.whole, back.lost, back.people, back.stories], [3, [], 1, 2])
+  assert.deepEqual([back.whole, back.lost, back.people, back.stories], [4, [], 1, 2])
   // The copy for listening is made anew: its file was never sent.
   assert.deepEqual(await other.media.find().sort({ _id: 1 }).toArray(), (await db.media.find().sort({ _id: 1 }).toArray()).map(({ listening: _, ...m }) => m))
   assert.deepEqual([(await other.users.findOne())!.used_bytes, await other.sessions.countDocuments()], [5_000_000_000, 0])
-  for (const path of [one.path, two.path, asked]) assert.ok(readFileSync(join(folder, 'back', path)).equals(readFileSync(here(path))))
+  for (const path of [one.path, two.path, asked, hello]) assert.ok(readFileSync(join(folder, 'back', path)).equals(readFileSync(here(path))))
   await assert.rejects(bringBack({ ...s, db: other, storage }), /not empty/)
   const third = await openDb({ mongoUrl: mongo.url, mongoDb: 'third' })
   await assert.rejects(bringBack({ ...s, db: third, storage, config: { masterKey: randomBytes(32) } }), 'another key opens nothing')

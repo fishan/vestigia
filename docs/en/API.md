@@ -128,7 +128,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `POST /memories` | U | Create a draft; `client_id` from the device protects against duplicates, `language` is the language of the story |
 | `GET /memories` | U | My archive; `?deleted=true` shows what can still be restored, `?shared=true` what others opened to me; `participated` on a story means that I speak in it myself |
 | `GET /memories/{id}` | A | One memory. Someone it is open to gets the text of every recording too: `words` (as corrected by the author, if it was; `null` if there is no text) |
-| `PATCH /memories/{id}` | O | Correct the title, description, `when` (when it happened, in one’s own words: “1956”, “the 50s”, “I was 8”), `participants`: who else speaks in the recording (`name`, and if wanted the `person_id` of someone close and the `relative_id` from the tree). Those the story is open to see only the names |
+| `PATCH /memories/{id}` | O | Correct the title, description, `when` (when it happened, in one’s own words: “1956”, “the 50s”, “I was 8”), `participants`: who else speaks in the recording (`name`, and if wanted the `person_id` of someone close and the `relative_id` from the tree). Those the story is open to see only the names. As soon as anyone is marked, the `donations` ticks of the story are taken off |
 | `POST /memories/{id}/description/voice?mode` | O | Describe the story by voice: `append` adds, `replace` replaces |
 | `GET /memories/{id}/access` | O | Who may listen, who has listened, and who is waiting for this answer |
 | `PUT`, `DELETE /memories/{id}/access/{person}` | O | Open the memory to someone close, or close it |
@@ -153,7 +153,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 |---|---|---|
 | `GET /memories/{id}/assistant` | O | What it is doing, one question, a suggested title, facts, and the text |
 | `PUT /memories/{id}/consents` | O | Allow the assistant to listen or tell it to stop; `remember` covers new stories |
-| `GET`, `PUT /memories/{id}/donations` | O | Whether this story may serve `science` and `ai_training`: two separate answers, both `false` at first |
+| `GET`, `PUT /memories/{id}/donations` | O | Whether this story may serve `science` and `ai_training`: two separate answers, both `false` at first. If others are marked in the story, a tick is refused with `others_speak` |
 | `POST /memories/{id}/assistant/skip` | O | Another question, or no more questions |
 | `POST /talk` | U | Someone has come to talk: the models get ready |
 | `POST /talk/topics` | U | Name a `topic`, or ask to suggest one (`before`: suggestions already seen). Returns `id` |
@@ -174,7 +174,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `PUT`, `DELETE /collections/{id}/memories/{memory}` | O | Add a story or take it out |
 | `PUT`, `DELETE /collections/{id}/people/{person}` | O | Open the collection to someone close, or close it. Its stories open and close with it; a story held by another collection open to the same person stays open |
 | `DELETE /collections/{id}` | O | Take it apart; the stories stay with their author |
-| `GET /me/export` | C | The entire archive as one ZIP file: recordings, texts, questions, a page that opens without the internet, and `archive.json` with SHA-256 checksums. The tree, the greeting, those who took part in stories, notes about close people, and descriptions of collections are not in it yet ([ROADMAP.md](ROADMAP.md)) |
+| `GET /me/export` | C | The entire archive as one ZIP file: recordings, texts, questions, the greeting, the page about oneself, the family tree, those who took part in stories, one’s own notes about close people, collections, a page that opens without the internet, and `archive.json` with SHA-256 checksums. |
 
 ### Governance
 

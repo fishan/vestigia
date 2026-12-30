@@ -307,7 +307,7 @@ export type Device = { _id: string; user_id: string; session_id: string; endpoin
  * A question asked with the voice has a recording. Its text is written down later by the program and is empty until then. */
 export type Ask = { _id: string; from: string; to: string; about: string | null; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> }; wrapped_key: string; sealed: string; created_at: Date }
 /** What people tell about themselves. Those close to them see it only if `shown`. */
-export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; tree_sealed?: string | null; greeting?: { mime: string; size: number; duration_ms: number; sha256: string } | null; updated_at: Date }
+export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; tree_sealed?: string | null; greeting?: { /** Every greeting is a new file. The first ones have no `path`; see `greetingPath` in about.ts. */ path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null; updated_at: Date }
 export type Event = {
   _id: string
   chain: string

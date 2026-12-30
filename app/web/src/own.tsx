@@ -300,8 +300,10 @@ export function Donate({ t, language, memory, hasParticipants = false }: { t: Te
   const [asked, setAsked] = useState<keyof Donated | null>(null)
   const { busy, error, run } = useAction(t)
   const agreement = usePaper('agreement', language)
-  useEffect(() => { api<Donated>('GET', `/memories/${memory}/donations`).then(setGiven, () => {}) }, [memory])
+  useEffect(() => { api<Donated>('GET', `/memories/${memory}/donations`).then(setGiven, () => {}) }, [memory, hasParticipants])
   if (!given) return null
+  // Nobody can give away the voices of others; the server refuses it as well.
+  if (hasParticipants) return <section className="story-section donate"><h2>{t.donate.title}</h2><p>{t.donate.others}</p></section>
   // The version is taken from the very text that is on the screen.
   const put = (what: keyof Donated) => run(async () => { setGiven(await api<Donated>('PUT', `/memories/${memory}/donations`, { ...given, [what]: !given[what], version: versionOf(agreement) })); setAsked(null) })
   // Taking a tick off needs no reading.
@@ -310,7 +312,6 @@ export function Donate({ t, language, memory, hasParticipants = false }: { t: Te
     <section className="story-section donate">
       <h2>{t.donate.title}</h2>
       <p>{t.donate.lead}</p>
-      {hasParticipants && <p className="problem">{t.donate.othersWarning}</p>}
       <ul className="list">
         {(['science', 'ai_training'] as const).map((k) => (
           <li key={k}><label className="tick"><input type="checkbox" name={k} checked={given[k] || asked === k} disabled={busy} onChange={() => flip(k)} /><span>{t.donate[k]}<small>{t.donate.what[k]}</small></span></label></li>

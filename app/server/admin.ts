@@ -31,12 +31,15 @@ async function health(s: Member) {
   const inCloud = { 'copies.provider': 'cloud' }
   const notInCloud = { 'copies.provider': { $ne: 'cloud' } }
   const spoken = { voice: { $exists: true } }
-  const [free, total, database, stories, questions, copied, waiting, damaged, asksCopied, asksWaiting, asksDamaged, checked, oldest, erasures, erasuresHere, jobs, failed, copies, day] = await Promise.all([
+  const greeted = { greeting: { $type: 'object' as const } }
+  const [free, total, database, stories, questions, greetings, copied, waiting, damaged, asksCopied, asksWaiting, asksDamaged, greetingsCopied, greetingsWaiting, greetingsDamaged, checked, oldest, erasures, erasuresHere, jobs, failed, copies, day] = await Promise.all([
     s.storage.free(), s.storage.total?.() ?? null, db.size(),
     db.media.aggregate<{ bytes: number }>([{ $group: { _id: null, bytes: { $sum: { $add: ['$size', { $ifNull: ['$listening.size', 0] }] } } } }]).toArray(),
     db.asks.aggregate<{ bytes: number }>([{ $match: spoken }, { $group: { _id: null, bytes: { $sum: '$voice.size' } } }]).toArray(),
+    db.abouts.aggregate<{ bytes: number }>([{ $match: greeted }, { $group: { _id: null, bytes: { $sum: '$greeting.size' } } }]).toArray(),
     db.media.countDocuments(inCloud), db.media.countDocuments(notInCloud), db.media.countDocuments({ 'copies.ok': false }),
     db.asks.countDocuments({ 'voice.copies.cloud': { $exists: true } }), db.asks.countDocuments({ ...spoken, 'voice.copies.cloud': { $exists: false } }), db.asks.countDocuments({ $or: [{ 'voice.copies.cloud.ok': false }, { 'voice.copies.local.ok': false }] }),
+    db.abouts.countDocuments({ 'greeting.copies.cloud': { $exists: true } }), db.abouts.countDocuments({ ...greeted, 'greeting.copies.cloud': { $exists: false } }), db.abouts.countDocuments({ $or: [{ 'greeting.copies.cloud.ok': false }, { 'greeting.copies.local.ok': false }] }),
     // The time of the local copy changes only when both copies are read through and compared.
     db.media.aggregate<{ at: Date }>([{ $match: inCloud }, { $unwind: '$copies' }, { $match: { 'copies.provider': 'local', $expr: { $gt: ['$copies.checked_at', { $add: ['$created_at', DAY] }] } } }, { $group: { _id: null, at: { $max: '$copies.checked_at' } } }]).toArray(),
     db.media.find(notInCloud).sort({ created_at: 1 }).limit(1).project<{ created_at: Date }>({ created_at: 1 }).toArray(),
@@ -48,8 +51,8 @@ async function health(s: Member) {
   const all = s.auth.user.role === 'admin'
   return {
     disk: { free, total, stops_below: config.minFreeBytes, state: free < config.minFreeBytes ? 'stopped' : free < config.minFreeBytes * 3 ? 'near' : 'good' },
-    database_bytes: database, files_bytes: (stories[0]?.bytes ?? 0) + (questions[0]?.bytes ?? 0),
-    second_copy: { on: config.secondCopy, copied: copied + asksCopied, waiting: waiting + asksWaiting, waiting_since: oldest[0]?.created_at ?? null, damaged: damaged + asksDamaged, checked_at: checked[0]?.at ?? null },
+    database_bytes: database, files_bytes: (stories[0]?.bytes ?? 0) + (questions[0]?.bytes ?? 0) + (greetings[0]?.bytes ?? 0),
+    second_copy: { on: config.secondCopy, copied: copied + asksCopied + greetingsCopied, waiting: waiting + asksWaiting + greetingsWaiting, waiting_since: oldest[0]?.created_at ?? null, damaged: damaged + asksDamaged + greetingsDamaged, checked_at: checked[0]?.at ?? null },
     // Gone from this computer, and still to go from the cloud.
     erasures: { here: erasures, cloud: erasuresHere },
     work: {

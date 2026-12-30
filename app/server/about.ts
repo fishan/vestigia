@@ -1,9 +1,11 @@
+import type { ClientSession } from 'mongodb'
 import { z } from 'zod'
 import { plan } from './assistant.ts'
 import { newId } from './crypto.ts'
+import type { About } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
-import { checkSent, readBody, sendRecording, TYPES } from './memories.ts'
+import { checkSent, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose } from './people.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -28,7 +30,12 @@ const MAX_GREETING = 4 * 1024 ** 2
 const MAX_DICTATE = 4 * 1024 ** 2
 const HOUR = 3_600_000
 
-export const greetingPath = (userId: string) => `about_greeting/${userId}`
+export const greetingPath = (about: Pick<About, '_id' | 'greeting'>) => about.greeting?.path ?? `about_greeting/${about._id}`
+export const aboutKey = (s: Core, about: Pick<About, '_id' | 'wrapped_key'>) => openKey(s.config.masterKey, about._id, about.wrapped_key)
+/** The file goes from this computer and from the second copy. */
+export const dropGreeting = async (s: Core, tx: ClientSession, about: About | null) => {
+  if (about?.greeting) await s.db.erasures.updateOne({ _id: greetingPath(about) }, { $set: { _id: greetingPath(about) } }, { upsert: true, session: tx })
+}
 export const dictatePath = (id: string) => `notes/dictate_${id}`
 
 const page = z.strictObject({
@@ -145,11 +152,14 @@ export const aboutRoutes: Route[] = [
       const sound = await readBody(s.req, MAX_GREETING)
       checkSent(s.req, sound)
       if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
-      const about = await ensureAbout(s)
-      const key = openKey(s.config.masterKey, me, about.wrapped_key)
-      const file = await putFile(s.storage, key, greetingPath(me), (async function* () { yield sound })())
-      const greeting = { mime, duration_ms, size: file.size, sha256: file.sha256 }
-      await s.db.abouts.updateOne({ _id: me }, { $set: { greeting, updated_at: s.now() } })
+      // A new name every time: the old file may be on its way to the second copy, or out of it.
+      const path = `about_greeting/${newId(s.now().getTime())}`
+      const file = await putFile(s.storage, aboutKey(s, await ensureAbout(s)), path, (async function* () { yield sound })())
+      const greeting = { path, mime, duration_ms, size: file.size, sha256: file.sha256 }
+      await s.db.transaction(async (tx) => {
+        await dropGreeting(s, tx, await s.db.abouts.findOneAndUpdate({ _id: me }, { $set: { greeting, updated_at: s.now() } }, { returnDocument: 'before', session: tx }))
+      })
+      await removeErasedFiles(s)
       return { greeting: { duration_ms } }
     },
   },
@@ -157,8 +167,10 @@ export const aboutRoutes: Route[] = [
     method: 'delete', path: '/me/about/greeting', who: 'member',
     async run(s) {
       const me = s.auth.user._id
-      await s.db.abouts.updateOne({ _id: me }, { $set: { greeting: null, updated_at: s.now() } })
-      await s.storage.remove(greetingPath(me)).catch(() => {})
+      await s.db.transaction(async (tx) => {
+        await dropGreeting(s, tx, await s.db.abouts.findOneAndUpdate({ _id: me }, { $set: { greeting: null, updated_at: s.now() } }, { returnDocument: 'before', session: tx }))
+      })
+      await removeErasedFiles(s)
       return { greeting: null }
     },
   },
@@ -168,7 +180,7 @@ export const aboutRoutes: Route[] = [
       const me = s.auth.user._id
       const about = await s.db.abouts.findOne({ _id: me })
       if (!about?.greeting) throw new ApiError('not_found', 'Not found.')
-      await sendRecording(s, openKey(s.config.masterKey, me, about.wrapped_key), greetingPath(me), about.greeting)
+      await sendRecording(s, aboutKey(s, about), greetingPath(about), about.greeting)
     },
   },
   {
@@ -179,7 +191,7 @@ export const aboutRoutes: Route[] = [
       if (person !== me && !(await areClose(s, me, person))) throw new ApiError('not_found', 'Not found.')
       const about = await s.db.abouts.findOne({ _id: person, ...(person === me ? {} : { shown: true }) })
       if (!about?.greeting) throw new ApiError('not_found', 'Not found.')
-      await sendRecording(s, openKey(s.config.masterKey, person, about.wrapped_key), greetingPath(person), about.greeting)
+      await sendRecording(s, aboutKey(s, about), greetingPath(about), about.greeting)
     },
   },
   {

@@ -2389,6 +2389,14 @@ test('what people tell about themselves is seen by those close to them only when
   const heardGreeting = await fetch(`${base}/people/${mary.id}/about/greeting`, { headers: { Cookie: peter.cookie } })
   assert.equal(heardGreeting.status, 200)
   assert.deepEqual(Buffer.from(await heardGreeting.arrayBuffer()), sound)
+  // A new greeting takes the place of the old one, and no file is left behind.
+  const greetings = () => allFiles().filter((f) => f.includes('about_greeting'))
+  const [before] = greetings()
+  assert.equal((await fetch(`${base}/me/about/greeting?duration_ms=5100`, { method: 'POST', body: new Uint8Array(sound), headers: soundHeaders })).status, 200)
+  assert.deepEqual([greetings().length, greetings()[0] === before, (await fetch(`${base}/people/${mary.id}/about/greeting`, { headers: { Cookie: peter.cookie } })).status], [1, false, 200])
+  assert.equal((await call('DELETE', '/me/about/greeting', {}, mary.cookie)).body.greeting, null)
+  assert.deepEqual([greetings().length, (await get(peter, `/people/${mary.id}`)).greeting], [0, null])
+  await fetch(`${base}/me/about/greeting?duration_ms=4200`, { method: 'POST', body: new Uint8Array(sound), headers: soundHeaders })
   const dictRes = await fetch(`${base}/me/dictate`, { method: 'POST', body: new Uint8Array(sound), headers: soundHeaders })
   assert.equal(dictRes.status, 200)
   const dictBody = (await dictRes.json()) as { id: string }
@@ -2396,7 +2404,7 @@ test('what people tell about themselves is seen by those close to them only when
   assert.deepEqual(await get(mary, `/me/dictate/${dictBody.id}`), { ready: true, text: 'Елатьма на берегу Оки' })
   assert.doesNotMatch(JSON.stringify(await db.abouts.find().toArray()), /Елатьма|Матвей/)
   await call('DELETE', '/me', {}, mary.cookie)
-  assert.equal(await db.abouts.countDocuments(), 0)
+  assert.deepEqual([await db.abouts.countDocuments(), greetings().length], [0, 0])
 })
 
 test('a story is given to science or to AI only by a separate answer, and the assistant has nothing to do with it', async () => {
@@ -2419,6 +2427,22 @@ test('a story is given to science or to AI only by a separate answer, and the as
   assert.equal((await assistant(mary.cookie, memory)).allowed, true)
   const peter = await named('peter@example.com', 'Пётр')
   assert.equal((await call('GET', path, undefined, peter.cookie)).status, 404)
+
+  // One person cannot give away the voices of others: naming them takes the ticks back, and new ones are refused.
+  const yes = () => call('PUT', path, { science: true, ai_training: true, version: AGREEMENT_VERSION }, mary.cookie)
+  const together = async (participants: object[]) => call('PATCH', `/memories/${memory}`, { version: (await get(mary, `/memories/${memory}`)).memory.version, participants }, mary.cookie)
+  assert.equal((await yes()).body.science, true)
+  assert.equal((await together([{ name: 'Дядя Коля', person_id: null, relative_id: null }])).status, 200)
+  assert.deepEqual(await get(mary, path), { science: false, ai_training: false })
+  assert.deepEqual((await db.consents.find({ purpose: { $in: ['science', 'ai_training'] } }).sort({ _id: -1 }).limit(2).toArray()).map((c) => c.granted), [false, false])
+  const refused = await yes()
+  assert.deepEqual([refused.status, refused.body.error.code], [409, 'others_speak'])
+  assert.equal((await call('PUT', path, { science: false, ai_training: false }, mary.cookie)).status, 200, 'a tick can always be taken off')
+  // Nothing comes back by itself.
+  await together([])
+  assert.deepEqual(await get(mary, path), { science: false, ai_training: false })
+  assert.equal((await yes()).body.ai_training, true)
+  assert.equal((await assistant(mary.cookie, memory)).allowed, true)
 })
 
 /** Reads a ZIP file by its list at the end, as ordinary programs do. */
@@ -2830,6 +2854,12 @@ test('the whole archive can be taken away at any time and needs no Vestigia', as
   await call('PUT', `/memories/${foreign.memory}/access/${mary.id}`, {}, peter.cookie)
   const { id: grouped } = (await call('POST', '/collections', { title: 'Внукам', memory: one.memory }, mary.cookie)).body
   await call('PUT', `/collections/${grouped}/people/${peter.id}`, {}, mary.cookie)
+  await call('PATCH', `/collections/${grouped}`, { description: 'Всё о нашем саде' }, mary.cookie)
+  await call('PUT', '/me/tree', { items: [{ id: 'r1', role: 'parent', label: '', name: 'Анна <Иванова>', years: '1920', note: 'Пекла хлеб', person_id: null }, { id: 'r2', role: 'sibling', label: 'Брат', name: 'Петя', years: '', note: '', person_id: peter.id }] }, mary.cookie)
+  await call('PUT', `/people/${peter.id}/note`, { note: 'Любит рыбалку' }, mary.cookie)
+  await call('PATCH', `/memories/${one.memory}`, { version: (await get(mary, `/memories/${one.memory}`)).memory.version, participants: [{ name: 'Дядя Коля', person_id: null, relative_id: null }] }, mary.cookie)
+  const hello = randomBytes(7000)
+  assert.equal((await fetch(`${base}/me/about/greeting?duration_ms=4200`, { method: 'POST', body: new Uint8Array(hello), headers: { 'Content-Type': 'audio/webm', 'X-Part-SHA256': createHash('sha256').update(hello).digest('hex'), Cookie: mary.cookie, Origin: ORIGIN } })).status, 200)
 
   assert.equal((await fetch(`${base}/me/export`)).status, 401)
   await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(0) } })
@@ -2842,16 +2872,21 @@ test('the whole archive can be taken away at any time and needs no Vestigia', as
   const data = JSON.parse(files.get('archive.json')!.toString())
   const fileOf = (id: string) => data.stories.find((x: any) => x.id === id).recordings[0].file as string
   const voices = [fileOf(one.memory), fileOf(two.memory), names.find((n) => n.startsWith('Вопросы/'))!]
-  assert.equal(names.filter((n) => n.endsWith('.webm')).length, 3)
+  assert.equal(names.filter((n) => n.endsWith('.webm')).length, 4)
   assert.ok(files.get(voices[0]!)!.equals(one.whole) && files.get(voices[1]!)!.equals(two.whole) && files.get(voices[2]!)!.equals(sound))
   assert.ok(names.every((n) => !/[\\:*?"<>|]/.test(n)) && voices[0] !== voices[1], names.join())
   assert.deepEqual([data.stories.length, data.person.about[0].text, data.questions.to_me.length], [2, 'Елатьма', 1])
-  assert.deepEqual(data.collections, [{ id: grouped, title: 'Внукам', open_to: ['Пётр'], stories: [one.memory] }])
+  assert.deepEqual(data.collections, [{ id: grouped, title: 'Внукам', description: 'Всё о нашем саде', open_to: ['Пётр'], stories: [one.memory] }])
+  assert.deepEqual(data.person.tree, [{ role: 'parent', label: '', name: 'Анна <Иванова>', years: '1920', note: 'Пекла хлеб', close: null }, { role: 'sibling', label: 'Брат', name: 'Петя', years: '', note: '', close: 'Пётр' }])
+  assert.deepEqual(data.close_people.map((p: any) => [p.name, p.note]), [['Пётр', 'Любит рыбалку']])
+  assert.deepEqual(data.stories.map((x: any) => x.participants), [['Дядя Коля'], []])
+  assert.deepEqual([data.person.greeting.file, files.get(data.person.greeting.file)!.equals(hello), data.person.greeting.sha256], ['О себе/приветствие.webm', true, createHash('sha256').update(hello).digest('hex')])
   const [recording] = data.stories.find((x: any) => x.id === one.memory).recordings
   assert.equal(createHash('sha256').update(files.get(recording.file)!).digest('hex'), recording.sha256)
   assert.equal(recording.transcripts[0].segments.length, SAID.length)
   const page = files.get('ОТКРОЙТЕ МЕНЯ.html')!.toString()
   assert.ok(page.includes('Самое первое, что я помню') && !page.includes('<b>&') && page.includes('&#60;b&#62;'))
+  for (const x of ['Анна &#60;Иванова&#62;', 'Мама или папа · 1920', 'Любит рыбалку', 'Всё о нашем саде', 'В рассказе участвуют: Дядя Коля']) assert.ok(page.includes(x), x)
   for (const [, src] of page.matchAll(/src="([^"]+)"/g)) assert.ok(files.has(decodeURIComponent(src!)), src)
   assert.ok(!JSON.stringify(data).includes(gone.memory) && !JSON.stringify(data).includes(foreign.memory))
 
@@ -3148,6 +3183,10 @@ test('the operator sees how the server is doing: in numbers, and in one word for
   assert.ok(page.disk.free > 0 && page.disk.total > page.disk.free && page.database_bytes > 0)
   assert.equal(page.files_bytes, story.whole.length + second.whole.length)
   assert.deepEqual([page.second_copy.copied, page.second_copy.waiting, page.second_copy.damaged, page.second_copy.checked_at, page.erasures], [1, 1, 1, null, { here: 1, cloud: 1 }])
+  // A greeting is a recording as well.
+  await db.abouts.insertOne({ _id: 'x', shown: false, wrapped_key: '', sealed: '', greeting: { mime: 'audio/webm', size: 5, duration_ms: 900, sha256: '', copies: { cloud: { checked_at: new Date(clock), ok: false } } }, updated_at: new Date(clock) })
+  const { second_copy, files_bytes } = await get(admin, '/admin/health')
+  assert.deepEqual([second_copy.copied, second_copy.waiting, second_copy.damaged, files_bytes - page.files_bytes], [2, 1, 2, 5])
   assert.equal(page.work.failed, 2)
   assert.deepEqual(page.failures.map((f: any) => [f.kind, f.attempts, Object.keys(f).length]), [['listen', 3, 5], ['copy', 3, 5]])
   assert.ok(page.failures.every((f: any) => /^[\w-]{1,40}$/.test(f.error)))

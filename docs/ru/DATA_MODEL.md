@@ -112,7 +112,8 @@ interface About {               // что человек рассказывае�
   wrapped_key: string
   sealed: string                // { kind, text, when }[]
   tree_sealed?: string | null   // древо рода: { id, role, label, name, years, note, person_id }[]
-  greeting?: { mime: string; size: number; duration_ms: number; sha256: string } | null   // голосовое приветствие; файл зашифрован тем же ключом
+  // голосовое приветствие; файл зашифрован тем же ключом, у каждой новой записи своё имя `path`; `copies` — где лежат копии и когда проверены
+  greeting?: { path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null
   updated_at: Time
 }
 interface Legacy {              // пожелания об архиве на будущее; только записываются

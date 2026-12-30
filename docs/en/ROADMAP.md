@@ -50,8 +50,8 @@ Status: draft v0.1.
 - [x] Original with SHA-256, encrypted with its own key
 - [x] My memories: listen, name, download, delete, restore
 - [x] The whole archive in one file that opens without Vestigia
-- [ ] The newer things are in that file too: the family tree, the greeting, those who took part in stories, notes about close people, descriptions of collections
-- [x] Two separate ticks on every story: for science and for AI, with the [agreement](DATA_AGREEMENT.md) shown before a tick and its version in the log
+- [x] The newer things are in that file too: the family tree, the greeting, those who took part in stories, notes about close people, descriptions of collections
+- [x] Two separate ticks on every story: for science and for AI, with the [agreement](DATA_AGREEMENT.md) shown before a tick and its version in the log. A story in which several people speak is not contributed
 - [x] Quiet limits against abuse: 600 MB a day, and patience with those who upload, take the text, and delete
 - [x] Collections: put stories together and open them to someone close as a whole
 - [x] Who else took part in a story: close people, relatives from the tree, and any other names
@@ -59,7 +59,8 @@ Status: draft v0.1.
 - [x] A copy prepared for quick seeking; long pauses can be skipped, and listening can begin at any phrase
 - [x] A second copy in another place, a monthly check of both copies, and a way back from it
 - [x] The cloud is connected on the live server, and the whole archive has been brought back from it once (2026-12-29)
-- [ ] The voice greeting is in the second copy too; dictation that was never turned into text does not stay on the disk
+- [x] The voice greeting is in the second copy too; erased greetings and spoken questions are erased there as well
+- [ ] Dictation that was never turned into text does not stay on the disk
 
 ## Status of stage 3
 

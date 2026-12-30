@@ -14,7 +14,7 @@ There is no public section ("for everyone"): Vestigia is a private space for fam
 
 In the first version the owner opens a memory to particular close people, one by one, and can close it again. They hear the recording and can read its text if there is one, because listening is hard for some people. Facts and notes stay with the owner, who sees who has listened or read.
 
-Everyone a story is open to sees the names of those who also speak in it. Taking part opens nothing by itself: the owner opens the story to a close person who took part.
+Everyone a story is open to sees the names of those who also speak in it. Taking part opens nothing by itself: the owner opens the story to a close person who took part. Before a recording the app reminds: if others will speak too, everybody must first be asked whether they agree.
 
 ### The page about oneself, the greeting, and the family tree
 
@@ -43,7 +43,7 @@ Both options are voluntary and are never required to store a story or use the ar
 
 Enabling "for science" or "for AI" requires accepting a clear [**Data Contribution Agreement**](DATA_AGREEMENT.md), ensuring that contributed data is legally and technically clean. The agreement defines rights and obligations:
 
-- **Authenticity of authorship:** the author confirms the recording is their own genuine spoken testimony, not someone else's work or AI-generated content. If others are marked as having taken part in a story, the app asks to tick only with their consent; the agreement itself does not speak of it yet ([question 21](OPEN_QUESTIONS.md)).
+- **Authenticity of authorship:** the author confirms the recording is their own genuine spoken testimony, not someone else's work or AI-generated content. A story in which others are marked as having taken part cannot be contributed: their voices belong to them. Ticks placed earlier are taken off by themselves. In a family conversation every answer is a recording of its own, and the one who speaks decides about it.
 - **Cleaning and red line:** before release into any research or AI corpus, materials undergo screening and redaction of personal and sensitive information (addresses, phone numbers, financial details, and private information about third parties or children).
 - **No sale of private data and no exclusivity:** only explicitly checked stories are included, strictly on a non-exclusive basis; ownership remains with the author.
 - **Transparency and revocation:** authors see the terms under which the corpus is used; consent can be revoked at any time so the story is excluded from all future corpus releases (already published datasets cannot technically be recalled, which is stated clearly in advance).
