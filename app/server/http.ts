@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { ZodError } from 'zod'
 import type { Config } from './config.ts'
@@ -108,6 +109,20 @@ async function whoIs(s: Services, req: Request, res: Response): Promise<Guest['a
     setCookie(s, res, sessionCookie(s.config), token, SESSION_MS)
   }
   return { user, session }
+}
+
+/**
+ * Where a request comes from, for counting attempts. One home or one rented server gets a whole block of IPv6 addresses,
+ * the first half of the address is theirs, the second half they choose freely. So that half is not counted.
+ */
+export function addressOf(req: Request) {
+  const ip = (req.ip ?? '').replace(/^::ffff:(?=\d+\.)/i, '').replace(/%.*$/, '')
+  if (!isIPv6(ip)) return ip
+  const [head = '', tail] = ip.toLowerCase().split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+  return `${groups.slice(0, 4).map((g) => g.padStart(4, '0')).join(':')}::/64`
 }
 
 /** Counts attempts in a fixed window. Keys are hashed so that addresses are not stored. */

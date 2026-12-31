@@ -6,7 +6,7 @@ import { hmac, newId, newToken, sha256 } from './crypto.ts'
 import { agentsFor, removeAgents } from './agents.ts'
 import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
+import { addressOf, ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
 import { plan, textsOf } from './assistant.ts'
 import { dropNotes } from './notes.ts'
 import { understands } from './ai/speech.ts'
@@ -319,7 +319,7 @@ async function friendCard(s: Member, renew: boolean) {
 }
 
 async function whoseFriendCard(s: Guest) {
-  await limit(s, 'invite-look', s.req.ip ?? '', 60, 3_600_000)
+  await limit(s, 'invite-look', addressOf(s.req), 60, 3_600_000)
   const card = await s.db.friendCards.findOne({ token_hash: sha256(token.parse(s.req.body).token) })
   const user = card && (await s.db.users.findOne({ _id: card._id }))
   if (!user) throw new ApiError('friend_card_old', 'This card no longer works.')
@@ -383,7 +383,7 @@ export const peopleRoutes: Route[] = [
     // Whoever holds the invitation sees who it is from, even before signing in.
     method: 'post', path: '/invites/look', who: 'anyone',
     async run(s) {
-      await limit(s, 'invite-look', s.req.ip ?? '', 60, 3_600_000)
+      await limit(s, 'invite-look', addressOf(s.req), 60, 3_600_000)
       const from = await invited(s, token.parse(s.req.body).token)
       const me = s.auth?.user._id
       if (!from) return { name: '', state: me ? 'entered' : 'open' }

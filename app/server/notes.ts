@@ -56,7 +56,7 @@ async function textOf(s: Core, tx: ClientSession | undefined, n: Note): Promise<
 export async function hearNote(s: Core, ears: Ears, noteId: string) {
   const n = await s.db.notes.findOne({ _id: noteId, state: 'waiting' })
   if (!n) return
-  const { segments } = await ears.listen(getFile(s.storage, noteKey(s, n), notePath(n), n.size), n.language, { from_ms: 0, more: false })
+  const { segments } = await ears.listen(getFile(s.storage, noteKey(s, n), notePath(n), n.size), n.language, { from_ms: 0, more: false }, n.size)
   const words = segments.map((x) => x.text).join(' ').trim()
   if (!words) return notUnderstood(s, n._id)
   await s.db.transaction(async (tx) => {

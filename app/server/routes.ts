@@ -10,7 +10,7 @@ import { CATEGORIES, LANGUAGES, type Card, type Identity, type PendingJoin, type
 import { record, userChain } from './events.ts'
 import { TERMS_VERSION } from './agreements.ts'
 import { mustBeHere, removeReports, reportedTo } from './farewell.ts'
-import { ApiError, CONFIRMATION_MS, countAttempt, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
+import { addressOf, ApiError, CONFIRMATION_MS, countAttempt, isConfirmed, limit, readCookie, SESSION_MS, sessionCookie, setCookie, type Guest, type Member, type Route, type Services } from './http.ts'
 import { removeErasedFiles } from './memories.ts'
 import { mishap } from './mishap.ts'
 import { dropNotes } from './notes.ts'
@@ -177,7 +177,7 @@ async function goToProvider(s: Guest, purpose: ProviderRequest['purpose'], userI
   const name = providerName.parse(s.req.params.provider)
   const relayed = needsRelay(s)
   if (!s.providers.names.includes(name) || (relayed && !relayable(s, name))) throw new ApiError('not_found', 'Not found.')
-  await limit(s, 'provider-address', s.req.ip ?? '', 60, 60 * MINUTE)
+  await limit(s, 'provider-address', addressOf(s.req), 60, 60 * MINUTE)
   let trip: Awaited<ReturnType<Services['providers']['start']>>
   try {
     trip = await s.providers.start(name, purpose, relayed ? s.config.phoneOrigin! : undefined)
@@ -329,13 +329,14 @@ const cardSeen = (s: Services, card: Card) => s.db.cards.updateOne({ _id: card._
  * A right number with a wrong name gets the same answer as a number that does not exist.
  */
 async function findCard(s: Guest, shown: z.infer<typeof cardToEnter> | z.infer<typeof wholeCard>, ownerId?: string) {
-  await limit(s, 'card-address', s.req.ip ?? '', 30, 60 * MINUTE)
+  await limit(s, 'card-address', addressOf(s.req), 30, 60 * MINUTE)
   let card: Card | null = null
   let attempt: Awaited<ReturnType<typeof limit>> | undefined
   if ('token' in shown) card = await s.db.cards.findOne({ token_hash: cardHash(s, 'token', shown.token) })
   else {
     // The number is short, so guessing from many addresses at once is limited too. The QR code keeps working.
-    attempt = await limit(s, 'card-numbers', 'all', 300, 60 * MINUTE)
+    // Eleven digits together with the name cannot be guessed in this many tries, and somebody who only wants to stop the others needs many networks.
+    attempt = await limit(s, 'card-numbers', 'all', 2000, 60 * MINUTE)
     if (isCardNumber(shown.number)) card = await s.db.cards.findOne({ number_hash: cardHash(s, 'number', shown.number) })
   }
   const user = await s.db.users.findOne({ _id: card?.user_id ?? '' })
@@ -471,7 +472,7 @@ export const routes: Route[] = [
     method: 'post', path: '/auth/code', who: 'anyone',
     async run(s) {
       const body = z.object({ email, language }).parse(s.req.body)
-      await limit(s, 'code-address', s.req.ip ?? '', 30, 60 * MINUTE)
+      await limit(s, 'code-address', addressOf(s.req), 30, 60 * MINUTE)
       await limit(s, 'code-minute', body.email, 2, MINUTE)
       await limit(s, 'code-hour', body.email, 6, 60 * MINUTE)
       const value = newCode()
@@ -495,7 +496,7 @@ export const routes: Route[] = [
     method: 'post', path: '/auth/verify', who: 'anyone',
     async run(s) {
       const body = z.object({ email, code, language, invite }).parse(s.req.body)
-      await limit(s, 'verify-address', s.req.ip ?? '', 60, 60 * MINUTE)
+      await limit(s, 'verify-address', addressOf(s.req), 60, 60 * MINUTE)
       await useCode(s, body.email, body.code)
       const join = await takeJoin(s)
       let user = await s.db.users.findOne({ email: body.email })
@@ -524,7 +525,7 @@ export const routes: Route[] = [
     method: 'post', path: '/auth/start', who: 'anyone',
     async run(s) {
       const body = z.object({ language, invite }).parse(s.req.body)
-      await limit(s, 'start-address', s.req.ip ?? '', 10, 60 * MINUTE)
+      await limit(s, 'start-address', addressOf(s.req), 10, 60 * MINUTE)
       let card: CardSecrets | undefined
       const user = await createUser(s, body.invite, { email: null, name: null, language: body.language }, async (id, at, tx) => { card = await makeCard(s, tx, id, at) })
       await openSession(s, user)
@@ -755,7 +756,7 @@ export const routes: Route[] = [
     method: 'post', path: '/auth/email', who: 'confirmed',
     async run(s) {
       const body = z.object({ email, code }).parse(s.req.body)
-      await limit(s, 'verify-address', s.req.ip ?? '', 60, 60 * MINUTE)
+      await limit(s, 'verify-address', addressOf(s.req), 60, 60 * MINUTE)
       await useCode(s, body.email, body.code)
       const { _id: id } = s.auth.user
       if (!(await setEmail(s, id, body.email))) throw new ApiError('email_taken', 'This address already belongs to another account.')

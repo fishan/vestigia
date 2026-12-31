@@ -26,6 +26,8 @@ const ABANDONED_MS = 24 * HOUR
 const CLOSING_MS = HOUR / 4
 const MAX_PART = 8 * 1024 ** 2
 const MAX_PARTS = 5000
+/** Begun and not yet sent. More than a telephone keeps waiting after weeks without a connection; empty ones go after a day. */
+const MAX_DRAFTS = 50
 // The type is chosen from this list and never taken from the file, so a file cannot pretend to be a web page.
 export const TYPES = { audio: ['audio/webm', 'audio/mp4', 'audio/ogg'], video: ['video/webm', 'video/mp4'] } as const
 export const EXTENSIONS: Record<string, string> = { webm: 'webm', mp4: 'mp4', ogg: 'ogg' }
@@ -356,6 +358,13 @@ export const memoryRoutes: Route[] = [
       const _id = newId(at.getTime())
       // A reply in a family conversation is a story like any other, named after its subject.
       const reply = body.circle ? await circleFor(s, body.circle) : null
+      // A program could otherwise fill the database with empty stories.
+      if ((await s.db.memories.countDocuments({ owner_id, status: 'draft' })) >= MAX_DRAFTS) {
+        const same = await s.db.memories.findOne({ owner_id, client_id: body.client_id })
+        if (same) return { memory: await showOne(s, same) }
+        throw new ApiError('too_many_requests', 'Several stories are still on their way. Please wait until they arrive.')
+      }
+      await limit(s, 'memory-new', owner_id, 1000, 24 * HOUR)
       const memory: Memory = {
         _id, owner_id, client_id: body.client_id, status: 'draft', title: body.title || (reply?.title ?? ''), ...(reply ? { circle: reply.circle } : {}), description: '', language: body.language,
         access: { level: 'private' }, wrapped_key: newKey(s.config.masterKey, _id), version: 1,

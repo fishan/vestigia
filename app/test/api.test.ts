@@ -24,7 +24,8 @@ import { readConfig } from '../server/config.ts'
 import { newId } from '../server/crypto.ts'
 import { openDb, type Db, type Segment } from '../server/db.ts'
 import { findDamage, record, STAFF, userChain } from '../server/events.ts'
-import type { Services } from '../server/http.ts'
+import { addressOf, type Services } from '../server/http.ts'
+import { longestOf } from '../server/ai/sound.ts'
 import type { Mail } from '../server/mail.ts'
 import { mishap } from '../server/mishap.ts'
 import { shelfRoutes } from '../server/shelf.ts'
@@ -1844,6 +1845,19 @@ test('a recording that cannot be read is left as it is, and one erased meanwhile
   assert.ok(!allFiles().some((f) => f.includes(story.memory)))
 })
 
+test('the converter reads only what a browser records, and no longer than the size of the file allows', async () => {
+  const { cookie } = await signIn()
+  const made = (...args: string[]) => spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=300:d=3', ...args, 'pipe:1'], { maxBuffer: 64 * 1024 ** 2 }).stdout
+  const safari = await tell(cookie, [made('-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4')])
+  const other = await tell(cookie, [made('-f', 'wav')])
+  while (await prepareOne(services, FFMPEG));
+  const copy = async (story: { memory: string }) => (await call('GET', `/memories/${story.memory}`, undefined, cookie)).body.memory.media[0].listening
+  assert.ok(Math.abs((await copy(safari)).duration_ms - 3000) < 200)
+  assert.equal(await copy(other), null, 'a browser never makes such a file')
+  // A recording lasts as long as its bytes allow: 64 kbit/s is 8000 bytes a second, and 16 times more is still let through.
+  assert.deepEqual([longestOf(8000 * 3600), longestOf(10)], [57_600, 132])
+})
+
 test('only real silence counts as a pause', () => {
   const run = (...parts: [level: number, seconds: number][]) => longPauses(parts.flatMap(([level, seconds]) => Array.from({ length: seconds * 20 }, (_, i) => level * (i % 5 ? 1 : 0.5))))
   assert.deepEqual(run([0.1, 20], [0.001, 10], [0.1, 20]), [[20_700, 29_500]])
@@ -2567,6 +2581,22 @@ test('the language of a story can be put right, and the assistant listens to it 
   // What the author has written is not touched by anybody.
   for (const language of ['und', 'ru']) { await speak(language); await work(helpers({ said: ['Другое'] })) }
   assert.match((await texts())[0][1], /великий сад/)
+})
+
+test('limits count a whole IPv6 network as one address, and a program cannot fill the database with empty stories', async () => {
+  const from = (ip: string) => addressOf({ ip } as Parameters<typeof addressOf>[0])
+  assert.deepEqual(['2001:db8:1:2:a::1', '2001:db8:1:2::ffff', '2001:0db8:0001:0002:ffff:ffff:ffff:ffff', '2001:DB8:1:2::'].map(from), Array(4).fill('2001:0db8:0001:0002::/64'))
+  assert.deepEqual([from('2001:db8:1:3::1'), from('::1'), from('fe80::1%eth0'), from('::ffff:203.0.113.5'), from('203.0.113.5')], ['2001:0db8:0001:0003::/64', '0000:0000:0000:0000::/64', 'fe80:0000:0000:0000::/64', '203.0.113.5', '203.0.113.5'])
+
+  const { cookie } = await signIn()
+  const begin = (client_id: string = randomUUID()) => call('POST', '/memories', { client_id, language: 'ru', recorded_at: new Date(clock) }, cookie)
+  const first = (await begin()).body.memory
+  for (let i = 1; i < 50; i++) assert.equal((await begin()).status, 200)
+  assert.deepEqual([(await begin()).status, (await begin(first.client_id ?? (await db.memories.findOne({ _id: first.id }))!.client_id)).body.memory.id], [429, first.id])
+  // A story that has arrived makes room for the next one.
+  await sendPart(cookie, (await call('POST', `/memories/${first.id}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, cookie)).body.id, 1, randomBytes(100))
+  await db.memories.updateOne({ _id: first.id }, { $set: { status: 'saved' } })
+  assert.equal((await begin()).status, 200)
 })
 
 test('the author finds a story by any word in it and sees what has become of it', async () => {

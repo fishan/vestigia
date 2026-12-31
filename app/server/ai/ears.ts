@@ -7,12 +7,13 @@ import { pipeline } from 'node:stream/promises'
 import type { AiConfig } from '../config.ts'
 import type { Segment } from '../db.ts'
 import type { Mind } from './mind.ts'
+import { noLonger, ONLY_RECORDINGS } from './sound.ts'
 import { englishName, wordsOf, type Speech } from './speech.ts'
 
 /** `more`: the person is still speaking. Then only finished phrases are returned, and the rest waits for the next time. */
 export type Since = { from_ms: number; more: boolean }
 /** Turns speech into text. Another engine can take its place. */
-export type Ears = { /** Who listens to this language. */ of(language: Speech): { name: string; version: string }; listen(audio: AsyncIterable<Buffer>, language: Speech, since?: Since): Promise<{ segments: Segment[]; upto_ms: number }> }
+export type Ears = { /** Who listens to this language. */ of(language: Speech): { name: string; version: string }; listen(audio: AsyncIterable<Buffer>, language: Speech, since?: Since, /** The size of the recording, if it is known. */ bytes?: number): Promise<{ segments: Segment[]; upto_ms: number }> }
 
 const RATE = 16_000
 const WINDOW = 512
@@ -73,11 +74,11 @@ export function localEars(c: AiConfig, mind: Mind | null = null): Ears {
 
   return {
     of: (language) => (byGemma(language) ? { name: 'Gemma', version: mind!.version } : { name: ENGINE.name, version: ENGINE.version }),
-    async listen(audio, language, { from_ms, more } = { from_ms: 0, more: false }) {
+    async listen(audio, language, { from_ms, more } = { from_ms: 0, more: false }, bytes) {
       const gemma = byGemma(language)
       const sherpa = createRequire(import.meta.url)('sherpa-onnx-node') as Sherpa
       // The decoder is a separate program. It gets the bytes of one recording and nothing else: no files, no network, no settings.
-      const decoder = spawn(c.ffmpeg!, ['-v', 'error', '-protocol_whitelist', 'pipe', '-i', 'pipe:0', '-vn', ...TRACKS, '-ac', '2', '-ar', String(RATE), '-f', 'f32le', 'pipe:1'], { env: {}, windowsHide: true })
+      const decoder = spawn(c.ffmpeg!, ['-v', 'error', '-protocol_whitelist', 'pipe', ...ONLY_RECORDINGS, ...(bytes ? noLonger(bytes) : []), '-i', 'pipe:0', '-vn', ...TRACKS, '-ac', '2', '-ar', String(RATE), '-f', 'f32le', 'pipe:1'], { env: {}, windowsHide: true })
       const closed = new Promise<number | null>((r) => decoder.once('close', r))
       const failed = new Promise<never>((_, no) => decoder.once('error', no))
       failed.catch(() => {})

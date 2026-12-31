@@ -152,7 +152,7 @@ async function hearAsk(s: Core, ears: Ears, askId: string) {
   const from = ask?.voice && (await s.db.users.findOne({ _id: ask.from }))
   if (!ask?.voice || !from) return
   const key = askKey(s, ask)
-  const { segments } = await ears.listen(getFile(s.storage, key, askPath(ask), ask.voice.size), from.speech_language ?? from.language, { from_ms: 0, more: false })
+  const { segments } = await ears.listen(getFile(s.storage, key, askPath(ask), ask.voice.size), from.speech_language ?? from.language, { from_ms: 0, more: false }, ask.voice.size)
   const words = segments.map((x) => x.text).join(' ').replace(new RegExp(LEADS_AWAY, 'gi'), '…').trim().slice(0, 2000)
   if (!words) return
   await s.db.transaction(async (tx) => {
@@ -183,7 +183,7 @@ async function follow(s: Core, ears: Ears, job: Job) {
   if (parts.length - before.parts < Math.max(1, before.parts / 20)) return
   const key = keyOf(s, memory)
   async function* sound() { for (const p of parts) yield* getFile(s.storage, key, partPath(upload!, p.n, p.sha256), p.size) }
-  const news = await ears.listen(sound(), memory.language, { from_ms: before.upto_ms, more: true })
+  const news = await ears.listen(sound(), memory.language, { from_ms: before.upto_ms, more: true }, parts.reduce((sum, p) => sum + p.size, 0))
   const now: SoFar = { upto_ms: news.upto_ms, segments: [...before.segments, ...news.segments] }
   await s.db.transaction(async (tx) => {
     // Touching the recording makes sure that it has not ended or been deleted at this very moment.
@@ -261,7 +261,7 @@ async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
   const known = await s.db.transcripts.find({ media_id: media._id }).sort({ version: -1 }).toArray()
   const done = known.some((x) => x.kind === 'corrected' || x.language === memory.language)
   const before = await heardSoFar(s, ears, memory, media._id)
-  const segments = done ? null : [...before.segments, ...(await ears.listen(getFile(s.storage, key, originalPath(media), media.size), memory.language, { from_ms: before.upto_ms, more: false })).segments]
+  const segments = done ? null : [...before.segments, ...(await ears.listen(getFile(s.storage, key, originalPath(media), media.size), memory.language, { from_ms: before.upto_ms, more: false }, media.size)).segments]
   await s.db.transaction(async (tx) => {
     // The person may have deleted the story or changed their mind while we were listening.
     const current = await s.db.memories.findOne({ _id: memory._id, status: 'saved' }, { session: tx })

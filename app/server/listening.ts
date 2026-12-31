@@ -7,6 +7,7 @@ import type { Core } from './http.ts'
 import { keyOf, listeningPath, originalPath } from './memories.ts'
 import { mishap } from './mishap.ts'
 import { codeOf, MAX_TRIES } from './tally.ts'
+import { noLonger, ONLY_RECORDINGS } from './ai/sound.ts'
 import { getFile, putFile } from './vault.ts'
 
 /**
@@ -75,9 +76,9 @@ async function levelsOf(sound: AsyncIterable<Buffer>) {
 // ---- The copy
 
 /** The converter is a separate program. It gets the bytes of one recording and nothing else: no files, no network, no settings. */
-function convert(ffmpeg: string, original: AsyncIterable<Buffer>) {
+function convert(ffmpeg: string, original: AsyncIterable<Buffer>, size: number) {
   const program = spawn(ffmpeg, [
-    '-v', 'error', '-protocol_whitelist', 'pipe', '-threads', '1', '-i', 'pipe:0',
+    '-v', 'error', '-protocol_whitelist', 'pipe', ...ONLY_RECORDINGS, '-threads', '1', ...noLonger(size), '-i', 'pipe:0',
     '-map', '0:a:0', '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '64k', '-compression_level', '5', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1',
     '-map', '0:a:0', '-ac', '1', '-ar', String(RATE), '-f', 's16le', 'pipe:3',
   ], { env: {}, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] })
@@ -119,7 +120,7 @@ export async function prepareOne(s: Core, ffmpeg: string): Promise<boolean> {
   const memory = await s.db.memories.findOne({ _id: media.memory_id })
   if (!memory) return true
   const path = listeningPath(media)
-  const work = convert(ffmpeg, getFile(s.storage, keyOf(s, memory), originalPath(media), media.size))
+  const work = convert(ffmpeg, getFile(s.storage, keyOf(s, memory), originalPath(media), media.size), media.size)
   try {
     const { size } = await putFile(s.storage, keyOf(s, memory), path, work.sound)
     if (!size) throw Object.assign(new Error('There is no sound in the recording'), { code: 'NO_SOUND' })

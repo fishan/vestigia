@@ -7,7 +7,7 @@ import { companyOf, isLoopback, removeAgents, seesMemory } from './agents.ts'
 import { newId, newToken, sameHash, sha256 } from './crypto.ts'
 import type { Agent, Memory, User } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, countAttempt, limit, type Services } from './http.ts'
+import { addressOf, ApiError, countAttempt, limit, type Services } from './http.ts'
 import { mishap } from './mishap.ts'
 import { putAsk } from './people.ts'
 import { storyText } from './reading.ts'
@@ -229,7 +229,7 @@ export function createMcp(s: Services) {
 
   // A service introduces itself. This gives it nothing: the person decides later.
   router.post('/oauth/register', express.json({ limit: '32kb' }), async (req, res) => {
-    await limit(s, 'agent-register', req.ip ?? '', 30, 60 * MINUTE)
+    await limit(s, 'agent-register', addressOf(req), 30, 60 * MINUTE)
     await limit(s, 'agent-register', 'all', 500, 60 * MINUTE)
     const body = z.object({ client_name: z.string().trim().min(1).max(100).catch('AI'), redirect_uris: z.array(redirect).min(1).max(10) }).safeParse(req.body)
     if (!body.success) return fail(res, 400, 'invalid_redirect_uri', 'Addresses must use https or lead to this computer.')
@@ -245,7 +245,7 @@ export function createMcp(s: Services) {
 
   // The person arrives from the service. The page of Vestigia signs them in and asks.
   router.get('/oauth/authorize', async (req, res) => {
-    await limit(s, 'agent-authorize', req.ip ?? '', 60, 60 * MINUTE)
+    await limit(s, 'agent-authorize', addressOf(req), 60, 60 * MINUTE)
     const one = z.string().max(2000)
     const known = z.object({ client_id: one, redirect_uri: one }).safeParse(req.query)
     const client = known.success ? await s.db.agentClients.findOne({ _id: known.data.client_id }) : null
