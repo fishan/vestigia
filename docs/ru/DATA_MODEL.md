@@ -164,6 +164,7 @@ interface Memory {
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
   when_sealed?: string | null   // когда это было, словами автора; зашифровано ключом воспоминания
   participants_sealed?: string | null   // кто ещё говорит в записи: { name, person_id, relative_id }[]; зашифровано ключом воспоминания
+  themes_sealed?: string | null         // темы, по которым автор находит рассказ: string[]; видит только автор; зашифровано ключом воспоминания
   circle?: Id                   // семейная беседа, в которой это реплика
   access: {
     level: 'private' | 'selected'

@@ -59,6 +59,8 @@ export type Memory = {
   when_sealed?: string | null
   /** Other people who spoke in this recording (family gathering, guests), encrypted with the key of the memory. */
   participants_sealed?: string | null
+  /** Words by which the author finds the story, for the author alone; encrypted with the key of the memory. See themes.ts. */
+  themes_sealed?: string | null
   /** The language of the story, not of the pages. */
   language: Speech
   /** Closed unless the owner has opened it to someone. `heard_at` is when that person first listened. */

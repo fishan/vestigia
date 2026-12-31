@@ -3,6 +3,7 @@ import { api, type Assistant, type Close, type Listener, type Memory, type Parti
 import { AssistantFacts, AssistantPart, useAssistant } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { InCollections } from './life.tsx'
+import { ThemeLinks, Themes } from './themes.tsx'
 import { Help } from './help.tsx'
 import { StoryLanguage } from './speech.tsx'
 import { Notes, SpeakNote } from './notes.tsx'
@@ -460,6 +461,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
       {memory.participants && memory.participants.length > 0 && (
         <p className="story-participants"><b>{t.memories.participantsHeader}:</b> {memory.participants.map((p) => p.name).join(', ')}</p>
       )}
+      <ThemeLinks t={t} themes={memory.themes ?? []} />
       {memory.circle && <p><a className="quiet button" href={`#/circle/${memory.circle}`}>{t.circle.partOf}</a></p>}
       {memory.description && <p className="story-desc">{memory.description}</p>}
       <Legend t={t} showWaiting />
@@ -485,6 +487,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
             <Problem>{error}</Problem>
             <p className="row"><button className="main" disabled={busy || !dirty}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
           </Form>
+          <Themes t={t} memory={memory.id} texts={helper?.transcript.length} onChange={setMemory} />
           <StoryLanguage t={t} user={user} memory={memory} onChange={(m, a) => { setMemory(m); setHelper(a) }} />
           <ParticipantsEditor t={t} memory={memory} onChange={setMemory} onShared={() => setGathered((n) => n + 1)} />
           <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />

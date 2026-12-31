@@ -8,22 +8,21 @@ import { Listeners } from './people.tsx'
 import { useStories } from './stories.ts'
 import { clock } from './tell.tsx'
 import type { Language, Text } from './text.ts'
+import { EVERYTHING, looked, sameTheme, Themes, type Look } from './themes.tsx'
 
 type Item = {
   id: string; title: string; description: string; when: string; recorded_at: string; circle: string | null
   kind: 'audio' | 'video'; recordings: number; duration_ms: number; size: number; participants: string[]
   questions: { waiting: number; close: number; assistant: number }
   people: { id: string; name: string; heard: boolean; sign: Sign | null }[]
+  themes: string[]
   collections: { id: string; title: string }[]
   found: string
 }
-const KINDS = ['all', 'waiting', 'open', 'closed', 'together', 'loose'] as const
+const KINDS = ['all', 'waiting', 'open', 'closed', 'together', 'loose', 'unthemed'] as const
 const SORTS = ['new', 'old', 'long'] as const
-type Look = { text: string; show: (typeof KINDS)[number]; sort: (typeof SORTS)[number] }
-type Found = { total: number; voice_ms: number; counts: Record<Look['show'], number>; next: number | null; items: Item[] }
+type Found = { total: number; voice_ms: number; counts: Record<Look['show'], number>; themes: { name: string; count: number }[]; next: number | null; items: Item[] }
 
-/** Whoever opens a story and comes back finds the list as they left it. Kept only while the page is open. */
-let last: Look = { text: '', show: 'all', sort: 'new' }
 const search = (body: object) => api<Found>('POST', '/memories/search', body)
 
 /** What was looked for stands out in the words that were found. */
@@ -41,7 +40,7 @@ function Marked({ text, look }: { text: string; look: string }) {
   return <>{parts.map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}</>
 }
 
-function Card({ t, language, item, look, onChanged }: { t: Text; language: Language; item: Item; look: string; onChanged: (id: string) => void }) {
+function Card({ t, language, item, look, theme, onTheme, onChanged }: { t: Text; language: Language; item: Item; look: string; theme: string; onTheme: (name: string) => void; onChanged: (id: string) => void }) {
   const [managing, setManaging] = useState(false)
   const open = useRef(item.people.length)
   const s = t.shelf
@@ -52,6 +51,7 @@ function Card({ t, language, item, look, onChanged }: { t: Text; language: Langu
       <p className="shelf-when">{item.when && <><b><Marked text={item.when} look={look} /></b> · {t.life.recorded} </>}{day(language, item.recorded_at)}{item.circle && <> · <a className="link" href={`#/circle/${item.circle}`}>{t.circle.one}</a></>}</p>
       {item.description && <p className="shelf-about"><Marked text={item.description} look={look} /></p>}
       {item.found && <p className="shelf-found">«<Marked text={item.found} look={look} />»</p>}
+      {item.themes.length > 0 && <p className="part-chips theme-links"><b>{t.themes.title}:</b>{item.themes.map((x) => <button key={x} type="button" className={`part-chip${sameTheme(x, theme) ? ' active' : ''}`} aria-pressed={sameTheme(x, theme)} onClick={() => onTheme(x)}><Marked text={x} look={look} /></button>)}</p>}
       <dl className="shelf-facts">
         <div><dt>{s.lasts}</dt><dd>{item.duration_ms ? clock(item.duration_ms) : '…'}<small>{s.recordings}: {item.recordings} · {weight(language, item.size)}</small></dd></div>
         <div className={q.waiting ? 'waits' : undefined}><dt>{s.questions}</dt><dd>{q.waiting + q.close + q.assistant}<small>{[q.waiting && <b key="w">{s.wait}: {q.waiting}</b>, q.close && `${s.fromClose}: ${q.close}`, q.assistant && `${s.fromHelper}: ${q.assistant}`].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]))}</small></dd></div>
@@ -68,6 +68,7 @@ function Card({ t, language, item, look, onChanged }: { t: Text; language: Langu
       {managing && (
         <div className="shelf-manage">
           <Listeners t={t} memory={item.id} onChange={(n) => { if (n !== open.current) { open.current = n; onChanged(item.id) } }} />
+          <section className="story-section"><Themes t={t} memory={item.id} onChange={() => onChanged(item.id)} /></section>
           <section className="story-section"><InCollections t={t} memory={item.id} onChange={() => onChanged(item.id)} /></section>
         </div>
       )}
@@ -100,7 +101,7 @@ function Deleted({ t, language, onBack }: { t: Text; language: Language; onBack:
 
 /** "My memories": a serious page for the author, where every story has its place, its numbers, and its people. */
 export function ShelfPage({ t, language, user }: { t: Text; language: Language; user: User }) {
-  const [look, setLook] = useState(last)
+  const [look, setLook] = useState(looked.last)
   const [found, setFound] = useState<Found | null>(null)
   const [version, setVersion] = useState(0)
   const { arrived } = useStories()
@@ -108,7 +109,7 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
   const latest = useRef(0)
   const s = t.shelf
   useEffect(() => {
-    last = look
+    looked.last = look
     // Only the answer to the last question is shown, however long the earlier ones take.
     const mine = ++latest.current
     const timer = setTimeout(() => run(async () => { const r = await search(look); if (latest.current === mine) setFound(r) }), found ? 350 : 0)
@@ -124,7 +125,9 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
     const [fresh] = (await search({ only: id })).items
     if (fresh) setFound((cur) => cur && { ...cur, items: cur.items.map((x) => (x.id === id ? { ...fresh, found: x.found } : x)) })
   })
-  const nothing = found?.total === 0 && !look.text && look.show === 'all'
+  const nothing = found?.total === 0 && !look.text && look.show === 'all' && !look.theme
+  const flip = (theme: string) => setLook({ ...look, theme: sameTheme(theme, look.theme) ? '' : theme })
+  const themes = found && (look.theme && !found.themes.some((x) => sameTheme(x.name, look.theme)) ? [{ name: look.theme, count: 0 }, ...found.themes] : found.themes)
   return (
     <>
       <h1>{t.memories.title}</h1>
@@ -137,6 +140,15 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
               <button key={k} className={`part-chip${look.show === k ? ' active' : ''}`} aria-pressed={look.show === k} onClick={() => setLook({ ...look, show: k })}>{s.kinds[k]}{found && `: ${found.counts[k]}`}</button>
             ))}
           </div>
+          {Boolean(themes?.length) && (
+            <div className="topic-part pastel pastel-mint shelf-themes">
+              <h2>{t.themes.title}</h2>
+              <div className="part-chips" role="group" aria-label={t.themes.title}>
+                {themes!.map((x) => { const on = sameTheme(x.name, look.theme); return <button key={x.name} className={`part-chip${on ? ' active' : ''}`} aria-pressed={on} onClick={() => flip(x.name)}>{x.name}: {x.count}</button> })}
+                {look.theme && <button className="part-chip" onClick={() => setLook({ ...look, theme: '' })}>{t.themes.every}</button>}
+              </div>
+            </div>
+          )}
           <label className="shelf-sort">{s.sort}<select name="sort" value={look.sort} onChange={(e) => setLook({ ...look, sort: e.target.value as Look['sort'] })}>{SORTS.map((k) => <option key={k} value={k}>{s.sorts[k]}</option>)}</select></label>
         </section>
         <OnTheWay t={t} />
@@ -145,8 +157,8 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
           <section>
             <p className="shelf-sum" role="status">{nothing ? t.memories.empty : found.total === 0 ? s.nothing : <>{t.home.stories}: <b>{found.total}</b>{found.voice_ms > 0 && <> · {s.voice}: <b>{voiceTime(t, found.voice_ms)}</b></>}</>}</p>
             {nothing && <p className="row"><a className="main button" href="#/tell/audio">{t.memories.byVoice}</a></p>}
-            {found.total === 0 && !nothing && <p className="row"><button className="quiet" onClick={() => setLook({ ...look, text: '', show: 'all' })}>{s.reset}</button></p>}
-            <ul className="shelf">{found.items.map((x) => <Card key={x.id} t={t} language={language} item={x} look={look.text} onChanged={again} />)}</ul>
+            {found.total === 0 && !nothing && <p className="row"><button className="quiet" onClick={() => setLook({ ...EVERYTHING, sort: look.sort })}>{s.reset}</button></p>}
+            <ul className="shelf">{found.items.map((x) => <Card key={x.id} t={t} language={language} item={x} look={look.text} theme={look.theme} onTheme={flip} onChanged={again} />)}</ul>
             {found.next !== null && <p className="row"><button className="quiet" disabled={busy} onClick={more}>{t.log.more}</button></p>}
           </section>
         )}

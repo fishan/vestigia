@@ -16,6 +16,7 @@ import { mishap } from './mishap.ts'
 import { knock, tell, untell } from './news.ts'
 import { dropNotes, tellOfForgotten } from './notes.ts'
 import { answerAsk, areClose, dropAnswered } from './people.ts'
+import { themesInput, themesOf } from './themes.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
 const HOUR = 3_600_000
@@ -108,6 +109,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   description: m.description,
   when: whenOf(s, m),
   participants: participantsOf(s, m),
+  themes: themesOf(s, m),
   circle: m.circle ?? null,
   language: m.language,
   access: { level: m.access.people?.length ? 'selected' : 'private', people: m.access.people?.length ?? 0, signs: m.access.people?.flatMap((p) => p.sign ?? []) ?? [] },
@@ -395,12 +397,13 @@ export const memoryRoutes: Route[] = [
   {
     method: 'patch', path: '/memories/:id', who: 'member',
     async run(s) {
-      const { version, when, participants, ...rest } = z.strictObject({
+      const { version, when, participants, themes, ...rest } = z.strictObject({
         version: z.number().int(),
         title: title.optional(),
         description: z.string().trim().max(5000).optional(),
         when: z.string().trim().max(60).optional(),
         participants: z.array(participantInput).max(30).optional(),
+        themes: themesInput.optional(),
       }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
       const key = keyOf(s, memory)
@@ -408,12 +411,13 @@ export const memoryRoutes: Route[] = [
         ...rest,
         ...(when === undefined ? {} : { when_sealed: when ? seal(key, 'when', when) : null }),
         ...(participants === undefined ? {} : { participants_sealed: participants.length ? seal(key, 'participants', participants) : null }),
+        ...(themes === undefined ? {} : { themes_sealed: themes.length ? seal(key, 'themes', themes) : null }),
       }
       const { _id: userId } = s.auth.user
       const updated = await s.db.transaction(async (tx) => {
         const m = await s.db.memories.findOneAndUpdate({ _id: memory._id, status: 'saved', version }, { $set: { ...change, updated_at: s.now() }, $inc: { version: 1 } }, { returnDocument: 'after', session: tx })
         if (!m) throw new ApiError('version_conflict', 'This memory was changed on another device. Please reload it.')
-        const fields = [...Object.keys(rest), ...(when === undefined ? [] : ['when']), ...(participants === undefined ? [] : ['participants'])].sort()
+        const fields = [...Object.keys(rest), ...(when === undefined ? [] : ['when']), ...(participants === undefined ? [] : ['participants']), ...(themes === undefined ? [] : ['themes'])].sort()
         if (participants?.length) await withdrawDonations(s, tx, m)
         await record(s.db, tx, { chain: userChain(userId), type: 'MemoryUpdated', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, data: { fields }, at: s.now() })
         return m

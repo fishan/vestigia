@@ -48,13 +48,13 @@ The form exists for checking the result, not for initial input.
 | About me | a voice greeting, chapters of life, who can see it |
 | Family tree | generations of the family and the stories about each relative; the person adds everyone by hand |
 | Close people | invitations, questions in both directions, reminders to oneself of who is who |
-| My memories | a search through the words of the stories; for each its length, questions, who may hear it, collections, and what can be done with it |
+| My memories | a search through the words of the stories and by theme; for each its length, questions, who may hear it, themes, collections, and what can be done with it |
 | Shared memories | one subject, replies and questions in order, who will hear my reply |
 | Export | download the entire archive |
 | Notifications | categories |
 | Posthumous wishes | executors, storage mode |
 
-An older person must be able to use the recording screen without knowing words like "metadata" or "tags."
+An older person must be able to use the recording screen without knowing words like "metadata" or "tags." That is why tags are called themes in the program, nobody has to invent or type them, and nothing is asked about them during the recording.
 
 ## Privacy without competition
 

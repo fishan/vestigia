@@ -2583,7 +2583,7 @@ test('the author finds a story by any word in it and sees what has become of it'
   await call('PUT', `/collections/${collection}/memories/${river.memory}`, {}, mary.cookie)
 
   const all = await look()
-  assert.deepEqual([all.total, all.next, all.counts], [2, null, { all: 2, open: 1, closed: 1, waiting: 1, together: 0, loose: 1 }])
+  assert.deepEqual([all.total, all.next, all.counts], [2, null, { all: 2, open: 1, closed: 1, waiting: 1, together: 0, loose: 1, unthemed: 2 }])
   const one = all.items.find((x: { id: string }) => x.id === wedding.memory)
   assert.deepEqual([one.questions, one.people, one.collections, one.recordings, one.when], [{ waiting: 1, close: 0, assistant: 0 }, [{ id: peter.id, name: 'Пётр', heard: false, sign: null }], [], 1, 'лето 1968'])
   assert.deepEqual(all.items.find((x: { id: string }) => x.id === river.memory).collections, [{ id: collection, title: 'Наш дом' }])
@@ -2603,6 +2603,51 @@ test('the author finds a story by any word in it and sees what has become of it'
   // Nobody else finds anything here, not even the one to whom the story is open.
   assert.equal((await look({ text: 'свадьба' }, peter)).total, 0)
   assert.equal((await call('POST', '/memories/search', { text: 'свадьба' })).status, 401)
+})
+
+test('themes are chosen by the author, found with one touch, and seen by nobody else', async () => {
+  const { mary, peter } = await family()
+  const look = async (body: object = {}, who = mary) => (await call('POST', '/memories/search', body, who.cookie)).body
+  const themes = async (id: string, list: unknown) => call('PATCH', `/memories/${id}`, { version: (await get(mary, `/memories/${id}`)).memory.version, themes: list }, mary.cookie)
+  const river = await tell(mary.cookie)
+  await allow(mary.cookie, river.memory)
+  await work(helpers({ said: ['Мы с бабушкой ходили к реке, а потом в лес за грибами. Бабушка пела песни.'] }))
+  const work1 = await tell(mary.cookie)
+
+  // The words of the story are enough for a suggestion, and nothing is chosen without the author.
+  const offer = await get(mary, `/memories/${river.memory}/themes`)
+  assert.deepEqual([offer.themes, offer.suggested], [[], ['Nature', 'Grandparents', 'Songs and books']], 'a Russian story, and English pages')
+  await db.users.updateOne({ _id: mary.id }, { $set: { language: 'ru' } })
+  assert.deepEqual((await get(mary, `/memories/${river.memory}/themes`)).suggested, ['Природа', 'Бабушки и дедушки', 'Песни и книги'])
+  assert.ok((await get(mary, `/memories/${river.memory}/themes`)).choices.includes('Детство'))
+  assert.deepEqual((await get(mary, `/memories/${work1.memory}/themes`)).suggested, [])
+
+  assert.deepEqual((await themes(river.memory, ['Природа', '  Наша   Ёлка ', 'наша елка'])).body.memory.themes, ['Природа', 'Наша Ёлка'])
+  await themes(work1.memory, ['Работа', 'природа'])
+  assert.equal((await get(mary, `/memories/${work1.memory}/themes`)).choices[0].toLowerCase(), 'природа', 'what is used most comes first')
+  const all = await look()
+  assert.deepEqual([all.counts.unthemed, all.themes.map((x: any) => [x.name.toLowerCase(), x.count])], [0, [['природа', 2], ['наша ёлка', 1], ['работа', 1]]])
+  const ids = async (body: object) => (await look(body)).items.map((x: { id: string }) => x.id)
+  assert.deepEqual(await ids({ theme: 'наша елка' }), [river.memory])
+  assert.deepEqual(await ids({ text: 'работа' }), [work1.memory])
+  assert.deepEqual(await ids({ theme: 'Природа', text: 'грибами' }), [river.memory])
+  assert.equal((await look({ theme: 'Природа' })).total, 2)
+  assert.deepEqual(await ids({ theme: 'Море' }), [])
+
+  // Too many, too long, and empty ones are not taken.
+  for (const list of [Array.from({ length: 13 }, (_, i) => `Тема ${i}`), ['я'.repeat(41)], [' '], 'Природа']) assert.equal((await themes(river.memory, list)).status, 400)
+
+  // Not in the clear in the database, and not for the one who hears the story.
+  assert.ok(!JSON.stringify(await db.memories.find().toArray()).includes('Ёлка'))
+  await call('PUT', `/memories/${river.memory}/access/${peter.id}`, {}, mary.cookie)
+  assert.ok(!JSON.stringify(await get(peter, `/memories/${river.memory}`)).includes('Ёлка'))
+  assert.equal((await call('GET', `/memories/${river.memory}/themes`, undefined, peter.cookie)).status, 404)
+  assert.deepEqual((await look({}, peter)).themes, [])
+  const files = unzip(Buffer.from(await (await fetch(`${base}/me/export`, { headers: { Cookie: mary.cookie } })).arrayBuffer()))
+  assert.deepEqual(JSON.parse(files.get('archive.json')!.toString()).stories.map((x: any) => x.themes.length), [2, 2])
+  assert.match(files.get('ОТКРОЙТЕ МЕНЯ.html')!.toString(), /Темы: Природа, Наша Ёлка/)
+  assert.deepEqual((await themes(river.memory, [])).body.memory.themes, [])
+  assert.deepEqual(await ids({ show: 'unthemed' }), [river.memory])
 })
 
 test('a story is given to science or to AI only by a separate answer, and the assistant has nothing to do with it', async () => {
@@ -3634,7 +3679,7 @@ const HERS = /Мария|mary@|Сосновка|Касимов|Елатьма|Р
 async function fullLife() {
   const { mary, peter } = await family()
   const story = await tell(mary.cookie)
-  await call('PATCH', `/memories/${story.memory}`, { version: 1, title: 'Сад у реки', description: 'Про самовар' }, mary.cookie)
+  await call('PATCH', `/memories/${story.memory}`, { version: 1, title: 'Сад у реки', description: 'Про самовар', themes: ['Самовар'] }, mary.cookie)
   await allow(mary.cookie, story.memory)
   await work()
   const gone = await tell(mary.cookie, [Buffer.from('gone')])

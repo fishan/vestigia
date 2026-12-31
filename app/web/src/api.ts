@@ -24,6 +24,8 @@ export type Memory = {
   when?: string
   /** Other people who spoke in this recording. */
   participants?: Participant[]
+  /** Words by which the author finds the story; absent for listeners. */
+  themes?: string[]
   /** True when the current close-person listener is marked as a participant in this story. */
   participated?: boolean
   language: string

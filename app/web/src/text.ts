@@ -77,13 +77,17 @@ const en = {
     project: 'About Vestigia', projectLead: 'Vestigia is a private archive for families. Here voices are kept for children, grandchildren, and those who will live after us. Your stories belong to you: only the close people you choose hear them, and nobody sells them.', trial: 'We are at the very beginning: this is a trial, and new people come only by invitation.', together: 'People here', storiesKept: 'Stories kept', voicesKept: 'Living voices',
     newTitle: 'New here', newHere: ['My memories: find any story by a word in it', 'Shared memories: one subject, many voices', 'A timeline of life', 'Collections of stories for those close to you', 'Wishes for the archive in the future', 'A second, encrypted copy of every voice in another place', 'Moving quickly through long recordings, and listening from any phrase', 'A dark theme', 'A page with a calculator that shows where the money will go'], nextTitle: 'What comes next', next: ['A permanent server that works day and night', 'A third copy of every recording'], decide: 'Once Vestigia has grown strong, those who take part will decide about the common archive together. Meanwhile you can read the questions and write to us.', questions: 'Questions for the community', plan: 'The plan', constitution: 'Draft constitution', code: 'Open code', site: 'Website', money: 'Where the money goes', write: 'Write to us',
     hello: 'Hello', signOut: 'Sign out', archive: 'Memories', settings: 'Settings', lead: 'What would you like to tell today?', notSent: 'A story from this device has not reached the archive yet. Please wait a little. If you sign out now, it will stay here until you sign in again.' },
+  themes: {
+    title: 'Themes', lead: 'Themes help you find a story again. Only you see them, and they open the story to nobody.', suggested: 'This story seems to be about', others: 'Other themes',
+    own: 'Or a theme of your own', example: 'For example: Our garden', add: 'Add', every: 'All themes', full: 'There are already twelve themes here. Take one off to add another.',
+  },
   shelf: {
-    all: 'All my memories and search', search: 'Find a memory', example: 'For example: samovar, wedding, 1968', hint: 'We look through the names, the years, the collections, and everything you have said.',
-    filter: 'Which memories to show', kinds: { all: 'All', waiting: 'Waiting for your answer', open: 'Open to close people', closed: 'Only for you', together: 'Shared memories', loose: 'Not in a collection' },
+    all: 'All my memories and search', search: 'Find a memory', example: 'For example: samovar, wedding, 1968', hint: 'We look through the names, the years, the themes, the collections, and everything you have said.',
+    filter: 'Which memories to show', kinds: { all: 'All', waiting: 'Waiting for your answer', open: 'Open to close people', closed: 'Only for you', together: 'Shared memories', loose: 'Not in a collection', unthemed: 'Without a theme' },
     sort: 'Order', sorts: { new: 'Newest first', old: 'Oldest first', long: 'Longest first' },
     nothing: 'Nothing was found. Try another word, or only its beginning.', reset: 'Show all memories', voice: 'your voice',
     lasts: 'Length', recordings: 'Recordings', questions: 'Questions', wait: 'waiting', fromClose: 'from close people', fromHelper: 'from the assistant', openTo: 'Open to', onlyYou: 'Only you', none: 'None',
-    look: 'Open', answer: 'Open and answer', add: 'Add with your voice', manage: 'Who hears it, and collections', done: 'Close',
+    look: 'Open', answer: 'Open and answer', add: 'Add with your voice', manage: 'Listeners, themes, collections', done: 'Close',
   },
   memories: {
     title: 'My memories', byVoice: 'Tell with your voice', onVideo: 'Record a video', empty: 'Your stories will appear here. Start with any of them, even the shortest one.',
@@ -414,13 +418,17 @@ const ru: Text = {
     project: 'О проекте Vestigia', projectLead: 'Vestigia: личный архив для семьи. Здесь хранятся голоса для детей, внуков и тех, кто будет жить после нас. Ваши рассказы принадлежат вам: их слышат только те близкие, кого выбрали вы, и никто их не продаёт.', trial: 'Мы в самом начале: идёт проба, и новые люди приходят только по приглашению.', together: 'Нас здесь', storiesKept: 'Сохранено рассказов', voicesKept: 'Живые голоса',
     newTitle: 'Что нового', newHere: ['Мои воспоминания: любой рассказ находится по слову из него', 'Совместные воспоминания: одна тема, много голосов', 'Линия жизни', 'Коллекции рассказов для близких', 'Архив на будущее: кому вы его доверяете', 'Вторая, зашифрованная копия каждого голоса в другом месте', 'Быстрая перемотка длинных записей и прослушивание с любой фразы', 'Тёмная тема', 'Страница с калькулятором: куда пойдут деньги'], nextTitle: 'Что дальше', next: ['Постоянный сервер, который работает круглосуточно', 'Третья копия всех записей'], decide: 'Когда Vestigia окрепнет, судьбу общего архива участники будут решать вместе. А пока можно прочитать вопросы и написать нам.', questions: 'Вопросы сообществу', plan: 'План', constitution: 'Черновик конституции', code: 'Открытый код', site: 'Сайт', money: 'Куда идут деньги', write: 'Написать нам',
     hello: 'Здравствуйте', signOut: 'Выйти', archive: 'Воспоминания', settings: 'Настройки', lead: 'О чём хочется рассказать сегодня?', notSent: 'Рассказ с этого устройства ещё не дошёл до архива. Подождите немного. Если выйти сейчас, он останется здесь до вашего следующего входа.' },
+  themes: {
+    title: 'Темы', lead: 'По темам рассказ легко найти. Видите их только вы, и никому рассказ они не открывают.', suggested: 'Похоже, рассказ об этом', others: 'Другие темы',
+    own: 'Или своя тема', example: 'Например: Наш сад', add: 'Добавить', every: 'Все темы', full: 'Здесь уже двенадцать тем. Чтобы добавить новую, снимите одну из них.',
+  },
   shelf: {
-    all: 'Все мои воспоминания и поиск', search: 'Найти воспоминание', example: 'Например: самовар, свадьба, 1968', hint: 'Ищем в названиях, годах, коллекциях и во всём, что вы рассказали.',
-    filter: 'Какие воспоминания показать', kinds: { all: 'Все', waiting: 'Ждут вашего ответа', open: 'Открыты близким', closed: 'Только для вас', together: 'Совместные', loose: 'Не в коллекции' },
+    all: 'Все мои воспоминания и поиск', search: 'Найти воспоминание', example: 'Например: самовар, свадьба, 1968', hint: 'Ищем в названиях, годах, темах, коллекциях и во всём, что вы рассказали.',
+    filter: 'Какие воспоминания показать', kinds: { all: 'Все', waiting: 'Ждут вашего ответа', open: 'Открыты близким', closed: 'Только для вас', together: 'Совместные', loose: 'Не в коллекции', unthemed: 'Без темы' },
     sort: 'Порядок', sorts: { new: 'Сначала новые', old: 'Сначала старые', long: 'Сначала длинные' },
     nothing: 'Ничего не нашлось. Попробуйте другое слово или только его начало.', reset: 'Показать все воспоминания', voice: 'ваш голос',
     lasts: 'Длительность', recordings: 'Записей', questions: 'Вопросы', wait: 'ждут ответа', fromClose: 'от близких', fromHelper: 'от помощника', openTo: 'Кому открыто', onlyYou: 'Только вам', none: 'Нет',
-    look: 'Открыть', answer: 'Открыть и ответить', add: 'Дополнить голосом', manage: 'Кому открыть и в какую коллекцию', done: 'Свернуть',
+    look: 'Открыть', answer: 'Открыть и ответить', add: 'Дополнить голосом', manage: 'Кому открыть, темы и коллекции', done: 'Свернуть',
   },
   memories: {
     title: 'Мои воспоминания', byVoice: 'Рассказать голосом', onVideo: 'Записать видео', empty: 'Здесь появятся ваши рассказы. Начните с любого, даже самого короткого.',

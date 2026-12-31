@@ -121,6 +121,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-31 | Bringing the archive back is described for someone who is not a programmer: [RESTORE.md](RESTORE.md). The archive must not depend on one person |
 | 2026-12-31 | If a stranger may have seen people's stories, we always write to them, and not only when the law requires it: by letter and on the first page of the app, because not everybody has email ([INCIDENT.md](INCIDENT.md)) |
 | 2026-12-31 | A relative in the tree can be marked among close people, also if they have two accounts. The mark only leads to their page and opens nothing to anyone |
+| 2026-12-31 | A story may have themes. A theme only helps the author to find the story: nobody else sees it, and it opens nothing to anyone. For giving stories to people there are collections. Ready themes are chosen with one touch, suggestions come from the words of the story without an AI model, and the program marks nothing by itself |
 
 ## The name
 

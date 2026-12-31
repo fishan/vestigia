@@ -164,6 +164,7 @@ interface Memory {
   type: 'memory' | 'reflection' | 'dream' | 'guidance' | 'diary'
   when_sealed?: string | null   // when it happened, in the words of the author; encrypted with the key of the memory
   participants_sealed?: string | null   // who else speaks in the recording: { name, person_id, relative_id }[]; encrypted with the key of the memory
+  themes_sealed?: string | null         // themes by which the author finds the story: string[]; seen only by the author; encrypted with the key of the memory
   circle?: Id                   // the family conversation in which it is a reply
   access: {
     level: 'private' | 'selected'

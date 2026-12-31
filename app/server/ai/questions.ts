@@ -94,8 +94,8 @@ const en: Question[] = [
 ]
 export const QUESTIONS: Record<Language, Question[]> = { ru, en }
 
-const plain = (v: string) => v.toLowerCase().replaceAll('ё', 'е')
-const pattern = (clue: string) => new RegExp(`(?<!\\p{L})${plain(clue).replaceAll('_', '\\s+').replace('*', '\\p{L}*')}(?!\\p{L})`, 'gu')
+export const plain = (v: string) => v.toLowerCase().replaceAll('ё', 'е')
+export const pattern = (clue: string) => new RegExp(`(?<!\\p{L})${plain(clue).replaceAll('_', '\\s+').replace('*', '\\p{L}*')}(?!\\p{L})`, 'gu')
 
 /** Questions about what was mentioned, the latest first: an answer has just been about it. General ones are for a story without clues. */
 export function fitting(speech: Speech, story: string, asked: string[]): string[] {

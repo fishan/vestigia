@@ -8,6 +8,7 @@ import { legacyOf } from './legacy.ts'
 import { limit, type Member, type Route } from './http.ts'
 import { EXTENSIONS, keyOf, originalPath, participantsOf, questionOf, whenOf } from './memories.ts'
 import { mishap } from './mishap.ts'
+import { themesOf } from './themes.ts'
 import { askKey, askPath, askWords, peopleOf } from './people.ts'
 import { noteKey, notePath, noteText } from './notes.ts'
 import { getFile, open } from './vault.ts'
@@ -17,7 +18,7 @@ const DAY = 24 * 3_600_000
 const SAY = {
   ru: {
     title: 'Архив Vestigia', of: 'Архив', made: 'Скачан', page: 'ОТКРОЙТЕ МЕНЯ.html', stories: 'Рассказы', questions: 'Вопросы', about: 'О себе', untitled: 'Рассказ без названия', question: 'Вопрос', toMe: 'Вопросы вам', fromMe: 'Ваши вопросы', byVoice: 'вопрос голосом', text: 'рассказ.txt', voice: 'голос', guess: 'записано программой, возможны ошибки',
-    circle: 'Из совместного воспоминания', greeting: 'приветствие', tree: 'Древо рода', people: 'Близкие люди', together: 'В рассказе участвуют', since: 'на связи с',
+    circle: 'Из совместного воспоминания', greeting: 'приветствие', tree: 'Древо рода', people: 'Близкие люди', together: 'В рассказе участвуют', themes: 'Темы', since: 'на связи с',
     notes: 'Заметки голосом', noteOf: { memory: 'О рассказе', collection: 'О коллекции', person: 'О близком человеке', legacy: 'Слова хранителю архива', dictate: 'Надиктованная строка' },
     collections: 'Коллекции', readme: 'ПРОЧТИТЕ.txt', broken: 'НЕ УДАЛОСЬ ПРОЧИТАТЬ.txt',
     lines: ['Это весь ваш архив Vestigia: рассказы, голоса, тексты, вопросы близких, сведения о вас, древо рода и ваши заметки о близких.', '', 'Распакуйте архив и откройте файл «ОТКРОЙТЕ МЕНЯ.html»: он работает без интернета, в любом браузере.', 'Записи голоса лежат в папке «Рассказы» точно такими, какими их сохранила Vestigia. Вопросы голосом лежат в папке «Вопросы», ваше приветствие в папке «О себе», а описания и заметки, оставленные голосом, в папке «Заметки голосом».', '', 'archive.json: те же сведения для программ. Для каждой записи там указана контрольная сумма SHA-256.', '', 'Недавно удалённых рассказов здесь нет. Рассказы ваших близких и их голоса в совместных воспоминаниях остаются у них.', 'Файлы не зашифрованы. Храните их там, где доверяете.'],
@@ -26,7 +27,7 @@ const SAY = {
   },
   en: {
     title: 'Vestigia archive', of: 'Archive of', made: 'Downloaded', page: 'OPEN ME.html', stories: 'Stories', questions: 'Questions', about: 'About me', untitled: 'Untitled story', question: 'Question', toMe: 'Questions to you', fromMe: 'Your questions', byVoice: 'asked with the voice', text: 'story.txt', voice: 'voice', guess: 'written down by a program, there may be mistakes',
-    circle: 'From a shared memory', greeting: 'greeting', tree: 'Family tree', people: 'People close to you', together: 'In this story', since: 'connected since',
+    circle: 'From a shared memory', greeting: 'greeting', tree: 'Family tree', people: 'People close to you', together: 'In this story', themes: 'Themes', since: 'connected since',
     notes: 'Spoken notes', noteOf: { memory: 'About a story', collection: 'About a collection', person: 'About someone close', legacy: 'Words for the keeper of the archive', dictate: 'A dictated line' },
     collections: 'Collections', readme: 'READ ME.txt', broken: 'COULD NOT BE READ.txt',
     lines: ['This is your whole Vestigia archive: stories, voices, texts, questions from those close to you, what you have told about yourself, your family tree, and your notes about those close to you.', '', 'Unpack the archive and open "OPEN ME.html": it works without the internet, in any browser.', 'The recordings are in the folder "Stories", exactly as Vestigia keeps them. Questions asked with the voice are in "Questions", your greeting is in "About me", and descriptions and notes left as a voice are in "Spoken notes".', '', 'archive.json has the same for programs, with a SHA-256 checksum for every recording.', '', 'Stories deleted recently are not here. The stories of people close to you, and their voices in shared memories, stay with them.', 'The files are not encrypted. Keep them in a place you trust.'],
@@ -81,7 +82,8 @@ async function gather(s: Member) {
     const title = m.title || t.untitled
     const participants = participantsOf(s, m).map((p) => p.name)
     const circle = circles.find((c) => c._id === m.circle)
-    const together = [...(circle ? [`${t.circle} «${circle.title}»: ${circle.people.map((p) => nameOf(p.id)).join(', ')}`] : []), ...(participants.length ? [`${t.together}: ${participants.join(', ')}`] : [])]
+    const themes = themesOf(s, m)
+    const together = [...(circle ? [`${t.circle} «${circle.title}»: ${circle.people.map((p) => nameOf(p.id)).join(', ')}`] : []), ...(participants.length ? [`${t.together}: ${participants.join(', ')}`] : []), ...(themes.length ? [`${t.themes}: ${themes.join(', ')}`] : [])]
     const base = `${t.stories}/${day(m.recorded_at)} ${safe(title) || t.untitled}`
     let folder = base
     for (let n = 2; taken.has(folder.toLowerCase()); n++) folder = `${base} (${n})`
@@ -92,7 +94,7 @@ async function gather(s: Member) {
     if (texts.length) files.push({ name: `${folder}/${t.text}`, data: Buffer.from(`\uFEFF${[title, ...(whenOf(s, m) ? [whenOf(s, m)] : []), long(m.recorded_at), ...together, ...media.flatMap((f) => [...(questionOf(s, m, f) ? [`\r\n${t.question}: ${questionOf(s, m, f)}`] : ['']), wordsOf(f)]), '', `(${t.guess})`].join('\r\n')}\r\n`) })
     const thoughts = thoughtsOf(s, m, insight)
     stories.push({
-      id: m._id, title: m.title, when: whenOf(s, m), description: m.description, participants, conversation: circle?._id ?? null, language: m.language, recorded_at: m.recorded_at, created_at: m.created_at,
+      id: m._id, title: m.title, when: whenOf(s, m), description: m.description, participants, themes, conversation: circle?._id ?? null, language: m.language, recorded_at: m.recorded_at, created_at: m.created_at,
       open_to: m.access.people?.map((p) => ({ name: nameOf(p.id), heard_at: p.heard_at })) ?? [], donated: donations, facts: thoughts.facts,
       recordings: media.map((f) => ({
         file: path(f), mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f),

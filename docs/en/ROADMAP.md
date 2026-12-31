@@ -67,6 +67,7 @@ Status: draft v0.1.
 - [x] "Another language": the voice is kept even if the assistant does not know the language, and this is said before the recording
 - [x] The button "How it works" on the pages of the app: the explanation unfolds right on the screen
 - [x] "My memories": a search through the words of the stories, and everything about each story on one page
+- [x] Themes: a story is given words such as "Childhood" or "Our home" with one touch, and is found by them later
 
 ## Status of stage 3
 
