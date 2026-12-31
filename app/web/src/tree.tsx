@@ -46,7 +46,7 @@ function guessRole(note: string, name: string): RelativeRole {
   return 'other'
 }
 
-const emptyDraft = (): Relative => ({ id: crypto.randomUUID(), role: 'parent', label: '', name: '', years: '', note: '', person_id: null })
+const emptyDraft = (): Relative => ({ id: crypto.randomUUID(), role: 'parent', label: '', name: '', years: '', note: '', person_ids: [] })
 
 /** Interactive generations family tree, linked to Vestigia close people and mentioned stories. */
 export function FamilyTree({ t, user, readOnly = false, items: givenItems, ownerName }: { t: Text; user?: User; readOnly?: boolean; items?: Relative[]; ownerName?: string }) {
@@ -123,7 +123,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
 
   const addSuggestion = (p: LifePerson) => {
     const role = guessRole(p.note, p.name)
-    setDraft({ id: crypto.randomUUID(), role, label: p.note, name: p.name, years: '', note: '', person_id: null })
+    setDraft({ id: crypto.randomUUID(), role, label: p.note, name: p.name, years: '', note: '', person_ids: [] })
     setEditing('new')
     document.getElementById('tree-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
@@ -133,7 +133,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
   const activeFloors = FLOORS.filter((f) => f.includesMe || items.some((r) => f.roles.includes(r.role)))
   const current = items.find((r) => r.id === selected) ?? null
   const currentStories = current && !readOnly ? matchStories(current, people) : []
-  const currentClose = current?.person_id ? close.find((c) => c.id === current.person_id) ?? null : null
+  const currentClose = close.filter((c) => current?.person_ids.includes(c.id))
   const meName = ownerName || user?.display_name || t.tree.thisIsYou
 
   return (
@@ -176,7 +176,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
                     )}
                     {members.map((rel) => {
                       const linked = !readOnly ? matchStories(rel, people) : []
-                      const inApp = Boolean(rel.person_id)
+                      const inApp = readOnly ? rel.person_ids.length > 0 : close.some((c) => rel.person_ids.includes(c.id))
                       const roleText = rel.label || t.tree.roles[rel.role]
                       return (
                         <button
@@ -214,9 +214,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
               <button type="button" className="link" onClick={() => setSelected(null)}>{t.tree.close}</button>
             </div>
             {current.note && <p className="story-desc">{current.note}</p>}
-            {currentClose && (
-              <p><a className="choice-btn voice small-choice" href={`#/person/${currentClose.id}`}>{t.tree.openClose} ({currentClose.name}) »</a></p>
-            )}
+            {currentClose.map((c) => <p key={c.id}><a className="choice-btn voice small-choice" href={`#/person/${c.id}`}>{t.tree.openClose} ({c.name}) »</a></p>)}
             {!readOnly && (
               currentStories.length > 0 ? (
                 <>
@@ -275,12 +273,14 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
               <label>{t.tree.noteField}<textarea rows={2} maxLength={500} value={draft.note} placeholder={t.tree.notePlaceholder} onChange={(e) => setDraft({ ...draft, note: e.target.value })} /></label>
               <DictateButton t={t} able={Boolean(user?.features.understood)} disabled={busy} onText={(words) => setDraft((cur) => ({ ...cur, note: cur.note.trim() ? `${cur.note.trim()} ${words}` : words }))} />
               {close.length > 0 && (
-                <label>{t.tree.linkClose}
-                  <select value={draft.person_id ?? ''} onChange={(e) => setDraft({ ...draft, person_id: e.target.value || null })}>
-                    <option value="">{t.tree.notLinked}</option>
-                    {close.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </label>
+                <div className="topic-part pastel pastel-sky linked-close">
+                  <h3>{t.tree.linkClose}</h3>
+                  <p>{t.tree.linkLead}</p>
+                  <ul className="list rows">
+                    {close.map((c) => <li key={c.id}><label className="tick"><input type="checkbox" name={c.id} checked={draft.person_ids.includes(c.id)} onChange={() => setDraft({ ...draft, person_ids: draft.person_ids.includes(c.id) ? draft.person_ids.filter((x) => x !== c.id) : [...draft.person_ids, c.id] })} /><b>{c.name}</b></label></li>)}
+                  </ul>
+                  <p className="hint after">{t.tree.linkHint}</p>
+                </div>
               )}
               <Problem>{error}</Problem>
               <p className="row" style={{ marginBottom: 0 }}>

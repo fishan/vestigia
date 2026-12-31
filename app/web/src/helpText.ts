@@ -89,6 +89,7 @@ export const helpEn: Help = {
     about: [
       ['What this page is for', 'It tells your children, your grandchildren, and their children who you are. Fill in only what you want to.'],
       ['You do not have to type', 'Press “Speak it aloud”, and the assistant will write your words down. Check them and save. Your voice is kept until you decide yourself.'],
+      ['The family tree', 'Generations of your family from top to bottom. Press a person to see the stories in which their name is heard. If a relative uses Vestigia, link them to your close person, and the card will lead to their page.'],
       ['Who sees it', 'You choose it on the page “About me”, under “Who sees this page”. There you can also look at it through the eyes of close people.'],
     ],
     life: [
@@ -197,6 +198,7 @@ export const helpRu: Help = {
     about: [
       ['Зачем эта страница', 'Она расскажет детям, внукам и их детям, кто вы. Заполняйте только то, что хочется.'],
       ['Печатать не обязательно', 'Нажмите «Надиктовать голосом», и помощник запишет ваши слова. Проверьте их и сохраните. Голос хранится, пока вы сами не решите.'],
+      ['Древо рода', 'Поколения вашей семьи сверху вниз. Нажмите на человека, и увидите рассказы, где звучит его имя. Если родственник сам есть в Vestigia, отметьте его среди близких, и карточка приведёт на его страницу.'],
       ['Кто это видит', 'Это выбирается на странице «О себе», в разделе «Кто видит эту страницу». Там же можно посмотреть на неё глазами близких.'],
     ],
     life: [

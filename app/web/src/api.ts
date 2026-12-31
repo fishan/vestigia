@@ -66,7 +66,7 @@ export type Close = Person & { stories: number; fresh: number; open: number; wai
 export type AboutLine = { kind: 'born' | 'parents' | 'grew' | 'lived' | 'family' | 'studied' | 'worked' | 'served' | 'languages' | 'loves' | 'travelled' | 'proud' | 'dream' | 'other'; text: string; when: string }
 export type About = { shown: boolean; items: AboutLine[] }
 export type RelativeRole = 'great_grandparent' | 'grandparent' | 'parent' | 'aunt_uncle' | 'spouse' | 'sibling' | 'child' | 'grandchild' | 'other'
-export type Relative = { id: string; role: RelativeRole; label: string; name: string; years: string; note: string; person_id: string | null }
+export type Relative = { id: string; role: RelativeRole; label: string; name: string; years: string; note: string; person_ids: string[] }
 export type PersonPage = {
   person: Person
   about: AboutLine[]

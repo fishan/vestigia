@@ -119,6 +119,8 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2026-12-31 | The app explains itself on the same screen: the button “How it works” stands in the same place on its pages, and the explanation unfolds there and stays closed until it is asked for. Nobody should have to look for instructions elsewhere. Whoever changes a page changes its explanation too |
 | 2026-12-31 | When the language of a story is changed, nothing made by the person is lost: not the voice, not the corrected text, not the confirmed names. Only the guesses of the program go |
 | 2026-12-31 | Bringing the archive back is described for someone who is not a programmer: [RESTORE.md](RESTORE.md). The archive must not depend on one person |
+| 2026-12-31 | If a stranger may have seen people's stories, we always write to them, and not only when the law requires it: by letter and on the first page of the app, because not everybody has email ([INCIDENT.md](INCIDENT.md)) |
+| 2026-12-31 | A relative in the tree can be marked among close people, also if they have two accounts. The mark only leads to their page and opens nothing to anyone |
 
 ## The name
 

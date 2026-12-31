@@ -339,12 +339,12 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
   const candidates: Participant[] = []
   for (const c of close) candidates.push({ name: c.name, person_id: c.id, relative_id: null })
   for (const r of tree) {
-    if (r.person_id && candidates.some((x) => x.person_id === r.person_id)) {
-      const existing = candidates.find((x) => x.person_id === r.person_id)!
-      existing.relative_id = r.id
+    const known = candidates.filter((x) => x.person_id && r.person_ids.includes(x.person_id))
+    if (known.length) {
+      for (const x of known) x.relative_id = r.id
       continue
     }
-    if (!candidates.some((x) => sameName(x.name, r.name))) candidates.push({ name: r.name, person_id: r.person_id, relative_id: r.id })
+    if (!candidates.some((x) => sameName(x.name, r.name))) candidates.push({ name: r.name, person_id: r.person_ids[0] ?? null, relative_id: r.id })
   }
 
   const isSelected = (cand: Participant) => current.some((p) => (cand.person_id && p.person_id === cand.person_id) || sameName(p.name, cand.name))

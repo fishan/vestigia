@@ -468,6 +468,11 @@ a.tile:hover span { text-decoration: underline; }
 .chip-add:hover { background: var(--sun); border-style: solid; border-color: var(--ink); }
 .editor-box { background: var(--paper); border: 2px solid var(--ink); border-radius: 0.75rem; padding: 0.75rem; margin-top: 0.55rem; }
 .editor-box h3 { margin: 0 0 0.55rem; }
+#tree-form .editor-box { background: var(--told); }
+.linked-close { margin: 1rem 0; }
+.tick-after { margin: 0.9rem 0 0; }
+.news.letter .said { white-space: pre-line; }
+.news.letter .said::first-line { font-weight: 700; }
 .dictate-wrap { margin: -0.2rem 0 0.9rem; }
 .tree-preview { margin-top: 0.75rem; padding: 0.7rem; background: var(--paper); border: 1.5px solid var(--soft-sep); border-radius: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem 1rem; }
 .tree-preview h3 { margin: 0 0 0.25rem; }

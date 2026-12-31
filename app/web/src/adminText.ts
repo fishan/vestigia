@@ -24,7 +24,7 @@ const en = {
   },
   journal: {
     whole: 'The log is whole: no line has been changed or removed.', broken: 'THE LOG IS DAMAGED, beginning with line', more: 'Show earlier', you: 'you', server: 'at the computer of the server', about: 'account',
-    types: { PanelOpened: 'Entered the panel', AccountLookedUp: 'Looked up an account', QuotaChanged: 'Space changed', ListeningPaused: 'Speech to text paused', ListeningResumed: 'Speech to text resumed', AccountBlocked: 'Account blocked', AccountUnblocked: 'Account unblocked', RoleChanged: 'Role changed', InviteIssued: 'Invitation made', InviteRevoked: 'Invitation taken back', WorkRepeated: 'Work repeated', DeathDocumentOpened: 'Document of a death opened', DeathDocumentChecked: 'Document confirmed', DeathDocumentRefused: 'Document rejected' } as Record<string, string>,
+    types: { PanelOpened: 'Entered the panel', EveryoneSignedOut: 'Everybody was signed out', AccountLookedUp: 'Looked up an account', QuotaChanged: 'Space changed', ListeningPaused: 'Speech to text paused', ListeningResumed: 'Speech to text resumed', AccountBlocked: 'Account blocked', AccountUnblocked: 'Account unblocked', RoleChanged: 'Role changed', InviteIssued: 'Invitation made', InviteRevoked: 'Invitation taken back', WorkRepeated: 'Work repeated', DeathDocumentOpened: 'Document of a death opened', DeathDocumentChecked: 'Document confirmed', DeathDocumentRefused: 'Document rejected' } as Record<string, string>,
   },
   units: { GB: 'GB', MB: 'MB', KB: 'KB', hour: 'h', min: 'min', sec: 's' },
 }
@@ -54,7 +54,7 @@ const ru: AdminText = {
   },
   journal: {
     whole: 'Журнал цел: ни одна строка не изменена и не удалена.', broken: 'ЖУРНАЛ ПОВРЕЖДЁН начиная со строки', more: 'Показать раньше', you: 'вы', server: 'за компьютером сервера', about: 'аккаунт',
-    types: { PanelOpened: 'Вход в панель', AccountLookedUp: 'Поиск аккаунта', QuotaChanged: 'Изменено место', ListeningPaused: 'Расшифровка приостановлена', ListeningResumed: 'Расшифровка возобновлена', AccountBlocked: 'Аккаунт заблокирован', AccountUnblocked: 'Аккаунт разблокирован', RoleChanged: 'Изменена роль', InviteIssued: 'Сделано приглашение', InviteRevoked: 'Приглашение отозвано', WorkRepeated: 'Работа повторена', DeathDocumentOpened: 'Открыт документ о смерти', DeathDocumentChecked: 'Документ подтверждён', DeathDocumentRefused: 'Документ отклонён' },
+    types: { PanelOpened: 'Вход в панель', EveryoneSignedOut: 'Все выведены из программы', AccountLookedUp: 'Поиск аккаунта', QuotaChanged: 'Изменено место', ListeningPaused: 'Расшифровка приостановлена', ListeningResumed: 'Расшифровка возобновлена', AccountBlocked: 'Аккаунт заблокирован', AccountUnblocked: 'Аккаунт разблокирован', RoleChanged: 'Изменена роль', InviteIssued: 'Сделано приглашение', InviteRevoked: 'Приглашение отозвано', WorkRepeated: 'Работа повторена', DeathDocumentOpened: 'Открыт документ о смерти', DeathDocumentChecked: 'Документ подтверждён', DeathDocumentRefused: 'Документ отклонён' },
   },
   units: { GB: 'ГБ', MB: 'МБ', KB: 'КБ', hour: 'ч', min: 'мин', sec: 'с' },
 }

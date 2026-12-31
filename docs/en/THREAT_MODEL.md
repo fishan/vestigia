@@ -103,5 +103,5 @@ The API trusts neither the device nor the content of files. Processing receives 
 - [x] Technical logs contain no private text, names, addresses, or numbers of people (2026-12-31)
 - [ ] Two-factor protection is on for all project accounts
 - [ ] A second trusted person can restore the project
-- [ ] There is a plan for a leak: who acts, whom we notify, and when
+- [x] There is [a plan for a leak](INCIDENT.md): what to do, whom we notify, and when (2026-12-31, a draft; a second person has yet to be chosen)
 - [ ] An independent security review and a legal review have been done

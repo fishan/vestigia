@@ -10,6 +10,7 @@ import { crc32 } from 'node:zlib'
 import { join } from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
 import { createApp } from '../server/app.ts'
+import { closeDoors, readNotice, tellEveryone } from '../server/alarm.ts'
 // @ts-expect-error The website is plain JavaScript.
 import { relay } from '../../site/worker.js'
 import { peopleRoutes } from '../server/people.ts'
@@ -35,7 +36,7 @@ import { counted } from '../server/tally.ts'
 import { agentRoutes } from '../server/agents.ts'
 import { inParts, readingRoutes } from '../server/reading.ts'
 import { overviewRoutes } from '../server/overview.ts'
-import { aboutRoutes } from '../server/about.ts'
+import { aboutKey, aboutRoutes } from '../server/about.ts'
 import { exportRoutes } from '../server/export.ts'
 import { circleRoutes } from '../server/circles.ts'
 import { collectionRoutes } from '../server/collections.ts'
@@ -49,6 +50,7 @@ import { createProviders } from '../server/providers.ts'
 import { createPush, isPushAddress } from '../server/push.ts'
 import { routes as accountRoutes } from '../server/routes.ts'
 import { localStorage } from '../server/storage.ts'
+import { seal } from '../server/vault.ts'
 import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
@@ -2379,8 +2381,14 @@ test('what people tell about themselves is seen by those close to them only when
   assert.deepEqual(await get(mary, '/me/about'), { shown: false, items: [] })
   assert.equal((await put({ shown: false, items: [{ kind: 'password', text: 'x', when: '' }] })).status, 400)
   assert.deepEqual((await put({ shown: false, items })).body, { shown: false, items })
-  const tree = [{ id: 'r1', role: 'grandparent', label: 'Дедушка по маме', name: 'Матвей Иванович', years: '1921–1998', note: 'Рыбак', person_id: null }]
+  const tree = [{ id: 'r1', role: 'grandparent', label: 'Дедушка по маме', name: 'Матвей Иванович', years: '1921–1998', note: 'Рыбак', person_ids: [] }]
   assert.deepEqual((await call('PUT', '/me/tree', { items: tree }, mary.cookie)).body, { items: tree })
+  // A tree that was saved when a relative could have only one account.
+  const { wrapped_key } = (await db.abouts.findOne({ _id: mary.id }))!
+  const { person_ids: _, ...early } = tree[0]!
+  await db.abouts.updateOne({ _id: mary.id }, { $set: { tree_sealed: seal(aboutKey(services, { _id: mary.id, wrapped_key }), 'tree', [{ ...early, person_id: peter.id }]) } })
+  assert.deepEqual((await get(mary, '/me/tree')).items, [{ ...early, person_ids: [peter.id] }])
+  await call('PUT', '/me/tree', { items: tree }, mary.cookie)
   const sound = Buffer.from('hello-voice')
   const soundHeaders = { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'audio/webm', 'X-Part-SHA256': createHash('sha256').update(sound).digest('hex') }
   const greetRes = await fetch(`${base}/me/about/greeting?duration_ms=4200`, { method: 'POST', body: new Uint8Array(sound), headers: soundHeaders })
@@ -3765,4 +3773,39 @@ test('the technical log holds no words, names, addresses, or numbers of people',
   assert.match(mishap(refused, true), /^MongoServerError 11000\n\s+at /)
   assert.doesNotMatch(mishap(refused, true), /mary@/)
   assert.equal(mishap(new Error('Resend answered 500')), 'Resend answered 500')
+})
+
+test('in an emergency all doors are closed at once, and nobody loses their stories', async () => {
+  const { mary, peter, story } = await fullLife()
+  const [only] = [await call('POST', '/auth/start', { language: 'ru' })]
+  const { access } = await connect(mary.cookie, { memories: [story.memory], fresh: false })
+  const told = (await db.memories.countDocuments()) + (await db.media.countDocuments())
+  const done = await closeDoors(services)
+  assert.deepEqual([done.people, done.stayed, done.links], [2, 1, 1])
+  for (const who of [mary, peter]) assert.equal((await call('GET', '/me', undefined, who.cookie)).status, 401)
+  assert.equal((await call('GET', '/me', undefined, only.cookie)).status, 200, 'this person would never come back')
+  assert.equal((await mcp(access, 'tools/list')).status, 401)
+  assert.equal(await db.devices.countDocuments(), 0)
+  const again = await signIn('mary@example.com')
+  assert.equal(again.body.user.id, mary.id)
+  assert.ok((await listen(again.cookie, story)).bytes.equals(story.whole))
+  assert.equal((await db.memories.countDocuments()) + (await db.media.countDocuments()), told)
+  assert.ok((await get(again as never, '/me/events')).items.some((e: any) => e.type === 'EveryoneSignedOut'))
+})
+
+test('a letter to everybody comes once, by post and in the application, each in their own language', async () => {
+  const { mary, peter } = await family()
+  await call('PATCH', '/me', { version: (await get(mary, '/me')).user.version, language: 'ru' }, mary.cookie)
+  const start = await call('POST', '/auth/start', { language: 'ru' })
+  const file = 'Важное\r\n\r\nПервая строка.\r\nВторая.\r\n---\r\nImportant\r\n\r\nThe first line.\r\n'
+  for (const bad of ['Важное\n\nТекст', file.replace('Первая', '[дата]')]) assert.throws(() => readNotice(bad))
+  const notice = readNotice(file)
+  letters = []
+  mailWorks = false
+  assert.deepEqual(await tellEveryone(services, services.mailer, notice, 0), { people: 3, letters: 0, failed: 2 })
+  mailWorks = true
+  assert.deepEqual(await tellEveryone(services, services.mailer, notice, 0), { people: 3, letters: 2, failed: 0 })
+  assert.deepEqual(await tellEveryone(services, services.mailer, notice, 0), { people: 3, letters: 0, failed: 0 })
+  assert.deepEqual(letters.map((l) => [l.to, l.subject]).sort(), [['mary@example.com', 'Важное'], ['peter@example.com', 'Important']])
+  assert.deepEqual([(await newsFor(mary))[0]!.text, (await newsFor(peter)).filter((n) => n.kind === 'notice').length, (await newsFor(start))[0]!.kind], ['Важное\n\nПервая строка.\nВторая.', 1, 'notice'])
 })

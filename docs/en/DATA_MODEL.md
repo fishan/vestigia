@@ -111,7 +111,7 @@ interface About {               // what a person tells about themselves; seen by
   shown: boolean
   wrapped_key: string
   sealed: string                // { kind, text, when }[]
-  tree_sealed?: string | null   // the family tree: { id, role, label, name, years, note, person_id }[]
+  tree_sealed?: string | null   // the family tree: { id, role, label, name, years, note, person_ids }[]
   // the voice greeting; its file is encrypted with the same key, and every new one has its own `path`; `copies`: where the copies are and when they were checked
   greeting?: { path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null
   updated_at: Time

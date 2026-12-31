@@ -65,8 +65,6 @@ export function CirclesPage({ t }: { t: Text }) {
               <div className="topic-parts">
                 <div className="topic-part pastel pastel-cream">
                   <label>{t.circle.about}<input name="title" required minLength={2} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-                </div>
-                <div className="topic-part pastel pastel-lavender">
                   <h3>{t.people.ideasTitle}</h3>
                   <p className="part-chips">{t.circle.ideas.map((x) => <button key={x} type="button" className={`part-chip${title === x ? ' active' : ''}`} aria-pressed={title === x} onClick={() => setTitle(x)}>{x}</button>)}</p>
                 </div>

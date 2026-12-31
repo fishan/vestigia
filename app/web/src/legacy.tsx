@@ -88,7 +88,12 @@ export function LegacyPage({ t, user }: { t: Text; user: User }) {
           <section className="page-block pastel pastel-sky">
             <h2>{t.legacy.letter}</h2>
             <label>{t.legacy.letterLead}<textarea name="letter" maxLength={5000} rows={4} value={wishes.letter} placeholder={t.legacy.letterExample} onChange={(e) => put({ letter: e.target.value })} /></label>
+          </section>
+          <section className="page-block pastel pastel-lavender">
+            <h2>{t.legacy.donationsTitle}</h2>
+            <p>{t.legacy.donationsLead}</p>
             <label className="tick"><input type="checkbox" name="donations" checked={wishes.donations} onChange={() => put({ donations: !wishes.donations })} /><span>{t.legacy.donations}<small>{t.legacy.donationsHint}</small></span></label>
+            <p className="tick-after">{t.legacy.donationsOff}</p>
           </section>
           {!pending && <p className="row"><button className="main" disabled={busy}>{t.legacy.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>}
         </div>

@@ -23,7 +23,8 @@ export type Relative = {
   name: string
   years: string
   note: string
-  person_id: string | null
+  /** Their accounts among close people. One relative may have two. */
+  person_ids: string[]
 }
 
 const MAX_GREETING = 4 * 1024 ** 2
@@ -42,6 +43,10 @@ const page = z.strictObject({
   items: z.array(z.strictObject({ kind: z.enum(ABOUT), text: z.string().trim().min(1).max(500), when: z.string().trim().max(60).default('') })).max(60),
 })
 
+/** At first a relative could have only one account. */
+type Before = Omit<Relative, 'person_ids'> & { person_ids?: string[]; person_id?: string | null }
+const manyAccounts = ({ person_id, person_ids = [], ...r }: Before): Relative => ({ ...r, person_ids: [...new Set([...person_ids, ...(person_id ? [person_id] : [])])] })
+
 const treeInput = z.strictObject({
   items: z.array(z.strictObject({
     id: z.string().min(1).max(80),
@@ -50,8 +55,10 @@ const treeInput = z.strictObject({
     name: z.string().trim().min(1).max(120),
     years: z.string().trim().max(60).default(''),
     note: z.string().trim().max(500).default(''),
-    person_id: z.uuid().nullable().default(null),
-  })).max(120),
+    person_ids: z.array(z.uuid()).max(10).default([]),
+    /** A page that was opened before there could be several accounts. */
+    person_id: z.uuid().nullish(),
+  }).transform(manyAccounts)).max(120),
 })
 
 async function ensureAbout(s: Member) {
@@ -73,7 +80,7 @@ export async function aboutOf(s: Core, userId: string, forOthers = false): Promi
 /** Family tree entries for the owner, or for close people once `shown` is on. */
 export async function treeOf(s: Core, userId: string, forOthers = false): Promise<Relative[]> {
   const about = await s.db.abouts.findOne({ _id: userId, ...(forOthers ? { shown: true } : {}) })
-  return about?.tree_sealed ? (open(openKey(s.config.masterKey, userId, about.wrapped_key), 'tree', about.tree_sealed) as Relative[]) : []
+  return about?.tree_sealed ? (open(openKey(s.config.masterKey, userId, about.wrapped_key), 'tree', about.tree_sealed) as Before[]).map(manyAccounts) : []
 }
 
 /** Voice greeting metadata, if recorded (and shared when `forOthers`). */

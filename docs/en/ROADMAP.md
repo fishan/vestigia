@@ -60,6 +60,7 @@ Status: draft v0.1.
 - [x] A second copy in another place, a monthly check of both copies, and a way back from it
 - [x] The cloud is connected on the live server, and the whole archive has been brought back from it once (2026-12-29)
 - [x] [Instructions for bringing the archive back](RESTORE.md) for someone who is not a programmer
+- [x] [A plan for a leak](INCIDENT.md): one command signs everybody out and closes the links, another tells everybody by letter and in the app
 - [ ] The archive has been brought back on another, clean computer, by the instructions and from a flash drive
 - [x] The voice greeting is in the second copy too; erased greetings and spoken questions are erased there as well
 - [x] Dictation is not lost: the voice stays until the person confirms the text, and it may be left instead of a text

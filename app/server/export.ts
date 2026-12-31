@@ -58,7 +58,7 @@ async function gather(s: Member) {
     s.db.collections.find({ owner_id: me }).sort({ _id: 1 }).toArray(),
     treeOf(s, me), peopleOf(s, me), s.db.abouts.findOne({ _id: me }), s.db.circles.find({ 'people.id': me }).sort({ _id: 1 }).toArray(), s.db.notes.find({ owner_id: me }).sort({ _id: 1 }).toArray(),
   ])
-  const others = [...new Set([...asks.flatMap((a) => [a.from, a.to]), ...memories.flatMap((m) => m.access.people?.map((p) => p.id) ?? []), ...collected.flatMap((c) => c.people), ...tree.flatMap((r) => r.person_id ?? []), ...circles.flatMap((c) => c.people.map((p) => p.id))])]
+  const others = [...new Set([...asks.flatMap((a) => [a.from, a.to]), ...memories.flatMap((m) => m.access.people?.map((p) => p.id) ?? []), ...collected.flatMap((c) => c.people), ...tree.flatMap((r) => r.person_ids), ...circles.flatMap((c) => c.people.map((p) => p.id))])]
   const [users, agents] = await Promise.all([
     s.db.users.find({ _id: { $in: others } }, { projection: { display_name: 1 } }).toArray(),
     s.db.agents.find({ _id: { $in: others }, user_id: me }, { projection: { name: 1 } }).toArray(),
@@ -111,7 +111,7 @@ async function gather(s: Member) {
   const collections = collected.map((c) => ({ id: c._id, title: c.title, description: c.description ?? '', open_to: c.people.map(nameOf), stories: c.memory_ids.filter((x) => memories.some((m) => m._id === x)) }))
   const grouped = collections.length ? `<h2>${t.collections}</h2>${collections.map((c) => `<h3>${html(c.title)}</h3>${c.description ? `<p>${html(c.description)}</p>` : ''}<ul>${c.stories.map((x) => `<li><a href="#${x}">${html(memories.find((m) => m._id === x)!.title || t.untitled)}</a></li>`).join('')}</ul>`).join('')}` : ''
 
-  const relatives = tree.map(({ id, person_id, ...r }) => ({ ...r, close: person_id ? nameOf(person_id) || null : null }))
+  const relatives = tree.map(({ id, person_ids, ...r }) => ({ ...r, close: person_ids.map(nameOf).filter(Boolean).join(', ') || null }))
   const people = close.map((p) => ({ name: p.name, since: p.since, note: p.note }))
   const line = (name: string, small: string[], note: string) => `<li><b>${html(name)}</b><br><small>${html(small.filter(Boolean).join(' · '))}</small>${note ? `<br>${html(note)}` : ''}</li>`
   const greeted = greeting ? `<audio controls preload="none" src="${link(greeting.file)}"></audio>` : ''

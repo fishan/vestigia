@@ -16,6 +16,7 @@
     "restore": "node --env-file-if-exists=.env scripts/restore.ts",
     "operator": "node scripts/staff.ts admin",
     "checker": "node scripts/staff.ts moderator",
+    "alarm": "node --env-file-if-exists=.env scripts/alarm.ts",
     "models": "node --env-file-if-exists=.env scripts/models.ts",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts"

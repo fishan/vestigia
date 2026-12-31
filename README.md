@@ -30,6 +30,7 @@ It is not a social network, a public broadcasting platform, a cloud drive, or a 
 | [The role of AI](docs/en/AI_POLICY.md) | recording assistant, limits, partnerships |
 | [Preservation](docs/en/PRESERVATION.md) | originals, copies, quotas, export |
 | [Bringing the archive back](docs/en/RESTORE.md) | what to do if the computer with the archive breaks |
+| [A plan for a leak](docs/en/INCIDENT.md) | what to turn off, which keys to change, whom to tell and when |
 | [Death and legacy](docs/en/DEATH_AND_LEGACY.md) | verifying a death, executors |
 | [Organization and funding](docs/en/FUNDING.md) | foundation, donations, reporting |
 | [Terms of use](docs/en/TERMS.md) | rules for using the service |
