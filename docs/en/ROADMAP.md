@@ -110,4 +110,5 @@ The order has not been set:
 - archive fund, long-term preservation endowment, and batch migration of sealed archives onto 5D optical glass media (Project Silica / 5D Memory Crystal or equivalent as commercial availability matures);
 - pre-allocated future quotas and preservation reserves for children and family;
 - passkeys (sign-in with fingerprint or face);
+- coming back with a code sent by SMS when every way to sign in is lost: the telephone number is added in the settings;
 - cleaned research and AI corpus (strictly by per-story author checkboxes and agreement).
