@@ -45,7 +45,8 @@ export type Session = {
   created_at: Date
   expires_at: Date
 }
-export type SignInCode = { _id: string; email: string; code_hash: string; attempts: number; expires_at: Date }
+/** `browser` is the hash of a secret that only the browser which asked for the code holds. */
+export type SignInCode = { _id: string; email: string; browser: string; code_hash: string; attempts: number; expires_at: Date }
 export type Identity = { _id: string; provider: ProviderName; subject: string; user_id: string; label: string | null; created_at: Date }
 export type Memory = {
   _id: string
@@ -475,6 +476,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
   }
   // Before answers to questions there was only one recording in a memory.
   await db.uploads.dropIndex('memory_id_1').catch(() => {})
+  // A code used to belong to a mailbox; now it belongs to the browser that asked for it.
+  await db.codes.dropIndex('email_1').catch(() => {})
   await Promise.all([
     // Several people may have no email at all.
     db.users.createIndex({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } }),
@@ -543,7 +546,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.sessions.createIndex({ token_hash: 1 }, { unique: true }),
     db.sessions.createIndex({ user_id: 1 }),
     db.sessions.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
-    db.codes.createIndex({ email: 1 }, { unique: true }),
+    db.codes.createIndex({ email: 1, browser: 1 }, { unique: true }),
     db.codes.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.events.createIndex({ chain: 1, seq: 1 }, { unique: true }),
     db.limits.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),

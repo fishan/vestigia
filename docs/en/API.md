@@ -31,8 +31,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /auth/code` | — | Send a one-time code to an email address |
-| `POST /auth/verify` | — | Exchange the code for a session; a new person registers here |
+| `POST /auth/code` | — | Send a one-time code to an email address. The code belongs to the browser that asked for it (a cookie): somebody else asking for a code to the same address neither replaces nor uses it up. At most 4 letters an hour from one network and 10 in all to one address |
+| `POST /auth/verify` | — | Exchange the code for a session, in the same browser that asked for it, with at most 3 attempts; a new person registers here |
 | `POST /auth/start` | — | Create an account without email; the answer contains the card, shown only once |
 | `POST /auth/card/sign-in` | — | Sign in with the QR code of the card, or with its 12 digits and the person’s present name; if the person has made up a secret name, it is needed in both cases as `secret` |
 | `POST /auth/card/look` | — | For whoever has the card: whether there is a secret name, the person’s own reminder, and when the card will open without the name |

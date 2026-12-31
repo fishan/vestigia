@@ -31,7 +31,11 @@ const LOST_CARD_MS = 7 * 24 * 60 * MINUTE
 /** Whoever has waited for a week may enter during the next two. */
 const ENTRY_MS = 14 * 24 * 60 * MINUTE
 const MAX_SECRETS = 5
-const MAX_ATTEMPTS = 5
+/** Every browser that asks gets a code of its own, so the attempts are fewer: together they are no more than before. */
+const MAX_ATTEMPTS = 3
+/** Letters with codes to one mailbox: from one network, and from everywhere together, so that nobody fills it. */
+const LETTERS_FROM_ONE = 4
+const LETTERS_IN_ALL = 10
 
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email())
 const code = z.string().trim().regex(/^\d{6}$/)
@@ -70,11 +74,23 @@ function deviceName(agent = '') {
   return [browser, system].filter(Boolean).join(', ') || 'unknown'
 }
 
+const askedCookie = (s: Services) => (s.config.production ? '__Host-asked' : 'asked')
+/**
+ * A code belongs to the browser that asked for it. Somebody who knows the address and asks for a code too does not replace
+ * the one that has just arrived, and their wrong guesses do not use it up.
+ */
+const browserOf = (s: Guest) => {
+  const secret = readCookie(s.req, askedCookie(s))
+  return secret && /^[\w-]{43}$/.test(secret) ? sha256(secret) : null
+}
+
 /** Checks a code and uses it up. Wrong, expired, and exhausted codes are indistinguishable. */
-async function useCode(s: Services, address: string, value: string) {
+async function useCode(s: Guest, address: string, value: string) {
   const wrong = new ApiError('wrong_code', 'The code is wrong or has expired.')
+  const browser = browserOf(s)
+  if (!browser) throw wrong
   const saved = await s.db.codes.findOneAndUpdate(
-    { email: address, attempts: { $lt: MAX_ATTEMPTS }, expires_at: { $gt: s.now() } },
+    { email: address, browser, attempts: { $lt: MAX_ATTEMPTS }, expires_at: { $gt: s.now() } },
     { $inc: { attempts: 1 } },
   )
   if (!saved || !sameHash(saved.code_hash, hmac(s.config.secret, `${address}:${value}`))) throw wrong
@@ -472,12 +488,16 @@ export const routes: Route[] = [
     method: 'post', path: '/auth/code', who: 'anyone',
     async run(s) {
       const body = z.object({ email, language }).parse(s.req.body)
-      await limit(s, 'code-address', addressOf(s.req), 30, 60 * MINUTE)
-      await limit(s, 'code-minute', body.email, 2, MINUTE)
-      await limit(s, 'code-hour', body.email, 6, 60 * MINUTE)
+      const from = addressOf(s.req)
+      await limit(s, 'code-address', from, 30, 60 * MINUTE)
+      await limit(s, 'code-minute', `${body.email}:${from}`, 2, MINUTE)
+      await limit(s, 'code-from', `${body.email}:${from}`, LETTERS_FROM_ONE, 60 * MINUTE)
+      await limit(s, 'code-mailbox', body.email, LETTERS_IN_ALL, 60 * MINUTE)
+      const secret = browserOf(s) ? readCookie(s.req, askedCookie(s))! : newToken()
+      setCookie(s, s.res, askedCookie(s), secret, CODE_MS)
       const value = newCode()
       await s.db.codes.updateOne(
-        { email: body.email },
+        { email: body.email, browser: sha256(secret) },
         {
           $set: { code_hash: hmac(s.config.secret, `${body.email}:${value}`), attempts: 0, expires_at: new Date(s.now().getTime() + CODE_MS) },
           $setOnInsert: { _id: newId() },

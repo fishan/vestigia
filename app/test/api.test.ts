@@ -94,6 +94,8 @@ after(async () => {
 beforeEach(async () => {
   letters = []
   knocks = []
+  jars.clear()
+  browser = 'own'
   mailWorks = true
   provider.setWorks(true)
   clock = Date.now()
@@ -102,13 +104,19 @@ beforeEach(async () => {
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
+/** What a browser keeps between requests: the secret of the code it has asked for. A test may pretend to be another browser. */
+const jars = new Map<string, string>()
+let browser = 'own'
 async function call(method: string, path: string, body?: unknown, cookie = '', origin: string | null = ORIGIN): Promise<Reply> {
+  const kept = jars.get(browser)
   const r = await fetch(base + path, {
     method,
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie ? { Cookie: cookie } : {}), ...(origin ? { Origin: origin } : {}), 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537' },
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(cookie || kept ? { Cookie: [cookie, kept].filter(Boolean).join('; ') } : {}), ...(origin ? { Origin: origin } : {}), 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537' },
     ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
   })
-  return { status: r.status, body: await r.json(), cookie: (r.headers.get('set-cookie') ?? '').split(';')[0]!, headers: r.headers }
+  const asked = /^(__Host-)?asked=/
+  for (const set of r.headers.getSetCookie()) if (asked.test(set)) { const value = set.split(';')[0]!; if (value.endsWith('=')) jars.delete(browser); else jars.set(browser, value) }
+  return { status: r.status, body: await r.json(), cookie: r.headers.getSetCookie().find((c) => !asked.test(c))?.split(';')[0] ?? '', headers: r.headers }
 }
 const lastCode = () => letters.at(-1)!.text.match(/\d{6}/)![0]
 async function signIn(email = 'anna@example.com') {
@@ -162,12 +170,32 @@ test('a code works once, for its own address, and for 10 minutes', async () => {
   assert.equal((await call('POST', '/auth/verify', { email, code: lastCode(), language: 'en' })).status, 401)
 })
 
-test('guessing a code stops after five attempts, even if they arrive together', async () => {
+test('guessing a code stops after three attempts, even if they arrive together', async () => {
   const email = 'anna@example.com'
   await call('POST', '/auth/code', { email, language: 'en' })
   const code = lastCode()
   await Promise.all(Array.from({ length: 8 }, () => call('POST', '/auth/verify', { email, code: wrongFor(code), language: 'en' })))
   assert.equal((await call('POST', '/auth/verify', { email, code, language: 'en' })).status, 401)
+})
+
+test('somebody who knows the address can neither spoil the code that has just arrived nor hold the letters back for long', async () => {
+  const email = 'anna@example.com'
+  await call('POST', '/auth/code', { email, language: 'en' })
+  const mine = lastCode()
+  // Somebody else asks for codes to the same address and guesses, in another browser and from another network.
+  browser = 'stranger'
+  const away = (path: string, body: object) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: jars.get('stranger') ?? '' }, body: JSON.stringify(body) })
+  await call('POST', '/auth/code', { email, language: 'en' })
+  const theirs = lastCode()
+  for (let i = 0; i < 5; i++) await away('/auth/verify', { email, code: wrongFor(mine), language: 'en' })
+  assert.equal((await call('POST', '/auth/verify', { email, code: mine, language: 'en' })).status, 401, 'my code does not open the other browser')
+  // In my own browser the code still works.
+  browser = 'own'
+  assert.equal((await call('POST', '/auth/verify', { email, code: theirs === mine ? mine : theirs, language: 'en' })).status, 401, 'their code does not open mine')
+  assert.equal((await call('POST', '/auth/verify', { email, code: mine, language: 'en' })).status, 200)
+  // Without the secret of a browser no code is checked at all.
+  assert.equal((await fetch(base + '/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify({ email, code: mine, language: 'en' }) })).status, 401)
+  assert.ok(!JSON.stringify(await db.codes.find().toArray()).includes((jars.get('own') ?? 'x').split('=')[1]!))
 })
 
 test('one code used twice at the same moment opens only one session', async () => {
@@ -185,6 +213,14 @@ test('codes cannot be requested endlessly', async () => {
   assert.deepEqual([(await ask()).status, (await ask()).status, (await ask()).status], [200, 200, 429])
   assert.equal(letters.length, 2)
   assert.match(letters[0]!.subject, /ваш код/)
+  assert.match(letters[0]!.text, /в том же браузере/)
+  // From one network four letters an hour; the next one comes after the hour.
+  clock += 61_000
+  assert.deepEqual([(await ask()).status, (await ask()).status], [200, 200])
+  clock += 61_000
+  assert.equal((await ask()).status, 429)
+  clock += 3_600_000
+  assert.equal((await ask()).status, 200)
 })
 
 test('an undelivered letter is reported', async () => {

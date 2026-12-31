@@ -49,7 +49,7 @@ interface User {
 
 // После MVP
 interface Passkey  { _id: Id; user_id: Id; credential_id: string; public_key: string; counter: number; created_at: Time }
-interface SignInCode { _id: Id; email: string; code_hash: string; attempts: number; expires_at: Time }
+interface SignInCode { _id: Id; email: string; browser: string; code_hash: string; attempts: number; expires_at: Time }   // browser: хэш секрета, который хранит попросивший код браузер
 type Provider = 'google' | 'microsoft' | 'facebook' | 'telegram' | 'yahoo'
 interface Identity { _id: Id; provider: Provider; subject: string; user_id: Id; label: string | null; created_at: Time }
 interface Card {
