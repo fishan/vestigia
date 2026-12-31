@@ -9,7 +9,7 @@ import type { Note } from './db.ts'
 import { ApiError, isConfirmed, limit, type Core, type Member, type Route } from './http.ts'
 import { mustBeHere } from './farewell.ts'
 import { letterOf } from './legacy.ts'
-import { checkSent, eraseNow, openMemory, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
+import { checkSent, onlySound, eraseNow, openMemory, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose, bondNoteKey, pairOf } from './people.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -133,8 +133,9 @@ export const noteRoutes: Route[] = [
       await limit(s, 'dictate', me, 120, DAY)
       const of = await placeOf(s, x)
       const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
-      const sound = await readBody(s.req, MAX_SOUND)
+      const sound = await readBody(s, MAX_SOUND)
       checkSent(s.req, sound)
+      onlySound(sound)
       if ((await s.db.notes.countDocuments({ owner_id: me })) >= MAX_NOTES) throw new ApiError('too_many_notes', 'There are too many spoken notes. Please look through them first.')
       if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
       const language = s.auth.user.speech_language ?? s.auth.user.language

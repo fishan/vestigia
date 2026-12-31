@@ -41,6 +41,10 @@ const missing = () => new ApiError('not_found', 'Not found.')
  */
 const PICTURES = [/V_(VP8|VP9|AV1|MPEG|MS\/|THEORA|UNCOMPRESSED|PRORES)/, /hdlr[\s\S]{8}vide/, /\x80theora/]
 export const hasPictures = (head: Buffer) => { const text = head.toString('latin1'); return PICTURES.some((p) => p.test(text)) }
+/** For every voice that comes whole: a greeting, a spoken note, a question. */
+export function onlySound(body: Buffer) {
+  if (hasPictures(body)) throw new ApiError('video_off', 'Only sound is recorded here for now.')
+}
 export const originalPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/original/${m._id}`
 export const listeningPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/listening/${m._id}`
 export const partPath = (u: Pick<Upload, '_id'>, n: number, hash: string) => `uploads/${u._id}/${n}-${hash}`
@@ -142,7 +146,24 @@ export function checkSent(req: Request, body: Buffer) {
   return hash
 }
 
-export async function readBody(req: Request, max: number) {
+/** A body is kept in memory while it arrives. The pages send one at a time; a program sending many at once would fill the memory of the server. */
+const arriving = new Map<string, number>()
+const AT_ONCE = 3
+export async function readBody(s: Member, max: number) {
+  const who = s.auth.user._id
+  const now = arriving.get(who) ?? 0
+  if (now >= AT_ONCE) throw new ApiError('too_many_requests', 'Please wait until what is being sent has arrived.')
+  arriving.set(who, now + 1)
+  try {
+    return await readWhole(s.req, max)
+  } finally {
+    const left = (arriving.get(who) ?? 1) - 1
+    if (left) arriving.set(who, left)
+    else arriving.delete(who)
+  }
+}
+
+async function readWhole(req: Request, max: number) {
   const pieces: Buffer[] = []
   let size = 0
   try {
@@ -494,7 +515,7 @@ export const memoryRoutes: Route[] = [
       const n = z.coerce.number().int().min(1).max(MAX_PARTS).parse(s.req.params.n)
       const upload = await ownUpload(s)
       if (!upload) throw missing()
-      const body = await readBody(s.req, MAX_PART)
+      const body = await readBody(s, MAX_PART)
       const hash = checkSent(s.req, body)
       const known = upload.parts.find((p) => p.n === n)
       if (known) {
@@ -502,7 +523,7 @@ export const memoryRoutes: Route[] = [
         return
       }
       const memory = await openMemory(s, upload.memory_id, ['draft', 'saved'])
-      if (n === 1 && upload.kind === 'audio' && hasPictures(body)) throw new ApiError('video_off', 'Only sound is recorded here for now.')
+      if (n === 1 && upload.kind === 'audio') onlySound(body)
       const path = partPath(upload, n, hash)
       async function* once() { yield body }
       const space = { _id: upload.owner_id, $expr: { $lte: [{ $add: ['$used_bytes', body.length] }, '$quota_bytes'] } }

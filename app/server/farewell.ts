@@ -155,7 +155,7 @@ async function addDocument(s: Member) {
   const { owner, d } = await currentReport(s)
   await limit(s, 'death-document', s.auth.user._id, 20, DAY)
   const { type: mime } = z.object({ type: z.enum(['application/pdf', 'image/jpeg', 'image/png']) }).parse(s.req.query)
-  const body = await readBody(s.req, MAX_DOCUMENT)
+  const body = await readBody(s, MAX_DOCUMENT)
   checkSent(s.req, body)
   if (!body.toString('hex', 0, 4).startsWith(BEGINS[mime]!)) throw new ApiError('invalid_request', 'This is another kind of file.')
   if ((await s.storage.free()) - body.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')

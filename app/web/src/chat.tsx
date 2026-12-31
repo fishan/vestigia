@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { api } from './api.ts'
+import { api, type User } from './api.ts'
 import { copyText, Problem, shareText, useAction } from './parts.tsx'
+import { Confirm, useGuarded } from './ways.tsx'
 import type { Language, Text } from './text.ts'
 
 /** A question that an AI has offered to answer in Vestigia. It waits here while the person signs in. */
@@ -40,13 +41,15 @@ type State = { stories: { id: string; title: string; recorded_at: string; text: 
 const CHATS = { ChatGPT: 'https://chatgpt.com/', Claude: 'https://claude.ai/new', Gemini: 'https://gemini.google.com/app', 'Le Chat': 'https://chat.mistral.ai/chat', DeepSeek: 'https://chat.deepseek.com/' }
 
 /** Stories for a chat that cannot be connected: it opens a link, or the person sends it the text. */
-export function ChatPage({ t, language, memory }: { t: Text; language: Language; memory?: string }) {
+export function ChatPage({ t, user, language, memory }: { t: Text; user: User; language: Language; memory?: string }) {
   const [state, setState] = useState<State | null>(null)
   const [chosen, setChosen] = useState<string[]>([])
   const [made, setMade] = useState<{ kind: 'link' | 'text'; message: string } | null>(null)
   const [copied, setCopied] = useState(false)
   const [byHand, setByHand] = useState(false)
   const { busy, error, run } = useAction(t)
+  // The texts leave Vestigia, so the person shows first that it is them.
+  const guarded = useGuarded(t)
   useEffect(() => {
     run(async () => {
       const found = await api<State>('GET', '/readings')
@@ -59,7 +62,7 @@ export function ChatPage({ t, language, memory }: { t: Text; language: Language;
   const ready = state.stories.filter((s) => s.text)
   const every = chosen.length === ready.length
   const choose = (ids: string[]) => { setChosen(ids); setMade(null) }
-  const make = (kind: 'link' | 'text') => run(async () => {
+  const make = (kind: 'link' | 'text') => guarded.run(async () => {
     const { message } = await api<{ message: string }>('POST', kind === 'link' ? '/readings' : '/readings/text', { memories: chosen })
     setMade({ kind, message })
     setCopied(false)
@@ -92,10 +95,11 @@ export function ChatPage({ t, language, memory }: { t: Text; language: Language;
           <h2 className="later">2. {t.chat.give}</h2>
           <p>{t.chat.careful}</p>
           <div className="ways">
-            <div><button className="main" disabled={busy || !chosen.length} onClick={() => make('link')}>{t.chat.link}</button><p>{t.chat.linkHint}</p></div>
-            <div><button className="quiet" disabled={busy || !chosen.length} onClick={() => make('text')}>{t.chat.text}</button><p>{t.chat.textHint}</p></div>
+            <div><button className="main" disabled={busy || guarded.busy || !chosen.length} onClick={() => make('link')}>{t.chat.link}</button><p>{t.chat.linkHint}</p></div>
+            <div><button className="quiet" disabled={busy || guarded.busy || !chosen.length} onClick={() => make('text')}>{t.chat.text}</button><p>{t.chat.textHint}</p></div>
           </div>
-          {!made && <Problem>{error}</Problem>}
+          {guarded.pending && <Confirm t={t} user={user} onDone={() => guarded.run(guarded.pending!.work)} onCancel={guarded.forget} onLost={() => {}} />}
+          {!made && <Problem>{error ?? guarded.error}</Problem>}
         </>
       )}
       {made && (

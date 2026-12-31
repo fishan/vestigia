@@ -5,7 +5,7 @@ import { newId } from './crypto.ts'
 import type { About } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
-import { checkSent, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
+import { checkSent, onlySound, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose } from './people.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -155,8 +155,9 @@ export const aboutRoutes: Route[] = [
       const me = s.auth.user._id
       const { duration_ms } = z.object({ duration_ms: z.coerce.number().int().min(300).max(2 * 60_000) }).parse(s.req.query)
       const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
-      const sound = await readBody(s.req, MAX_GREETING)
+      const sound = await readBody(s, MAX_GREETING)
       checkSent(s.req, sound)
+      onlySound(sound)
       if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
       // A new name every time: the old file may be on its way to the second copy, or out of it.
       const path = `about_greeting/${newId(s.now().getTime())}`

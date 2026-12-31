@@ -472,7 +472,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
       <AssistantPart t={t} memory={memory} state={helper} setState={setHelper} onName={save} />
 
       <div className="story-sections">
-        <Listeners key={gathered} t={t} memory={memory.id} onChange={setShared} />
+        <Listeners key={gathered} t={t} user={user} memory={memory.id} onChange={setShared} />
 
         <section className="story-section">
           <h2>{t.memories.entry.detailsTitle}</h2>

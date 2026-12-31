@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { newId, newToken, sha256 } from './crypto.ts'
 import type { Agent, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, type Core, type Member, type Route } from './http.ts'
+import { ApiError, isConfirmed, type Core, type Member, type Route } from './http.ts'
 import { openMemory } from './memories.ts'
 
 /**
@@ -101,6 +101,8 @@ export const agentRoutes: Route[] = [
     method: 'post', path: '/agents/requests/:id', who: 'member',
     async run(s) {
       const body = z.union([z.strictObject({ refuse: z.literal(true) }), chosen]).parse(s.req.body)
+      // An AI reads the stories from far away and for a long time. Saying no needs nothing.
+      if (!('refuse' in body) && !isConfirmed(s)) throw new ApiError('confirmation_required', 'Please confirm that it is you.')
       const request = await s.db.agentRequests.findOneAndDelete({ _id: String(s.req.params.id), expires_at: { $gt: s.now() } })
       if (!request) throw missing()
       const back = new URL(request.redirect_uri)
@@ -128,7 +130,7 @@ export const agentRoutes: Route[] = [
     },
   },
   {
-    method: 'put', path: '/agents/:id', who: 'member',
+    method: 'put', path: '/agents/:id', who: 'confirmed',
     async run(s) {
       const agent = await mine(s)
       const body = chosen.parse(s.req.body)
@@ -151,6 +153,6 @@ export const agentRoutes: Route[] = [
       return settingsOf(s)
     },
   },
-  { method: 'put', path: '/agents/:id/memories/:memory', who: 'member', run: (s) => changeOne(s, true) },
+  { method: 'put', path: '/agents/:id/memories/:memory', who: 'confirmed', run: (s) => changeOne(s, true) },
   { method: 'delete', path: '/agents/:id/memories/:memory', who: 'member', run: (s) => changeOne(s, false) },
 ]

@@ -40,7 +40,7 @@ function Marked({ text, look }: { text: string; look: string }) {
   return <>{parts.map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}</>
 }
 
-function Card({ t, language, item, look, theme, onTheme, onChanged }: { t: Text; language: Language; item: Item; look: string; theme: string; onTheme: (name: string) => void; onChanged: (id: string) => void }) {
+function Card({ t, user, language, item, look, theme, onTheme, onChanged }: { t: Text; user: User; language: Language; item: Item; look: string; theme: string; onTheme: (name: string) => void; onChanged: (id: string) => void }) {
   const [managing, setManaging] = useState(false)
   const open = useRef(item.people.length)
   const s = t.shelf
@@ -67,7 +67,7 @@ function Card({ t, language, item, look, theme, onTheme, onChanged }: { t: Text;
       </p>
       {managing && (
         <div className="shelf-manage">
-          <Listeners t={t} memory={item.id} onChange={(n) => { if (n !== open.current) { open.current = n; onChanged(item.id) } }} />
+          <Listeners t={t} user={user} memory={item.id} onChange={(n) => { if (n !== open.current) { open.current = n; onChanged(item.id) } }} />
           <section className="story-section"><Themes t={t} memory={item.id} onChange={() => onChanged(item.id)} /></section>
           <section className="story-section"><InCollections t={t} memory={item.id} onChange={() => onChanged(item.id)} /></section>
         </div>
@@ -158,7 +158,7 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
             <p className="shelf-sum" role="status">{nothing ? t.memories.empty : found.total === 0 ? s.nothing : <>{t.home.stories}: <b>{found.total}</b>{found.voice_ms > 0 && <> · {s.voice}: <b>{voiceTime(t, found.voice_ms)}</b></>}</>}</p>
             {nothing && <p className="row"><a className="main button" href="#/tell/audio">{t.memories.byVoice}</a></p>}
             {found.total === 0 && !nothing && <p className="row"><button className="quiet" onClick={() => setLook({ ...EVERYTHING, sort: look.sort })}>{s.reset}</button></p>}
-            <ul className="shelf">{found.items.map((x) => <Card key={x.id} t={t} language={language} item={x} look={look.text} theme={look.theme} onTheme={flip} onChanged={again} />)}</ul>
+            <ul className="shelf">{found.items.map((x) => <Card key={x.id} t={t} user={user} language={language} item={x} look={look.text} theme={look.theme} onTheme={flip} onChanged={again} />)}</ul>
             {found.next !== null && <p className="row"><button className="quiet" disabled={busy} onClick={more}>{t.log.more}</button></p>}
           </section>
         )}

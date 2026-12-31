@@ -432,7 +432,7 @@ function App() {
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
             {topic && <Help t={t} topic={topic} />}
             {['memories', 'stories', 'people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items.filter((n) => n.kind !== 'death')} />}
-            {connect ? <ConnectScreen t={t} language={language} request={connect} onDone={() => setConnect('')} />
+            {connect ? <ConnectScreen t={t} user={user} language={language} request={connect} onDone={() => setConnect('')} />
               : invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
               : friend ? <FriendScreen key={friend.token + friend.state} t={t} friend={friend} onDone={friendDone} />
               : question ? <QuestionScreen t={t} text={question} onDone={() => setQuestion('')} />
@@ -442,7 +442,7 @@ function App() {
               : page.name === 'circle' ? (page.extra ? <CirclePart key={page.detail + page.extra} t={t} user={user} onUser={setUser} id={page.detail} part={page.extra} /> : <CirclePage key={page.detail} t={t} language={language} id={page.detail} />)
               : page.name === 'about' ? <AboutPage t={t} user={user} language={language} />
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
-              : page.name === 'chat' ? <ChatPage key={page.detail} t={t} language={language} memory={page.detail || undefined} />
+              : page.name === 'chat' ? <ChatPage key={page.detail} t={t} user={user} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
               : page.name === 'farewell' ? <FarewellPage key={page.detail} t={t} user={user} language={language} person={page.detail} />
               : page.name === 'admin' && user.features.panel ? <Suspense><AdminPage t={t} user={user} language={language} part={page.detail} waiting={news.items.filter((n) => n.kind === 'check').length} onDecided={() => news.seen([])} /></Suspense>
@@ -476,7 +476,7 @@ function App() {
                 <Profile t={t} user={user} onChange={setUser} />
                 <Preferences t={t} user={user} onChange={setUser} />
                 <FontPicker t={t} />
-                <Agents t={t} language={language} onLog={noteChange} />
+                <Agents t={t} user={user} language={language} onLog={noteChange} />
                 <TakeAll t={t} user={user} />
               </div>
               <div>

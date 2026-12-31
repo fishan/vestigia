@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -46,6 +47,7 @@ export function localMind(c: AiConfig): Mind {
   let busy = 0
   let starting: Promise<void> | undefined
   let base = c.textUrl ?? ''
+  let key = ''
   const [file, name] = found(c) ?? MODELS[1]
   const version = c.textUrl ? c.textModel : name
 
@@ -71,7 +73,13 @@ export function localMind(c: AiConfig): Mind {
   async function start() {
     const port = await freePort()
     base = `http://127.0.0.1:${port}`
-    const started = spawn(program(c), ['-m', join(c.folder, file), '--host', '127.0.0.1', '--port', String(port), '-c', '8192', '-np', '1', '-t', String(c.threads), '--jinja', '--no-webui', '--reasoning-budget', '0', ...(c.gemmaListens ? ['--mmproj', join(c.folder, GEMMA_EARS)] : [])], { stdio: 'ignore', windowsHide: true })
+    // Only this server may talk to it: a page open in a browser on the same computer, or another program, must not read a story from it.
+    key = randomBytes(24).toString('base64url')
+    const started = spawn(program(c), ['-m', join(c.folder, file), '--host', '127.0.0.1', '--port', String(port), '--no-slots', '--cors-origins', 'localhost', '-c', '8192', '-np', '1', '-t', String(c.threads), '--jinja', '--no-webui', '--reasoning-budget', '0', ...(c.gemmaListens ? ['--mmproj', join(c.folder, GEMMA_EARS)] : [])], {
+      stdio: 'ignore', windowsHide: true,
+      // Neither the keys of the server nor anything else from its settings: only the key for this one conversation.
+      env: { LLAMA_API_KEY: key, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) },
+    })
     server = started
     let gone = false
     started.once('error', () => { gone = true })
@@ -91,7 +99,7 @@ export function localMind(c: AiConfig): Mind {
       await wake()
       const reply = await fetch(`${base}/v1/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(key && !c.textUrl ? { Authorization: `Bearer ${key}` } : {}) },
         signal: AbortSignal.timeout(PATIENCE_MS),
         body: JSON.stringify({ model: version, chat_template_kwargs: { enable_thinking: false }, messages, ...settings }),
       })

@@ -51,7 +51,8 @@ const credentials = join(tunnelHome, 'credentials.json')
 const place = join(tunnelHome, 'tunnel.json')
 const program = join(live, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared')
 // All its files stay in the folder of the project.
-const tunnelEnv = { ...process.env, HOME: tunnelHome, USERPROFILE: tunnelHome, COPY_SECRET: undefined }
+// It needs no keys of ours: they are taken out, so that the program of the tunnel never holds them.
+const tunnelEnv = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/SECRET|KEY|TOKEN|PASSWORD|COPY_|RELAY_|MONGO/i.test(name))), HOME: tunnelHome, USERPROFILE: tunnelHome }
 const cloudflared = (...args: string[]) => execFileSync(program, args, { env: tunnelEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 
 mkdirSync(join(tunnelHome, '.cloudflared'), { recursive: true })

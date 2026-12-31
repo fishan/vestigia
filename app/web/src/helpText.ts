@@ -115,6 +115,7 @@ export const helpEn: Help = {
       ['The language of the pages and of the stories', 'They are two different things. You can read the pages in one language and tell stories in another.'],
       ['Take everything with you', 'The whole archive can be downloaded in one file at any time, free of charge. It opens without Vestigia and without the internet.'],
       ['Your devices', 'If you signed in on someone else’s device, you can sign out of it from here.'],
+      ['Why it asks whether it is you', 'When stories are to leave Vestigia: the whole archive, a link or a text for a chat, a connected AI. So nobody who picks up your telephone can send them away. Closing a link or removing an AI needs nothing.'],
     ],
   },
 }
@@ -227,6 +228,7 @@ export const helpRu: Help = {
       ['Язык страниц и язык рассказов', 'Это разные вещи. Страницы можно читать на одном языке, а рассказывать на другом.'],
       ['Забрать всё с собой', 'Весь архив скачивается одним файлом в любое время и бесплатно. Он открывается без Vestigia и без интернета.'],
       ['Ваши устройства', 'Если вы входили на чужом устройстве, выйти на нём можно отсюда.'],
+      ['Почему программа спрашивает, вы ли это', 'Когда рассказы уходят из Vestigia: весь архив, ссылка или текст для чата, подключённая нейросеть. Так никто, взяв ваш телефон, не отправит их наружу. Закрыть ссылку или отключить нейросеть можно без этого.'],
     ],
   },
 }

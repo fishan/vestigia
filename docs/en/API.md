@@ -294,9 +294,9 @@ There are no tools to publish, delete, share, or change anything. In the applica
 |---|---|---|
 | `GET /agents` | U | The address for connecting, the address of the instructions, and the AIs already connected |
 | `GET /agents/requests/{id}` | U | Who asks to be connected: the name it gives, the address, and the company behind it if we know it |
-| `POST /agents/requests/{id}` | U | Allow with chosen stories, or refuse |
-| `PUT /agents/{id}` | U | Choose the stories again; `fresh` opens the future ones |
-| `PUT, DELETE /agents/{id}/memories/{memory}` | U | Open or close one story |
+| `POST /agents/requests/{id}` | U | Allow with chosen stories, or refuse. Allowing needs a fresh confirmation (`C`), refusing never does |
+| `PUT /agents/{id}` | C | Choose the stories again; `fresh` opens the future ones |
+| `PUT, DELETE /agents/{id}/memories/{memory}` | U | Open or close one story. Closing needs nothing, opening a fresh confirmation (`C`) |
 | `DELETE /agents/{id}` | U | Disconnect; its keys stop working at once |
 
 ### Stories for a chat by a link
@@ -306,8 +306,8 @@ Most chats on a phone cannot connect to anything, so a person can give them a se
 | Request | Who | What it does |
 |---|---|---|
 | `GET /readings` | U | Which of my stories have a text, and the links that work now |
-| `POST /readings` | U | Make a link to chosen stories. It works for 7 days and is shown only once |
-| `POST /readings/text` | U | The same stories as text, to be sent to the chat |
+| `POST /readings` | C | Make a link to chosen stories. It works for 7 days and is shown only once |
+| `POST /readings/text` | C | The same stories as text, to be sent to the chat |
 | `DELETE /readings/{id}` | U | Close the link at once |
 
 `GET /read/{secret}` is a plain page without scripts, outside `/api/v1`. It holds the text of the chosen stories, the facts the person has confirmed, and advice for the AI. Long texts have parts: `/read/{secret}/2`. Recordings are never given.

@@ -1613,6 +1613,8 @@ async function connect(cookie: string, choice: object = { memories: [], fresh: f
   const { id } = await register()
   const { verifier, challenge } = pkce()
   const request = (await authorize(id, challenge)).to.split('/#connect=')[1]!
+  // The page asks the person to show that it is them before an AI may read anything.
+  await db.sessions.updateMany({ token_hash: sha(Buffer.from(cookie.split('=')[1]!)) }, { $set: { confirmed_at: new Date(clock) } })
   const back = new URL((await call('POST', `/agents/requests/${request}`, choice, cookie)).body.url)
   const exchange = { grant_type: 'authorization_code', code: back.searchParams.get('code')!, client_id: id, redirect_uri: BACK, code_verifier: verifier, resource: `${ORIGIN}/mcp` }
   const given = await keys(exchange)
@@ -1626,6 +1628,31 @@ const tool = async (access: string, name: string, args: object = {}) => {
   const { result } = (await (await mcp(access, 'tools/call', { name, arguments: args })).json()) as any
   return { text: result.content[0].text as string, failed: result.isError as boolean }
 }
+
+test('whoever picks up an open telephone cannot send the stories away, but can always take access back', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const story = await tell(mary.cookie)
+  await work(helpers({ said: ['Мы жили у реки.'] }))
+  const agent = await connect(mary.cookie, { memories: [], fresh: false })
+  const id = (await get(mary, '/agents')).items[0].id
+  // Half an hour later the telephone lies on the table, open.
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock - 30 * 60_000) } })
+  const code = async (r: Promise<Reply>) => { const x = await r; return x.status === 200 ? 200 : x.body.error.code }
+  const { id: client } = await register()
+  const request = (await authorize(client, pkce().challenge)).to.split('/#connect=')[1]!
+  assert.deepEqual([
+    await code(call('POST', '/readings', { memories: [story.memory] }, mary.cookie)),
+    await code(call('POST', '/readings/text', { memories: [story.memory] }, mary.cookie)),
+    await code(call('POST', `/agents/requests/${request}`, { memories: [story.memory], fresh: true }, mary.cookie)),
+    await code(call('PUT', `/agents/${id}`, { memories: [story.memory], fresh: true }, mary.cookie)),
+    await code(call('PUT', `/agents/${id}/memories/${story.memory}`, {}, mary.cookie)),
+  ], Array(5).fill('confirmation_required'))
+  assert.equal((await tool(agent.access, 'list_stories')).text.includes(story.memory), false)
+  // The request is still there after the refusal of the server; saying no needs nothing.
+  assert.match((await call('POST', `/agents/requests/${request}`, { refuse: true }, mary.cookie)).body.url, /error=access_denied/)
+  assert.equal((await call('DELETE', `/agents/${id}`, undefined, mary.cookie)).status, 200)
+  assert.deepEqual(await db.readings.countDocuments(), 0)
+})
 
 test('an AI finds the door, and nobody passes it without permission', async () => {
   const refused = await mcp('', 'tools/list')
@@ -1963,6 +1990,8 @@ test('a link gives a chat the text of the chosen stories and nothing else', asyn
   const old = await again()
   clock += 8 * DAY
   assert.equal((await outside(old)).status, 404)
+  // A week later the person shows again that it is them.
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
   const next = await again()
   await call('DELETE', `/memories/${first.memory}`, {}, mary.cookie)
   assert.equal((await outside(next)).status, 404)
@@ -2581,6 +2610,25 @@ test('the language of a story can be put right, and the assistant listens to it 
   // What the author has written is not touched by anybody.
   for (const language of ['und', 'ru']) { await speak(language); await work(helpers({ said: ['Другое'] })) }
   assert.match((await texts())[0][1], /великий сад/)
+})
+
+test('one person cannot fill the memory of the server by sending many parts at once', async () => {
+  const { cookie } = await signIn()
+  const stories = [await startStory(cookie), await startStory(cookie), await startStory(cookie), await startStory(cookie)]
+  const { port } = new URL(base)
+  // Three parts begin to arrive slowly and do not finish yet.
+  const slow = stories.slice(0, 3).map((x) => {
+    const body = randomBytes(2000)
+    const r = httpRequest({ host: '127.0.0.1', port, method: 'PUT', path: `/api/v1/uploads/${x.upload}/parts/1`, headers: { Cookie: cookie, Origin: ORIGIN, 'Content-Type': 'application/octet-stream', 'X-Part-SHA256': sha(body), 'Content-Length': body.length } })
+    const done = new Promise<number>((yes) => r.on('response', (res) => { res.resume(); yes(res.statusCode!) }))
+    r.write(body.subarray(0, 1000))
+    return { finish: () => r.end(body.subarray(1000)), done }
+  })
+  await new Promise((r) => setTimeout(r, 150))
+  assert.equal((await sendPart(cookie, stories[3]!.upload, 1, randomBytes(500))).body.error.code, 'too_many_requests')
+  for (const x of slow) x.finish()
+  assert.deepEqual(await Promise.all(slow.map((x) => x.done)), [200, 200, 200])
+  assert.equal((await sendPart(cookie, stories[3]!.upload, 1, randomBytes(500))).status, 200, 'and then the next one arrives as usual')
 })
 
 test('limits count a whole IPv6 network as one address, and a program cannot fill the database with empty stories', async () => {
@@ -3391,6 +3439,12 @@ test('video is off whatever the settings say, a film cannot come as a voice, and
     assert.equal((await sendPart(mary.cookie, story.upload, 1, film)).body.error.code, 'video_off')
   }
   assert.equal((await sendPart(mary.cookie, (await startStory(mary.cookie)).upload, 1, recorded('sine=d=1'))).status, 200, 'a voice is taken as before')
+  // A greeting and a spoken note are voices too.
+  const film = made('-c:v', 'libvpx', '-c:a', 'libopus', '-f', 'webm')
+  const own = await tell(mary.cookie, [recorded('sine=d=1')])
+  assert.equal((await sayNote(mary, `kind=memory&of=${own.memory}`, film)).body.error.code, 'video_off')
+  const greeting = await fetch(`${base}/me/about/greeting?duration_ms=1000`, { method: 'POST', body: new Uint8Array(film), headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'audio/webm', 'X-Part-SHA256': sha(film) } })
+  assert.equal(((await greeting.json()) as any).error.code, 'video_off')
   services.config.video = true
   try {
     assert.equal(await offered(), true)

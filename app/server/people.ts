@@ -10,7 +10,7 @@ import { addressOf, ApiError, limit, type Core, type Guest, type Member, type Ro
 import { plan, textsOf } from './assistant.ts'
 import { dropNotes } from './notes.ts'
 import { understands } from './ai/speech.ts'
-import { checkSent, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
+import { checkSent, onlySound, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveKeeping } from './legacy.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
@@ -94,8 +94,9 @@ export const LEADS_AWAY = /:\/\/|www\.|@|(?:\d[\s()+-]*){10,}/i
 
 /** A question asked with the voice: the recording is the raw body, and the header holds its SHA-256, so damage on the way is noticed at once. */
 export async function putSpokenAsk(s: Member, ask: Pick<Ask, 'to' | 'about' | 'circle'>, mime: string, duration_ms: number) {
-  const sound = await readBody(s.req, MAX_VOICE)
+  const sound = await readBody(s, MAX_VOICE)
   checkSent(s.req, sound)
+  onlySound(sound)
   if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
   const at = s.now()
   const _id = newId(at.getTime())

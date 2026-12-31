@@ -3,6 +3,7 @@ import { api, ApiFailure, type AskOne, type AskState, type Close, type Listener,
 import { Qr } from './card.tsx'
 import { useAwake } from './awake.ts'
 import { copyText, FACES, Form, Problem, shareText, useAction } from './parts.tsx'
+import { Confirm, useGuarded } from './ways.tsx'
 import { Keeping } from './legacy.tsx'
 import { SharedCollections } from './life.tsx'
 import { AboutLines } from './own.tsx'
@@ -894,12 +895,14 @@ export function OfferToShare({ t, memory, person, onAnswer }: { t: Text; memory:
   )
 }
 
-export function Listeners({ t, memory, onChange }: { t: Text; memory: string; onChange: (count: number) => void }) {
+export function Listeners({ t, user, memory, onChange }: { t: Text; user: User; memory: string; onChange: (count: number) => void }) {
   const [people, setPeople] = useState<Listener[] | null>(null)
   type Reader = { id: string; name: string; open: boolean }
   const [agents, setAgents] = useState<Reader[]>([])
   const { busy, error, run } = useAction(t)
   const put = useCallback((list: Listener[]) => { setPeople(list); onChange(list.filter((p) => p.open).length) }, [])
+  // A story given to an AI is read from far away, so the person shows first that it is them.
+  const guard = useGuarded(t)
   useEffect(() => { api<{ people: Listener[]; agents: Reader[] }>('GET', `/memories/${memory}/access`).then((r) => { put(r.people); setAgents(r.agents) }, () => {}) }, [memory, put])
   if (!people) return null
   const change = (p: Listener) => run(async () => put((await allow(memory, p.id, !p.open)).people))
@@ -919,13 +922,14 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
         ))}
         {agents.map((a) => (
           <li key={a.id}>
-            <label className="tick"><input type="checkbox" checked={a.open} disabled={busy} onChange={() => run(async () => setAgents((await api<{ agents: Reader[] }>(a.open ? 'DELETE' : 'PUT', `/agents/${a.id}/memories/${memory}`)).agents))} />
+            <label className="tick"><input type="checkbox" checked={a.open} disabled={busy} onChange={() => (a.open ? run : guard.run)(async () => setAgents((await api<{ agents: Reader[] }>(a.open ? 'DELETE' : 'PUT', `/agents/${a.id}/memories/${memory}`)).agents))} />
               <span><b>{a.name}</b><small>{t.ai.readsText}</small></span>
             </label>
           </li>
         ))}
       </ul></div>}
-      <Problem>{error}</Problem>
+      {guard.pending && <Confirm t={t} user={user} onDone={() => guard.run(guard.pending!.work)} onCancel={guard.forget} onLost={() => {}} />}
+      <Problem>{error ?? guard.error}</Problem>
     </section>
   )
 }

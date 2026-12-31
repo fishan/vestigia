@@ -110,7 +110,8 @@ export const readingRoutes: Route[] = [
   { method: 'get', path: '/readings', who: 'member', run: stateOf },
   {
     // The link is told only now: later we cannot repeat it ourselves.
-    method: 'post', path: '/readings', who: 'member',
+    // A link gives the texts to whoever holds it for a month, so whoever picks up an open telephone must not make one.
+    method: 'post', path: '/readings', who: 'confirmed',
     async run(s) {
       const { _id: me, language } = s.auth.user
       const stories = await own(s, me, chosen.parse(s.req.body).memories)
@@ -130,7 +131,7 @@ export const readingRoutes: Route[] = [
   },
   {
     // The same as text, for chats that open no links. The person sends it there; nothing stays open here.
-    method: 'post', path: '/readings/text', who: 'member',
+    method: 'post', path: '/readings/text', who: 'confirmed',
     async run(s) {
       const { _id: me, language } = s.auth.user
       const { count, text, notes } = await compose(s, language, await own(s, me, chosen.parse(s.req.body).memories))

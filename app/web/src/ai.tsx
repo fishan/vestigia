@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { api, type Agent, type Memory } from './api.ts'
+import { api, type Agent, type Memory, type User } from './api.ts'
 import { copyText, Problem, useAction } from './parts.tsx'
+import { Confirm, useGuarded } from './ways.tsx'
 import type { Language, Text } from './text.ts'
 
 /** The request waits in this tab while the person signs in, also through Google. */
@@ -58,13 +59,15 @@ function Stories({ t, language, start, value, onChange }: { t: Text; language: L
 }
 
 /** The person has pressed "Connect" in their AI and came here. */
-export function ConnectScreen({ t, language, request, onDone }: { t: Text; language: Language; request: string; onDone: () => void }) {
+export function ConnectScreen({ t, user, language, request, onDone }: { t: Text; user: User; language: Language; request: string; onDone: () => void }) {
   const [who, setWho] = useState<{ name: string; host: string; company: string | null; here: boolean } | null | undefined>(undefined)
   const [choice, setChoice] = useState<Choice>({ memories: [], fresh: false })
-  const { busy, error, run } = useAction(t)
+  const { busy, error, run } = useGuarded(t)
+  const guard = useGuarded(t)
   useEffect(() => { api<NonNullable<typeof who>>('GET', `/agents/requests/${request}`).then(setWho, () => setWho(null)) }, [request])
   const forget = () => { sessionStorage.removeItem(KEPT); onDone() }
-  const decide = (body: Choice | { refuse: true }) => run(async () => {
+  // An AI reads the stories from far away and for a long time, so the person shows first that it is them. Saying no needs nothing.
+  const decide = (body: Choice | { refuse: true }) => ('refuse' in body ? run : guard.run)(async () => {
     const { url } = await api<{ url: string }>('POST', `/agents/requests/${request}`, body)
     sessionStorage.removeItem(KEPT)
     location.assign(url)
@@ -79,11 +82,13 @@ export function ConnectScreen({ t, language, request, onDone }: { t: Text; langu
       <p>{t.ai.company}: <b>{place}</b>. {t.ai.companyRules}</p>
       <h2>{t.ai.stories}</h2>
       <Stories t={t} language={language} value={choice} onChange={setChoice} />
-      <Problem>{error}</Problem>
-      <div className="big">
-        <button className="main" disabled={busy} onClick={() => decide(choice)}>{t.ai.allow}</button>
-        <button className="link" disabled={busy} onClick={() => decide({ refuse: true })}>{t.ai.refuse}</button>
-      </div>
+      <Problem>{error ?? guard.error}</Problem>
+      {guard.pending ? <Confirm t={t} user={user} onDone={() => guard.run(guard.pending!.work)} onCancel={guard.forget} onLost={() => {}} /> : (
+        <div className="big">
+          <button className="main" disabled={busy || guard.busy} onClick={() => decide(choice)}>{t.ai.allow}</button>
+          <button className="link" disabled={busy || guard.busy} onClick={() => decide({ refuse: true })}>{t.ai.refuse}</button>
+        </div>
+      )}
     </section>
   )
 }
@@ -102,7 +107,7 @@ function Address({ t, link, children }: { t: Text; link?: boolean; children: str
 }
 
 /** In the settings: how to invite an AI, and those already invited. */
-export function Agents({ t, language, onLog }: { t: Text; language: Language; onLog: () => void }) {
+export function Agents({ t, user, language, onLog }: { t: Text; user: User; language: Language; onLog: () => void }) {
   type State = { address: string; skill: string; items: Agent[] }
   const [state, setState] = useState<State | null>(null)
   const [open, setOpen] = useState<{ id: string; what: 'stories' | 'leaving' } | null>(null)
@@ -110,7 +115,8 @@ export function Agents({ t, language, onLog }: { t: Text; language: Language; on
   const { busy, error, run } = useAction(t)
   useEffect(() => { api<State>('GET', '/agents').then(setState, () => {}) }, [])
   if (!state) return null
-  const send = (method: 'PUT' | 'DELETE', id: string, body?: Choice) => run(async () => { setState(await api<State>(method, `/agents/${id}`, body)); setOpen(null); onLog() })
+  const guard = useGuarded(t)
+  const send = (method: 'PUT' | 'DELETE', id: string, body?: Choice) => (method === 'PUT' ? guard.run : run)(async () => { setState(await api<State>(method, `/agents/${id}`, body)); setOpen(null); onLog() })
   return (
     <section className="page-block pastel pastel-sky">
       <h2>{t.ai.title}</h2>
@@ -133,7 +139,8 @@ export function Agents({ t, language, onLog }: { t: Text; language: Language; on
           </li>
         ))}
       </ul>
-      <Problem>{error}</Problem>
+      {guard.pending && <Confirm t={t} user={user} onDone={() => guard.run(guard.pending!.work)} onCancel={guard.forget} onLost={() => {}} />}
+      <Problem>{error ?? guard.error}</Problem>
       <details>
         <summary>{t.ai.howTitle}</summary>
         <ol className="steps">
