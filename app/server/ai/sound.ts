@@ -4,7 +4,8 @@
  */
 export const ONLY_RECORDINGS = [
   '-format_whitelist', 'matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,ogg',
-  '-codec_whitelist', 'opus,libopus,aac,aac_fixed,vorbis,libvorbis,mp3,mp3float,vp8,libvpx,vp9,libvpx-vp9,av1,libdav1d,h264,hevc',
+  // Only sound is decoded. The two video recordings made while video was on still give their sound for the text.
+  '-codec_whitelist', 'opus,libopus,aac,aac_fixed,vorbis,libvorbis,mp3,mp3float',
 ]
 
 /** A browser writes more than four kilobits a second even in silence. */

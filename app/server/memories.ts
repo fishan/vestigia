@@ -35,6 +35,12 @@ export const EXTENSIONS: Record<string, string> = { webm: 'webm', mp4: 'mp4', og
 const id = z.uuid()
 const title = z.string().trim().max(200)
 const missing = () => new ApiError('not_found', 'Not found.')
+/**
+ * A browser that records only sound writes no picture. The beginning of a file names its tracks: a picture in WebM,
+ * in MP4, or in Ogg is found by these words, so that a film cannot be sent as a voice.
+ */
+const PICTURES = [/V_(VP8|VP9|AV1|MPEG|MS\/|THEORA|UNCOMPRESSED|PRORES)/, /hdlr[\s\S]{8}vide/, /\x80theora/]
+export const hasPictures = (head: Buffer) => { const text = head.toString('latin1'); return PICTURES.some((p) => p.test(text)) }
 export const originalPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/original/${m._id}`
 export const listeningPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/listening/${m._id}`
 export const partPath = (u: Pick<Upload, '_id'>, n: number, hash: string) => `uploads/${u._id}/${n}-${hash}`
@@ -496,6 +502,7 @@ export const memoryRoutes: Route[] = [
         return
       }
       const memory = await openMemory(s, upload.memory_id, ['draft', 'saved'])
+      if (n === 1 && upload.kind === 'audio' && hasPictures(body)) throw new ApiError('video_off', 'Only sound is recorded here for now.')
       const path = partPath(upload, n, hash)
       async function* once() { yield body }
       const space = { _id: upload.owner_id, $expr: { $lte: [{ $add: ['$used_bytes', body.length] }, '$quota_bytes'] } }

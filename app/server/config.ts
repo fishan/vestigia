@@ -13,8 +13,6 @@ const schema = z.object({
   HOST: z.string().optional(),
   // `invited`: a new person needs an invitation from someone who is already here.
   REGISTRATION: z.enum(['open', 'invited']).default('open'),
-  // `on` lets people record video. It is ready but waits until the community decides what to do with it. Video recorded before stays available.
-  VIDEO: z.enum(['on', 'off']).default('off'),
   // How much one person may send in a day: more than anybody can tell, so that a program cannot fill the disk. The rest waits on the device.
   DAY_UPLOAD_MB: z.coerce.number().positive().default(600),
   QUOTA_GB: z.coerce.number().positive().default(1),
@@ -149,7 +147,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     port: e.PORT,
     host: e.HOST,
     registration: e.REGISTRATION,
-    video: e.VIDEO === 'on',
+    // Only sound for now: no setting turns video on in this version. The code for it waits until the community decides; video recorded before stays available.
+    video: false,
     dayBytes: Math.round(e.DAY_UPLOAD_MB * 1024 ** 2),
     quotaBytes: Math.round(e.QUOTA_GB * 1024 ** 3),
     minFreeBytes: Math.round(e.MIN_FREE_GB * 1024 ** 3),

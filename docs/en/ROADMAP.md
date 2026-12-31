@@ -44,7 +44,7 @@ Status: draft v0.1.
 ## Status of stage 2
 
 - [x] Recording voice in the browser, with pauses
-- [x] Recording video: ready, turned off on the server until the community decides
+- [x] Recording video: ready, but turned off in this version, and no setting turns it on: only sound for now. A sound file with a picture inside is not accepted
 - [x] Parts are kept on the device and sent while the person speaks; a dead battery or a lost connection does not lose the story
 - [x] On a phone: an icon on the screen, a screen that stays awake during a story, and a recording that waits when the phone takes the microphone away
 - [x] Original with SHA-256, encrypted with its own key

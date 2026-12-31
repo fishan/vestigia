@@ -3376,15 +3376,21 @@ test('a long conversation is shortened rarely and in large pieces', () => {
   assert.ok(same > 18, String(same))
 })
 
-test('video is off until the server turns it on, and what was recorded before stays', async () => {
+test('video is off whatever the settings say, a film cannot come as a voice, and what was recorded before stays', async () => {
   const mary = await named('mary@example.com', 'Мария')
   const offered = async () => (await get(mary, '/me')).user.features.video
   const begin = async () => {
     const { id } = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, mary.cookie)).body.memory
     return call('POST', `/memories/${id}/uploads`, { kind: 'video', mime: 'video/webm', client_id: randomUUID() }, mary.cookie)
   }
-  assert.equal(readConfig({}).video, false)
+  assert.deepEqual([readConfig({}).video, readConfig({ VIDEO: 'on' }).video], [false, false])
   assert.deepEqual([await offered(), (await begin()).body.error.code], [false, 'video_off'])
+  const made = (...args: string[]) => spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=d=1:s=64x48', '-f', 'lavfi', '-i', 'sine=d=1', ...args, 'pipe:1'], { maxBuffer: 64 * 1024 ** 2 }).stdout
+  for (const film of [made('-c:v', 'libvpx', '-c:a', 'libopus', '-f', 'webm'), made('-c:v', 'libx264', '-c:a', 'aac', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4')]) {
+    const story = await startStory(mary.cookie)
+    assert.equal((await sendPart(mary.cookie, story.upload, 1, film)).body.error.code, 'video_off')
+  }
+  assert.equal((await sendPart(mary.cookie, (await startStory(mary.cookie)).upload, 1, recorded('sine=d=1'))).status, 200, 'a voice is taken as before')
   services.config.video = true
   try {
     assert.equal(await offered(), true)
