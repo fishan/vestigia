@@ -3809,3 +3809,28 @@ test('a letter to everybody comes once, by post and in the application, each in 
   assert.deepEqual(letters.map((l) => [l.to, l.subject]).sort(), [['mary@example.com', 'Важное'], ['peter@example.com', 'Important']])
   assert.deepEqual([(await newsFor(mary))[0]!.text, (await newsFor(peter)).filter((n) => n.kind === 'notice').length, (await newsFor(start))[0]!.kind], ['Важное\n\nПервая строка.\nВторая.', 1, 'notice'])
 })
+
+test('the words for the keeper can be spoken, but only by the owner who has just confirmed it', async () => {
+  const { mary, peter } = await family()
+  const wishes = { mode: 'archive_all', collections: [], keepers: [{ person: peter.id }], letter: 'Береги сад.', donations: true }
+  assert.equal((await call('PUT', '/me/legacy', wishes, mary.cookie)).status, 200)
+  clock += 11 * 60_000
+  assert.equal((await sayNote(mary, 'kind=legacy')).body.error.code, 'confirmation_required')
+  await call('POST', '/auth/code', { email: 'mary@example.com', language: 'en' })
+  await call('POST', '/auth/confirm', { code: lastCode() }, mary.cookie)
+  const { note } = (await sayNote(mary, 'kind=legacy')).body
+  await work(helpers({ said: ['И самовар тоже.'] }))
+  const now = await get(mary, '/me/legacy')
+  assert.deepEqual([now.letter, now.mode, now.donations, now.keepers.map((k: any) => [k.person, k.answer])], ['Береги сад. И самовар тоже.', 'archive_all', true, [[peter.id, 'waiting']]])
+  assert.equal((await get(mary, '/notes?kind=legacy')).items[0].state, 'written')
+  // The keeper learns nothing of it, neither the words nor the voice.
+  assert.deepEqual((await get(peter, '/notes?kind=legacy')).items, [])
+  assert.equal((await call('GET', `/notes/${note.id}/voice`, undefined, peter.cookie)).status, 404)
+  await call('PUT', `/notes/${note.id}/keep`, {}, mary.cookie)
+  assert.equal((await get(mary, '/notes?kind=legacy')).items[0].state, 'kept')
+  // Without any wishes yet the spoken words are simply the first of them.
+  await db.sessions.updateMany({ user_id: peter.id }, { $set: { confirmed_at: new Date(clock) } })
+  await sayNote(peter, 'kind=legacy')
+  await work(helpers({ said: ['Всё сохранить.'] }))
+  assert.deepEqual([(await get(peter, '/me/legacy')).letter, (await get(peter, '/me/legacy')).mode], ['Всё сохранить.', null])
+})

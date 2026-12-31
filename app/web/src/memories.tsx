@@ -474,6 +474,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
 
         <section className="story-section">
           <h2>{t.memories.entry.detailsTitle}</h2>
+          <div className="topic-part details pastel pastel-cream">
           <Form onSubmit={() => save()}>
             <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
             <label>{t.life.when}<input name="when" maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => { setWhen(e.target.value); setSaved(false) }} /></label>
@@ -488,6 +489,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
           <ParticipantsEditor t={t} memory={memory} onChange={setMemory} onShared={() => setGathered((n) => n + 1)} />
           <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />
           {helper && <AssistantFacts t={t} state={helper} memory={memory.id} onChange={setHelper} />}
+          </div>
         </section>
 
         <Donate t={t} language={language} memory={memory.id} hasParticipants={Boolean(memory.participants?.length)} />

@@ -6,7 +6,9 @@ import { understands } from './ai/speech.ts'
 import { plan } from './assistant.ts'
 import { newId } from './crypto.ts'
 import type { Note } from './db.ts'
-import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
+import { ApiError, isConfirmed, limit, type Core, type Member, type Route } from './http.ts'
+import { mustBeHere } from './farewell.ts'
+import { letterOf } from './legacy.ts'
 import { checkSent, eraseNow, openMemory, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose, bondNoteKey, pairOf } from './people.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
@@ -20,7 +22,7 @@ const DAY = 24 * 3_600_000
 const MAX_SOUND = 4 * 1024 ** 2
 /** Of all kinds together. Whoever confirms what was written never comes near it. */
 const MAX_NOTES = 200
-const LONGEST = { memory: 5000, collection: 2000, person: 300, dictate: 500 } as const
+const LONGEST = { memory: 5000, collection: 2000, person: 300, legacy: 5000, dictate: 500 } as const
 const missing = () => new ApiError('not_found', 'Not found.')
 
 export const notePath = (n: Pick<Note, '_id'>) => `notes/${n._id}`
@@ -30,6 +32,7 @@ export const noteText = (s: Core, n: Note) => (n.sealed ? (open(noteKey(s, n), '
 /** The text the note belongs to, read and written in one place whatever it is. */
 async function textOf(s: Core, tx: ClientSession | undefined, n: Note): Promise<{ text: string; write(text: string): Promise<unknown> } | null> {
   if (n.kind === 'dictate') return { text: '', write: async () => {} }
+  if (n.kind === 'legacy') return letterOf(s, tx, n.owner_id)
   if (n.kind === 'memory') {
     const m = await s.db.memories.findOne({ _id: n.of, owner_id: n.owner_id, status: 'saved' }, { session: tx })
     return m && { text: m.description, write: (description) => s.db.memories.updateOne({ _id: m._id }, { $set: { description, updated_at: s.now() }, $inc: { version: 1 } }, { session: tx }) }
@@ -78,13 +81,13 @@ export async function dropNotes(s: Core, tx: ClientSession | undefined, which: F
   await eraseNow(s, tx, ids.map((_id) => notePath({ _id })))
 }
 
-const kind = z.enum(['memory', 'collection', 'person', 'dictate'])
-const target = z.object({ kind, of: z.uuid().optional() }).refine((x) => x.kind === 'dictate' || x.of)
+const kind = z.enum(['memory', 'collection', 'person', 'legacy', 'dictate'])
+const target = z.object({ kind, of: z.uuid().optional() }).refine((x) => x.kind === 'dictate' || x.kind === 'legacy' || x.of)
 
 /** Only one's own story, one's own collection, and somebody who is close. */
 async function placeOf(s: Member, x: z.infer<typeof target>) {
   const me = s.auth.user._id
-  if (x.kind === 'dictate') return ''
+  if (x.kind === 'dictate' || x.kind === 'legacy') return ''
   if (x.kind === 'memory') return (await openMemory(s, x.of))._id
   if (x.kind === 'collection' && (await s.db.collections.countDocuments({ _id: x.of!, owner_id: me }))) return x.of!
   if (x.kind === 'person' && (await areClose(s, me, x.of!))) return pairOf(me, x.of!)
@@ -122,6 +125,11 @@ export const noteRoutes: Route[] = [
     async run(s) {
       const me = s.auth.user._id
       const { mode, duration_ms, ...x } = target.and(z.object({ mode: z.enum(['append', 'replace']).default('append'), duration_ms: z.coerce.number().int().min(1).max(10 * 60_000) })).parse(s.req.query)
+      // The same as for writing them: whoever picks up an open telephone must not speak to the keeper.
+      if (x.kind === 'legacy') {
+        if (!isConfirmed(s)) throw new ApiError('confirmation_required', 'Please confirm that it is you.')
+        await mustBeHere(s)
+      }
       await limit(s, 'dictate', me, 120, DAY)
       const of = await placeOf(s, x)
       const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])

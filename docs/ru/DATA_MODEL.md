@@ -249,7 +249,7 @@ interface Upload {
 }
 
 interface Note {   // слова, сказанные вместо набора. Голос хранится, пока человек не согласился с текстом, или насовсем, если остаётся голосом
-  _id: Id; owner_id: Id; kind: 'memory' | 'collection' | 'person' | 'dictate'; of: string; mode: 'append' | 'replace'
+  _id: Id; owner_id: Id; kind: 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'; of: string; mode: 'append' | 'replace'
   state: 'waiting' | 'written' | 'unclear' | 'kept'; language: string; mime: string; size: number; duration_ms: number; sha256: string
   wrapped_key: string; sealed: string | null; copies?: Record<string, { checked_at: Time; ok: boolean }>; created_at: Time; asked_at: Time
 }

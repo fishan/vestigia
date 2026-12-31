@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { api, type Person, type User } from './api.ts'
+import { useEffect, useRef, useState } from 'react'
+import { api, ApiFailure, type Person, type User } from './api.ts'
+import { Notes, SpeakNote } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useFresh } from './people.tsx'
 import type { Text } from './text.ts'
@@ -10,6 +11,7 @@ type Mode = (typeof MODES)[number]
 type Keeper = { person: string | null; name: string; contact: string; answer: 'waiting' | 'yes' | 'no' | 'outside' }
 type Legacy = { mode: Mode | null; collections: string[]; keepers: Keeper[]; letter: string; donations: boolean; updated_at: string | null }
 const OTHER = 'other'
+const LETTER_MAX_MS = 5 * 60_000
 
 /** Someone close, or anybody else in words. */
 function Choose({ t, label, name, value, people, taken, onChange }: { t: Text; label: string; name: string; value: Keeper | undefined; people: Person[]; taken: string | null | undefined; onChange: (k: Keeper | undefined) => void }) {
@@ -38,6 +40,7 @@ export function LegacyPage({ t, user }: { t: Text; user: User }) {
   const [people, setPeople] = useState<Person[]>([])
   const [collections, setCollections] = useState<{ id: string; title: string }[]>([])
   const [saved, setSaved] = useState(false)
+  const [spoken, setSpoken] = useState(0)
   const { busy, error, run, pending, forget } = useGuarded(t)
   useEffect(() => { run(async () => {
     const [w, p, c] = await Promise.all([api<Legacy>('GET', '/me/legacy'), api<{ items: Person[] }>('GET', '/people'), api<{ mine: { id: string; title: string }[] }>('GET', '/collections')])
@@ -45,32 +48,49 @@ export function LegacyPage({ t, user }: { t: Text; user: User }) {
     setCollections(c.mine)
     setWishes(w)
   }) }, [])
+  const part = useRef<HTMLDivElement>(null)
+  const question = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (pending) question.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [pending])
   if (!wishes) return <Problem>{error}</Problem>
   const put = (change: Partial<Legacy>) => { setWishes({ ...wishes, ...change }); setSaved(false) }
   const [first, second] = wishes.keepers
-  const save = () => run(async () => {
+  const keep = async () => {
     setWishes(await api<Legacy>('PUT', '/me/legacy', {
       mode: wishes.mode, collections: wishes.mode === 'selected_collections' ? wishes.collections : [], letter: wishes.letter, donations: wishes.donations,
       keepers: wishes.keepers.map((k) => (k.person ? { person: k.person } : { name: k.name, contact: k.contact })),
     }))
     setSaved(true)
+  }
+  const save = () => run(keep)
+  // Everything on the page is saved first, so that the spoken words come after what is typed. It may ask to confirm who is speaking.
+  const beforeSpeaking = () => keep().catch((e) => {
+    if (e instanceof ApiFailure && e.code === 'confirmation_required') {
+      // The question stands below the form. When it is answered, the person is led back to the button.
+      let asked = false
+      void run(async () => { if (!asked) { asked = true; throw e } else { await keep(); part.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) } })
+    }
+    throw e
   })
+  const reread = () => run(async () => { const { letter } = await api<Legacy>('GET', '/me/legacy'); setWishes((w) => w && { ...w, letter }) })
+  const write = () => { const field = document.querySelector<HTMLTextAreaElement>('[name=letter]'); field?.focus(); field?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
   return (
     <section>
       <h1>{t.legacy.title}</h1>
       <p className="lead">{t.legacy.lead}</p>
       <Form onSubmit={save}>
         <div className="page-blocks">
-          <section className="page-block pastel pastel-mint">
+          <section className="page-block">
             <h2>{t.legacy.keeper}</h2>
             <p>{t.legacy.keeperLead}</p>
+            <div className="topic-part pastel pastel-mint">
             <Choose t={t} name="keeper" label={t.legacy.main} value={first} people={people} taken={second?.person} onChange={(k) => put({ keepers: k ? [k, ...wishes.keepers.slice(1)] : wishes.keepers.slice(1) })} />
             {first && <Choose t={t} name="second" label={t.legacy.second} value={second} people={people} taken={first.person} onChange={(k) => put({ keepers: k ? [first, k] : [first] })} />}
+            </div>
           </section>
-          <section className="page-block pastel pastel-cream">
-            <fieldset>
-              <legend>{t.legacy.what}</legend>
-              <ul className="list">
+          <section className="page-block">
+            <h2 id="what">{t.legacy.what}</h2>
+            <div className="topic-part pastel pastel-cream" role="radiogroup" aria-labelledby="what">
+              <ul className="list rows">
                 {MODES.map((m) => (
                   <li key={m} className="option">
                     <label className="tick"><input type="radio" name="mode" value={m} checked={wishes.mode === m} onChange={() => put({ mode: m })} /><span>{t.legacy.modes[m][0]}<small>{t.legacy.modes[m][1]}</small></span></label>
@@ -83,22 +103,28 @@ export function LegacyPage({ t, user }: { t: Text; user: User }) {
                   </li>
                 ))}
               </ul>
-            </fieldset>
+            </div>
           </section>
-          <section className="page-block pastel pastel-sky">
+          <section className="page-block">
             <h2>{t.legacy.letter}</h2>
+            <div className="topic-part pastel pastel-sky" ref={part}>
             <label>{t.legacy.letterLead}<textarea name="letter" maxLength={5000} rows={4} value={wishes.letter} placeholder={t.legacy.letterExample} onChange={(e) => put({ letter: e.target.value })} /></label>
+              <SpeakNote t={t} kind="legacy" of="" longest={LETTER_MAX_MS} hasText={Boolean(wishes.letter.trim())} able={user.features.understood} first={t.legacy.speak} onSent={() => setSpoken((n) => n + 1)} before={beforeSpeaking} />
+              <Notes t={t} kind="legacy" able={user.features.understood} version={spoken} onWrite={write} onText={reread} />
+            </div>
           </section>
-          <section className="page-block pastel pastel-lavender">
+          <section className="page-block">
             <h2>{t.legacy.donationsTitle}</h2>
             <p>{t.legacy.donationsLead}</p>
+            <div className="topic-part pastel pastel-lavender">
             <label className="tick"><input type="checkbox" name="donations" checked={wishes.donations} onChange={() => put({ donations: !wishes.donations })} /><span>{t.legacy.donations}<small>{t.legacy.donationsHint}</small></span></label>
             <p className="tick-after">{t.legacy.donationsOff}</p>
+            </div>
           </section>
           {!pending && <p className="row"><button className="main" disabled={busy}>{t.legacy.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>}
         </div>
       </Form>
-      {pending && <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} onLost={() => {}} />}
+      <div ref={question}>{pending && <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} onLost={() => {}} />}</div>
       <Problem>{error}</Problem>
       <p className="panel">{t.legacy.honest}</p>
       <p className="links"><a className="link" href="#/memories">{t.memories.back}</a></p>

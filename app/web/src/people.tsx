@@ -908,7 +908,7 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
       <h2>{t.people.whoHears}</h2>
       {people.length > 0 && <p>{t.people.textToo}</p>}
       {people.length === 0 && <p>{t.people.onlyYou} <a className="link" href="#/people">{t.people.invite}</a></p>}
-      <ul className="list">
+      {people.length + agents.length > 0 && <div className="topic-part pastel pastel-mint"><ul className="list rows">
         {people.map((p) => (
           <li key={p.id}>
             <label className="tick"><input type="checkbox" checked={p.open} disabled={busy} onChange={() => change(p)} />
@@ -924,7 +924,7 @@ export function Listeners({ t, memory, onChange }: { t: Text; memory: string; on
             </label>
           </li>
         ))}
-      </ul>
+      </ul></div>}
       <Problem>{error}</Problem>
     </section>
   )

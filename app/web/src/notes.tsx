@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from './api.ts'
+import { api, ApiFailure } from './api.ts'
 import { useAwake } from './awake.ts'
 import { copyText, Problem, useAction } from './parts.tsx'
 import { recordShort } from './recorder.ts'
@@ -8,7 +8,7 @@ import { Live, reason } from './tell.tsx'
 import type { Text } from './text.ts'
 import { Deck } from './voice.tsx'
 
-type Kind = 'memory' | 'collection' | 'person' | 'dictate'
+type Kind = 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'
 type Note = { id: string; kind: Kind; state: 'waiting' | 'written' | 'unclear' | 'kept'; duration_ms: number; text: string; back: boolean }
 const LOOK_MS = 2000
 
@@ -36,7 +36,8 @@ function useWords(t: Text, longest: number, onSpoken: (s: { sound: Blob; mime: s
         void deliver(s)
       }))
     } catch (e) {
-      setProblem(reason(t, e, 'audio'))
+      // Something typed before could not be saved. This says nothing about the microphone.
+      if (e instanceof ApiFailure) { if (e.code !== 'confirmation_required') throw e } else setProblem(reason(t, e, 'audio'))
     }
   })
   const panel = live ? (
@@ -131,7 +132,7 @@ export function NotesHeard({ t, of }: { t: Text; of: string }) {
 export function SpeakNote({ t, kind, of, longest, hasText, able, first, before, onSent }: { t: Text; kind: Kind; of: string; longest: number; hasText: boolean; able: boolean; /** The button while there is no text yet. */ first: string; before: () => Promise<void>; onSent: () => void }) {
   const mode = useRef<'append' | 'replace'>('append')
   const { live, busy, start, panel } = useWords(t, longest, async (s) => { await send(kind, of, mode.current, s); onSent() })
-  const speak = (how: 'append' | 'replace') => { mode.current = how; void start(how === 'append' ? before : undefined) }
+  const speak = (how: 'append' | 'replace') => { mode.current = how; void start(before) }
   return (
     <div className="desc-voice">
       {!live && (hasText && able ? (

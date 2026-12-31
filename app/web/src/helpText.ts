@@ -104,6 +104,7 @@ export const helpEn: Help = {
     ],
     legacy: [
       ['What this is for', 'You choose a person you trust with your archive and write down what you want to be done with it.'],
+      ['Words for the keeper', 'Write them or say them aloud. The assistant will write down what you have said, and you can also leave your voice. Before that we will ask you to confirm that it is you.'],
       ['Does anything open now?', 'No. Your choice opens nothing to that person, and nobody but you sees your letter.'],
       ['Can I change my mind?', 'Yes, on any day. Only what was saved last counts.'],
     ],
@@ -213,6 +214,7 @@ export const helpRu: Help = {
     ],
     legacy: [
       ['Для чего это', 'Вы выбираете человека, которому доверяете свой архив, и записываете, что с ним сделать.'],
+      ['Слова хранителю', 'Напишите их или скажите голосом. Помощник запишет сказанное, а голос можно оставить. Перед этим мы попросим подтвердить, что это вы.'],
       ['Откроется ли что-то сейчас?', 'Нет. Ваш выбор ничего этому человеку не открывает, и слова хранителю видите только вы.'],
       ['Можно ли передумать?', 'Да, в любой день. Действует то, что сохранено последним.'],
     ],

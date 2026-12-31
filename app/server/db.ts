@@ -317,8 +317,8 @@ export type Note = {
   _id: string
   owner_id: string
   /** `dictate` is a line about oneself or a note in the family tree; the page puts its text in place. */
-  kind: 'memory' | 'collection' | 'person' | 'dictate'
-  /** The story, the collection, or the bond; empty for `dictate`. */
+  kind: 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'
+  /** The story, the collection, or the bond; empty for `dictate` and for `legacy`, the words for the keeper of the archive. */
   of: string
   mode: 'append' | 'replace'
   state: 'waiting' | 'written' | 'unclear' | 'kept'

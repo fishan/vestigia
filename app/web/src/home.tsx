@@ -63,7 +63,7 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
         <Keeping t={t} />
 
         {/* Dashboard at the very top */}
-        <section className="page-block pastel pastel-cream">
+        <section className="page-block">
           <h2>{t.home.yourArchive}</h2>
           {mine && (
             <>
@@ -80,8 +80,8 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
               </div>
               {mine.stories === 0 ? <p>{t.memories.empty}</p> : (
                 <>
-                  <ul className="list memories">
-                    {mine.latest.map((m) => <li key={m.id}><a className="go" href={`#/memory/${m.id}`}><span><b>{m.title || t.memories.untitled}</b><small>{day(m.recorded_at)}</small></span></a></li>)}
+                  <ul className="list memories rows">
+                    {mine.latest.map((m) => <li key={m.id} className="pastel pastel-cream"><a className="go" href={`#/memory/${m.id}`}><span><b>{m.title || t.memories.untitled}</b><small>{day(m.recorded_at)}</small></span></a></li>)}
                   </ul>
                   <p className="row"><a className="quiet button" href="#/stories">{t.home.allStories}</a><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a></p>
                 </>

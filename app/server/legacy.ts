@@ -28,6 +28,19 @@ const page = z.strictObject({
   donations: z.boolean().default(false),
 })
 
+/** The words for the keeper alone, for those who speak instead of typing. Nothing else in the wishes changes. */
+export async function letterOf(s: Core, tx: ClientSession | undefined, userId: string) {
+  const l = await s.db.legacies.findOne({ _id: userId }, { session: tx })
+  const words: Words = l ? (open(keyFor(s, l), 'legacy', l.sealed) as Words) : { mode: null, letter: '', donations: false, outside: [] }
+  const wrapped_key = l?.wrapped_key ?? newKey(s.config.masterKey, userId)
+  return {
+    text: words.letter,
+    write: (letter: string) => s.db.legacies.updateOne({ _id: userId }, {
+      $set: { sealed: seal(openKey(s.config.masterKey, userId, wrapped_key), 'legacy', { ...words, letter }), updated_at: s.now() }, $setOnInsert: { keepers: [], collections: [], wrapped_key },
+    }, { upsert: true, session: tx }),
+  }
+}
+
 const keyFor = (s: Core, l: Pick<Legacy, '_id' | 'wrapped_key'>) => openKey(s.config.masterKey, l._id, l.wrapped_key)
 
 type Shown = { mode: Words['mode']; collections: string[]; keepers: { person: string | null; name: string; contact: string; answer: 'waiting' | 'yes' | 'no' | 'outside' }[]; letter: string; donations: boolean; updated_at: Date | null }

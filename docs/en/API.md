@@ -80,7 +80,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET`, `DELETE /me/about/greeting` | U | Listen to my greeting, or remove it |
 | `POST /me/about/greeting?duration_ms` | U | Record a greeting: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to a minute in the app |
 | `GET`, `PUT /me/tree` | U | The family tree, up to 120 people: `role` (how they are related), `label`, `name`, `years`, `note`, and `person_ids`, their accounts among my close people (usually one). Close people see the tree together with the page about me when `shown` is on |
-| `POST /notes?kind&of&mode&duration_ms` | U | Speak instead of typing: about a story (`memory`), a collection (`collection`), someone close (`person`), or a line about oneself or for the tree (`dictate`, without `of`). `append` adds, `replace` replaces. An empty result changes nothing |
+| `POST /notes?kind&of&mode&duration_ms` | U | Speak instead of typing: about a story (`memory`), a collection (`collection`), someone close (`person`), words for the keeper (`legacy`, without `of`, right after confirming who one is), or a line about oneself or for the tree (`dictate`, without `of`). `append` adds, `replace` replaces. An empty result changes nothing |
 | `GET /notes?kind&of`, `GET /notes/{id}` | O | What has become of it: `waiting`, `written`, `unclear`, `kept`. Whoever a collection is open to sees its `kept` notes |
 | `GET /notes/{id}/voice` | O | Listen |
 | `POST /notes/{id}/again` | O | Try again |

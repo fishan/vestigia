@@ -54,7 +54,7 @@ After the story, the person sees "Did I get this right?" with the title, when, w
 
 By default, the original recording, the transcript, and the structured information are kept. The AI's questions and answers, summary, and analysis are kept only if the person wants them. The conversation with AI does not have to become part of the memory.
 
-Short texts can be dictated too: a description of a story or a collection, a line about oneself, a note for the family tree or about someone close. The assistant only turns them into words on the Vestigia server and adds nothing of its own. The voice stays until the person confirms the text, because the assistant may mishear; it may also be left instead of a text. If the assistant does not know the language, this is said before the recording, and the voice is kept all the same.
+Short texts can be dictated too: a description of a story or a collection, words for the keeper of the archive, a line about oneself, a note for the family tree or about someone close. The assistant only turns them into words on the Vestigia server and adds nothing of its own. The voice stays until the person confirms the text, because the assistant may mishear; it may also be left instead of a text. If the assistant does not know the language, this is said before the recording, and the voice is kept all the same.
 
 ### If the language of a story is changed
 

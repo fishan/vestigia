@@ -1,8 +1,8 @@
 :root { color-scheme: light; --screen: #484188; --gutter: clamp(0.65rem, 4vw, 4rem); }
 /* The header stays yellow in both themes, paper stays paper for the camera, and coloured story blocks + legend keep their exact colours in dark theme so nothing confuses older eyes. */
-:root, header, .paper, .entry, .palette, .pastel { --ink: #2f2871; --quiet: #55517a; --paper: #fff; --surface: #f4f5f9; --sun: #ffce3a; --sky: #dde6ff; --coral: #ffdcd1; --mint: #d9f2dd; --cream: #fff6d6; --lavender: #ebe1ff; --peach: #ffe8d6; --told: #fff1c2; --red: #b3261e; --line: #8d8ab0; --divider: #c7cde8; --soft-sep: rgb(33 28 75 / 0.14); }
+:root, header, .paper, .entry, .palette, .pastel, [data-theme='dark'] :is(.newsbar, .choice a, .ask, .asked-you, .preview-banner, .memories a.story-talk-btn) { --ink: #2f2871; --quiet: #55517a; --paper: #fff; --surface: #f4f5f9; --sun: #ffce3a; --sky: #dde6ff; --coral: #ffdcd1; --mint: #d9f2dd; --cream: #fff6d6; --lavender: #ebe1ff; --peach: #ffe8d6; --told: #fff1c2; --red: #b3261e; --line: #8d8ab0; --divider: #c7cde8; --soft-sep: rgb(33 28 75 / 0.14); }
 /* Dark theme: calm dark grey page background and light grey text, while coloured story blocks stay identical. */
-[data-theme='dark'] { color-scheme: dark; --ink: #e4e5ea; --quiet: #a6a9b6; --paper: #353535; --surface: #4c4e53; --sun: #5c4811; --sky: #7b7c82; --coral: #532c30; --mint: #213e33; --cream: #2b2d37; --lavender: #3a344c; --peach: #473930; --told: #45391a; --red: #d9534f; --line: #5b5f6e; --divider: #383c48; --soft-sep: rgb(228 229 234 / 0.16); }
+[data-theme='dark'] { color-scheme: dark; --ink: #e4e5ea; --quiet: #a6a9b6; --paper: #353535; --surface: #4c4e53; --sun: #2f6f52; --sky: #7b7c82; --coral: #532c30; --mint: #213e33; --cream: #2b2d37; --lavender: #3a344c; --peach: #473930; --told: #45391a; --red: #d9534f; --line: #5b5f6e; --divider: #383c48; --soft-sep: rgb(228 229 234 / 0.16); }
 * { box-sizing: border-box; }
 html { font-size: 118.75%; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body, 'Nunito Variable', system-ui, sans-serif); line-height: 1.5; overflow-wrap: anywhere; }
@@ -367,6 +367,9 @@ a.tile:hover span { text-decoration: underline; }
 
 /* ---- Softer, lighter primary buttons in dark theme ---- */
 [data-theme='dark'] .main { background: #626982; color: #f5f6fa; }
+/* Large yellow surfaces are too bright in the dark, so they take the light green of the light theme, with its dark letters. */
+[data-theme='dark'] :is(.newsbar, .choice a, .ask, .asked-you, .preview-banner) { color-scheme: light; color: var(--ink); }
+[data-theme='dark'] :is(.newsbar, .choice a:first-child, .ask, .asked-you, .preview-banner) { background: var(--mint); }
 /* What is chosen stays bright yellow with dark letters: brown under them could not be read. */
 [data-theme='dark'] :is(.about-tab, .era-pill, .cloud-btn).active, [data-theme='dark'] :is(.era-pill, .cloud-btn, .chip-add):hover, [data-theme='dark'] .role-btn.picked, [data-theme='dark'] :is(.font-option, .faces button)[aria-pressed='true'],
 [data-theme='dark'] :is(.new, .decade-badge, .voice, .hear, .st-badge.st-new, .rel-card.is-me, .avatar-circle, .trunk-node) { --sun: #ffce3a; --ink: #2f2871; --quiet: #55517a; color: var(--ink); }
@@ -715,9 +718,9 @@ meter { display: block; width: 100%; height: 1.1rem; margin-bottom: 0.7rem; }
 .topic-part { border: 1.5px solid var(--soft-sep); border-radius: 0.85rem; padding: 1rem 0.9rem; }
 .topic-part > * { margin: 0; }
 .topic-part > * + *, .topic-part > * + .hint.after { margin-top: 0.8rem; }
-.topic-part h3, .topic-part label:not(.tick) { font-size: 1.2rem; font-weight: 700; }
+.topic-part:not(.details) h3, .topic-part:not(.details) > label:not(.tick) { font-size: 1.2rem; font-weight: 700; }
 .topic-part .part-chip { font-size: 1.05rem; padding: 0.5rem 1rem; }
-.page-block .topic-part .list.rows li { background: var(--paper); padding: 0.65rem 0.85rem; }
+:is(.page-block, .story-section) .topic-part .list.rows li { background: var(--paper); padding: 0.65rem 0.85rem; }
 .circle-heard { margin: 0.9rem 0 0; font-weight: 600; }
 .entry.circle-reply .beside { background: inherit; }
 .entry.circle-reply .warmth { margin-top: 1.1rem; }
@@ -725,7 +728,7 @@ meter { display: block; width: 100%; height: 1.1rem; margin-bottom: 0.7rem; }
 
 /* ---- My memories: every story has its place, its numbers, and its people ---- */
 .list.rows { display: grid; gap: 0.65rem; }
-.page-block .list.rows li, .page-block .list.rows li:last-child { border: 1.5px solid var(--soft-sep); border-radius: 0.75rem; padding: 0.35rem 0.75rem; }
+:is(.page-block, .story-section) .list.rows li, :is(.page-block, .story-section) .list.rows li:last-child { border: 1.5px solid var(--soft-sep); border-radius: 0.75rem; padding: 0.35rem 0.75rem; }
 .shelf-search > label { font-weight: 700; }
 .shelf-search .hint { margin: 0.4rem 0 1rem; }
 .shelf-sort { display: block; max-width: 18rem; margin: 1rem 0 0; }
