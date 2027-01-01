@@ -84,7 +84,7 @@ export function FeedbackPage({ t, able, from }: { t: Text; able: boolean; from?:
             <label>{f.textLabel}
               <textarea name="feedback" required minLength={5} maxLength={2000} rows={4} value={text} placeholder={f.textPlaceholder} onChange={(e) => setText(e.target.value)} />
             </label>
-            <DictateButton t={t} able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(words, mode) => setText((cur) => applyDictated(cur, words, mode))} />
+            <DictateButton t={t} place="#/feedback|message" able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(words, mode) => setText((cur) => applyDictated(cur, words, mode))} />
             <p className="hint after" style={{ marginBottom: '1rem' }}>{f.dictateHint}</p>
             <Problem>{error}</Problem>
             <div className="big">

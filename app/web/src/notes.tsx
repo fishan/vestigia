@@ -9,11 +9,11 @@ import type { Text } from './text.ts'
 import { Deck } from './voice.tsx'
 
 type Kind = 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'
-type Note = { id: string; kind: Kind; state: 'waiting' | 'written' | 'unclear' | 'kept'; duration_ms: number; text: string; back: boolean }
+type Note = { id: string; kind: Kind; state: 'waiting' | 'written' | 'unclear' | 'kept'; duration_ms: number; text: string; back: boolean; /** Where it was dictated: `page|field`. */ place?: string | null }
 const LOOK_MS = 2000
 
-const send = async (kind: Kind, of: string, mode: 'append' | 'replace', s: { sound: Blob; mime: string; duration_ms: number }) =>
-  (await api<{ note: Note }>('POST', `/notes?kind=${kind}${of && `&of=${of}`}&mode=${mode}&duration_ms=${s.duration_ms}`, s.sound, { 'Content-Type': s.mime, 'X-Part-SHA256': await hashOf(await s.sound.arrayBuffer()) })).note
+const send = async (kind: Kind, of: string, mode: 'append' | 'replace', s: { sound: Blob; mime: string; duration_ms: number }, place?: string) =>
+  (await api<{ note: Note }>('POST', `/notes?kind=${kind}${of && `&of=${of}`}&mode=${mode}&duration_ms=${s.duration_ms}${place ? `&place=${encodeURIComponent(place)}` : ''}`, s.sound, { 'Content-Type': s.mime, 'X-Part-SHA256': await hashOf(await s.sound.arrayBuffer()) })).note
 
 /** Records a few words. `onSpoken` gets the recording as soon as the person has finished. */
 function useWords(t: Text, longest: number, onSpoken: (s: { sound: Blob; mime: string; duration_ms: number }) => Promise<void>) {
@@ -63,18 +63,20 @@ function useWords(t: Text, longest: number, onSpoken: (s: { sound: Blob; mime: s
 }
 
 /** One recording: what has become of it, and what can be done. The voice goes only when the person says so. */
-function NoteItem({ t, note, able, loose, onChange, onWrite }: { t: Text; note: Note; able: boolean; /** Its text stands in no form, so together with the voice it would be gone. */ loose?: boolean; onChange: (n: Note | null, before: Note) => void; onWrite?: () => void }) {
+function NoteItem({ t, note, able, loose, onInsert, onOpen, onChange, onWrite }: { t: Text; note: Note; able: boolean; /** Its text stands in no form, so together with the voice it would be gone. */ loose?: boolean; /** The field it was said for is right here. */ onInsert?: (words: string) => void; /** The field is on another page. */ onOpen?: () => void; onChange: (n: Note | null, before: Note) => void; onWrite?: () => void }) {
   const { busy, error, run } = useAction(t)
   const [leaving, setLeaving] = useState(false)
   const [copied, setCopied] = useState(false)
   const n = t.notes
   const change = (method: 'PUT' | 'POST', what: string) => run(async () => onChange((await api<{ note: Note }>(method, `/notes/${note.id}/${what}`)).note, note))
   const remove = () => run(async () => { await api('DELETE', `/notes/${note.id}`); onChange(null, note) })
+  const where = loose && !onInsert && note.place ? placeName(t, note.place) : ''
   if (note.state === 'waiting') return <p className="person-note pending" role="status">{t.people.noteWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>
   const keep = note.kind !== 'dictate' && note.state !== 'kept' && <button type="button" className="quiet" disabled={busy} onClick={() => change('PUT', 'keep')}>{note.state === 'written' ? n.keepToo : n.keep}</button>
   return (
     <div className={`panel spoken-note ${note.state}`}>
-      <p role="status"><b>{n[note.state]}</b>{note.state !== 'kept' && <> {loose ? n.looseLead : note.state === 'written' ? n.writtenLead : note.kind === 'dictate' ? n.unclearLine : n.unclearLead}</>}</p>
+      {where && <p className="said-where"><b>{where}</b></p>}
+      <p role="status"><b>{onInsert && note.state === 'written' ? n.saidHere : n[note.state]}</b>{note.state !== 'kept' && <> {onInsert && note.state === 'written' ? n.saidHereLead : loose && note.state === 'written' ? (onOpen ? n.elsewhereLead : n.looseLead) : note.state === 'written' ? n.writtenLead : note.kind === 'dictate' ? n.unclearLine : n.unclearLead}</>}</p>
       {note.kind === 'dictate' && note.text && <p className="said">{note.text}</p>}
       <Deck t={t} src={`/api/v1/notes/${note.id}/voice`} ms={note.duration_ms} />
       {leaving ? (
@@ -85,9 +87,11 @@ function NoteItem({ t, note, able, loose, onChange, onWrite }: { t: Text; note: 
       ) : (
         <p className="row">
           {note.state === 'written' && !loose && <button type="button" className="main" disabled={busy} onClick={remove}>{n.right}</button>}
-          {note.state === 'written' && loose && <button type="button" className="main" disabled={busy} onClick={() => run(async () => { await copyText(note.text); setCopied(true) })}>{copied ? n.copied : n.copy}</button>}
+          {note.state === 'written' && onInsert && <button type="button" className="main" disabled={busy} onClick={() => onInsert(note.text)}>{n.insert}</button>}
+          {onOpen && <button type="button" className="main" onClick={onOpen}>{n.openPlace}</button>}
+          {note.state === 'written' && loose && !onInsert && <button type="button" className={onOpen ? 'quiet' : 'main'} disabled={busy} onClick={() => run(async () => { await copyText(note.text); setCopied(true) })}>{copied ? n.copied : n.copy}</button>}
           {note.state === 'written' && note.back && <button type="button" className="quiet" disabled={busy} onClick={() => change('POST', 'undo')}>{n.undo}</button>}
-          {note.state !== 'written' && able && <button type="button" className={note.state === 'unclear' ? 'main' : 'quiet'} disabled={busy} onClick={() => change('POST', 'again')}>{note.state === 'unclear' ? n.again : n.toText}</button>}
+          {note.state !== 'written' && able && <button type="button" className={note.state === 'unclear' && !onOpen ? 'main' : 'quiet'} disabled={busy} onClick={() => change('POST', 'again')}>{note.state === 'unclear' ? n.again : n.toText}</button>}
           {note.state === 'unclear' && onWrite && <button type="button" className="quiet" onClick={onWrite}>{n.write}</button>}
           {keep}
           {(note.state !== 'written' || loose) && <button type="button" className="link" disabled={busy} onClick={() => setLeaving(true)}>{n.remove}</button>}
@@ -99,7 +103,7 @@ function NoteItem({ t, note, able, loose, onChange, onWrite }: { t: Text; note: 
 }
 
 /** Everything spoken about one story, collection, or person that has not been settled yet or is to remain a voice. */
-export function Notes({ t, kind, of = '', able, version = 0, title, onText, onWrite }: { t: Text; kind: Kind; of?: string; able: boolean; /** Changes when something new has been said. */ version?: number; title?: string; /** The text has changed on the server. */ onText: () => void; onWrite?: () => void }) {
+export function Notes({ t, kind, of = '', able, version = 0, onText, onWrite }: { t: Text; kind: Kind; of?: string; able: boolean; /** Changes when something new has been said. */ version?: number; /** The text has changed on the server. */ onText: () => void; onWrite?: () => void }) {
   const [list, setList] = useState<Note[]>([])
   const before = useRef<Note[]>([])
   const tell = useRef(onText)
@@ -117,23 +121,10 @@ export function Notes({ t, kind, of = '', able, version = 0, title, onText, onWr
     const timer = setInterval(() => { load().catch(() => {}) }, LOOK_MS)
     return () => clearInterval(timer)
   }, [waiting, load])
-  const { busy, error, run } = useAction(t)
-  const [clearing, setClearing] = useState(false)
   if (!list.length) return null
-  const removeAll = () => run(async () => {
-    try { for (const n of list) await api('DELETE', `/notes/${n.id}`) } finally { setClearing(false); await load() }
-  })
   return (
     <div className="spoken-notes">
-      {title && <p><b>{title}</b></p>}
-      {kind === 'dictate' && list.length > 1 && (clearing ? (
-        <div className="confirm-inline">
-          <p><b>{t.notes.removeAllAsk}</b></p>
-          <p className="row"><button type="button" className="danger" disabled={busy} onClick={removeAll}>{t.notes.removeYes}</button><button type="button" className="quiet" disabled={busy} onClick={() => setClearing(false)}>{t.confirm.cancel}</button></p>
-        </div>
-      ) : <p className="row"><button type="button" className="quiet" onClick={() => setClearing(true)}>{t.notes.removeAll}: {list.length}</button></p>)}
-      <Problem>{error}</Problem>
-      {list.map((n) => <NoteItem key={n.id} t={t} note={n} able={able} loose={kind === 'dictate'} onWrite={onWrite} onChange={(next, old) => {
+      {list.map((n) => <NoteItem key={n.id} t={t} note={n} able={able} onWrite={onWrite} onChange={(next, old) => {
         put(list.flatMap((x) => (x.id === old.id ? (next ? [next] : []) : [x])))
         if (old.state === 'written' && next?.state === 'unclear') tell.current()
       }} />)}
@@ -167,9 +158,112 @@ export function SpeakNote({ t, kind, of, longest, hasText, able, first, before, 
   )
 }
 
+/**
+ * Dictated lines that were not saved: the person left the page, or it was loaded anew. Each one remembers the field it was said for
+ * and waits there. One list serves every field on the screen.
+ */
+let left: Note[] = []
+let asking: Promise<void> | null = null
+let askedAt = 0
+let again: ReturnType<typeof setTimeout> | undefined
 /** Dictated lines whose text now stands in a form. Saving the form means that the person has read it. */
 const inForms = new Set<string>()
-export const settleDictated = () => { for (const id of inForms) { inForms.delete(id); api('DELETE', `/notes/${id}`).catch(() => {}) } }
+/** Those that a field is showing by itself at the moment, and those that are settled. */
+const held = new Set<string>()
+const settled = new Set<string>()
+/** The fields on the screen, and the one the person wants to come to. */
+const fields = new Map<string, number>()
+let sought = ''
+
+let turn = 0
+const watchers = new Set<() => void>()
+const changed = () => { turn++; for (const w of watchers) w() }
+const watch = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w) } }
+const useLeft = () => useSyncExternalStore(watch, () => turn)
+
+function loadLeft(now = false): Promise<void> {
+  // A request that is on its way may have left before the last words were kept.
+  if (asking) return now ? asking.then(() => loadLeft(true)) : asking
+  if (!now && Date.now() - askedAt < 3000) return Promise.resolve()
+  askedAt = Date.now()
+  asking = api<{ items: Note[] }>('GET', '/notes?kind=dictate').then(({ items }) => {
+    left = items
+    clearTimeout(again)
+    if (watchers.size && waitingHere().some((n) => n.state === 'waiting')) again = setTimeout(() => { void loadLeft(true) }, LOOK_MS)
+  }, () => {}).finally(() => { asking = null; changed() })
+  return asking
+}
+const waitingHere = (place?: string) => left.filter((n) => !inForms.has(n.id) && !held.has(n.id) && !settled.has(n.id) && (place === undefined || n.place === place))
+const putLeft = (next: Note | null, old: Note) => {
+  if (next) left = left.map((n) => (n.id === old.id ? next : n))
+  else settled.add(old.id)
+  changed()
+  if (next?.state === 'waiting') void loadLeft(true)
+}
+/** Somebody else may sign in on this device. */
+export const forgetLeft = () => { left = []; askedAt = 0; sought = ''; clearTimeout(again); changed() }
+
+export const settleDictated = () => {
+  for (const id of inForms) { inForms.delete(id); settled.add(id); api('DELETE', `/notes/${id}`).catch(() => {}) }
+  changed()
+}
+
+const SPOT = /^#\/[\w/:-]{0,100}\|[\w.-]{1,100}$/
+const pageNow = () => (/^#\/./.test(location.hash) ? location.hash : '#/')
+/** What the person sees instead of an address: «Family tree: name». */
+function placeName(t: Text, place: string) {
+  const [page = '', field = ''] = place.split('|')
+  const [, name = '', part = ''] = page.split('/')
+  const [line, , kind] = field.split('.')
+  const { pages, fields: names } = t.notes
+  return [pages[name === 'about' && part ? part : name || 'home'] ?? '', (line === 'line' && t.about.kinds[kind as keyof Text['about']['kinds']]) || names[field.split('.').at(-1)!] || ''].filter(Boolean).join(': ')
+}
+
+/** Opens the form a person is looking for. `open` gets what follows `name` in the name of the field. */
+export function useSought(name: string, open: (rest: string[]) => void, ready = true) {
+  const [page] = useState(pageNow)
+  const start = name.includes('|') ? name : `${page}|${name}`
+  const now = useSyncExternalStore(watch, () => sought)
+  const go = useRef(open)
+  go.current = open
+  useEffect(() => { if (ready && now.startsWith(`${start}.`)) go.current(now.slice(start.length + 1).split('.')) }, [now, start, ready])
+}
+/** The page the person is looking for, to open the right part of it. */
+export const useSoughtPage = () => useSyncExternalStore(watch, () => sought).split('|')[0]!
+
+/** Everything dictated and not saved, on the page about oneself: what is not on the screen already, with the way to its field. */
+export function LeftNotes({ t, able }: { t: Text; able: boolean }) {
+  useLeft()
+  useEffect(() => { void loadLeft(true) }, [])
+  const { busy, error, run } = useAction(t)
+  const [clearing, setClearing] = useState(false)
+  const list = waitingHere().filter((n) => !n.place || !fields.has(n.place))
+  if (!list.length) return null
+  const removeAll = () => run(async () => {
+    try { for (const n of list) { await api('DELETE', `/notes/${n.id}`); settled.add(n.id) } } finally { setClearing(false); changed() }
+  })
+  const go = (place: string) => {
+    sought = place
+    // What it was said for may be gone. Then nothing must open by itself later.
+    setTimeout(() => { if (sought === place) { sought = ''; changed() } }, 10_000)
+    const page = place.split('|')[0]!
+    if (pageNow() !== page) location.hash = page
+    changed()
+  }
+  return (
+    <div className="spoken-notes">
+      <p><b>{t.notes.left}</b></p>
+      {list.length > 1 && (clearing ? (
+        <div className="confirm-inline">
+          <p><b>{t.notes.removeAllAsk}</b></p>
+          <p className="row"><button type="button" className="danger" disabled={busy} onClick={removeAll}>{t.notes.removeYes}</button><button type="button" className="quiet" disabled={busy} onClick={() => setClearing(false)}>{t.confirm.cancel}</button></p>
+        </div>
+      ) : <p className="row"><button type="button" className="quiet" onClick={() => setClearing(true)}>{t.notes.removeAll}: {list.length}</button></p>)}
+      <Problem>{error}</Problem>
+      {list.map((n) => <NoteItem key={n.id} t={t} note={n} able={able} loose onOpen={able && n.place ? () => go(n.place!) : undefined} onChange={putLeft} />)}
+    </div>
+  )
+}
 
 /** Shared flag so any text field in the app knows whether voice-to-text is available for the current user. */
 let speechAble = false
@@ -185,32 +279,82 @@ export const useSpeechAble = () => useSyncExternalStore((l) => { speechListeners
 export const applyDictated = (prev: string, words: string, mode: 'append' | 'replace' = 'append') =>
   mode === 'replace' || !prev.trim() ? words : `${prev.trim()} ${words}`
 
-/**
- * Voice-to-text dictation helper placed under any text input or textarea.
- * Shows "Speak it aloud" when empty, or "Add by voice" / "Replace by voice" when text is already present.
- */
-export function DictateButton({
-  t, able, hasText = false, onText, disabled, compact = false,
-}: {
+type Dictating = {
   t: Text
+  /** The name of the field, for example `title`; with the address of the page before it (`#/about/tree|…`) when the address bar does not tell. */
+  place: string
   able?: boolean
   hasText?: boolean
   onText: (words: string, mode: 'append' | 'replace') => void
   disabled?: boolean
   compact?: boolean
-}) {
+  /** The field may go off the screen before the form is saved, and its text stays in the form. */
+  stays?: boolean
+}
+/**
+ * Voice-to-text dictation helper placed under any text input or textarea.
+ * Shows "Speak it aloud" when empty, or "Add by voice" / "Replace by voice" when text is already present.
+ * Words said here earlier and not saved wait here too.
+ */
+export function DictateButton(p: Dictating) {
+  const [page] = useState(pageNow)
+  const place = p.place.includes('|') ? p.place : `${page}|${p.place}`
+  // Another person of the tree or another photograph is another field.
+  return <Dictate key={place} {...p} place={place} />
+}
+function Dictate({ t, place, able, hasText = false, onText, disabled, compact = false, stays = false }: Dictating) {
   const globalAble = useSpeechAble()
   const canDictate = able ?? globalAble
   const [note, setNote] = useState<Note | null>(null)
   const mode = useRef<'append' | 'replace'>('append')
-  const { live, busy, start, panel } = useWords(t, compact ? 45_000 : 90_000, async (s) => setNote(await send('dictate', '', 'append', s)))
+  const here = useRef(true)
+  const box = useRef<HTMLDivElement>(null)
+  // Everything that was said in this field while it was on the screen.
+  const mine = useRef(new Set<string>())
+  const take = (n: Note) => { mine.current.add(n.id); held.add(n.id); setNote(n); changed() }
+  const { live, busy, start, panel } = useWords(t, compact ? 45_000 : 90_000, async (s) => {
+    const n = await send('dictate', '', 'append', s, SPOT.test(place) ? place : undefined)
+    if (here.current) {
+      if (note) held.delete(note.id)
+      take(n)
+    }
+    void loadLeft(true)
+  })
   const put = useRef(onText)
   put.current = onText
+  useLeft()
+  useEffect(() => {
+    here.current = true
+    void loadLeft()
+    return () => {
+      here.current = false
+      for (const id of mine.current) { held.delete(id); if (!stays) inForms.delete(id) }
+      // The form was closed without saving: the words wait here until next time.
+      if (mine.current.size) { void loadLeft(true); changed() }
+    }
+  }, [])
+  useEffect(() => {
+    if (!canDictate) return
+    const count = (by: number) => {
+      const now = (fields.get(place) ?? 0) + by
+      if (now) fields.set(place, now); else fields.delete(place)
+      if (left.some((n) => n.place === place)) changed()
+    }
+    count(1)
+    return () => count(-1)
+  }, [canDictate])
+  const wanted = useSyncExternalStore(watch, () => sought === place)
+  useEffect(() => {
+    if (!wanted || !canDictate) return
+    // The page is still filling up and would push the field away.
+    const timer = setTimeout(() => { sought = ''; changed(); box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 400)
+    return () => clearTimeout(timer)
+  }, [wanted, canDictate])
   useEffect(() => {
     if (note?.state !== 'waiting') return
     const timer = setInterval(() => {
       api<{ note: Note }>('GET', `/notes/${note.id}`).then(({ note: n }) => {
-        if (n.state === 'waiting') return
+        if (n.state === 'waiting' || !here.current) return
         if (n.state === 'written') { inForms.add(n.id); put.current(n.text, mode.current) }
         // The text stands in the field, so it is not shown for the second time.
         setNote({ ...n, text: '' })
@@ -220,9 +364,16 @@ export function DictateButton({
   }, [note?.id, note?.state])
   if (!canDictate) return compact ? null : <p className="hint after">{t.notes.noDictation}</p>
   const speak = (how: 'append' | 'replace') => { mode.current = how; void start() }
+  const shown = note && !settled.has(note.id) ? note : null
+  const insert = (n: Note) => (words: string) => {
+    if (note) held.delete(note.id)
+    inForms.add(n.id)
+    onText(words, 'append')
+    take({ ...n, text: '' })
+  }
   return (
-    <div className={compact ? 'dictate-wrap compact' : 'dictate-wrap'}>
-      {!live && note?.state !== 'waiting' && (hasText ? (
+    <div ref={box} className={compact ? 'dictate-wrap compact' : 'dictate-wrap'}>
+      {!live && shown?.state !== 'waiting' && (hasText ? (
         <div className="voice-choice">
           <button type="button" className="speak-go" disabled={busy || disabled} onClick={() => speak('append')}>{t.people.noteAppend}</button>
           <button type="button" className="quiet" disabled={busy || disabled} onClick={() => speak('replace')}>{t.people.noteReplace}</button>
@@ -231,7 +382,8 @@ export function DictateButton({
         <button type="button" className="speak-go" disabled={busy || disabled} onClick={() => speak('append')}>{t.about.dictate}</button>
       ))}
       {panel}
-      {note && !live && <NoteItem t={t} note={note} able={canDictate} onChange={(n, old) => { inForms.delete(old.id); setNote(n) }} />}
+      {shown && !live && <NoteItem t={t} note={shown} able={canDictate} onChange={(n, old) => { inForms.delete(old.id); if (!n) settled.add(old.id); setNote(n); changed() }} />}
+      {!live && waitingHere(place).map((n) => <NoteItem key={n.id} t={t} note={n} able={canDictate} loose onInsert={insert(n)} onChange={putLeft} />)}
     </div>
   )
 }

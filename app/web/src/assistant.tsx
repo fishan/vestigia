@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Assistant, type Fact, type Memory } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
 import type { Text } from './text.ts'
 
 /** What the assistant is doing with one story. While it works, the page looks every few seconds; `news` asks to look now. */
@@ -54,15 +54,16 @@ export function AssistantFacts({ t, state, memory, onChange }: { t: Text; state:
   const known: Draft[] = state.facts.map(({ id, kind, value, note }) => ({ id, key: id, kind, value, note }))
   const facts = draft ?? known
   const fresh = state.facts.some((f) => !f.confirmed_by_author)
-  if (!facts.length && !draft) return null
   const edit = (key: string, change: Partial<Draft>) => setDraft(facts.map((f) => (f.key === key ? { ...f, ...change } : f)))
   const add = (kind: Draft['kind']) => { const key = crypto.randomUUID(); setDraft([...facts, { key, kind, value: '', note: '' }]); setOpen(key) }
+  useSought('fact', ([id, kind]) => { if (id === 'new') add(kind as Draft['kind']); else if (facts.some((f) => f.key === id)) setOpen(id!) })
   const save = () => run(async () => {
     settleDictated()
     onChange(await api<Assistant>('POST', `/memories/${memory}/confirm`, { facts: facts.filter((f) => f.value.trim()).map(({ id, kind, value, note }) => ({ ...(id ? { id } : {}), kind, value, note })) }))
     setDraft(null)
     setOpen('')
   })
+  if (!facts.length && !draft) return null
   return (
     <div className="section-sub facts">
       <h3>{fresh ? t.assistant.rightTitle : t.assistant.known}</h3>
@@ -80,11 +81,11 @@ export function AssistantFacts({ t, state, memory, onChange }: { t: Text; state:
                     {open === f.key ? (
                       <div className="fields">
                         <label>{t.assistant.fields[kind]}<input maxLength={120} autoFocus value={f.value} onChange={(e) => edit(f.key, { value: e.target.value })} /></label>
-                        <DictateButton t={t} compact hasText={Boolean(f.value.trim())} onText={(w, m) => edit(f.key, { value: applyDictated(f.value, w, m).slice(0, 120) })} />
+                        <DictateButton t={t} place={`fact.${f.id ?? `new.${kind}`}.value`} stays compact hasText={Boolean(f.value.trim())} onText={(w, m) => edit(f.key, { value: applyDictated(f.value, w, m).slice(0, 120) })} />
                         {kind === 'person' && (
                           <>
                             <label>{t.assistant.relation}<input maxLength={80} value={f.note} placeholder={t.assistant.relationExample} onChange={(e) => edit(f.key, { note: e.target.value })} /></label>
-                            <DictateButton t={t} compact hasText={Boolean(f.note.trim())} onText={(w, m) => edit(f.key, { note: applyDictated(f.note, w, m).slice(0, 80) })} />
+                            <DictateButton t={t} place={`fact.${f.id ?? `new.${kind}`}.relation`} stays compact hasText={Boolean(f.note.trim())} onText={(w, m) => edit(f.key, { note: applyDictated(f.note, w, m).slice(0, 80) })} />
                           </>
                         )}
                       </div>

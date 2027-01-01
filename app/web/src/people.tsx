@@ -908,7 +908,7 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
             <section className="page-block pastel pastel-cream">
               <Form onSubmit={send}>
                 <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
-                <DictateButton t={t} hasText={Boolean(text.trim())} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+                <DictateButton t={t} place="text" hasText={Boolean(text.trim())} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
                 <Problem>{error}</Problem>
                 <div className="big">
                   <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>

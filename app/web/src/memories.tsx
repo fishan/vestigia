@@ -422,7 +422,7 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
         </label>
         <button type="button" className="quiet" style={{ alignSelf: 'flex-end' }} disabled={busy || !extra.trim()} onClick={() => { settleDictated(); addCustom() }}>{t.memories.participantsAddBtn}</button>
       </div>
-      <DictateButton t={t} compact hasText={Boolean(extra.trim())} onText={(w, m) => setExtra((prev) => applyDictated(prev, w, m).slice(0, 120))} />
+      <DictateButton t={t} place="participant" compact hasText={Boolean(extra.trim())} onText={(w, m) => setExtra((prev) => applyDictated(prev, w, m).slice(0, 120))} />
       {closedParticipants.length > 0 && (
         <div className="part-open-box pastel pastel-mint">
           <p>{t.memories.participantsOpenOffer}</p>
@@ -508,9 +508,9 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
           <div className="topic-part details pastel pastel-cream">
           <Form onSubmit={() => save()}>
             <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
-            <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => { setTitle((prev) => applyDictated(prev, w, m).slice(0, 200)); setSaved(false) }} />
+            <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => { setTitle((prev) => applyDictated(prev, w, m).slice(0, 200)); setSaved(false) }} />
             <label>{t.life.when}<input name="when" maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => { setWhen(e.target.value); setSaved(false) }} /></label>
-            <DictateButton t={t} compact hasText={Boolean(when.trim())} onText={(w, m) => { setWhen((prev) => applyDictated(prev, w, m).slice(0, 60)); setSaved(false) }} />
+            <DictateButton t={t} place="when" compact hasText={Boolean(when.trim())} onText={(w, m) => { setWhen((prev) => applyDictated(prev, w, m).slice(0, 60)); setSaved(false) }} />
             <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => { setDescription(e.target.value); setSaved(false) }} /></label>
             <SpeakNote t={t} kind="memory" of={id} longest={DESC_MAX_MS} hasText={Boolean(description.trim())} able={able} first={t.memories.aboutVoice} onSent={() => setSpoken((n) => n + 1)}
               before={async () => { if (description.trim() !== (memory.description ?? '').trim()) put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, description })).memory) }} />

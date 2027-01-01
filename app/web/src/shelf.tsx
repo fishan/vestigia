@@ -159,7 +159,7 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
         )}
         <section className="page-block shelf-search">
           <label>{s.search}<input type="search" name="search" maxLength={100} value={look.text} placeholder={s.example} onChange={(e) => setLook({ ...look, text: e.target.value })} /></label>
-          <DictateButton t={t} compact hasText={Boolean(look.text.trim())} onText={(w, m) => setLook((cur) => ({ ...cur, text: applyDictated(cur.text, w, m).slice(0, 100) }))} />
+          <DictateButton t={t} place="#/stories|search" compact hasText={Boolean(look.text.trim())} onText={(w, m) => setLook((cur) => ({ ...cur, text: applyDictated(cur.text, w, m).slice(0, 100) }))} />
           <p className="hint after">{s.hint}</p>
           <div className="part-chips" role="group" aria-label={s.filter}>
             {KINDS.filter((k) => k === 'all' || k === look.show || found?.counts[k]).map((k) => (

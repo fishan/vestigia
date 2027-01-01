@@ -95,7 +95,7 @@ function WriteToUs({ t, able }: { t: Text; able: boolean }) {
               {t.home.writeLabel}
               <textarea name="contact" required minLength={5} maxLength={2000} rows={3} value={text} placeholder={t.home.writePlaceholder} onChange={(e) => setText(e.target.value)} />
             </label>
-            <DictateButton t={t} able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+            <DictateButton t={t} place="#/|message" able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
             <Problem>{error}</Problem>
             <div className="big">
               <button type="submit" className="main" disabled={busy || text.trim().length < 5}>{t.home.writeSend}</button>

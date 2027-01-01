@@ -133,12 +133,12 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
               {t.tell.name}
               <input name="quick-title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} />
             </label>
-            <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+            <DictateButton t={t} place="quick.title" stays compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
             <label>
               {t.memories.aboutStory}
               <textarea name="quick-desc" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} />
             </label>
-            <DictateButton t={t} able={user.features.understood} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m))} />
+            <DictateButton t={t} place="quick.description" stays able={user.features.understood} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m))} />
             <Problem>{error}</Problem>
             <div className="big">
               <button type="submit" className="speak-go" disabled={busy}>{q.saveNew}</button>
@@ -175,7 +175,7 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
                     {q.findStory}
                     <input value={search} placeholder={q.findPlaceholder} onChange={(e) => setSearch(e.target.value)} />
                   </label>
-                  <DictateButton t={t} compact hasText={Boolean(search.trim())} onText={(w, m) => setSearch((prev) => applyDictated(prev, w, m).slice(0, 100))} />
+                  <DictateButton t={t} place="quick.search" compact hasText={Boolean(search.trim())} onText={(w, m) => setSearch((prev) => applyDictated(prev, w, m).slice(0, 100))} />
                 </>
               )}
               <ul className="list memories rows quick-pick-list">

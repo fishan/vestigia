@@ -2616,6 +2616,24 @@ const sayNote = async (who: Someone, query: string, sound = Buffer.from('hello-v
 }
 const noteFiles = () => allFiles().filter((f) => /[\\/]notes[\\/]/.test(f)).length
 
+test('dictated words remember the field they were said for, and nothing but its name', async () => {
+  const { mary, peter } = await family()
+  const spot = `#/about/tree|tree.${newId(clock)}.name`
+  const said = await sayNote(mary, `kind=dictate&place=${encodeURIComponent(spot)}`)
+  assert.equal(said.body.note.place, spot)
+  await sayNote(mary, 'kind=dictate')
+  await work(helpers({ said: ['Матвей'] }))
+  const items = (await get(mary, '/notes?kind=dictate')).items as { place: string | null; text: string }[]
+  assert.deepEqual(items.map((n) => [n.place, n.text]), [[spot, 'Матвей'], [null, 'Матвей']])
+  assert.deepEqual((await get(peter, '/notes?kind=dictate')).items, [])
+  // An address with words in it, or something that is not an address at all, is refused.
+  for (const bad of ['#/stories/%D0%9E%D0%BA%D0%B0|search', 'https://example.com|name', '#/about', '#/about|имя']) assert.equal((await sayNote(mary, `kind=dictate&place=${encodeURIComponent(bad)}`)).status, 400)
+  // Words about a story already have their place.
+  const { memory } = await tell(mary.cookie)
+  const about = await sayNote(mary, `kind=memory&of=${memory}&place=${encodeURIComponent(spot)}`)
+  assert.equal(about.body.note.place, null)
+})
+
 test('words that were not understood change nothing, and the voice stays until the person decides', async () => {
   const { mary, peter } = await family()
   const { memory } = await tell(mary.cookie)

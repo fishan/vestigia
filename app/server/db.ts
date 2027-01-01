@@ -340,6 +340,8 @@ export type Note = {
   kind: 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'
   /** The story, the collection, or the bond; empty for `dictate` and for `legacy`, the words for the keeper of the archive. */
   of: string
+  /** For `dictate`: the page and the field where it was said, so that words which were not saved wait there. Never any content. */
+  place?: string
   mode: 'append' | 'replace'
   state: 'waiting' | 'written' | 'unclear' | 'kept'
   language: Speech

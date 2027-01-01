@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiFailure, type Person, type User } from './api.ts'
-import { applyDictated, DictateButton, Notes, settleDictated, SpeakNote } from './notes.tsx'
+import { applyDictated, DictateButton, Notes, settleDictated, SpeakNote, useSought } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useFresh } from './people.tsx'
 import type { Text } from './text.ts'
@@ -16,6 +16,7 @@ const LETTER_MAX_MS = 5 * 60_000
 /** Someone close, or anybody else in words. */
 function Choose({ t, label, name, value, people, taken, onChange }: { t: Text; label: string; name: string; value: Keeper | undefined; people: Person[]; taken: string | null | undefined; onChange: (k: Keeper | undefined) => void }) {
   const pick = (v: string) => onChange(v === '' ? undefined : v === OTHER ? { person: null, name: '', contact: '', answer: 'outside' } : { person: v, name: people.find((p) => p.id === v)!.name, contact: '', answer: 'waiting' })
+  useSought(name, () => { if (!value) pick(OTHER) })
   return (
     <div>
       <label>{label}
@@ -28,9 +29,9 @@ function Choose({ t, label, name, value, people, taken, onChange }: { t: Text; l
       {value?.answer === 'outside' ? (
         <>
           <label>{t.legacy.name}<input name={`${name}-name`} required maxLength={100} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} /></label>
-          <DictateButton t={t} compact hasText={Boolean(value.name.trim())} onText={(w, m) => onChange({ ...value, name: applyDictated(value.name, w, m).slice(0, 100) })} />
+          <DictateButton t={t} place={`${name}.name`} compact hasText={Boolean(value.name.trim())} onText={(w, m) => onChange({ ...value, name: applyDictated(value.name, w, m).slice(0, 100) })} />
           <label>{t.legacy.contact}<input name={`${name}-contact`} maxLength={200} value={value.contact} onChange={(e) => onChange({ ...value, contact: e.target.value })} /></label>
-          <DictateButton t={t} compact hasText={Boolean(value.contact.trim())} onText={(w, m) => onChange({ ...value, contact: applyDictated(value.contact, w, m).slice(0, 200) })} />
+          <DictateButton t={t} place={`${name}.contact`} compact hasText={Boolean(value.contact.trim())} onText={(w, m) => onChange({ ...value, contact: applyDictated(value.contact, w, m).slice(0, 200) })} />
         </>
       ) : value && <p className="hint">{t.legacy.answers[value.answer]}</p>}
     </div>

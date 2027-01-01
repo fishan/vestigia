@@ -25,7 +25,7 @@ import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { speechList } from './speech.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
 import { Home } from './home.tsx'
-import { applyDictated, DictateButton, settleDictated, setSpeechAble } from './notes.tsx'
+import { applyDictated, DictateButton, forgetLeft, settleDictated, setSpeechAble } from './notes.tsx'
 import { QuickRecord } from './quick.tsx'
 import { QuestionsPage } from './questions.tsx'
 import { TalkPage } from './talk.tsx'
@@ -172,7 +172,7 @@ function Welcome({ t, user, onChange, onLeave }: { t: Text; user: User; onChange
       <p>{t.welcome.lead}</p>
       <Form onSubmit={save}>
         <label>{t.profile.displayName}<input name="display_name" autoComplete="nickname" required maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <DictateButton t={t} compact hasText={Boolean(name.trim())} onText={(w, m) => setName((prev) => applyDictated(prev, w, m).slice(0, 80))} />
+        <DictateButton t={t} place="name" compact hasText={Boolean(name.trim())} onText={(w, m) => setName((prev) => applyDictated(prev, w, m).slice(0, 80))} />
         <Problem>{error}</Problem>
         <button className="main" disabled={busy}>{t.welcome.next}</button>
       </Form>
@@ -319,7 +319,7 @@ function App() {
   const page = usePage()
   const { stories } = useStories()
   const [notSent, setNotSent] = useState(false)
-  useEffect(() => { watchStories(user?.id ?? null) }, [user?.id])
+  useEffect(() => { watchStories(user?.id ?? null); forgetLeft() }, [user?.id])
   useEffect(() => { setSpeechAble(Boolean(user?.features.understood)) }, [user?.features.understood])
   const [connect, setConnect] = useState(keptConnect)
   const [question, setQuestion] = useState(keptQuestion)

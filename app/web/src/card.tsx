@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { encode } from 'uqr'
 import { api, ApiFailure, type CardSecrets, type CardState, type Methods, type User } from './api.ts'
-import { applyDictated, DictateButton } from './notes.tsx'
+import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
@@ -241,7 +241,7 @@ export function SecretFields({ t, value, onChange }: { t: Text; value: { secret:
       {value.secret.trim() && (
         <>
           <label>{t.card.hint}<input name="secret_hint" autoComplete="off" maxLength={120} placeholder={t.card.hintExample} value={value.hint} onChange={(e) => onChange({ ...value, hint: e.target.value })} /></label>
-          <DictateButton t={t} compact hasText={Boolean(value.hint.trim())} onText={(w, m) => onChange({ ...value, hint: applyDictated(value.hint, w, m).slice(0, 120) })} />
+          <DictateButton t={t} place="#/settings|secret.hint" compact hasText={Boolean(value.hint.trim())} onText={(w, m) => onChange({ ...value, hint: applyDictated(value.hint, w, m).slice(0, 120) })} />
         </>
       )}
     </>
@@ -254,7 +254,7 @@ export function CardScreen({ t, user, card, leaving, onDone, onLeave }: { t: Tex
   const [words, setWords] = useState({ secret: '', hint: '' })
   useEffect(() => { api<Methods>('GET', '/auth/methods').then((m) => setHasSecret(m.card.secret)).catch(() => {}) }, [])
   const saved = () => run(async () => {
-    if (words.secret.trim()) await api('PUT', '/auth/card/secret', words)
+    if (words.secret.trim()) { await api('PUT', '/auth/card/secret', words); settleDictated() }
     await api('POST', '/auth/card/saved'); if (leaving) onLeave(false); else onDone()
   })
   return (

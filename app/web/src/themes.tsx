@@ -60,7 +60,7 @@ export function Themes({ t, memory, texts = 0, onChange }: { t: Text; memory: st
             <label>{t.themes.own}<input name="theme" maxLength={40} value={own} placeholder={t.themes.example} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} /></label>
             <button type="button" className="quiet" disabled={busy || !own.trim()} onClick={add}>{t.themes.add}</button>
           </div>
-          <DictateButton t={t} compact hasText={Boolean(own.trim())} onText={(w, m) => setOwn((prev) => applyDictated(prev, w, m).slice(0, 40))} />
+          <DictateButton t={t} place="theme" compact hasText={Boolean(own.trim())} onText={(w, m) => setOwn((prev) => applyDictated(prev, w, m).slice(0, 40))} />
         </>
       )}
       <Problem>{error}</Problem>

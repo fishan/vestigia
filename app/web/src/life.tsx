@@ -30,7 +30,7 @@ function When({ t, language, story, onSaved }: { t: Text; language: Language; st
       <span><a className="link" href={`#/memory/${story.id}`}><b>{called(t, story)}</b></a><small>{t.life.recorded} {day(language, story.recorded_at)}</small></span>
       <Form onSubmit={() => run(async () => { settleDictated(); await api('PATCH', `/memories/${story.id}`, { version: story.version, when }); await onSaved() })}>
         <span className="row"><input name="when" aria-label={t.life.when} maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => setWhen(e.target.value)} /><button className="quiet" disabled={busy || when.trim() === story.when}>{t.tell.done}</button></span>
-        <DictateButton t={t} compact hasText={Boolean(when.trim())} onText={(w, m) => setWhen((prev) => applyDictated(prev, w, m).slice(0, 60))} />
+        <DictateButton t={t} place={`#/about/life|date.${story.id}.when`} compact hasText={Boolean(when.trim())} onText={(w, m) => setWhen((prev) => applyDictated(prev, w, m).slice(0, 60))} />
         {story.when && when === story.when && <small>{t.life.unclear}</small>}
         <Problem>{error}</Problem>
       </Form>
@@ -242,7 +242,7 @@ function NewCollection({ t, taken, memory, onMade }: { t: Text; taken: string[];
       <p className="row ideas-row">{ideas.map((x) => <button key={x} type="button" className="provider" disabled={busy} onClick={() => make(x)}>{x}</button>)}</p>
       <Form onSubmit={() => make(title)}>
         <label>{t.collections.own}<input name="collection" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 100))} />
+        <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 100))} />
         <Problem>{error}</Problem>
         <button className={title.trim() ? 'main' : 'quiet'} disabled={busy || !title.trim()}>{t.collections.create}</button>
       </Form>
@@ -376,7 +376,7 @@ export function CollectionPage({ t, language, id, able }: { t: Text; language: L
               <h2>{t.collections.settingsTitle}</h2>
               <Form onSubmit={saveDetails}>
                 <label>{t.collections.name}<input name="title" required maxLength={100} value={title} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
-                <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => { setTitle((prev) => applyDictated(prev, w, m).slice(0, 100)); setSaved(false) }} />
+                <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => { setTitle((prev) => applyDictated(prev, w, m).slice(0, 100)); setSaved(false) }} />
                 <label>{t.collections.description}<textarea name="description" maxLength={2000} rows={3} value={description} placeholder={t.collections.descriptionPlaceholder} onChange={(e) => { setDescription(e.target.value); setSaved(false) }} /></label>
                 <SpeakNote t={t} kind="collection" of={id} longest={DESC_MAX_MS} hasText={Boolean(description.trim())} able={able} first={t.memories.aboutVoice} onSent={() => setSpoken((n) => n + 1)}
                   before={async () => { if (description.trim() !== (one.description ?? '').trim()) put(await api<One>('PATCH', `/collections/${id}`, { description })) }} />

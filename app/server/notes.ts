@@ -84,6 +84,9 @@ export async function dropNotes(s: Core, tx: ClientSession | undefined, which: F
 const kind = z.enum(['memory', 'collection', 'person', 'legacy', 'dictate'])
 const target = z.object({ kind, of: z.uuid().optional() }).refine((x) => x.kind === 'dictate' || x.kind === 'legacy' || x.of)
 
+/** The address of a page inside the program and the name of a field on it, for example `#/about/tree|tree.<id>.name`. No percent signs: an address with somebody's words in it is not for here. */
+const spot = z.string().regex(/^#\/[\w/:-]{0,100}\|[\w.-]{1,100}$/).optional()
+
 /** Only one's own story, one's own collection, and somebody who is close. */
 async function placeOf(s: Member, x: z.infer<typeof target>) {
   const me = s.auth.user._id
@@ -98,7 +101,7 @@ async function show(s: Member, n: Note) {
   const text = n.state === 'written' ? noteText(s, n) : null
   // The way back is there only while the text is still as the assistant wrote it.
   const back = Boolean(text && n.kind !== 'dictate' && text.before && n.mode === 'replace' && (await textOf(s, undefined, n))?.text === text.after)
-  return { id: n._id, kind: n.kind, state: n.state, duration_ms: n.duration_ms, created_at: n.created_at, text: text?.after ?? '', back }
+  return { id: n._id, kind: n.kind, state: n.state, duration_ms: n.duration_ms, created_at: n.created_at, text: text?.after ?? '', back, place: n.place ?? null }
 }
 async function own(s: Member) {
   const parsed = z.uuid().safeParse(s.req.params.id)
@@ -124,7 +127,7 @@ export const noteRoutes: Route[] = [
     method: 'post', path: '/notes', who: 'member',
     async run(s) {
       const me = s.auth.user._id
-      const { mode, duration_ms, ...x } = target.and(z.object({ mode: z.enum(['append', 'replace']).default('append'), duration_ms: z.coerce.number().int().min(1).max(10 * 60_000) })).parse(s.req.query)
+      const { mode, duration_ms, place, ...x } = target.and(z.object({ place: spot, mode: z.enum(['append', 'replace']).default('append'), duration_ms: z.coerce.number().int().min(1).max(10 * 60_000) })).parse(s.req.query)
       // The same as for writing them: whoever picks up an open telephone must not speak to the keeper.
       if (x.kind === 'legacy') {
         if (!isConfirmed(s)) throw new ApiError('confirmation_required', 'Please confirm that it is you.')
@@ -145,7 +148,7 @@ export const noteRoutes: Route[] = [
       if (!able && x.kind === 'dictate') throw new ApiError('language_unknown', 'The assistant does not know this language yet.')
       const file = await putFile(s.storage, openKey(s.config.masterKey, _id, wrapped_key), notePath({ _id }), (async function* () { yield sound })())
       const n: Note = {
-        _id, owner_id: me, kind: x.kind, of, mode, state: able ? 'waiting' : 'kept', language, mime, size: file.size, duration_ms,
+        _id, owner_id: me, kind: x.kind, of, ...(place && x.kind === 'dictate' ? { place } : {}), mode, state: able ? 'waiting' : 'kept', language, mime, size: file.size, duration_ms,
         sha256: createHash('sha256').update(sound).digest('hex'), wrapped_key, sealed: null, created_at: s.now(), asked_at: s.now(),
       }
       await s.db.notes.insertOne(n)

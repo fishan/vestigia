@@ -122,7 +122,7 @@ export const helpEn: Help = {
       ['Three tabs in one place', 'Switch between “About me”, “Timeline of life”, and “Family tree” right at the top without cluttering the menu.'],
       ['Your name, photographs, and greeting', 'Press “Change name” on your card, add up to 5 photographs under “Your photographs” with captions and years, and choose “Make main” so your portrait appears in “Close people” and “Family tree”. You can also record a “Voice greeting” and press “Dictate” in any field.'],
       ['Family tree', 'Switch between “Ancestors on top”, “Roots at bottom”, and “By generations”. Tap any person to see their parents, children, siblings, and spouses right around them, or press “+ Add relative” to grow the tree step by step. Spread two fingers on the screen to make the cards larger. Under “Show my tree”, tick close people to share it as a layer, save an image with “Save image”, or create a temporary link.'],
-      ['If you dictated and left', 'Words that were not saved are not lost: they wait here under “What you have dictated and not saved yet”. Press “Copy the text”, or “Delete all recordings” if you do not need them.'],
+      ['If you dictated and left', 'Words that were not saved are not lost: they wait under the field where you said them. Press “Insert” there, or “Delete the recording”. This page shows all of them under “What you have dictated and not saved yet”, and “Open that place” takes you to the right field.'],
       ['Who sees this page', 'Choose visibility under “Who sees this page”. The family tree has its own list of people, and the same place says who sees it. Press “View as close people see it” to preview it.'],
     ],
     life: [
@@ -287,7 +287,7 @@ export const helpRu: Help = {
       ['Три вкладки в одном месте', 'Переключайтесь между «О себе», «Линия жизни» и «Древо рода» прямо вверху страницы.'],
       ['Имя, фотографии и приветствие', 'Нажмите «Изменить имя» на визитке, загрузите до 5 снимков в блоке «Ваши фотографии» с подписью и годом и выберите «Сделать главным», чтобы портрет появился в списке «Близкие» и в «Древо рода». Также можно записать «Голосовое приветствие» и в любом поле нажать «Продиктовать».'],
       ['Древо рода', 'Переключайтесь между «Предки сверху», «Корни снизу» и «По поколениям». Нажмите на любого человека, чтобы сразу увидеть рядом его родителей, детей, братьев, сестёр и супругов, или нажмите «+ Добавить родственника», чтобы шаг за шагом растить древо. Раздвиньте два пальца на экране, чтобы карточки стали крупнее. В блоке «Показать моё древо» отметьте близких для показа и слоёв родни, сохраните схему кнопкой «Скачать картинку» или создайте временную ссылку.'],
-      ['Если надиктовали и ушли', 'Несохранённые слова не пропадают: они ждут здесь, в блоке «Вы надиктовали, но ещё не сохранили». Нажмите «Скопировать текст» или «Удалить все записи», если они не нужны.'],
+      ['Если надиктовали и ушли', 'Несохранённые слова не пропадают: они ждут под тем полем, где вы их сказали. Нажмите там «Вставить» или «Удалить запись». Все такие слова видны и здесь, в блоке «Вы надиктовали, но ещё не сохранили», а кнопка «Открыть это место» приведёт к нужному полю.'],
       ['Кто видит эту страницу', 'Настройте видимость в блоке «Кто видит эту страницу». У древа рода свой список близких, и здесь же написано, кто его видит. Нажмите «Посмотреть глазами близких», чтобы проверить, как всё выглядит.'],
     ],
     life: [

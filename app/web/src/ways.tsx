@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, go, type CardSecrets, type CardState, type Methods, type Provider, type User } from './api.ts'
 import { SecretFields, ShowCard, type Shown } from './card.tsx'
+import { settleDictated } from './notes.tsx'
 import { keptInvite } from './people.tsx'
 import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
@@ -130,7 +131,7 @@ export function Ways({ t, user, onChange, onLog, onCard }: { t: Text; user: User
   })
   const send = () => run(async () => { await api('POST', '/auth/code', { email, language: user.language }); setStep('code') })
   const save = () => run(async () => { onChange((await api<{ user: User }>('POST', '/auth/email', { email, code })).user); close() })
-  const saveSecret = () => run(async () => { await api('PUT', '/auth/card/secret', words); close(); await load(); onLog() })
+  const saveSecret = () => run(async () => { await api('PUT', '/auth/card/secret', words); settleDictated(); close(); await load(); onLog() })
   const makeCard = () => run(async () => onCard((await api<{ card: CardSecrets }>('POST', '/auth/card')).card))
   const toggle = (name: Provider, linked: boolean) => run(async () => {
     if (!linked) return go(`/auth/methods/${name}`)

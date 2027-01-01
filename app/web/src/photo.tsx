@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type AboutPhoto, type StoryPhoto } from './api.ts'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { hashOf } from './stories.ts'
 import type { Text } from './text.ts'
@@ -148,6 +148,12 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
   const [viewing, setViewing] = useState<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const { busy, error, run } = useAction(t)
+  // The photographs of a person are on one page whatever the address bar says; those of a story are on the page of the story.
+  const where = uploadPath === '/me/about/photos' ? '#/about|' : ''
+  useSought(`${where}photo`, ([id]) => {
+    const p = photos.find((x) => x.id === id)
+    if (p && !readOnly) setEditing({ id: p.id, caption: p.caption, year: p.year })
+  }, photos.length > 0)
 
   useEffect(() => () => {
     if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl)
@@ -266,9 +272,9 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
                 <div className="editor-box photo-editor">
                   <Form onSubmit={saveEdit}>
                     <label>{t.about.photoCaption}<input maxLength={240} value={editing.caption} placeholder={t.about.photoCaptionPlaceholder} onChange={(e) => setEditing({ ...editing, caption: e.target.value })} /></label>
-                    <DictateButton t={t} compact able={able} hasText={Boolean(editing.caption.trim())} disabled={busy} onText={(w, m) => setEditing((cur) => (cur ? { ...cur, caption: applyDictated(cur.caption, w, m).slice(0, 240) } : cur))} />
+                    <DictateButton t={t} place={`${where}photo.${p.id}.caption`} compact able={able} hasText={Boolean(editing.caption.trim())} disabled={busy} onText={(w, m) => setEditing((cur) => (cur ? { ...cur, caption: applyDictated(cur.caption, w, m).slice(0, 240) } : cur))} />
                     <label>{t.about.photoYear}<input maxLength={40} value={editing.year} placeholder={t.about.photoYearPlaceholder} onChange={(e) => setEditing({ ...editing, year: e.target.value })} /></label>
-                    <DictateButton t={t} compact able={able} hasText={Boolean(editing.year.trim())} disabled={busy} onText={(w, m) => setEditing((cur) => (cur ? { ...cur, year: applyDictated(cur.year, w, m).slice(0, 40) } : cur))} />
+                    <DictateButton t={t} place={`${where}photo.${p.id}.year`} compact able={able} hasText={Boolean(editing.year.trim())} disabled={busy} onText={(w, m) => setEditing((cur) => (cur ? { ...cur, year: applyDictated(cur.year, w, m).slice(0, 40) } : cur))} />
                     <p className="row" style={{ marginBottom: 0 }}>
                       <button className="main small-btn" disabled={busy}>{t.profile.save}</button>
                       <button type="button" className="link" onClick={() => setEditing(null)}>{t.confirm.cancel}</button>
@@ -308,9 +314,9 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
           </p>
           <Form onSubmit={upload}>
             <label>{t.about.photoCaption}<input maxLength={240} value={pending.caption} placeholder={t.about.photoCaptionPlaceholder} onChange={(e) => setPending((cur) => (cur ? { ...cur, caption: e.target.value } : cur))} /></label>
-            <DictateButton t={t} compact able={able} hasText={Boolean(pending.caption.trim())} disabled={busy} onText={(w, m) => setPending((cur) => (cur ? { ...cur, caption: applyDictated(cur.caption, w, m).slice(0, 240) } : cur))} />
+            <DictateButton t={t} place={`${where}photo.new.caption`} compact able={able} hasText={Boolean(pending.caption.trim())} disabled={busy} onText={(w, m) => setPending((cur) => (cur ? { ...cur, caption: applyDictated(cur.caption, w, m).slice(0, 240) } : cur))} />
             <label>{t.about.photoYear}<input maxLength={40} value={pending.year} placeholder={t.about.photoYearPlaceholder} onChange={(e) => setPending((cur) => (cur ? { ...cur, year: e.target.value } : cur))} /></label>
-            <DictateButton t={t} compact able={able} hasText={Boolean(pending.year.trim())} disabled={busy} onText={(w, m) => setPending((cur) => (cur ? { ...cur, year: applyDictated(cur.year, w, m).slice(0, 40) } : cur))} />
+            <DictateButton t={t} place={`${where}photo.new.year`} compact able={able} hasText={Boolean(pending.year.trim())} disabled={busy} onText={(w, m) => setPending((cur) => (cur ? { ...cur, year: applyDictated(cur.year, w, m).slice(0, 40) } : cur))} />
             {allowMain && photos.length > 0 && (
               <label className="tick" style={{ marginBottom: '0.9rem' }}>
                 <input type="checkbox" checked={pending.main} onChange={(e) => setPending((cur) => (cur ? { ...cur, main: e.target.checked } : cur))} />

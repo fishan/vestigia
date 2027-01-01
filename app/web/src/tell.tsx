@@ -154,9 +154,9 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
               <section className="page-block pastel pastel-cream">
                 <Form onSubmit={() => run(async () => { settleDictated(); await name(); onDone(helper?.allowed ? memory?.id : undefined) })}>
                   <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
-                  <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+                  <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
                   <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
-                  <DictateButton t={t} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
+                  <DictateButton t={t} place="description" hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
                   <p className="hint after" style={{ marginBottom: '1rem' }}>{t.tell.nameHint}</p>
                   <Problem>{error}</Problem>
                   <div className="big">
@@ -200,9 +200,9 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
         {!answer && (
           <section className="page-block pastel pastel-cream">
             <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
-            <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+            <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
             <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
-            <DictateButton t={t} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
+            <DictateButton t={t} place="description" hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
             <p className="hint after" style={{ marginBottom: 0 }}>{t.tell.nameHint}</p>
           </section>
         )}

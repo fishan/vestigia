@@ -117,7 +117,7 @@ export function QuestionsPage({ t, language, video, initial }: { t: Text; langua
             {qp.search}
             <input type="search" maxLength={100} value={query} placeholder={qp.searchPlaceholder} onChange={(e) => setQuery(e.target.value)} />
           </label>
-          <DictateButton t={t} compact hasText={Boolean(query.trim())} onText={(w, m) => setQuery((prev) => applyDictated(prev, w, m).slice(0, 100))} />
+          <DictateButton t={t} place="#/questions|search" compact hasText={Boolean(query.trim())} onText={(w, m) => setQuery((prev) => applyDictated(prev, w, m).slice(0, 100))} />
 
           <div className="part-chips" role="group" aria-label={qp.filterAll}>
             <button type="button" className={`part-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{qp.filterAll}: {tabTotal}</button>

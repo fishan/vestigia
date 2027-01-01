@@ -10,7 +10,7 @@ import { hashOf } from './stories.ts'
 import { clock, Live, reason } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { FamilyTree } from './tree.tsx'
-import { applyDictated, DictateButton, Notes, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, LeftNotes, settleDictated, useSought, useSoughtPage } from './notes.tsx'
 import { Deck } from './voice.tsx'
 import { Confirm, useGuarded } from './ways.tsx'
 
@@ -91,6 +91,11 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
     })
   }, [])
 
+  // Words dictated here and not saved lead back to the form they were said for.
+  const soughtPage = useSoughtPage()
+  useEffect(() => { if (/^#\/about(\/|$)/.test(soughtPage)) { setTab(soughtPage === '#/about/tree' ? 'tree' : soughtPage === '#/about/life' ? 'life' : 'profile'); setPreview(false) } }, [soughtPage])
+  useSought('#/about|self', () => setEditName(true))
+  useSought('#/about|line', ([chapter, kind]) => setOpen((cur) => cur ?? { at: about!.items.length, chapter: chapter!, line: { kind: kind as AboutLine['kind'], text: '', when: '' } }), about !== null)
   useEffect(() => () => liveGreeting?.stop(), [liveGreeting])
   useAwake(liveGreeting !== null)
 
@@ -153,9 +158,9 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
       <Form onSubmit={() => put({ items: open.at < items.length ? items.map((x, i) => (i === open.at ? open.line : x)) : [...items, open.line] })}>
         <h3>{t.about.kinds[open.line.kind]}</h3>
         <label>{t.about.text}<textarea name="text" required autoFocus maxLength={500} rows={2} value={open.line.text} placeholder={t.about.examples[open.line.kind]} onChange={(e) => setOpen({ ...open, line: { ...open.line, text: e.target.value } })} /></label>
-        <DictateButton t={t} able={user.features.understood} hasText={Boolean(open.line.text.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, text: applyDictated(cur.line.text, words, mode).slice(0, 500) } } : cur))} />
+        <DictateButton t={t} place={`#/about|line.${open.chapter}.${open.line.kind}.text`} able={user.features.understood} hasText={Boolean(open.line.text.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, text: applyDictated(cur.line.text, words, mode).slice(0, 500) } } : cur))} />
         <label>{t.about.when}<input name="when" maxLength={60} value={open.line.when} placeholder={open.line.kind === 'parents' ? t.about.whenLived : t.about.whenExample} onChange={(e) => setOpen({ ...open, line: { ...open.line, when: e.target.value } })} /></label>
-        <DictateButton t={t} compact hasText={Boolean(open.line.when.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, when: applyDictated(cur.line.when, words, mode).slice(0, 60) } } : cur))} />
+        <DictateButton t={t} place={`#/about|line.${open.chapter}.${open.line.kind}.when`} compact hasText={Boolean(open.line.when.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, when: applyDictated(cur.line.when, words, mode).slice(0, 60) } } : cur))} />
         <Problem>{error}</Problem>
         <p className="row" style={{ marginBottom: 0 }}>
           <button className="main" disabled={busy || !open.line.text.trim()}>{t.profile.save}</button>
@@ -170,7 +175,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
       <h1>{tab === 'profile' ? t.about.title : tab === 'life' ? t.life.title : t.tree.title}</h1>
       <p className="lead">{tab === 'profile' ? t.about.lead : tab === 'life' ? t.life.lead : t.tree.lead}</p>
 
-      <Notes t={t} kind="dictate" able={user.features.understood} title={t.notes.left} onText={() => {}} />
+      <LeftNotes t={t} able={user.features.understood} />
 
       {/* Single hub switcher right on "About me" so the top menu stays uncluttered */}
       <div className="about-tabs" role="tablist" aria-label={t.about.title}>
@@ -228,10 +233,10 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
                 <Form onSubmit={saveName}>
                   <h3>{t.about.nameBoxTitle}</h3>
                   <label>{t.profile.displayName}<input name="display_name" required maxLength={80} value={nameDraft.display_name} onChange={(e) => setNameDraft((d) => ({ ...d, display_name: e.target.value }))} /></label>
-                  <DictateButton t={t} compact able={user.features.understood} hasText={Boolean(nameDraft.display_name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, display_name: applyDictated(d.display_name, w, m).slice(0, 80) }))} />
+                  <DictateButton t={t} place="#/about|self.name" compact able={user.features.understood} hasText={Boolean(nameDraft.display_name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, display_name: applyDictated(d.display_name, w, m).slice(0, 80) }))} />
                   {nameDraft.display_name.trim() !== user.display_name && <p className="hint" role="status">{t.profile.newName}</p>}
                   <label>{t.profile.name}<input name="name" autoComplete="name" maxLength={120} value={nameDraft.name} onChange={(e) => setNameDraft((d) => ({ ...d, name: e.target.value }))} aria-describedby="about-name-hint" /></label>
-                  <DictateButton t={t} compact able={user.features.understood} hasText={Boolean(nameDraft.name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, name: applyDictated(d.name, w, m).slice(0, 120) }))} />
+                  <DictateButton t={t} place="#/about|self.full" compact able={user.features.understood} hasText={Boolean(nameDraft.name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, name: applyDictated(d.name, w, m).slice(0, 120) }))} />
                   <p className="hint" id="about-name-hint">{t.profile.nameHint}</p>
                   <Problem>{error}</Problem>
                   <p className="row" style={{ marginBottom: 0 }}>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Close, type Relative, type RelativeRole, type User } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import { Avatar } from './photo.tsx'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
 import type { Text } from './text.ts'
 import { downloadTreePng } from './treeExport.ts'
 import { adoptLayerNode, composeTreeWithLayers, countNewInLayer, detectDefaultAnchor, type LayerAnchor, type SharedTreeLayer } from './treeLayers.ts'
@@ -540,6 +540,15 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
     setRemoving(null)
     setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30)
   }
+
+  // Words dictated for somebody in the tree and not saved lead back to the same form.
+  const spot = `#/about/tree|tree.${editing === 'new' ? `new.${slotKind}.${selected}` : editing}`
+  useSought('#/about/tree|tree', ([id, kind, anchor]) => {
+    if (readOnly) return
+    if (id === 'new') { if (anchor === ME_ID || relById.has(anchor!)) startQuickAdd(anchor!, kind as SlotKind); return }
+    const rel = relById.get(id!)
+    if (rel) { setSelected(rel.id); startEdit(rel) }
+  }, loaded)
 
   const startQuickAdd = (anchorId: string, kind: SlotKind) => {
     const anchor = anchorId === ME_ID ? undefined : relById.get(anchorId)
@@ -1217,7 +1226,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
 
                   <label>{t.tree.nameField}<input required maxLength={120} value={draft.name} placeholder={t.tree.namePlaceholder} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
                   <div className="dictate-row">
-                    <DictateButton t={t} compact hasText={Boolean(draft.name.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, name: applyDictated(cur.name, w, m).slice(0, 120) }))} />
+                    <DictateButton t={t} place={`${spot}.name`} compact hasText={Boolean(draft.name.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, name: applyDictated(cur.name, w, m).slice(0, 120) }))} />
                     {!draft.name.trim() && (
                       <button type="button" className="quiet" onClick={() => setDraft((cur) => ({ ...cur, name: t.tree.unknownNameVal }))}>
                         {t.tree.unknownNameBtn}
@@ -1226,13 +1235,13 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
                   </div>
 
                   <label>{t.tree.yearsField}<input maxLength={60} value={draft.years} placeholder={t.tree.yearsPlaceholder} onChange={(e) => setDraft({ ...draft, years: e.target.value })} /></label>
-                  <DictateButton t={t} compact hasText={Boolean(draft.years.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, years: applyDictated(cur.years, w, m).slice(0, 60) }))} />
+                  <DictateButton t={t} place={`${spot}.years`} compact hasText={Boolean(draft.years.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, years: applyDictated(cur.years, w, m).slice(0, 60) }))} />
 
                   <label>{t.tree.roleLabel}<input maxLength={60} value={draft.label} placeholder={t.tree.roleLabelPlaceholder} onChange={(e) => setDraft({ ...draft, label: e.target.value })} /></label>
-                  <DictateButton t={t} compact hasText={Boolean(draft.label.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, label: applyDictated(cur.label, w, m).slice(0, 60) }))} />
+                  <DictateButton t={t} place={`${spot}.label`} compact hasText={Boolean(draft.label.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, label: applyDictated(cur.label, w, m).slice(0, 60) }))} />
 
                   <label>{t.tree.noteField}<textarea maxLength={500} rows={2} value={draft.note} placeholder={t.tree.notePlaceholder} onChange={(e) => setDraft({ ...draft, note: e.target.value })} /></label>
-                  <DictateButton t={t} able={user?.features.understood} hasText={Boolean(draft.note.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, note: applyDictated(cur.note, w, m).slice(0, 500) }))} />
+                  <DictateButton t={t} place={`${spot}.note`} able={user?.features.understood} hasText={Boolean(draft.note.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, note: applyDictated(cur.note, w, m).slice(0, 500) }))} />
 
                   {close.length > 0 && (
                     <fieldset className="linked-close">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type AskState, type Assistant, type Memory, type User } from './api.ts'
 import { useAssistant } from './assistant.tsx'
 import { Form, Named, Problem, useAction } from './parts.tsx'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import { useFresh } from './people.tsx'
@@ -87,7 +87,7 @@ function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text
       <Problem>{error}</Problem>
       <Form onSubmit={() => { settleDictated(); ask(topic.trim()) }}>
         <label>{t.talk.topic}<input name="topic" maxLength={200} value={topic} placeholder={t.talk.topicExample} onChange={(e) => setTopic(e.target.value)} /></label>
-        <DictateButton t={t} compact hasText={Boolean(topic.trim())} onText={(w, m) => setTopic((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+        <DictateButton t={t} place="topic" compact hasText={Boolean(topic.trim())} onText={(w, m) => setTopic((prev) => applyDictated(prev, w, m).slice(0, 200))} />
         <p className="row"><button className="quiet" disabled={sending || Boolean(asked) || topic.trim().length < 2}>{t.talk.topicGo}</button>
           <button type="button" className="link" disabled={sending || Boolean(asked)} onClick={() => ask('')}>{before.length ? t.talk.suggestAgain : t.talk.suggest}</button></p>
       </Form>
@@ -109,6 +109,7 @@ const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></sp
 function Subject({ t, memory, name, onChange }: { t: Text; memory: Memory; name: string; onChange: (m: Memory) => void }) {
   const shown = memory.title || name
   const [draft, setDraft] = useState<string | null>(null)
+  useSought('subject', () => setDraft((cur) => cur ?? shown))
   const { busy, error, run } = useAction(t)
   const save = () => run(async () => {
     settleDictated()
@@ -123,7 +124,7 @@ function Subject({ t, memory, name, onChange }: { t: Text; memory: Memory; name:
     return (
       <Form onSubmit={save}>
         <label>{t.talk.subject}<input name="subject" maxLength={200} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
-        <DictateButton t={t} compact hasText={Boolean(draft.trim())} onText={(w, m) => setDraft((prev) => applyDictated(prev ?? '', w, m).slice(0, 200))} />
+        <DictateButton t={t} place="subject.title" compact hasText={Boolean(draft.trim())} onText={(w, m) => setDraft((prev) => applyDictated(prev ?? '', w, m).slice(0, 200))} />
         <Problem>{error}</Problem>
         <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button><button type="button" className="link" onClick={() => setDraft(null)}>{t.confirm.cancel}</button></p>
       </Form>

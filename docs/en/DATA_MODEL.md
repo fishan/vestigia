@@ -271,7 +271,7 @@ interface Upload {
 }
 
 interface Note {   // words spoken instead of being typed. The voice stays until the person has agreed with the text, or for good if it is to remain a voice
-  _id: Id; owner_id: Id; kind: 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'; of: string; mode: 'append' | 'replace'
+  _id: Id; owner_id: Id; kind: 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'; of: string; place?: string /* for `dictate`, the page and the field it was said for; never any content */; mode: 'append' | 'replace'
   state: 'waiting' | 'written' | 'unclear' | 'kept'; language: string; mime: string; size: number; duration_ms: number; sha256: string
   wrapped_key: string; sealed: string | null; copies?: Record<string, { checked_at: Time; ok: boolean }>; created_at: Time; asked_at: Time
 }
