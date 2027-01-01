@@ -70,7 +70,7 @@ export const helpEn: Help = {
     ],
     heard: [
       ['Whose story this is', 'It belongs to the person who tells it and has opened it to you. That person may close it at any time.'],
-      ['How to listen', 'Press “Play”. If reading is easier for you, press “Read in words” under the player. If the author attached photographs under “Photographs for this story”, tap any photo to view it full-screen.'],
+      ['How to listen', 'Press “Play” (▶). If reading is easier for you, press “Read in words” under the player. If the author attached photographs under “Photographs for this story”, tap any photo to view it full-screen.'],
       ['Warmth and questions', 'The storyteller will see that you listened. Below the story you can “Thank the storyteller” or press “Ask about this story”.'],
     ],
     language: [
@@ -234,7 +234,7 @@ export const helpRu: Help = {
     ],
     heard: [
       ['Чей это рассказ', 'Он принадлежит тому, кто рассказывает и открыл его вам. Автор может закрыть его в любой день.'],
-      ['Как слушать', 'Нажмите «Слушать». Если вам легче читать, нажмите «Прочитать словами» под плеером. Если автор приложил снимки в блоке «Фотографии к рассказу», нажмите на любое фото, чтобы открыть его крупно.'],
+      ['Как слушать', 'Нажмите «Слушать» (▶). Если вам легче читать, нажмите «Прочитать словами» под плеером. Если автор приложил снимки в блоке «Фотографии к рассказу», нажмите на любое фото, чтобы открыть его крупно.'],
       ['Благодарность и вопросы', 'Рассказчик увидит, что вы послушали. Ниже можно «Поблагодарить за рассказ» или нажать «Спросить об этом рассказе».'],
     ],
     language: [

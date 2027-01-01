@@ -285,6 +285,11 @@ a.tile:hover span { text-decoration: underline; }
 .deck-key.play.active { background: var(--ink); color: var(--paper); }
 .deck-key:disabled { opacity: 0.4; box-shadow: 0 1px 0 var(--line); border-color: var(--line); }
 .deck-icon { width: 1.55rem; height: 1.55rem; flex: none; }
+.deck-word { white-space: nowrap; }
+/* No room for the words: only the signs, larger and in the middle. The words stay for those who listen to the page. */
+.deck.tight .deck-key { position: relative; overflow: hidden; }
+.deck.tight .deck-word { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
+.deck.tight .deck-icon { width: 2.1rem; height: 2.1rem; }
 .deck-extra { padding-top: 0.7rem; border-top: 2px solid var(--soft-sep); }
 .deck-extra .tick { margin: 0; font-weight: 400; }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Memory } from './api.ts'
 import { clock } from './tell.tsx'
 import type { Text } from './text.ts'
@@ -16,6 +16,41 @@ const Icon = ({ kind }: { kind: 'play' | 'pause' | 'stop' | 'back' | 'forward' }
     {kind === 'forward' && <path fill="currentColor" d="M3.5 6.5v11L11.5 12zm9 0v11L20.5 12z" />}
   </svg>
 )
+
+/**
+ * Whether the words on the keys have no room. Then all keys show only their signs, so that none looks different from the others.
+ * The words are measured and not guessed, because the font, its size, and the language are chosen by the person.
+ */
+function useTight(deck: React.RefObject<HTMLDivElement | null>, playing: boolean) {
+  const [tight, setTight] = useState(false)
+  /** "Pause" is shorter than "Play": the words must not come and go with every touch, only when there is more room. */
+  const tightAt = useRef(0)
+  useLayoutEffect(() => {
+    const box = deck.current
+    if (!box) return
+    const measure = () => {
+      const width = box.clientWidth
+      if (!width) return
+      const cut = [...box.querySelectorAll<HTMLElement>('.deck-key')].some((key) => {
+        const word = key.querySelector<HTMLElement>('.deck-word')
+        if (!key.clientWidth || !word) return false
+        const style = getComputedStyle(key)
+        const sign = style.flexDirection.startsWith('row') ? key.querySelector('svg')!.getBoundingClientRect().width + parseFloat(style.columnGap || '0') : 0
+        return word.offsetWidth + sign > key.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1
+      })
+      if (cut) tightAt.current = Math.max(tightAt.current, width)
+      setTight(cut || width <= tightAt.current)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(box)
+    // A font may arrive later, or be changed.
+    for (const word of box.querySelectorAll('.deck-word')) watch.observe(word)
+    return () => watch.disconnect()
+  }, [playing])
+  return tight
+}
 
 /**
  * A cassette-deck style audio player built for clarity and older hands:
@@ -38,6 +73,8 @@ export function Deck({
 }) {
   const audio = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
+  const deck = useRef<HTMLDivElement>(null)
+  const tight = useTight(deck, playing)
   const [now, setNow] = useState(0)
   const [duration, setDuration] = useState(() => (ms && ms > 0 ? ms / 1000 : 0))
 
@@ -142,7 +179,7 @@ export function Deck({
   const status = playing ? t.listening.playing : now > 0.4 ? t.listening.paused : t.listening.ready
 
   return (
-    <div className={playing ? 'deck playing' : 'deck'} role="region" aria-label={t.listening.player}>
+    <div ref={deck} className={`deck${playing ? ' playing' : ''}${tight ? ' tight' : ''}`} role="region" aria-label={t.listening.player}>
       <audio
         ref={audio}
         className="deck-audio"
@@ -189,10 +226,10 @@ export function Deck({
         <div className="deck-keys deck-steps">
           <button type="button" className="deck-key" disabled={now < 0.5} onClick={() => seek(now - STEP)} aria-label={t.listening.back}>
             <Icon kind="back" />
-            <span>−{STEP} {t.listening.sec}</span>
+            <span className="deck-word">−{STEP} {t.listening.sec}</span>
           </button>
           <button type="button" className="deck-key" disabled={knownTotal > 0 && now >= knownTotal - 0.5} onClick={() => seek(now + STEP)} aria-label={t.listening.forward}>
-            <span>+{STEP} {t.listening.sec}</span>
+            <span className="deck-word">+{STEP} {t.listening.sec}</span>
             <Icon kind="forward" />
           </button>
         </div>
@@ -201,11 +238,11 @@ export function Deck({
       <div className="deck-keys">
         <button type="button" className={playing ? 'deck-key play active' : 'deck-key play'} aria-pressed={playing} onClick={toggle}>
           <Icon kind={playing ? 'pause' : 'play'} />
-          <span>{playing ? t.listening.pause : t.listening.play}</span>
+          <span className="deck-word">{playing ? t.listening.pause : t.listening.play}</span>
         </button>
         <button type="button" className="deck-key" disabled={!playing && now < 0.5} onClick={stop}>
           <Icon kind="stop" />
-          <span>{t.listening.stop}</span>
+          <span className="deck-word">{t.listening.stop}</span>
         </button>
       </div>
 
