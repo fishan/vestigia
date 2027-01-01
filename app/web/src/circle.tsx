@@ -6,6 +6,7 @@ import { FACES, Form, Problem, useAction } from './parts.tsx'
 import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import { AskAloud, useFresh } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
+import { SpaceLeft } from './space.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import type { Language, Text } from './text.ts'
@@ -382,6 +383,7 @@ function Speak({ t, user, onUser, circle, question }: { t: Text; user: User; onU
             <p>{t.tell.lead}</p>
             <p className="hint after">{t.circle.yoursNote}</p>
           </div>
+          <SpaceLeft t={t} />
           <Problem>{problem || voice.error}</Problem>
           <div className="big">
             <button className="speak-go" disabled={voice.busy} onClick={() => start({ question: ask?.id ?? null, circle: circle.id })}>{t.tell.start}</button>

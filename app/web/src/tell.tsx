@@ -8,6 +8,7 @@ import { useAwake } from './awake.ts'
 import { OfferToShare } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
 import { AskVoice } from './voice.tsx'
+import { SpaceLeft, ToSpace } from './space.tsx'
 import { nameStory, useStories, type Kind } from './stories.ts'
 import type { Text } from './text.ts'
 
@@ -18,7 +19,7 @@ export function clock(ms: number) {
 }
 
 /** Why a story is still on the way. The person needs to hear that it is safe, not what went wrong in the network. */
-export const delayed = (t: Text, problem: string) => (['quota_exceeded', 'enough_today', 'video_off'].includes(problem) ? t.errors[problem]! : t.tell.waiting)
+export const delayed = (t: Text, problem: string) => problem === 'quota_exceeded' ? <>{t.errors.quota_exceeded} <ToSpace t={t} /></> : (['enough_today', 'video_off'].includes(problem) ? t.errors[problem]! : t.tell.waiting)
 
 export const reason = (t: Text, e: unknown, kind: Kind) => {
   if (e instanceof NotNeeded) return ''
@@ -219,6 +220,7 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
             {answer?.shared && <p className="hint after">{t.people.addsToShared}</p>}
             <p className="hint after">{t.tell.together}</p>
           </div>
+          <SpaceLeft t={t} />
           <Problem>{problem || voice.error}</Problem>
           <div className="big">
             <button

@@ -3,6 +3,7 @@ import { api, type AskState, type Assistant, type Memory, type User } from './ap
 import { useAssistant } from './assistant.tsx'
 import { Form, Named, Problem, useAction } from './parts.tsx'
 import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
+import { SpaceLeft } from './space.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import { useFresh } from './people.tsx'
@@ -267,6 +268,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
         </div>
       )}
       {state?.state === 'failed' && !sent && !question && <div className="panel"><p>{t.assistant.failed}</p><button className="quiet pale" disabled={busy} onClick={() => change('PUT', 'talk', { on: true })}>{t.assistant.retry}</button></div>}
+      {!voice.recording && !sent && <SpaceLeft t={t} />}
       <Problem>{voice.problem || voice.error || error}</Problem>
       {id && !voice.recording && !sent && <p className="big later"><button className="quiet" disabled={busy} onClick={finish}>{t.talk.finish}</button></p>}
       {!id && !voice.recording && !sent && <><p className="hint after later">{t.talk.how}</p>{elsewhere}</>}

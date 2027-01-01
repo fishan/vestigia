@@ -127,6 +127,8 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2027-01-01 | The family tree stays focused on family bloodlines and spouses and is built from any chosen person via a compact compass card (parents, children, siblings, spouse) in two directions — “Ancestors on top” and “Roots below” — plus a “By generations” view. The diagram can be downloaded as a 2× PNG image |
 | 2027-01-01 | Shared trees from close relatives are never auto-merged into another person’s tree so mistakes are never overwritten onto someone else’s records: they overlay as toggleable non-destructive family layers with automatic or manual bridge anchoring and one-click saving of individual cards. Tree access is granted per close person, and relatives outside Vestigia can view via revocable temporary read-only links (confirmation-guarded, with optional hidden notes) |
 | 2027-01-01 | MVP (v1.0) completed and hardened via an internal PoC security audit: foreign account IDs are stripped when sharing trees, local storage enforces symlink/junction containment, profile photos count toward storage quota, vote hashes use server-keyed HMAC, and all protections are locked with automated regression tests |
+| 2027-01-02 | The space taken is shown only in Settings and in hours of stories, so that nobody saves their words. When more than 80% is taken, it is said before a recording |
+| 2027-01-02 | What to do with a dictation that was not saved is decided at the field it was said for. The list on “About me” has only the place and a button that leads there. A recording can be deleted from the list only when its place no longer opens |
 
 ## The name
 

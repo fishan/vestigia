@@ -28,6 +28,7 @@ import { Home } from './home.tsx'
 import { applyDictated, DictateButton, forgetLeft, settleDictated, setSpeechAble } from './notes.tsx'
 import { QuickRecord } from './quick.tsx'
 import { QuestionsPage } from './questions.tsx'
+import { SpaceSetting } from './space.tsx'
 import { TalkPage } from './talk.tsx'
 import { Answer, Tell } from './tell.tsx'
 import { texts, type Language, type Text } from './text.ts'
@@ -479,6 +480,7 @@ function App() {
                         <p>{t.legacy.settingsLead}</p>
                         <p className="row"><a className="button main" href="#/legacy">{t.legacy.settingsButton}</a></p>
                       </section>
+                      <SpaceSetting t={t} />
                       <TakeAll t={t} user={user} />
                       <details className="page-block settings-extra">
                         <summary>

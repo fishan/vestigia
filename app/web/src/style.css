@@ -1133,6 +1133,14 @@ meter { display: block; width: 100%; height: 1.1rem; margin-bottom: 0.7rem; }
 /* ---- Words spoken instead of typed: the voice stays in sight until the person decides ---- */
 .spoken-notes { display: grid; gap: 0.8rem; margin: 0.9rem 0; }
 .spoken-note { margin: 0; }
+.left-notes { margin: 0 0 1.4rem; }
+.left-notes .spoken-note h3 { margin: 0; }
+.left-notes .spoken-note + .spoken-note { margin-top: 0.9rem; }
+.left-notes > .row { margin: 0.9rem 0 0; }
+.spoken-note > .row.said-open { margin: 0.7rem 0 0.9rem; }
+.space-bar { height: 0.8rem; margin: 0 0 0.7rem; border: 2px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--paper); }
+.space-bar i { display: block; height: 100%; min-width: 0.4rem; background: var(--ink); }
+.space-bar.nearly i { background: var(--sun); }
 .spoken-note > .row { margin: 0.9rem 0 0; gap: 0.6rem; }
 .spoken-note .quiet { background: var(--paper); border: 1.5px solid var(--line); }
 .speech .hint { margin-bottom: 1rem; }

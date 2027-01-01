@@ -63,7 +63,7 @@ function useWords(t: Text, longest: number, onSpoken: (s: { sound: Blob; mime: s
 }
 
 /** One recording: what has become of it, and what can be done. The voice goes only when the person says so. */
-function NoteItem({ t, note, able, loose, onInsert, onOpen, onChange, onWrite }: { t: Text; note: Note; able: boolean; /** Its text stands in no form, so together with the voice it would be gone. */ loose?: boolean; /** The field it was said for is right here. */ onInsert?: (words: string) => void; /** The field is on another page. */ onOpen?: () => void; onChange: (n: Note | null, before: Note) => void; onWrite?: () => void }) {
+function NoteItem({ t, note, able, loose, onInsert, onOpen, astray, onChange, onWrite }: { t: Text; note: Note; able: boolean; /** Its text stands in no form, so together with the voice it would be gone. */ loose?: boolean; /** The field it was said for is right here. */ onInsert?: (words: string) => void; /** The field is on another page. */ onOpen?: () => void; /** That place could not be found, so the person decides here. */ astray?: boolean; onChange: (n: Note | null, before: Note) => void; onWrite?: () => void }) {
   const { busy, error, run } = useAction(t)
   const [leaving, setLeaving] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -71,15 +71,18 @@ function NoteItem({ t, note, able, loose, onInsert, onOpen, onChange, onWrite }:
   const change = (method: 'PUT' | 'POST', what: string) => run(async () => onChange((await api<{ note: Note }>(method, `/notes/${note.id}/${what}`)).note, note))
   const remove = () => run(async () => { await api('DELETE', `/notes/${note.id}`); onChange(null, note) })
   const where = loose && !onInsert && note.place ? placeName(t, note.place) : ''
-  if (note.state === 'waiting') return <p className="person-note pending" role="status">{t.people.noteWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>
+  // Whoever decides far from the field forgets what the words were for. So it is decided there.
+  const there = onOpen && !astray
+  if (note.state === 'waiting') return <p className="person-note pending" role="status">{where && <><b>{where}</b><br /></>}{t.people.noteWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>
   const keep = note.kind !== 'dictate' && note.state !== 'kept' && <button type="button" className="quiet" disabled={busy} onClick={() => change('PUT', 'keep')}>{note.state === 'written' ? n.keepToo : n.keep}</button>
   return (
     <div className={`panel spoken-note ${note.state}`}>
-      {where && <p className="said-where"><b>{where}</b></p>}
-      <p role="status"><b>{onInsert && note.state === 'written' ? n.saidHere : n[note.state]}</b>{note.state !== 'kept' && <> {onInsert && note.state === 'written' ? n.saidHereLead : loose && note.state === 'written' ? (onOpen ? n.elsewhereLead : n.looseLead) : note.state === 'written' ? n.writtenLead : note.kind === 'dictate' ? n.unclearLine : n.unclearLead}</>}</p>
+      {where && <h3>{where}</h3>}
+      {onOpen && <p className="row said-open"><button type="button" className="main" onClick={onOpen}>{n.openPlace}</button></p>}
+      <p role="status"><b>{onInsert && note.state === 'written' ? n.saidHere : n[note.state]}</b>{note.state !== 'kept' && <> {onInsert && note.state === 'written' ? n.saidHereLead : there ? (note.state === 'written' ? n.elsewhereLead : n.elsewhereUnclear) : astray ? n.astray : loose && note.state === 'written' ? n.looseLead : note.state === 'written' ? n.writtenLead : note.kind === 'dictate' ? n.unclearLine : n.unclearLead}</>}</p>
       {note.kind === 'dictate' && note.text && <p className="said">{note.text}</p>}
       <Deck t={t} src={`/api/v1/notes/${note.id}/voice`} ms={note.duration_ms} />
-      {leaving ? (
+      {there ? null : leaving ? (
         <div className="confirm-inline">
           <p><b>{n.removeAsk}</b></p>
           <p className="row"><button type="button" className="danger" disabled={busy} onClick={remove}>{n.removeYes}</button><button type="button" className="quiet" onClick={() => setLeaving(false)}>{t.confirm.cancel}</button></p>
@@ -88,7 +91,6 @@ function NoteItem({ t, note, able, loose, onInsert, onOpen, onChange, onWrite }:
         <p className="row">
           {note.state === 'written' && !loose && <button type="button" className="main" disabled={busy} onClick={remove}>{n.right}</button>}
           {note.state === 'written' && onInsert && <button type="button" className="main" disabled={busy} onClick={() => onInsert(note.text)}>{n.insert}</button>}
-          {onOpen && <button type="button" className="main" onClick={onOpen}>{n.openPlace}</button>}
           {note.state === 'written' && loose && !onInsert && <button type="button" className={onOpen ? 'quiet' : 'main'} disabled={busy} onClick={() => run(async () => { await copyText(note.text); setCopied(true) })}>{copied ? n.copied : n.copy}</button>}
           {note.state === 'written' && note.back && <button type="button" className="quiet" disabled={busy} onClick={() => change('POST', 'undo')}>{n.undo}</button>}
           {note.state !== 'written' && able && <button type="button" className={note.state === 'unclear' && !onOpen ? 'main' : 'quiet'} disabled={busy} onClick={() => change('POST', 'again')}>{note.state === 'unclear' ? n.again : n.toText}</button>}
@@ -174,6 +176,8 @@ const settled = new Set<string>()
 /** The fields on the screen, and the one the person wants to come to. */
 const fields = new Map<string, number>()
 let sought = ''
+/** Places that did not open: what they belonged to may have been deleted. */
+const lost = new Set<string>()
 
 let turn = 0
 const watchers = new Set<() => void>()
@@ -209,7 +213,7 @@ const putLeft = (next: Note | null, old: Note) => {
   if (next?.state === 'waiting') void loadLeft(true)
 }
 /** Somebody else may sign in on this device. */
-export const forgetLeft = () => { left = []; askedAt = 0; sought = ''; clearTimeout(again); changed() }
+export const forgetLeft = () => { left = []; lost.clear(); askedAt = 0; sought = ''; clearTimeout(again); changed() }
 
 export const settleDictated = () => {
   for (const id of inForms) { inForms.delete(id); settled.add(id); api('DELETE', `/notes/${id}`).catch(() => {}) }
@@ -247,29 +251,32 @@ export function LeftNotes({ t, able }: { t: Text; able: boolean }) {
   const [clearing, setClearing] = useState(false)
   const list = waitingHere().filter((n) => !n.place || !fields.has(n.place))
   if (!list.length) return null
+  const way = (n: Note) => (able && n.place ? () => go(n.place!) : undefined)
+  const loose = list.filter((n) => !way(n))
   const removeAll = () => run(async () => {
-    try { for (const n of list) { await api('DELETE', `/notes/${n.id}`); settled.add(n.id) } } finally { setClearing(false); changed() }
+    try { for (const n of loose) { await api('DELETE', `/notes/${n.id}`); settled.add(n.id) } } finally { setClearing(false); changed() }
   })
   const go = (place: string) => {
     sought = place
     // What it was said for may be gone. Then nothing must open by itself later.
-    setTimeout(() => { if (sought === place) { sought = ''; changed() } }, 10_000)
+    lost.delete(place)
+    setTimeout(() => { if (sought === place) { sought = ''; lost.add(place); changed() } }, 10_000)
     const page = place.split('|')[0]!
     if (pageNow() !== page) location.hash = page
     changed()
   }
   return (
-    <div className="spoken-notes">
-      <p><b>{t.notes.left}</b></p>
-      {list.length > 1 && (clearing ? (
+    <section className="page-block left-notes">
+      <h2>{t.notes.left}</h2>
+      {list.map((n) => <NoteItem key={n.id} t={t} note={n} able={able} loose onOpen={way(n)} astray={Boolean(n.place && lost.has(n.place))} onChange={putLeft} />)}
+      {loose.length > 1 && (clearing ? (
         <div className="confirm-inline">
           <p><b>{t.notes.removeAllAsk}</b></p>
           <p className="row"><button type="button" className="danger" disabled={busy} onClick={removeAll}>{t.notes.removeYes}</button><button type="button" className="quiet" disabled={busy} onClick={() => setClearing(false)}>{t.confirm.cancel}</button></p>
         </div>
-      ) : <p className="row"><button type="button" className="quiet" onClick={() => setClearing(true)}>{t.notes.removeAll}: {list.length}</button></p>)}
+      ) : <p className="row"><button type="button" className="quiet" onClick={() => setClearing(true)}>{t.notes.removeAll}: {loose.length}</button></p>)}
       <Problem>{error}</Problem>
-      {list.map((n) => <NoteItem key={n.id} t={t} note={n} able={able} loose onOpen={able && n.place ? () => go(n.place!) : undefined} onChange={putLeft} />)}
-    </div>
+    </section>
   )
 }
 

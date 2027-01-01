@@ -3,6 +3,7 @@ import { api, type Memory, type User } from './api.ts'
 import { day, nameOf } from './memories.tsx'
 import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
+import { SpaceLeft } from './space.tsx'
 import { discardStory, placeStory, readStoryBlob, useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import type { Language, Text } from './text.ts'
@@ -252,6 +253,7 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
     <section className="page-block pastel pastel-mint quick-start">
       <h2>{q.title}</h2>
       <p>{q.lead}</p>
+      <SpaceLeft t={t} />
       <Problem>{problem || voice.error}</Problem>
       <div className="big">
         <button type="button" className="speak-go" disabled={voice.busy} onClick={beginNow}>{q.start}</button>
