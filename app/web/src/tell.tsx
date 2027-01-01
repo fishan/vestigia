@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Invite, useAssistant } from './assistant.tsx'
 import { api, type Assistant, type Memory, type User } from './api.ts'
-import { Form, Problem, useAction } from './parts.tsx'
+import { Form, Problem, useAction, useHere } from './parts.tsx'
 import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
-import { record, type Recording } from './recorder.ts'
+import { NotNeeded, record, type Recording } from './recorder.ts'
 import { useAwake } from './awake.ts'
 import { OfferToShare } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
@@ -21,6 +21,7 @@ export function clock(ms: number) {
 export const delayed = (t: Text, problem: string) => (['quota_exceeded', 'enough_today', 'video_off'].includes(problem) ? t.errors[problem]! : t.tell.waiting)
 
 export const reason = (t: Text, e: unknown, kind: Kind) => {
+  if (e instanceof NotNeeded) return ''
   const name = e instanceof DOMException ? e.name : ''
   if (name === 'NotAllowedError' || name === 'SecurityError') return kind === 'video' ? t.tell.allowCamera : t.tell.allowMicrophone
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return kind === 'video' ? t.tell.noCamera : t.tell.noMicrophone
@@ -64,6 +65,7 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
   const [problem, setProblem] = useState('')
   const { busy, error, run } = useAction(t)
   const live = useRef<Recording | null>(null)
+  const here = useHere()
   useEffect(() => () => { live.current?.stop() }, [])
   useAwake(recording !== null)
   useEffect(() => {
@@ -86,7 +88,7 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
         const r = await record(kind, user.id, user.speech_language, answer, (story, deviceFull) => {
           finished(story)
           if (story) setProblem(deviceFull ? t.tell.deviceFull : t.tell.interrupted)
-        })
+        }, here)
         live.current = r
         setPaused(false)
         setRecording(r)

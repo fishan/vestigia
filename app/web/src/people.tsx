@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, type AskOne, type AskState, type Close, type Listener, type Memory, type Person, type PersonPage as Between, type User } from './api.ts'
 import { Qr } from './card.tsx'
 import { useAwake } from './awake.ts'
-import { copyText, FACES, Form, Problem, shareText, useAction } from './parts.tsx'
+import { copyText, FACES, Form, Problem, shareText, useAction, useHere } from './parts.tsx'
 import { Confirm, useGuarded } from './ways.tsx'
 import { Keeping } from './legacy.tsx'
 import { SharedCollections } from './life.tsx'
@@ -933,6 +933,7 @@ const LONGEST_MS = 2 * 60_000
 export function AskAloud({ t, to, about, path = '/asks/voice', onSent }: { t: Text; to: string; about?: string; path?: string; onSent: () => void }) {
   const [live, setLive] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
   const [spoken, setSpoken] = useState<(Spoken & { url: string }) | null>(null)
+  const here = useHere()
   const [problem, setProblem] = useState('')
   const { busy, error, run } = useAction(t)
   useEffect(() => () => live?.stop(), [live])
@@ -946,7 +947,7 @@ export function AskAloud({ t, to, about, path = '/asks/voice', onSent }: { t: Te
         setLive(null)
         if (s.empty || s.duration_ms <= 700) { setProblem(t.tell.emptyRecording); return }
         setSpoken({ ...s, url: URL.createObjectURL(s.sound) })
-      }))
+      }, here))
     } catch (e) {
       setProblem(reason(t, e, 'audio'))
     }

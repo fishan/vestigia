@@ -1,8 +1,15 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiFailure, type Sign } from './api.ts'
 import type { Text } from './text.ts'
 
 /** Runs an action, blocks the button meanwhile, and turns a failure into a clear message. */
+/** Whether the part of the page that began something is still there when the answer comes. */
+export function useHere() {
+  const here = useRef(false)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
+  return () => here.current
+}
+
 export function useAction(t: Text) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

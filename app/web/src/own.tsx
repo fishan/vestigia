@@ -3,7 +3,7 @@ import { api, ApiFailure, type About, type AboutLine, type AboutPhoto, type Rela
 import { useAwake } from './awake.ts'
 import { LifeView } from './life.tsx'
 import { PaperText, usePaper, versionOf } from './papers.tsx'
-import { Form, Problem, useAction } from './parts.tsx'
+import { Form, Problem, useAction, useHere } from './parts.tsx'
 import { Avatar, PhotoGallery } from './photo.tsx'
 import { recordShort } from './recorder.ts'
 import { hashOf } from './stories.ts'
@@ -56,6 +56,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
   const [greetingTick, setGreetingTick] = useState(0)
   const [liveGreeting, setLiveGreeting] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
   const [greetingProblem, setGreetingProblem] = useState('')
+  const here = useHere()
   const [storiesCount, setStoriesCount] = useState<number | null>(null)
   const [open, setOpen] = useState<{ at: number; chapter: string; line: AboutLine } | null>(null)
   const [editName, setEditName] = useState(false)
@@ -130,7 +131,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
           setGreeting(r.greeting)
           setGreetingTick((n) => n + 1)
         })
-      }))
+      }, here))
     } catch (e) {
       setGreetingProblem(reason(t, e, 'audio'))
     }

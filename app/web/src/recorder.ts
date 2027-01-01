@@ -30,6 +30,24 @@ export type Recording = {
 // The voice is kept as it is: no noise removal that could swallow a sigh or a laugh. Only the volume is evened out.
 const VOICE = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true }
 
+/** The person has meanwhile pressed another button or left the page. Nothing is wrong, and nothing has to be said about it. */
+export class NotNeeded extends Error {}
+let turn = 0
+let finishWords: (() => void) | null = null
+/**
+ * While a browser asks for the microphone or wakes it, several buttons may be pressed. Only the last of them may record:
+ * otherwise all would begin at once, and the same words would be kept many times. And nothing may record where nobody sees it.
+ */
+async function microphone(wanted: () => boolean, what: MediaStreamConstraints) {
+  // Words that are being dictated are finished and kept, as if the person had pressed "Ready".
+  finishWords?.()
+  const mine = ++turn
+  const stream = await navigator.mediaDevices.getUserMedia(what)
+  if (mine === turn && wanted()) return stream
+  for (const track of stream.getTracks()) track.stop()
+  throw new NotNeeded()
+}
+
 function meter(stream: MediaStream) {
   const context = new AudioContext()
   context.resume().catch(() => {})
@@ -49,9 +67,9 @@ function meter(stream: MediaStream) {
 }
 
 export type Spoken = { sound: Blob; mime: string; duration_ms: number; empty?: boolean }
-/** A few words, such as a question. They stay in the memory of the page until they are sent. `onEnd` is called when the time is up or the microphone is taken away. */
-export async function recordShort(longest: number, onEnd: (spoken: Spoken) => void): Promise<Pick<Recording, 'stream' | 'elapsed' | 'loudness' | 'taken'> & { stop(): void }> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE })
+/** A few words, such as a question. They stay in the memory of the page until they are sent. `onEnd` is called when the time is up or the microphone is taken away. `wanted`: the page that asked is still there. */
+export async function recordShort(longest: number, onEnd: (spoken: Spoken) => void, wanted: () => boolean): Promise<Pick<Recording, 'stream' | 'elapsed' | 'loudness' | 'taken'> & { stop(): void }> {
+  const stream = await microphone(wanted, { audio: VOICE })
   const release = () => { for (const track of stream.getTracks()) track.stop() }
   try {
     const mimeType = TYPES.audio.find((t) => MediaRecorder.isTypeSupported(t))
@@ -72,9 +90,11 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
     }, 100)
     const stop = () => { if (recorder.state !== 'inactive') recorder.stop() }
     const timer = setTimeout(stop, longest)
+    finishWords = stop
     recorder.ondataavailable = ({ data }) => { pieces.push(data) }
     recorder.onstop = () => {
       const duration_ms = Math.round(elapsed())
+      if (finishWords === stop) finishWords = null
       clearTimeout(timer)
       clearInterval(listen)
       release()
@@ -93,8 +113,8 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
 }
 
 /** `onEnd` is called if the recording stops by itself, for example when a phone call takes the microphone. */
-export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk' | 'circle' | 'hold' | 'description'> & { title?: string }, onEnd: (story: Story | null, deviceFull: boolean) => void): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({
+export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk' | 'circle' | 'hold' | 'description'> & { title?: string }, onEnd: (story: Story | null, deviceFull: boolean) => void, wanted: () => boolean): Promise<Recording> {
+  const stream = await microphone(wanted, {
     audio: VOICE,
     video: kind === 'video' ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
   })

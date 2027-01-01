@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, ApiFailure } from './api.ts'
 import { useAwake } from './awake.ts'
-import { copyText, Problem, useAction } from './parts.tsx'
+import { copyText, Problem, useAction, useHere } from './parts.tsx'
 import { MIN_AUDIO_BYTES, recordShort } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason } from './tell.tsx'
@@ -22,22 +22,30 @@ function useWords(t: Text, longest: number, onSpoken: (s: { sound: Blob; mime: s
   // A recording that did not get through is not lost: it can be sent once more.
   const [unsent, setUnsent] = useState<{ sound: Blob; mime: string; duration_ms: number } | null>(null)
   const { busy, error, run } = useAction(t)
+  const here = useHere()
+  // The browser may be asking about the microphone where nobody looks, and then the button seems not to work.
+  const [asking, setAsking] = useState(false)
   useEffect(() => () => live?.stop(), [live])
   useAwake(live !== null)
   const deliver = (s: { sound: Blob; mime: string; duration_ms: number }) => run(async () => { setUnsent(s); await onSpoken(s); setUnsent(null) })
   const start = (before?: () => Promise<void>) => run(async () => {
     setProblem('')
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
       await before?.()
+      timer = setTimeout(() => setAsking(true), 600)
       setLive(await recordShort(longest, (s) => {
         setLive(null)
         // Quiet words are sent too, as long as real audio bytes arrived.
         if (s.duration_ms < 700 || s.sound.size < MIN_AUDIO_BYTES) { setProblem(t.tell.emptyRecording); return }
         void deliver(s)
-      }))
+      }, here))
     } catch (e) {
       // Something typed before could not be saved. This says nothing about the microphone.
       if (e instanceof ApiFailure) { if (e.code !== 'confirmation_required') throw e } else setProblem(reason(t, e, 'audio'))
+    } finally {
+      clearTimeout(timer)
+      setAsking(false)
     }
   })
   const panel = live ? (
@@ -45,7 +53,7 @@ function useWords(t: Text, longest: number, onSpoken: (s: { sound: Blob; mime: s
       <Live t={t} recording={live} paused={false} kind="audio" />
       <div className="big"><button type="button" className="main" onClick={live.stop}>{t.people.noteReady}</button></div>
     </div>
-  ) : (problem || error || unsent) ? (
+  ) : asking ? <p className="hint after" role="status">{t.notes.asking}</p> : (problem || error || unsent) ? (
     <>
       <Problem>{problem || error}</Problem>
       {unsent && !busy && <p className="row"><button type="button" className="main" onClick={() => deliver(unsent)}>{t.notes.sendAgain}</button></p>}
@@ -109,10 +117,22 @@ export function Notes({ t, kind, of = '', able, version = 0, title, onText, onWr
     const timer = setInterval(() => { load().catch(() => {}) }, LOOK_MS)
     return () => clearInterval(timer)
   }, [waiting, load])
+  const { busy, error, run } = useAction(t)
+  const [clearing, setClearing] = useState(false)
   if (!list.length) return null
+  const removeAll = () => run(async () => {
+    try { for (const n of list) await api('DELETE', `/notes/${n.id}`) } finally { setClearing(false); await load() }
+  })
   return (
     <div className="spoken-notes">
       {title && <p><b>{title}</b></p>}
+      {kind === 'dictate' && list.length > 1 && (clearing ? (
+        <div className="confirm-inline">
+          <p><b>{t.notes.removeAllAsk}</b></p>
+          <p className="row"><button type="button" className="danger" disabled={busy} onClick={removeAll}>{t.notes.removeYes}</button><button type="button" className="quiet" disabled={busy} onClick={() => setClearing(false)}>{t.confirm.cancel}</button></p>
+        </div>
+      ) : <p className="row"><button type="button" className="quiet" onClick={() => setClearing(true)}>{t.notes.removeAll}: {list.length}</button></p>)}
+      <Problem>{error}</Problem>
       {list.map((n) => <NoteItem key={n.id} t={t} note={n} able={able} loose={kind === 'dictate'} onWrite={onWrite} onChange={(next, old) => {
         put(list.flatMap((x) => (x.id === old.id ? (next ? [next] : []) : [x])))
         if (old.state === 'written' && next?.state === 'unclear') tell.current()
