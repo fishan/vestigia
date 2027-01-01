@@ -181,6 +181,11 @@ const changed = () => { turn++; for (const w of watchers) w() }
 const watch = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w) } }
 const useLeft = () => useSyncExternalStore(watch, () => turn)
 
+/** What is said to a search field is no memory: the voice goes as soon as the words are in the field. */
+const isSearch = (place?: string | null) => Boolean(place && /[|.]search$/.test(place))
+/** If it does not get through, the next look at the list erases it. */
+const erase = (id: string) => { settled.add(id); api('DELETE', `/notes/${id}`).catch(() => { settled.delete(id) }) }
+
 function loadLeft(now = false): Promise<void> {
   // A request that is on its way may have left before the last words were kept.
   if (asking) return now ? asking.then(() => loadLeft(true)) : asking
@@ -189,11 +194,14 @@ function loadLeft(now = false): Promise<void> {
   asking = api<{ items: Note[] }>('GET', '/notes?kind=dictate').then(({ items }) => {
     left = items
     clearTimeout(again)
-    if (watchers.size && waitingHere().some((n) => n.state === 'waiting')) again = setTimeout(() => { void loadLeft(true) }, LOOK_MS)
+    const loose = left.filter((n) => !held.has(n.id) && !settled.has(n.id))
+    // The page was loaded anew before the words came.
+    for (const n of loose) if (isSearch(n.place) && n.state !== 'waiting') erase(n.id)
+    if (watchers.size && loose.some((n) => n.state === 'waiting')) again = setTimeout(() => { void loadLeft(true) }, LOOK_MS)
   }, () => {}).finally(() => { asking = null; changed() })
   return asking
 }
-const waitingHere = (place?: string) => left.filter((n) => !inForms.has(n.id) && !held.has(n.id) && !settled.has(n.id) && (place === undefined || n.place === place))
+const waitingHere = (place?: string) => left.filter((n) => !isSearch(n.place) && !inForms.has(n.id) && !held.has(n.id) && !settled.has(n.id) && (place === undefined || n.place === place))
 const putLeft = (next: Note | null, old: Note) => {
   if (next) left = left.map((n) => (n.id === old.id ? next : n))
   else settled.add(old.id)
@@ -306,6 +314,7 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
   const globalAble = useSpeechAble()
   const canDictate = able ?? globalAble
   const [note, setNote] = useState<Note | null>(null)
+  const [missed, setMissed] = useState(false)
   const mode = useRef<'append' | 'replace'>('append')
   const here = useRef(true)
   const box = useRef<HTMLDivElement>(null)
@@ -317,7 +326,7 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
     if (here.current) {
       if (note) held.delete(note.id)
       take(n)
-    }
+    } else if (isSearch(place)) erase(n.id)
     void loadLeft(true)
   })
   const put = useRef(onText)
@@ -328,7 +337,7 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
     void loadLeft()
     return () => {
       here.current = false
-      for (const id of mine.current) { held.delete(id); if (!stays) inForms.delete(id) }
+      for (const id of mine.current) { if (isSearch(place) && !settled.has(id)) erase(id); held.delete(id); if (!stays) inForms.delete(id) }
       // The form was closed without saving: the words wait here until next time.
       if (mine.current.size) { void loadLeft(true); changed() }
     }
@@ -355,6 +364,11 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
     const timer = setInterval(() => {
       api<{ note: Note }>('GET', `/notes/${note.id}`).then(({ note: n }) => {
         if (n.state === 'waiting' || !here.current) return
+        if (isSearch(place)) {
+          erase(n.id)
+          if (n.state === 'written') put.current(n.text, mode.current); else setMissed(true)
+          return setNote(null)
+        }
         if (n.state === 'written') { inForms.add(n.id); put.current(n.text, mode.current) }
         // The text stands in the field, so it is not shown for the second time.
         setNote({ ...n, text: '' })
@@ -363,7 +377,7 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
     return () => clearInterval(timer)
   }, [note?.id, note?.state])
   if (!canDictate) return compact ? null : <p className="hint after">{t.notes.noDictation}</p>
-  const speak = (how: 'append' | 'replace') => { mode.current = how; void start() }
+  const speak = (how: 'append' | 'replace') => { mode.current = how; setMissed(false); void start() }
   const shown = note && !settled.has(note.id) ? note : null
   const insert = (n: Note) => (words: string) => {
     if (note) held.delete(note.id)
@@ -382,6 +396,7 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
         <button type="button" className="speak-go" disabled={busy || disabled} onClick={() => speak('append')}>{t.about.dictate}</button>
       ))}
       {panel}
+      {missed && !live && <p className="hint after" role="status">{t.notes.searchMissed}</p>}
       {shown && !live && <NoteItem t={t} note={shown} able={canDictate} onChange={(n, old) => { inForms.delete(old.id); if (!n) settled.add(old.id); setNote(n); changed() }} />}
       {!live && waitingHere(place).map((n) => <NoteItem key={n.id} t={t} note={n} able={canDictate} loose onInsert={insert(n)} onChange={putLeft} />)}
     </div>

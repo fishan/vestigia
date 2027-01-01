@@ -57,7 +57,7 @@ export const helpEn: Help = {
     ],
     stories: [
       ['Your stories at a glance', '“Your stories” at the top shows how many stories, hours of voice, questions, people, places, and years are in your archive.'],
-      ['How to search', 'Write one word, or only its beginning, or press “Dictate”. The search looks through titles, years, themes, collections, and everything you have told.'],
+      ['How to search', 'Write one word, or only its beginning, or press “Dictate”. The search looks through titles, years, themes, collections, and everything you have told. The recording of words dictated here is erased at once.'],
       ['Filters and themes', 'Choose only stories waiting for your answer, open to close people, or belonging to one theme. Stories “Without a theme” can be tagged right here under “Listeners, themes, collections”.'],
       ['Everything in one place', 'Each card shows length, questions, and listeners, and lets you open, add a voice part, or change access without leaving the list.'],
     ],
@@ -222,7 +222,7 @@ export const helpRu: Help = {
     ],
     stories: [
       ['Статистика вверху', 'Блок «Ваши рассказы» показывает, сколько рассказов, времени голоса, вопросов, людей, мест и лет собрано в архиве.'],
-      ['Как искать', 'Напишите одно слово, его начало или нажмите «Продиктовать». Поиск смотрит названия, годы, темы, коллекции и всё, что вы рассказали.'],
+      ['Как искать', 'Напишите одно слово, его начало или нажмите «Продиктовать». Поиск смотрит названия, годы, темы, коллекции и всё, что вы рассказали. Запись слов, надиктованных здесь, сразу стирается.'],
       ['Фильтры и темы', 'Можно оставить только рассказы, ждущие ответа, открытые близким или по одной теме. Рассказам «Без темы» её можно дать прямо здесь: нажмите «Кому открыть, темы и коллекции».'],
       ['Всё под рукой', 'В каждой карточке видны длительность, вопросы и слушатели: можно сразу открыть рассказ, дополнить голосом или изменить доступ.'],
     ],

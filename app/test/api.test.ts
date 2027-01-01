@@ -2621,6 +2621,7 @@ test('dictated words remember the field they were said for, and nothing but its 
   const spot = `#/about/tree|tree.${newId(clock)}.name`
   const said = await sayNote(mary, `kind=dictate&place=${encodeURIComponent(spot)}`)
   assert.equal(said.body.note.place, spot)
+  clock += 1000
   await sayNote(mary, 'kind=dictate')
   await work(helpers({ said: ['Матвей'] }))
   const items = (await get(mary, '/notes?kind=dictate')).items as { place: string | null; text: string }[]
