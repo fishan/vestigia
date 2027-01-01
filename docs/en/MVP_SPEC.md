@@ -1,6 +1,6 @@
 # MVP: Scope and Contents
 
-Status: draft v0.1.
+Status: MVP complete (v1.0, closed trial).
 
 ## What the MVP must prove
 
@@ -39,15 +39,17 @@ The form exists for checking the result, not for initial input.
 
 | Screen | Contents |
 |---|---|
-| Registration and profile | name or pseudonym, settings |
+| Settings | page and story languages, assistant, 6 colour themes, text size, 7 fonts, ways to sign in, notifications, archive for the future, export, and account deletion |
+| Home and quick start | one-button instant voice recording, waiting questions, unheard answers, fresh conversations, and “Write to us” |
 | Recording | one main button, conversation with the assistant |
 | Review | title, when, where, who, what about; edit or add |
 | My memory | recordings and collections, period, duration, access |
 | Memory | original, transcript, information with its source, access, download, delete |
-| Timeline of life | stories and milestones from the page about oneself by decades, people and places |
-| About me | a voice greeting, chapters of life, who can see it |
-| Family tree | generations of the family and the stories about each relative; the person adds everyone by hand |
-| Close people | invitations, questions in both directions, reminders to oneself of who is who |
+| Timeline of life | stories and milestones from the page about oneself by decades, people (with a jump to them in the family tree), and places |
+| About me | name, up to 5 photographs (with main portrait, caption, and year), voice greeting, chapters of life, who can see it |
+| Family tree | interactive canvas (“Ancestors on top”, “Roots below”, and “By generations”) with portraits, stories, links to close people’s profiles, toggleable non-destructive family layers, 2× PNG image export, per-person access control, and revocable temporary read-only links for relatives outside Vestigia |
+| Close people | invitations, latest questions, portraits of close people, and private reminders of who is who |
+| Questions and answers | all questions to me and my questions with search, filters, and new-event badges |
 | My memories | a search through the words of the stories and by theme; for each its length, questions, who may hear it, themes, collections, and what can be done with it |
 | Shared memories | one subject, replies and questions in order, who will hear my reply |
 | Export | download the entire archive |

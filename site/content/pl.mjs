@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'Aplikację można już wypróbować',
-    text: 'Trwają zamknięte testy. Zapraszamy po kilka osób, aby każdemu pomóc i na czas poprawić to, co niewygodne.',
+    heading: 'Pierwsza wersja (MVP) jest gotowa — można ją wypróbować',
+    text: 'Podstawowa wersja aplikacji jest już gotowa i działa w zamkniętych testach. Zapraszamy rodziny stopniowo, aby pomóc każdemu i dopracować szczegóły.',
     steps: [
       ['Zdobądź zaproszenie', 'Może je przysłać ktoś bliski, kto już jest z nami. Albo napisz do nas, a odpowiemy.'],
       ['Otwórz Vestigię', 'Na telefonie lub komputerze, w zwykłej przeglądarce. Niczego nie trzeba instalować.'],
@@ -99,7 +99,7 @@ export default {
         'Doświadczenie i mądrość przodków zostają w rodzinie zamiast znikać bez śladu jak tak wiele z przeszłości',
         'Opowieści słuchają tylko bliscy, którym autor sam ją otworzy',
         'Na opowieść odpowiada się własnym wspomnieniem zamiast polubienia — różne wersje tego samego wydarzenia stoją obok siebie',
-        'Linia życia i drzewo rodzinne łączą pokolenia: przy każdym krewnym zbierają się opowieści o nim oraz jego własny żywy głos',
+        'Interaktywne drzewo genealogiczne ze zdjęciami i linia życia łączą pokolenia: przy każdym krewnym widać portret i opowieści, gałęzie bliskich można nakładać jako warstwy, a schemat zapisać jako obraz lub udostępnić tymczasowym linkiem',
         'Wspólne nagrywanie opowieści przy rodzinnym stole z bliskimi i znajomymi zbliża rodzinę znacznie cieplej niż zwykłe tekstowe czaty rodzinne',
         'Rozmowy rodzinne: jeden temat dla wszystkich, a każdy odpowiada własnym głosem, kiedy mu wygodnie, aż powstanie wspólne wspomnienie',
       ]],
@@ -111,7 +111,7 @@ export default {
       ]],
       ['Własne archiwum', [
         'Zbiory dla najbliższych: „dla dzieci”, „historia rodziny”, „tylko dla mnie”',
-        'Nagrywanie głosu jednym dużym przyciskiem — bez skomplikowanych formularzy',
+        'Nagrywanie głosu jednym dużym przyciskiem, dyktowanie w każdym polu zamiast pisania oraz wybór spośród sześciu motywów kolorystycznych (w tym wysokiego kontrastu) i siedmiu krojów pisma',
         'Dostęp osobno do każdego nagrania: tylko autor albo wybrani bliscy',
         'Tekst, imiona, miejsca i daty zbierają się same, gdy mówisz',
         'Całe archiwum można zawsze pobrać w jednym pakiecie i otwartym formacie',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'Jak tam dojdziemy',
     stages: [
-      ['Teraz', 'Zaczynamy budować', ['Wnuk może już zapytać babcię o pradziadka i usłyszeć jej żywą odpowiedź', 'Asystent słucha z uwagą, zapisuje opowieść słowami i zadaje ciepłe pytanie', 'Można zacząć nawet bez e-maila i od razu nagrywać swój głos', 'Szukamy ludzi, którym ta myśl jest bliska, oraz pierwszych rodzin do próby', 'Gotowe są manifest, projekt konstytucji, plan oraz <a href="/pl/money/">strona „Na co idą pieniądze”</a>']],
-      ['Pierwsza wersja', 'Można opowiadać', ['Linia życia, drzewo rodzinne, wspólne rodzinne opowieści i kolekcje dla bliskich', 'Przekazanie archiwum rodzinie w przyszłości', 'Proste nagrywanie głosu i asystent', '1 GB za darmo — około 33 godzin żywego głosu', 'Osobiste archiwum i pełne pobieranie']],
-      ['Potem', 'Rośniemy', ['Archiwum rodzinne: zdjęcia, listy i historie przodków', 'Fundusz archiwum i przechowanie na wieki — aż po zapis w szkle', 'Własny agent AI i dobrowolny wkład w naukę', 'Propozycje i jawne głosowania w sprawie archiwum']],
+      ['Teraz', 'MVP gotowe: zamknięta próba', ['Szybkie nagrywanie głosu jednym przyciskiem oraz wbudowany asystent, który słucha i zadaje ciepłe pytanie', 'Interaktywne drzewo genealogiczne ze zdjęciami, warstwami rodziny, eksportem PNG i tymczasowymi linkami tylko do odczytu dla krewnych spoza Vestigii', 'Linia życia, wspólne wspomnienia, zbiory, pytania między bliskimi i start bez e-maila z papierową kartą QR', '1 GB za darmo (około 33 godzin głosu), szyfrowanie, kopia zapasowa, życzenia na przyszłość i pełne pobranie archiwum', 'Sześć motywów, siedem czcionek, duży tekst, dyktowanie głosowe oraz <a href="/pl/money/">strona „Na co idą pieniądze”</a>']],
+      ['Do otwartego startu', 'Przygotowujemy otwarcie drzwi', ['Tłumaczenie aplikacji na wszystkie języki tej strony', 'Dodawanie fotografii bezpośrednio do poszczególnych opowieści', 'Weryfikacja prawna regulaminu, prywatności i zasad przekazania archiwum', 'Niezależny test odtworzenia archiwum od zera i przeniesienie na stały serwer', 'Otwarta rejestracja dla wszystkich rodzin bez zaproszeń']],
+      ['Potem', 'Rośniemy', ['Rozbudowane galerie rodzinne, skany listów i dokumentów rodzinnych', 'Fundusz archiwum i przechowanie na wieki — aż po zapis w szkle', 'Dobrowolny oczyszczony korpus dla nauki i AI — wyłącznie za osobną zgodą autora', 'Propozycje i jawne głosowania uczestników w sprawie archiwum']],
     ],
     link: 'Szczegółowy plan na GitHubie (po angielsku)',
   },

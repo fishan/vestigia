@@ -200,7 +200,7 @@ async function showAccount(s: Core, user: User) {
   ])
   return {
     account: {
-      id: user._id, created_at: user.created_at, role: user.role, death_status: user.death_status, used_bytes: user.used_bytes, quota_bytes: user.quota_bytes, stories,
+      id: user._id, created_at: user.created_at, role: user.role, tester: Boolean(user.tester), death_status: user.death_status, used_bytes: user.used_bytes, quota_bytes: user.quota_bytes, stories,
       fair_use: pace, paused: Boolean(user.listening_paused), blocked: Boolean(user.blocked_at), second_copy: { recordings, copied },
     },
   }
@@ -251,6 +251,10 @@ async function setRole(s: Member) {
   const body = z.strictObject({ role: z.enum(['participant', 'moderator']), reason }).parse(s.req.body)
   return change(s, others(s), { role: body.role }, 'RoleChanged', { role: body.role, reason: body.reason })
 }
+async function setTester(s: Member) {
+  const body = z.strictObject({ tester: z.boolean(), reason }).parse(s.req.body)
+  return change(s, {}, { tester: body.tester }, body.tester ? 'TesterEnabled' : 'TesterDisabled', { reason: body.reason })
+}
 
 // ---- 5. The log
 
@@ -280,6 +284,7 @@ export const adminRoutes: Route[] = [
   staff('put', '/accounts/:id/pause', 'admin', 'act', setPause),
   staff('put', '/accounts/:id/block', 'admin', 'act', setBlock),
   staff('put', '/accounts/:id/role', 'admin', 'act', setRole),
+  staff('put', '/accounts/:id/tester', 'admin', 'act', setTester),
   // 4. The only place where a document is seen at all, and only after the person has had 30 days to answer: farewell.ts.
   staff('get', '/deaths', 'moderator', 'look', deathQueue),
   staff('get', '/deaths/:id/document', 'moderator', 'act', openDocument),

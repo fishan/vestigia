@@ -12,7 +12,7 @@ A level is chosen separately for each recording:
 
 There is no public section ("for everyone"): Vestigia is a private space for family and legacy, while plenty of other platforms already exist for public statements. If the community ever wants to revisit public sharing, it remains purely a topic for future discussion.
 
-In the first version the owner opens a memory to particular close people, one by one, and can close it again. They hear the recording and can read its text if there is one, because listening is hard for some people. Facts and notes stay with the owner, who sees who has listened or read.
+In the first version the owner opens a memory to particular close people, one by one, and can close it again. They hear the recording, see photographs attached to the story (up to 5 photos, resized in the browser with EXIF/location stripped and encrypted with the story key), and can read its text if there is one, because listening is hard for some people. Facts and notes stay with the owner, who sees who has listened or read. Story photographs are never contributed for science or AI training.
 
 Everyone a story is open to sees the names of those who also speak in it. Taking part opens nothing by itself: the owner opens the story to a close person who took part. Before a recording the app reminds: if others will speak too, everybody must first be asked whether they agree.
 
@@ -25,13 +25,21 @@ Everyone a story is open to sees the names of those who also speak in it. Taking
 - Anyone can leave on any day. Their replies close to the others and stay with them.
 - Two people who are no longer close do not hear each other in a conversation they share.
 
-### The page about oneself, the greeting, and the family tree
+### The page about oneself, photographs, the greeting, and the family tree
 
-- The page, the voice greeting, and the family tree are closed until the person turns on “Show to people close to me.” Then all their close people see them, as a whole.
+- The page, profile photographs (up to 5 photos), and the voice greeting are closed until the person turns on “Show to people close to me.” Then all their close people see them, as a whole, and the chosen main photograph also appears beside their name in close people and in the family tree.
+- Before upload, photographs are automatically resized in the browser and EXIF metadata (location coordinates, camera and phone details) is stripped. The images themselves, along with their captions and years, are encrypted with the same “About me” key and erased when a photo or the account is deleted.
 - All of it is encrypted and erased together with the account. A dictated recording is kept until the person confirms the text or deletes it: the assistant may mishear. If the words cannot be made out, the old text does not change, and the voice may be left instead of a text.
 - The search through one's own stories runs on the Vestigia server: the texts are opened for the time of the search and kept nowhere else, and the words looked for are not written down.
 - A tree names other people, often living ones. A person writes down only what they know; a relative is linked to the account of someone close by hand, never automatically.
+- At first the family tree is seen by the same close people as the page. Once the person ticks who may see it (“Show my tree”), only that list counts: the tree stays open to those ticked even while the page is closed, and does not open by itself to new close people. When someone close shares their tree with you, it overlays onto yours as a separate toggleable family layer without altering your cards, and the server never discloses third-party Vestigia account IDs.
+- For relatives outside Vestigia, the owner may create a temporary read-only link (7 or 30 days, with an option to hide personal notes). Creation requires fresh sign-in confirmation; the token is stored only as a hash, can be revoked at any time, and stops working automatically if the account is blocked or deleted.
 - A note about someone close (“who this is”) is seen only by the one who wrote it.
+
+### Anonymous feedback and “Write to us” inside the app
+
+- Messages sent through the “Write to us” form on the home page or “Message the developer” during closed testing are delivered without your name, email, account identifier, or links to private stories.
+- If a message is dictated aloud, the voice recording is deleted right after transcription so only text is sent to the developer.
 
 Access answers the question "who can see it." Consents answer the question "what can it be used for." Sharing a story with close people never clears it for science or AI training.
 

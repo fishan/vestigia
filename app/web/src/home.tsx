@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api, type AskState, type Close, type Methods, type User } from './api.ts'
 import { Circles } from './circle.tsx'
-import { Choice, OnTheWay } from './memories.tsx'
+import { OnTheWay } from './memories.tsx'
 import { InstallOffer } from './install.tsx'
 import { Keeping } from './legacy.tsx'
 import { KnockOffer, NewsList, type Knocking, type NewsItem } from './news.tsx'
+import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import { AskedYou, FriendRequests, useFresh } from './people.tsx'
-import { voiceTime } from './parts.tsx'
+import { Form, Problem, useAction, voiceTime } from './parts.tsx'
+import { QuickRecord } from './quick.tsx'
 import { useStories } from './stories.ts'
 import type { Language, Text } from './text.ts'
 
@@ -34,21 +36,88 @@ const Tile = ({ what, how, to, tone }: { what: string; how: string | number; to?
   return to ? <a className={cls} href={to}>{inside}</a> : <div className={cls}>{inside}</div>
 }
 
-/** The first page: dashboard of counts, unanswered questions, unheard answers, quick recording, and close people. */
-export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; user: User; language: Language; news: NewsItem[]; onSeen: (ids: string[]) => void; knocking: Knocking }) {
+/** Archive statistics (stories, voice time, questions, people, places, years) shown on the Memories page. */
+export function ArchiveStats({ t }: { t: Text }) {
   const [all] = useFresh<Overview>('/overview', useStories().arrived)
   const [people] = useFresh<{ items: Close[] }>('/people')
+  const [asks] = useFresh<AskState>('/asks')
+  const mine = all?.mine
+  if (!mine) return null
+  const closeCount = mine.close_people ?? people?.items.length ?? 0
+  const qTotal = mine.questions_total ?? 0
+  const qAnswered = mine.questions_answered ?? 0
+  const qWaiting = mine.questions_waiting ?? asks?.to_me.length ?? 0
+  return (
+    <section className="page-block">
+      <h2>{t.home.yourArchive}</h2>
+      <div className="tiles dash-tiles">
+        <Tile what={t.home.stories} how={mine.stories} to="#/stories" />
+        <Tile what={t.home.voice} how={voiceTime(t, mine.voice_ms)} />
+        <Tile what={t.home.closeCount} how={closeCount} to="#/people" />
+        <Tile what={t.home.questionsTotal} how={qTotal} to="#/people" />
+        <Tile what={t.home.questionsAnswered} how={qAnswered} to="#/people" tone={qAnswered > 0 ? 'tile-mint' : undefined} />
+        <Tile what={t.home.questionsWaiting} how={qWaiting} to="#/people" tone={qWaiting > 0 ? 'tile-coral' : undefined} />
+        {mine.people > 0 && <Tile what={t.home.names} how={mine.people} to="#/life" />}
+        {mine.places > 0 && <Tile what={t.home.places} how={mine.places} to="#/life" />}
+        {mine.years && <Tile what={t.home.years} how={mine.years[0] === mine.years[1] ? mine.years[0] : `${mine.years[0]}–${mine.years[1]}`} to="#/life" />}
+      </div>
+    </section>
+  )
+}
+
+/** Separate feedback block on Home so anyone can write or dictate a message directly to the developer. */
+function WriteToUs({ t, able }: { t: Text; able: boolean }) {
+  const [text, setText] = useState('')
+  const [sent, setSent] = useState(false)
+  const { busy, error, run } = useAction(t)
+  const send = () => run(async () => {
+    const device = window.matchMedia('(max-width: 48rem)').matches ? 'phone' : 'desktop'
+    await api('POST', '/contact', { text: text.trim(), device })
+    settleDictated()
+    setText('')
+    setSent(true)
+  })
+  return (
+    <section className="page-block pastel pastel-mint write-us">
+      <h2>{t.home.write}</h2>
+      {sent ? (
+        <>
+          <p className="good" role="status">{t.home.writeSent}</p>
+          <p className="row" style={{ marginBottom: 0 }}>
+            <button type="button" className="quiet" onClick={() => setSent(false)}>{t.home.writeMore}</button>
+          </p>
+        </>
+      ) : (
+        <>
+          <p>{t.home.writeLead}</p>
+          <Form onSubmit={send}>
+            <label>
+              {t.home.writeLabel}
+              <textarea name="contact" required minLength={5} maxLength={2000} rows={3} value={text} placeholder={t.home.writePlaceholder} onChange={(e) => setText(e.target.value)} />
+            </label>
+            <DictateButton t={t} able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+            <Problem>{error}</Problem>
+            <div className="big">
+              <button type="submit" className="main" disabled={busy || text.trim().length < 5}>{t.home.writeSend}</button>
+            </div>
+          </Form>
+          <p className="hint after" style={{ marginTop: '0.85rem', marginBottom: 0 }}>
+            {t.home.writeMailHint} <a className="link" href="mailto:vestigia.men@gmail.com">vestigia.men@gmail.com</a>
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
+/** The first page: instant recording plus everything new or waiting so nothing important is missed. */
+export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; user: User; language: Language; news: NewsItem[]; onSeen: (ids: string[]) => void; knocking: Knocking }) {
+  const [all] = useFresh<Overview>('/overview', useStories().arrived)
   const [asks] = useFresh<AskState>('/asks')
   const [ways, setWays] = useState<number | null>(null)
   useEffect(() => { api<Methods>('GET', '/auth/methods').then((m) => setWays((m.email ? 1 : 0) + (m.card.state === 'saved' ? 1 : 0) + m.providers.filter((p) => p.linked).length), () => {}) }, [user.version])
   const lasting = (ms: number) => voiceTime(t, ms)
-  const day = (at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
-  const mine = all?.mine
   const unheardAnswers = asks?.from_me.filter((a) => a.answer && !a.answer.heard) ?? []
-  const closeCount = mine?.close_people ?? people?.items.length ?? 0
-  const qTotal = mine?.questions_total ?? 0
-  const qAnswered = mine?.questions_answered ?? 0
-  const qWaiting = mine?.questions_waiting ?? asks?.to_me.length ?? 0
   const document = (name: string) => `${CODE}/blob/main/docs/${language}/${name}.md`
   const out = { target: '_blank', rel: 'noreferrer' } as const
   return (
@@ -56,47 +125,25 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
       <h1>{t.home.hello}, {user.display_name}!</h1>
       <p className="lead">{t.home.lead}</p>
       <div className="page-blocks">
-        <KnockOffer t={t} knocking={knocking} />
         <OnTheWay t={t} />
         <NewsList t={t} items={news} onSeen={onSeen} />
-        <FriendRequests t={t} />
-        <Keeping t={t} />
 
-        {/* Dashboard at the very top */}
-        <section className="page-block">
-          <h2>{t.home.yourArchive}</h2>
-          {mine && (
-            <>
-              <div className="tiles dash-tiles">
-                <Tile what={t.home.stories} how={mine.stories} to="#/stories" />
-                <Tile what={t.home.voice} how={lasting(mine.voice_ms)} />
-                <Tile what={t.home.closeCount} how={closeCount} to="#/people" />
-                <Tile what={t.home.questionsTotal} how={qTotal} to="#/people" />
-                <Tile what={t.home.questionsAnswered} how={qAnswered} to="#/people" tone={qAnswered > 0 ? 'tile-mint' : undefined} />
-                <Tile what={t.home.questionsWaiting} how={qWaiting} to="#/people" tone={qWaiting > 0 ? 'tile-coral' : undefined} />
-                {mine.people > 0 && <Tile what={t.home.names} how={mine.people} to="#/life" />}
-                {mine.places > 0 && <Tile what={t.home.places} how={mine.places} to="#/life" />}
-                {mine.years && <Tile what={t.home.years} how={mine.years[0] === mine.years[1] ? mine.years[0] : `${mine.years[0]}–${mine.years[1]}`} to="#/life" />}
-              </div>
-              {mine.stories === 0 ? <p>{t.memories.empty}</p> : (
-                <>
-                  <ul className="list memories rows">
-                    {mine.latest.map((m) => <li key={m.id} className="pastel pastel-cream"><a className="go" href={`#/memory/${m.id}`}><span><b>{m.title || t.memories.untitled}</b><small>{day(m.recorded_at)}</small></span></a></li>)}
-                  </ul>
-                  <p className="row"><a className="quiet button" href="#/stories">{t.home.allStories}</a><a className="quiet button" href="#/life">{t.life.title}</a><a className="quiet button" href="#/collections">{t.collections.title}</a></p>
-                </>
-              )}
-            </>
-          )}
-          {ways === 1 && <p className="panel">{t.home.oneWay} <a className="link" href="#/settings">{t.home.addWay}</a></p>}
-        </section>
+        {/* 1. Quick start: one green button to begin recording immediately */}
+        <QuickRecord t={t} user={user} language={language} />
 
-        <Circles t={t} />
+        {/* 2. Continue active conversation with the assistant */}
+        {all?.talk && (
+          <section className="page-block pastel pastel-sky">
+            <h2>{t.home.goOn}{all.talk.title && ` «${all.talk.title}»`}</h2>
+            <p className="question">{all.talk.question}</p>
+            <p className="row"><a className="main button" href={`#/talk/${all.talk.memory}`}>{t.home.goOnButton}</a></p>
+          </section>
+        )}
 
-        {/* Unanswered questions waiting for your voice */}
+        {/* 3. Unanswered questions waiting for your voice */}
         <AskedYou t={t} video={user.features.video} />
 
-        {/* Your own questions that were answered and not listened to yet */}
+        {/* 4. Answers to your questions that you have not listened to yet */}
         {unheardAnswers.length > 0 && (
           <section className="page-block pastel pastel-mint">
             <h2>{t.home.unheardAnswers}</h2>
@@ -117,51 +164,78 @@ export function Home({ t, user, language, news, onSeen, knocking }: { t: Text; u
           </section>
         )}
 
-        <Choice t={t} video={user.features.video} />
-        {all?.talk && (
-          <section className="page-block pastel pastel-sky">
-            <p>{t.home.goOn}{all.talk.title && ` «${all.talk.title}»`}:</p>
-            <p className="question">{all.talk.question}</p>
-            <p className="row"><a className="main button" href={`#/talk/${all.talk.memory}`}>{t.home.goOnButton}</a></p>
-          </section>
-        )}
+        {/* 5. New voices or questions in shared memories */}
+        <Circles t={t} freshOnly />
+
+        {/* 6. Incoming friend requests and archive keeper requests */}
+        <FriendRequests t={t} />
+        <Keeping t={t} />
+
+        {ways === 1 && <p className="panel">{t.home.oneWay} <a className="link" href="#/settings">{t.home.addWay}</a></p>}
+
         {/* One request at a time. */}
+        <KnockOffer t={t} knocking={knocking} />
         {knocking.state !== 'ask' && <InstallOffer t={t} />}
 
-        <section className="page-block pastel pastel-mint">
-          <h2>{t.people.title}</h2>
-          {people?.items.length === 0 && <p>{t.people.nobody}</p>}
-          <p className="row chips">
-            {people?.items.slice(0, 8).map((p) => <a key={p.id} className="quiet button" href={`#/person/${p.id}`}>{p.name}{p.fresh > 0 && <span className="new">{t.people.fresh}</span>}</a>)}
-            <a className="link" href="#/people">{people?.items.length ? t.home.allPeople : t.people.invite}</a>
-          </p>
+        <section className="page-block about-project">
+          <h2>{t.home.project}</h2>
+          <div className="project-stack">
+            <div className="sub-card pastel pastel-cream project-mission">
+              <p className="project-lead">{t.home.projectLead}</p>
+              {all?.project.totals ? (
+                <div className="tiles project-tiles">
+                  <Tile what={t.home.together} how={all.project.totals.people} />
+                  <Tile what={t.home.storiesKept} how={all.project.totals.stories} />
+                  <Tile what={t.home.voicesKept} how={lasting(all.project.totals.voice_ms)} />
+                </div>
+              ) : all?.project.invited && <p className="project-trial">{t.home.trial}</p>}
+            </div>
+
+            <div className="sub-grid project-roadmap">
+              <div className="sub-card pastel pastel-mint">
+                <h3>{t.home.newTitle}</h3>
+                <ul className="project-list">{t.home.newHere.map((x) => <li key={x}>{x}</li>)}</ul>
+              </div>
+              <div className="sub-card pastel pastel-lavender">
+                <h3>{t.home.nextTitle}</h3>
+                <ul className="project-list">{t.home.next.map((x) => <li key={x}>{x}</li>)}</ul>
+                <p className="project-decide">{t.home.decide}</p>
+              </div>
+            </div>
+
+            <div className="project-links-wrap">
+              <h3>{t.home.linksTitle}</h3>
+              <div className="sub-grid project-links-grid">
+                <a className="sub-card link-card pastel pastel-cream" href={`https://vestigia.men/${language === 'en' ? '' : `${language}/`}`} {...out}>
+                  <h4><span>{t.home.site}</span><span className="project-go" aria-hidden="true">»</span></h4>
+                  <p>{t.home.siteDesc}</p>
+                </a>
+                <a className="sub-card link-card pastel pastel-mint" href={`https://vestigia.men/${language === 'en' ? '' : `${language}/`}money/`} {...out}>
+                  <h4><span>{t.home.money}</span><span className="project-go" aria-hidden="true">»</span></h4>
+                  <p>{t.home.moneyDesc}</p>
+                </a>
+                <a className="sub-card link-card pastel pastel-sky" href={document('ROADMAP')} {...out}>
+                  <h4><span>{t.home.plan}</span><span className="project-go" aria-hidden="true">»</span></h4>
+                  <p>{t.home.planDesc}</p>
+                </a>
+                <a className="sub-card link-card pastel pastel-lavender" href={document('CONSTITUTION')} {...out}>
+                  <h4><span>{t.home.constitution}</span><span className="project-go" aria-hidden="true">»</span></h4>
+                  <p>{t.home.constitutionDesc}</p>
+                </a>
+                <a className="sub-card link-card pastel pastel-peach" href={document('OPEN_QUESTIONS')} {...out}>
+                  <h4><span>{t.home.questions}</span><span className="project-go" aria-hidden="true">»</span></h4>
+                  <p>{t.home.questionsDesc}</p>
+                </a>
+                <a className="sub-card link-card pastel pastel-cream" href={CODE} {...out}>
+                  <h4><span>{t.home.code}</span><span className="project-go" aria-hidden="true">»</span></h4>
+                  <p>{t.home.codeDesc}</p>
+                </a>
+              </div>
+            </div>
+          </div>
         </section>
 
-        <section className="page-block pastel pastel-sky about-project">
-          <h2>{t.home.project}</h2>
-          <p>{t.home.projectLead}</p>
-          {all?.project.totals ? (
-            <div className="tiles">
-              <Tile what={t.home.together} how={all.project.totals.people} />
-              <Tile what={t.home.storiesKept} how={all.project.totals.stories} />
-              <Tile what={t.home.voicesKept} how={lasting(all.project.totals.voice_ms)} />
-            </div>
-          ) : all?.project.invited && <p>{t.home.trial}</p>}
-          <div className="ways">
-            <div><h3>{t.home.newTitle}</h3><ul>{t.home.newHere.map((x) => <li key={x}>{x}</li>)}</ul></div>
-            <div><h3>{t.home.nextTitle}</h3><ul>{t.home.next.map((x) => <li key={x}>{x}</li>)}</ul></div>
-          </div>
-          <p>{t.home.decide}</p>
-          <p className="row">
-            <a className="link" href={document('OPEN_QUESTIONS')} {...out}>{t.home.questions}</a>
-            <a className="link" href={document('ROADMAP')} {...out}>{t.home.plan}</a>
-            <a className="link" href={document('CONSTITUTION')} {...out}>{t.home.constitution}</a>
-            <a className="link" href={CODE} {...out}>{t.home.code}</a>
-            <a className="link" href="https://vestigia.men/" {...out}>{t.home.site}</a>
-            <a className="link" href={`https://vestigia.men/${language === 'en' ? '' : `${language}/`}money/`} {...out}>{t.home.money}</a>
-            <a className="link" href="mailto:vestigia.men@gmail.com">{t.home.write}</a>
-          </p>
-        </section>
+        <WriteToUs t={t} able={user.features.understood} />
       </div>
     </>
   )

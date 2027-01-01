@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'Já pode experimentar a aplicação',
-    text: 'Estamos em fase de teste fechado. Convidamos as pessoas aos poucos, para ajudar cada uma e corrigir a tempo o que for incómodo.',
+    heading: 'A primeira versão (MVP) está pronta — já pode experimentar',
+    text: 'A versão principal da aplicação está concluída e funciona em teste fechado. Convidamos famílias aos poucos para ajudar cada uma e afinar os pormenores.',
     steps: [
       ['Receba um convite', 'Pode ser enviado por alguém próximo que já esteja connosco. Ou escreva-nos, e nós respondemos.'],
       ['Abra a Vestigia', 'No telemóvel ou no computador, num navegador comum. Não é preciso instalar nada.'],
@@ -99,7 +99,7 @@ export default {
         'A experiência e a sabedoria dos antepassados ficam na família em vez de se perderem como tanto do passado',
         'Uma história é ouvida apenas pelos entes queridos a quem a abre',
         'Responde-se a uma história com uma memória própria em vez de um «gosto» — versões diferentes do mesmo acontecimento convivem lado a lado',
-        'A linha da vida e a árvore genealógica ligam as gerações: junto a cada familiar guardam-se as histórias sobre ele e a sua própria voz viva',
+        'Uma árvore genealógica interativa com fotografias e a linha da vida ligam as gerações: junto a cada familiar estão o retrato e as histórias, os ramos de familiares sobrepõem-se como camadas e o esquema pode ser guardado como imagem ou partilhado por ligação temporária',
         'Gravar histórias em conjunto à mesa com familiares e amigos aproxima a família de forma muito mais calorosa do que os habituais chats de família em texto',
         'Conversas em família: um só tema para todos, e cada um responde com a sua própria voz quando lhe convém, até se formar uma memória comum',
       ]],
@@ -111,7 +111,7 @@ export default {
       ]],
       ['O seu arquivo pessoal', [
         'Coleções para os seus: «para os filhos», «história da família», «só para mim»',
-        'Gravar a voz com um único botão grande — sem formulários complicados',
+        'Gravar a voz com um único botão grande, ditar qualquer campo em voz alta e escolher entre seis temas de cor (incluindo alto contraste) e sete tipos de letra',
         'Escolher quem ouve cada gravação: só a própria pessoa ou os entes queridos escolhidos',
         'O texto, os nomes, os lugares e as datas reúnem-se sozinhos enquanto fala',
         'Descarregar o arquivo inteiro a qualquer momento num único pacote e formato aberto',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'Como lá chegamos',
     stages: [
-      ['Agora', 'Começamos a construir', ['Um neto já pode perguntar à avó pelo bisavô e ouvir a sua resposta viva', 'Um assistente ouve com cuidado, passa a história a escrito e faz uma pergunta calorosa', 'Pode começar mesmo sem e-mail e gravar a sua voz de imediato', 'Procuramos pessoas que partilhem esta ideia e as primeiras famílias para experimentar', 'O manifesto, o rascunho da constituição, o plano e a <a href="/pt/money/">página «Para onde vai o dinheiro»</a> estão prontos']],
-      ['Primeira versão', 'Já se pode contar', ['A linha da vida, a árvore genealógica, histórias partilhadas em família e coleções para entes queridos', 'A passagem do arquivo à família no futuro', 'Gravação de voz simples e o assistente', '1 GB gratuito — cerca de 33 horas de voz viva', 'O arquivo pessoal e a transferência completa']],
-      ['Depois', 'Crescemos', ['O arquivo de família: fotografias, cartas e histórias dos antepassados', 'O fundo de preservação e a guarda por séculos — até à escrita em vidro', 'O seu próprio agente de IA e contributo voluntário para a ciência', 'As propostas e as votações abertas sobre o arquivo']],
+      ['Agora', 'MVP pronto: teste fechado', ['Gravação rápida com um botão e assistente integrado que ouve e faz uma pergunta acolhedora', 'Árvore genealógica interativa com fotos, camadas familiares, exportação PNG e ligações temporárias só de leitura para familiares fora da Vestigia', 'Linha da vida, memórias partilhadas, coleções, perguntas entre pessoas próximas e acesso sem e-mail com cartão de papel QR', '1 GB gratuito (cerca de 33 horas de voz), cifragem, cópia de segurança, vontades para o futuro e transferência completa do arquivo', 'Seis temas de cor, sete tipos de letra, texto grande, ditado por voz e a <a href="/pt/money/">página «Para onde vai o dinheiro»</a>']],
+      ['Rumo ao lançamento aberto', 'A preparar a abertura ao público', ['Tradução da aplicação para todas as línguas deste site', 'Adicionar fotografias diretamente dentro de cada história', 'Revisão jurídica dos termos de utilização, privacidade e entrega do arquivo', 'Teste independente de restauro a partir do zero e passagem para um servidor dedicado', 'Registo aberto para todas as famílias sem necessidade de convite']],
+      ['Depois', 'Crescemos', ['Grandes galerias fotográficas de família, cartas digitalizadas e documentos familiares', 'Fundo de preservação e guarda por séculos — até à escrita em vidro', 'Corpus depurado voluntário para ciência e IA — apenas quando o autor assinala cada história', 'Propostas e votações abertas dos participantes sobre o arquivo']],
     ],
     link: 'Plano detalhado no GitHub (em inglês)',
   },

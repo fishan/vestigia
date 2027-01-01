@@ -42,6 +42,7 @@ interface User {
   used_bytes: number
   listening_paused?: boolean    // set by the operator with a reason: recordings are kept, their text waits
   blocked_at?: Time | null      // set by the operator with a reason: only the archive can be taken away
+  tester?: boolean              // access to closed-test tools (anonymous feedback, ideas, notices)
   version: number
   created_at: Time
   deleted_at: Time | null
@@ -106,16 +107,33 @@ interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'a
 interface Reading      { _id: Id; token_hash: string; user_id: Id; memories: Id[]; created_at: Time; expires_at: Time; opened: number; last_at: Time | null }   // for a chat: a secret link to the text of chosen stories
 interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // something to talk about before there is a story, and the first question about it; kept for a day.
 interface Hearing      { _id: Id; memory_id: Id; owner_id: Id; parts: number; engine: string; sealed: string; updated_at: Time }   // what has been heard of a recording that is still going on; replaced by the transcript
-interface About {               // what a person tells about themselves; seen by close people only if `shown`
+interface AboutPhoto {
+  id: Id
+  path: string                  // about_photos/{id}; encrypted with the About key
+  mime: 'image/jpeg' | 'image/png' | 'image/webp'
+  size: number
+  sha256: string
+  main: boolean                 // main portrait on visiting card, in close people, and in the family tree
+  meta_sealed: string           // encrypted { caption, year }
+  created_at: Time
+  copies?: Record<string, { checked_at: Date; ok: boolean }>
+}
+interface About {               // what a person tells about themselves; seen by close people only if `shown`; the tree has its own list
   _id: Id                       // the id of the user
   shown: boolean
+  tree_shared_with?: Id[]       // close people allowed to view the family tree (falls back to `shown` when unset; once set, it counts even while the page is closed)
   wrapped_key: string
   sealed: string                // { kind, text, when }[]
-  tree_sealed?: string | null   // the family tree: { id, role, label, name, years, note, person_ids }[]
+  tree_sealed?: string | null   // the family tree: { id, role, label, name, years, note, person_ids, parent_ids?, partner_ids?, sibling_ids? }[]
   // the voice greeting; its file is encrypted with the same key, and every new one has its own `path`; `copies`: where the copies are and when they were checked
   greeting?: { path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null
+  photos?: AboutPhoto[]         // up to 5 profile photographs (size counted in `user.used_bytes`)
   updated_at: Time
 }
+interface TreeLink { _id: Id; user_id: Id; token_hash: string; hide_notes: boolean; created_at: Time; expires_at: Time }   // temporary read-only family tree link; token stored only as hash
+interface Feedback { _id: Id; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; at: Time }   // blind feedback with no user_id and no audio
+interface Idea { _id: Id; title: string; description: string; status: 'open' | 'working' | 'done'; voters: string[]; at: Time }   // improvement proposals; voters stores only server-keyed HMAC vote hashes
+interface TesterNote { _id: Id; text: string; at: Time; dismissed_by: Id[] }   // short notice from the developer to testers; `dismissed_by`: who has closed it
 interface Legacy {              // wishes for the archive in the future; only written down
   _id: Id                       // the id of the user
   keepers: { person: Id | null; answer: 'waiting' | 'yes' | 'no' }[]   // two at most: the main one and a second
@@ -165,6 +183,7 @@ interface Memory {
   when_sealed?: string | null   // when it happened, in the words of the author; encrypted with the key of the memory
   participants_sealed?: string | null   // who else speaks in the recording: { name, person_id, relative_id }[]; encrypted with the key of the memory
   themes_sealed?: string | null         // themes by which the author finds the story: string[]; seen only by the author; encrypted with the key of the memory
+  photos?: MemoryPhoto[]        // up to 5 photographs of the story; seen by those to whom the story is open
   circle?: Id                   // the family conversation in which it is a reply
   access: {
     level: 'private' | 'selected'
@@ -179,6 +198,8 @@ interface Memory {
   updated_at: Time
   deleted_at: Time | null
 }
+
+interface MemoryPhoto { id: Id; path: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; size: number; sha256: string; meta_sealed: string; created_at: Time; copies?: Record<string, { checked_at: Date; ok: boolean }> }   // the file at memories/{id}/photos/{photo} and its caption and year are encrypted with the key of the story
 
 interface Fact {
   id: Id

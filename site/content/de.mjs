@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'Sie können die App schon ausprobieren',
-    text: 'Zurzeit läuft ein geschlossener Test. Wir laden nach und nach Menschen ein, damit wir allen helfen und Unbequemes rechtzeitig verbessern können.',
+    heading: 'Die erste Version (MVP) ist fertig – testen Sie sie',
+    text: 'Die Kernversion der App ist fertig und läuft im geschlossenen Test. Wir laden Familien nach und nach ein, um jedem zu helfen und Details zu verfeinern.',
     steps: [
       ['Einladung erhalten', 'Ein nahestehender Mensch, der schon dabei ist, kann sie Ihnen schicken. Oder schreiben Sie uns, wir antworten Ihnen.'],
       ['Vestigia öffnen', 'Auf dem Telefon oder Computer, im gewöhnlichen Browser. Sie müssen nichts installieren.'],
@@ -99,7 +99,7 @@ export default {
         'Erfahrung und Wissen der Vorfahren bleiben in der Familie, statt spurlos zu verschwinden wie so vieles aus der Vergangenheit',
         'Eine Geschichte hören nur die vertrauten Menschen, für die Sie sie selbst öffnen',
         'Auf eine Geschichte antwortet man mit einer eigenen Erinnerung statt mit einem Like – verschiedene Sichtweisen stehen nebeneinander',
-        'Lebenslinie und Stammbaum verbinden die Generationen: neben jedem Verwandten stehen die Geschichten über ihn und seine eigene lebendige Stimme',
+        'Ein interaktiver Stammbaum mit Fotos und die Lebenslinie verbinden die Generationen: neben jedem Verwandten stehen Porträt und Geschichten, fremde Zweige lassen sich als Ebenen einblenden, und der Baum lässt sich als Bild speichern oder per temporärem Link teilen',
         'Gemeinsame Geschichten am Familientisch mit Verwandten und Freunden verbinden die Familie viel wärmer als reine Text-Familienchats',
         'Familiengespräche: ein Thema für alle, und jeder antwortet mit der eigenen Stimme, wann es ihm passt, bis eine gemeinsame Erinnerung entsteht',
       ]],
@@ -111,7 +111,7 @@ export default {
       ]],
       ['Ihr persönliches Archiv', [
         'Sammlungen für Ihre Lieben: „für die Kinder“, „Familiengeschichte“, „nur für mich“',
-        'Die Stimme mit einer großen Taste aufnehmen – ohne komplizierte Formulare',
+        'Stimme mit einer großen Taste aufnehmen, Felder einfach diktieren statt tippen und aus sechs Farbthemen (auch hoher Kontrast) und sieben Schriftarten wählen',
         'Für jede Aufnahme einzeln festlegen, wer sie hört: nur Sie oder ausgewählte vertraute Menschen',
         'Text, Namen, Orte und Daten fügen sich von selbst zusammen, während Sie sprechen',
         'Das ganze Archiv können Sie jederzeit als ein Paket in einem offenen Format herunterladen',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'Wie wir dorthin kommen',
     stages: [
-      ['Jetzt', 'Wir fangen an zu bauen', ['Ein Enkel kann Großmutter schon nach dem Urgroßvater fragen und ihre lebendige Antwort hören', 'Ein Assistent hört behutsam zu, schreibt die Geschichte auf und stellt eine freundliche Frage', 'Man kann sogar ohne E-Mail anfangen und sofort mit der eigenen Stimme erzählen', 'Wir suchen Menschen, die diese Idee teilen, und erste Familien zum Ausprobieren', 'Manifest, Verfassungsentwurf, Plan und die <a href="/de/money/">Seite „Wohin das Geld fließt“</a> sind fertig']],
-      ['Erste Version', 'Man kann erzählen', ['Lebenslinie, Stammbaum, gemeinsame Familiengeschichten und Sammlungen für vertraute Menschen', 'Weitergabe des Archivs an Angehörige für die Zukunft', 'Einfache Sprachaufnahme und Assistent', '1 GB kostenlos – etwa 33 Stunden lebendige Stimme', 'Eigenes Archiv und vollständiger Download']],
-      ['Danach', 'Wir wachsen', ['Familienarchiv: Fotos, Briefe und Geschichten der Vorfahren', 'Bewahrungsfonds und langfristige Sicherung über Generationen – bis hin zum Schreiben in Glas', 'Eigener KI-Agent und freiwilliger Beitrag für die Wissenschaft', 'Vorschläge und offene Abstimmungen über das Archiv']],
+      ['Jetzt', 'MVP fertig: geschlossener Test', ['Schnelle Sprachaufnahme mit einer Taste und ein eingebauter Assistent, der zuhört und eine warme Frage stellt', 'Interaktiver Stammbaum mit Fotos, zuschaltbaren Familienebenen, PNG-Export und temporären Lese-Links für Verwandte außerhalb von Vestigia', 'Lebenslinie, gemeinsame Erinnerungen, Sammlungen, Fragen zwischen Nächsten und Start ohne E-Mail per Papierkarte mit QR-Code', '1 GB kostenlos (ca. 33 Stunden Stimme), Verschlüsselung, Sicherungskopie, Wünsche für die Zukunft und voller Archiv-Download', 'Sechs Farbthemen, sieben Schriftarten, große Schrift, Spracheingabe und die <a href="/de/money/">Seite „Wohin das Geld fließt“</a>']],
+      ['Zum offenen Start', 'Wir bereiten die Öffnung vor', ['Übersetzung der App in alle Sprachen dieser Website', 'Fotos direkt innerhalb einzelner Geschichten hinzufügen', 'Rechtliche Prüfung der Nutzungsbedingungen, des Datenschutzes und der Archivübergabe', 'Unabhängiger Wiederherstellungstest von Grund auf und Umzug auf einen festen Server', 'Offene Anmeldung für alle Familien ohne Einladung']],
+      ['Danach', 'Wir wachsen', ['Große Familien-Fotogalerien, gescannte Briefe und Familiendokumente', 'Bewahrungsfonds und Sicherung über Jahrhunderte – bis hin zum Schreiben in Glas', 'Freiwilliger bereinigter Korpus für Wissenschaft und KI – nur mit separatem Häkchen', 'Vorschläge und offene Abstimmungen über das Archiv']],
     ],
     link: 'Ausführlicher Plan auf GitHub (Englisch)',
   },

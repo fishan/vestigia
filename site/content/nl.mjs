@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'U kunt de app al proberen',
-    text: 'We zijn bezig met een besloten test. We nodigen mensen stap voor stap uit, zodat we iedereen kunnen helpen en op tijd verbeteren wat onhandig is.',
+    heading: 'De eerste versie (MVP) is klaar — u kunt haar al proberen',
+    text: 'De kernversie van de app is klaar en draait in besloten test. We nodigen families stap voor stap uit om iedereen goed te helpen en details te verfijnen.',
     steps: [
       ['Ontvang een uitnodiging', 'Iemand uit uw omgeving die al meedoet, kan u er een sturen. Of schrijf ons, dan antwoorden wij.'],
       ['Open Vestigia', 'Op een telefoon of computer, in een gewone browser. U hoeft niets te installeren.'],
@@ -99,7 +99,7 @@ export default {
         'De ervaring en wijsheid van voorouders blijven in de familie in plaats van te verdwijnen zoals zoveel uit het verleden',
         'Een verhaal horen alleen de dierbaren voor wie u het zelf opent',
         'Op een verhaal antwoordt men met een eigen herinnering in plaats van een like — verschillende versies staan naast elkaar',
-        'De levenslijn en stamboom verbinden generaties: bij elk familielid staan de verhalen over hen en hun eigen levende stem',
+        'Een interactieve stamboom met foto’s en de levenslijn verbinden generaties: bij elk familielid staan portret en verhalen, takken van familieleden kunt u als lagen toevoegen en de stamboom kunt u als afbeelding opslaan of delen via een tijdelijke link',
         'Samen verhalen opnemen aan tafel met familie en vrienden verbindt de familie veel warmer dan gewone tekst-familiechats',
         'Familiegesprekken: één onderwerp voor iedereen, en ieder antwoordt met de eigen stem wanneer het uitkomt, tot er een gezamenlijke herinnering ontstaat',
       ]],
@@ -111,7 +111,7 @@ export default {
       ]],
       ['Uw persoonlijke archief', [
         'Verzamelingen voor dierbaren: ‘voor de kinderen’, ‘familiegeschiedenis’, ‘alleen voor mij’',
-        'Uw stem opnemen met één grote knop — zonder ingewikkelde formulieren',
+        'Uw stem opnemen met één grote knop, elk veld inspreken in plaats van typen, en kiezen uit zes kleurthema’s (ook hoog contrast) en zeven lettertypen',
         'Per opname kiezen wie luistert: alleen u, of gekozen dierbaren',
         'Tekst, namen, plaatsen en data verzamelen zich vanzelf terwijl u spreekt',
         'Het hele archief kunt u altijd als één pakket in een open formaat downloaden',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'Hoe we daar komen',
     stages: [
-      ['Nu', 'We beginnen te bouwen', ['Een kleinkind kan oma al naar overgrootvader vragen en haar levende antwoord horen', 'Een assistent luistert rustig, schrijft het verhaal op en stelt een warme vraag', 'U kunt zelfs zonder e-mail beginnen en meteen uw stem opnemen', 'We zoeken mensen die dit idee delen en eerste families om het uit te proberen', 'Het manifest, ontwerp van de grondwet, plan en de <a href="/nl/money/">pagina ‘Waar het geld naartoe gaat’</a> zijn klaar']],
-      ['Eerste versie', 'U kunt vertellen', ['Levenslijn, stamboom, gezamenlijke familieverhalen en verzamelingen voor dierbaren', 'Het archief doorgeven aan de familie voor de toekomst', 'Eenvoudige stemopname en de assistent', '1 GB gratis — ongeveer 33 uur levende stem', 'Eigen archief en volledig downloaden']],
-      ['Daarna', 'We groeien', ['Familiearchief: foto’s, brieven en verhalen van voorouders', 'Bewaarfonds en bewaring over eeuwen heen — tot schrijven in glas', 'Uw eigen AI-agent en vrijwillige bijdrage aan de wetenschap', 'Voorstellen en open stemmingen over het archief']],
+      ['Nu', 'MVP klaar: besloten proef', ['Snelle spraakopname met één knop en een ingebouwde assistent die luistert en een warme vraag stelt', 'Interactieve stamboom met foto’s, familielagen, PNG-export en tijdelijke alleen-lezen links voor familie buiten Vestigia', 'Levenslijn, gedeelde herinneringen, verzamelingen, vragen tussen naasten en starten zonder e-mail met een papieren QR-kaart', '1 GB gratis (ongeveer 33 uur stem), versleuteling, reservekopie, wensen voor de toekomst en volledige archiefdownload', 'Zes kleurthema’s, zeven lettertypen, grote tekst, spraakdictee en de <a href="/nl/money/">pagina ‘Waar het geld naartoe gaat’</a>']],
+      ['Naar de open lancering', 'We maken ons klaar om de deuren te openen', ['Vertaling van de app in alle talen van deze site', 'Foto’s rechtstreeks toevoegen binnen afzonderlijke verhalen', 'Juridische toetsing van voorwaarden, privacy en overdracht van het archief', 'Onafhankelijke hersteltest vanaf nul en verhuizing naar een vaste server', 'Open registratie voor alle families zonder uitnodiging']],
+      ['Daarna', 'We groeien', ['Grote familiefotogalerijen, gescande brieven en familiedocumenten', 'Bewaarfonds en bewaring over eeuwen heen — tot schrijven in glas', 'Vrijwillig geschoond corpus voor wetenschap en AI — alleen als de auteur dat apart aanvinkt', 'Voorstellen en open stemmingen van deelnemers over het archief']],
     ],
     link: 'Uitgebreid plan op GitHub (in het Engels)',
   },

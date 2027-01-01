@@ -64,13 +64,23 @@ export function PaperPage({ t, name, language }: { t: Text; name: PaperName; lan
 
 export const siteOf = (language: Language) => `https://vestigia.men/${language === 'en' ? '' : `${language}/`}`
 
-export function Foot({ t, language }: { t: Text; language: Language }) {
+export function Foot({ t, language, tester = false, place = '' }: { t: Text; language: Language; tester?: boolean; place?: string }) {
+  const from = place && !['feedback', 'ideas'].includes(place) ? `/${place}` : ''
   return (
-    <footer>
-      <a className="site" href={siteOf(language)} target="_blank" rel="noreferrer">{t.papers.site}</a>
-      <a href="#/terms">{t.papers.terms}</a>
-      <a href="#/agreement">{t.papers.agreement}</a>
-      <a href={`${siteOf(language)}privacy/`} target="_blank" rel="noreferrer">{t.papers.privacy}</a>
-    </footer>
+    <>
+      {tester && (
+        <div className="beta-bar" role="region" aria-label={t.feedback.reportBtn}>
+          <span className="beta-bar-note">{t.feedback.barNote}</span>
+          <a className="quiet button small-btn" href={`#/feedback${from}`}>{t.feedback.reportBtn}</a>
+          <a className="quiet button small-btn" href="#/ideas">{t.feedback.ideasBtn}</a>
+        </div>
+      )}
+      <footer>
+        <a className="site" href={siteOf(language)} target="_blank" rel="noreferrer">{t.papers.site}</a>
+        <a href="#/terms">{t.papers.terms}</a>
+        <a href="#/agreement">{t.papers.agreement}</a>
+        <a href={`${siteOf(language)}privacy/`} target="_blank" rel="noreferrer">{t.papers.privacy}</a>
+      </footer>
+    </>
   )
 }

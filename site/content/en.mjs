@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'You can already try the app',
-    text: 'We are in closed testing. We invite people a few at a time, so that we can help everyone and fix what is inconvenient.',
+    heading: 'The first version (MVP) is ready — you can try it',
+    text: 'The core app is built and running in closed testing. We invite families a few at a time so we can help everyone and polish every detail.',
     steps: [
       ['Get an invitation', 'Someone close who is already with us can send you one. Or write to us, and we will reply.'],
       ['Open Vestigia', 'On a phone or a computer, in an ordinary browser. There is nothing to install.'],
@@ -99,7 +99,7 @@ export default {
         'The experience and wisdom of ancestors stay in the family instead of vanishing like so much of the past',
         'A story is heard only by the loved ones you choose to open it to',
         'Reply to a story with your own memory instead of a like — different versions of one event stand side by side',
-        'A timeline of life and a family tree connect the generations: beside each relative stand the stories about them and their own living voice',
+        'An interactive family tree with photographs and a timeline of life connect the generations: beside each relative stand their portrait and stories, relatives’ branches overlay as toggleable layers, and you can export the tree as an image or share a temporary read-only link',
         'Record stories together around the table with relatives and friends: a warmer way to bring the family together than text-only group chats',
         'Shared memories: one subject for everyone, and each person answers with their own voice when it suits them, until the voices form one story',
       ]],
@@ -111,10 +111,10 @@ export default {
       ]],
       ['Your personal archive', [
         'Collections for loved ones: “for the children,” “family history,” “just for me”',
-        'Record your voice with one big button — no complicated forms',
+        'Record your voice with one big button, dictate any field aloud instead of typing on a small keyboard, and pick from six colour themes (including high contrast) and fonts',
         'Set access for each recording separately: only you, or chosen close people',
         'Transcripts, names, places, and dates gather themselves while you speak',
-        'Download your whole archive at any time as one package in an open format',
+        'Download your whole archive with voices, texts, and photographs at any time as one package in an open format',
       ]],
       ['AI on your side', [
         'It helps you remember and asks gentle questions, but never makes things up for you',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'How we get there',
     stages: [
-      ['Now', 'Starting to build', ['A grandson can already ask Grandmother about his great-grandfather and hear her living answer', 'An assistant listens gently, writes the story down, and asks a warm question', 'You can start even without email and record your voice right away', 'We are looking for people who share the idea and early families to try it', 'The manifesto, draft constitution, plan, and <a href="/money/">“Where the money goes” page</a> are ready']],
-      ['First version', 'You can tell stories', ['A timeline of life, family tree, shared family stories, and collections for loved ones', 'Passing the archive on to family in the future', 'Simple voice recording and the assistant', '1 GB free — about 33 hours of living voice', 'Personal archive and full download']],
-      ['After that', 'Growing', ['Family archive: ancestors’ photos, letters, and stories', 'Preservation fund and keeping voices for centuries — including writing into glass', 'Your own AI agent and voluntary contribution to science', 'Proposals and open voting about the archive']],
+      ['Now', 'MVP complete: closed trial', ['Quick one-button voice recording and a built-in assistant that listens gently and asks a warm question', 'Interactive family tree with photographs, toggleable family layers, PNG export, and temporary read-only links for relatives outside Vestigia', 'Timeline of life, shared memories, collections, questions between close people, and email-free sign-in via a QR paper card', '1 GB free (about 33 hours of voice), encryption, backup copies, wishes for the future, and full archive download', 'Six colour themes, seven fonts, large text, voice dictation, and the <a href="/money/">“Where the money goes” page</a>']],
+      ['Toward public launch', 'Getting ready to open the doors', ['Translating the app into all languages of this site', 'Adding photographs directly inside individual stories', 'Legal review of the terms of use, privacy rules, and archive handover procedure', 'Independent restore drill from scratch and moving to a dedicated server', 'Open sign-up for every family without needing an invitation']],
+      ['After that', 'Growing', ['Full family photo galleries, scanned letters, and family documents', 'Preservation fund and keeping voices for centuries — including writing into glass', 'Voluntary cleaned corpus for science and AI — only when an author ticks a story separately', 'Proposals and open voting by participants about the archive']],
     ],
     link: 'Detailed roadmap on GitHub',
   },

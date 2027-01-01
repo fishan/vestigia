@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'Sovellusta voi jo kokeilla',
-    text: 'Suljettu testaus on käynnissä. Kutsumme ihmisiä vähitellen, jotta voimme auttaa jokaista ja korjata ajoissa sen, mikä on hankalaa.',
+    heading: 'Ensimmäinen versio (MVP) on valmis — kokeile jo nyt',
+    text: 'Sovelluksen perusversio on valmis ja toimii suljetussa testissä. Kutsumme perheitä mukaan vähitellen, jotta voimme auttaa jokaista ja hioa yksityiskohdat kuntoon.',
     steps: [
       ['Hanki kutsu', 'Sen voi lähettää läheinen, joka on jo mukana. Tai kirjoita meille, niin vastaamme.'],
       ['Avaa Vestigia', 'Puhelimella tai tietokoneella, tavallisessa selaimessa. Mitään ei tarvitse asentaa.'],
@@ -99,7 +99,7 @@ export default {
         'Esivanhempien kokemus ja viisaus jäävät sukuun eivätkä katoa jäljettömiin kuten niin paljon menneisyydestä',
         'Tarinan kuulevat vain ne läheiset, joille itse avaat sen',
         'Tarinaan vastataan omalla muistolla tykkäyksen sijasta — saman tapahtuman eri versiot elävät rinnakkain',
-        'Elämän aikajana ja sukupuu yhdistävät sukupolvet: jokaisen sukulaisen vieressä säilyvät tarinat hänestä ja hänen oma elävä äänensä',
+        'Vuorovaikutteinen sukupuu valokuvineen ja elämän aikajana yhdistävät sukupolvet: jokaisen sukulaisen vieressä ovat hänen muotokuvansa ja tarinansa, läheisten oksat voi lisätä erillisinä kerroksina ja puun voi tallentaa kuvana tai jakaa tilapäisellä linkillä',
         'Yhteiset tarinat saman pöydän ääressä sukulaisten ja ystävien kanssa yhdistävät sukua lämpimämmin kuin pelkät tekstipohjaiset perhechatit',
         'Perhekeskustelut: yksi yhteinen aihe, johon jokainen vastaa omalla äänellään silloin kun hänelle sopii, ja niin syntyy yhteinen muisto',
       ]],
@@ -111,7 +111,7 @@ export default {
       ]],
       ['Oma arkistosi', [
         'Kokoelmia läheisille: ”lapsille”, ”suvun historia”, ”vain minulle”',
-        'Äänitä puheesi yhdellä isolla painikkeella — ilman monimutkaisia lomakkeita',
+        'Äänitä yhdellä isolla painikkeella, sanele kentät ääneen kirjoittamisen sijaan ja valitse kuudesta väriteemasta (myös suuri kontrasti) ja seitsemästä kirjasimesta',
         'Valitse jokaiselle äänitteelle erikseen, kuka saa kuulla sen: vain sinä vai valitsemasi läheiset',
         'Teksti, nimet, paikat ja päivämäärät kertyvät itsestään puhuessasi',
         'Lataa koko arkistosi milloin tahansa yhtenä pakettina avoimessa muodossa',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'Miten pääsemme sinne',
     stages: [
-      ['Nyt', 'Aloitamme rakentamisen', ['Lapsenlapsi voi jo kysyä mummolta isoisoisästä ja kuulla hänen elävän vastauksensa', 'Avustaja kuuntelee rauhassa, kirjoittaa tarinan muistiin ja esittää lämpimän kysymyksen', 'Aloittaa voi ilman sähköpostiakin ja äänittää puhetta heti', 'Etsimme samanhenkisiä ihmisiä ja ensimmäisiä perheitä kokeilemaan', 'Manifesti, perussäännön luonnos, suunnitelma ja <a href="/fi/money/">sivu siitä, mihin rahat menevät</a> ovat valmiina']],
-      ['Ensimmäinen versio', 'Voit kertoa tarinoita', ['Elämän aikajana, sukupuu, yhteiset perhetarinat ja kokoelmat läheisille', 'Arkiston siirtäminen suvulle tulevaisuudessa', 'Helppo äänen tallennus ja avustaja', '1 Gt ilmaiseksi — noin 33 tuntia elävää puhetta', 'Oma arkisto ja täysi lataus']],
-      ['Sen jälkeen', 'Kasvamme', ['Sukuarkisto: esivanhempien valokuvat, kirjeet ja tarinat', 'Säilytysrahasto ja tallennus vuosisadoiksi — aina lasiin kirjoittamiseen saakka', 'Oma tekoälyagentti ja vapaaehtoinen panos tieteelle', 'Arkistoa koskevat ehdotukset ja avoimet äänestykset']],
+      ['Nyt', 'MVP on valmis: suljettu kokeilu', ['Nopea yhden napin äänen tallennus ja sisäänrakennettu avustaja, joka kuuntelee ja kysyy lämpimän kysymyksen', 'Vuorovaikutteinen sukupuu valokuvineen, sukukerroksineen, PNG-tallennuksineen ja tilapäisine katselulinkkeineen suvulle Vestigian ulkopuolella', 'Elämän aikajana, yhteiset muistot, kokoelmat, läheisten kysymykset ja aloitus ilman sähköpostia QR-paperikortilla', '1 Gt ilmaiseksi (noin 33 tuntia puhetta), salaus, varmuuskopio, toiveet tulevaisuudelle ja koko arkiston lataus', 'Kuusi väriteemaa, seitsemän kirjasinta, iso teksti, puhesanelu ja <a href="/fi/money/">sivu siitä, mihin rahat menevät</a>']],
+      ['Kohti avointa julkaisua', 'Valmistaudumme avaamaan ovet', ['Sovelluksen kääntäminen kaikille tämän sivuston kielille', 'Valokuvien lisääminen suoraan yksittäisten tarinoiden sisään', 'Käyttöehtojen, yksityisyyden ja arkiston luovutuksen oikeudellinen tarkistus', 'Riippumaton palautusharjoitus alusta alkaen ja siirtyminen pysyvälle palvelimelle', 'Avoin rekisteröityminen kaikille perheille ilman kutsua']],
+      ['Sen jälkeen', 'Kasvamme', ['Laajemmat perheen kuvagalleriat, skannatut kirjeet ja sukuasiakirjat', 'Säilytysrahasto ja tallennus vuosisadoiksi — aina lasiin kirjoittamiseen saakka', 'Vapaaehtoinen puhdistettu aineisto tieteelle ja tekoälylle — vain tekijän erillisellä rastilla', 'Osallistujien ehdotukset ja avoimet äänestykset arkistosta']],
     ],
     link: 'Tarkka suunnitelma GitHubissa (englanniksi)',
   },

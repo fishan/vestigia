@@ -1,6 +1,6 @@
-import { createReadStream, openAsBlob } from 'node:fs'
-import { mkdir, open, rename, rm, stat, statfs } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { createReadStream, lstatSync, openAsBlob, realpathSync } from 'node:fs'
+import { lstat, mkdir, open, realpath, rename, rm, stat, statfs } from 'node:fs/promises'
+import { dirname, join, sep } from 'node:path'
 
 /** Keeps encrypted files. It never sees keys or content, so another provider can take its place. */
 export type Storage = {
@@ -31,15 +31,59 @@ async function replace(from: string, to: string) {
   }
 }
 
-export function localStorage(folder: string): LocalStorage {
-  const place = (path: string) => {
-    if (!/^[\w-]+(\/[\w-]+)*$/.test(path)) throw new Error('Unexpected path')
-    return join(folder, path)
+const VALID_PATH = /^[\w-]+(\/[\w-]+)*$/
+const inside = (root: string, candidate: string) => candidate === root || candidate.startsWith(root.endsWith(sep) ? root : root + sep)
+
+async function assertContained(folder: string, path: string, ensureRoot = false): Promise<string> {
+  if (!VALID_PATH.test(path)) throw new Error('Unexpected path')
+  if (ensureRoot) await mkdir(folder, { recursive: true })
+  const rootReal = await realpath(folder)
+  const parts = path.split('/')
+  let cur = folder
+  let deepestExisting = folder
+  for (const part of parts) {
+    cur = join(cur, part)
+    try {
+      const st = await lstat(cur)
+      if (st.isSymbolicLink()) throw new Error('Unexpected path')
+      deepestExisting = cur
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break
+      throw err
+    }
   }
+  const resolved = await realpath(deepestExisting)
+  if (!inside(rootReal, resolved)) throw new Error('Unexpected path')
+  return join(folder, path)
+}
+
+function assertContainedSync(folder: string, path: string): string {
+  if (!VALID_PATH.test(path)) throw new Error('Unexpected path')
+  const rootReal = realpathSync(folder)
+  const parts = path.split('/')
+  let cur = folder
+  let deepestExisting = folder
+  for (const part of parts) {
+    cur = join(cur, part)
+    try {
+      const st = lstatSync(cur)
+      if (st.isSymbolicLink()) throw new Error('Unexpected path')
+      deepestExisting = cur
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break
+      throw err
+    }
+  }
+  const resolved = realpathSync(deepestExisting)
+  if (!inside(rootReal, resolved)) throw new Error('Unexpected path')
+  return join(folder, path)
+}
+
+export function localStorage(folder: string): LocalStorage {
   return {
     name: 'local',
     async write(path, source) {
-      const target = place(path)
+      const target = await assertContained(folder, path, true)
       const draft = `${target}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`
       await mkdir(dirname(target), { recursive: true })
       const file = await open(draft, 'wx')
@@ -56,11 +100,12 @@ export function localStorage(folder: string): LocalStorage {
       }
     },
     async file(path) {
+      const target = await assertContained(folder, path)
       // A missing file is said by its name, as everywhere else.
-      await stat(place(path))
-      return openAsBlob(place(path))
+      await stat(target)
+      return openAsBlob(target)
     },
-    read: (path, start, end) => createReadStream(place(path), { start, end }),
+    read: (path, start, end) => createReadStream(assertContainedSync(folder, path), { start, end }),
     async free() {
       await mkdir(folder, { recursive: true })
       const disk = await statfs(folder)
@@ -71,6 +116,15 @@ export function localStorage(folder: string): LocalStorage {
       const disk = await statfs(folder)
       return disk.blocks * disk.bsize
     },
-    remove: (path) => rm(place(path), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
+    async remove(path) {
+      let target: string
+      try {
+        target = await assertContained(folder, path)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return
+        throw err
+      }
+      await rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    },
   }
 }

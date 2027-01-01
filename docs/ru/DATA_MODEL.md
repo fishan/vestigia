@@ -42,6 +42,7 @@ interface User {
   used_bytes: number
   listening_paused?: boolean    // set by the operator with a reason: recordings are kept, their text waits
   blocked_at?: Time | null      // set by the operator with a reason: only the archive can be taken away
+  tester?: boolean              // доступ к инструментам закрытого теста (анонимный отзыв, идеи, объявления)
   version: number
   created_at: Time
   deleted_at: Time | null
@@ -106,16 +107,33 @@ interface AgentKey     { _id: string /* hash */; agent_id: Id; kind: 'code' | 'a
 interface Reading      { _id: Id; token_hash: string; user_id: Id; memories: Id[]; created_at: Time; expires_at: Time; opened: number; last_at: Time | null }   // for a chat: a secret link to the text of chosen stories
 interface Topic        { _id: Id; owner_id: Id; language: string; wrapped_key: string; sealed: string; expires_at: Time }   // тема беседы, пока рассказа ещё нет, и первый вопрос о ней; хранится один день.
 interface Hearing      { _id: Id; memory_id: Id; owner_id: Id; parts: number; engine: string; sealed: string; updated_at: Time }   // что уже услышано в записи, которая ещё идёт; её место занимает расшифровка
-interface About {               // что человек рассказывает о себе; близкие видят, только если `shown`
+interface AboutPhoto {
+  id: Id
+  path: string                  // about_photos/{id}; файл зашифрован ключом About
+  mime: 'image/jpeg' | 'image/png' | 'image/webp'
+  size: number
+  sha256: string
+  main: boolean                 // главный портрет на визитке, в списке близких и в древе рода
+  meta_sealed: string           // зашифрованные { caption, year }
+  created_at: Time
+  copies?: Record<string, { checked_at: Date; ok: boolean }>
+}
+interface About {               // что человек рассказывает о себе; близкие видят, только если `shown`; у древа свой список
   _id: Id                       // the id of the user
   shown: boolean
+  tree_shared_with?: Id[]       // кому из близких открыто древо рода (если не задано, наследует `shown`; если задано, действует и при закрытой странице)
   wrapped_key: string
   sealed: string                // { kind, text, when }[]
-  tree_sealed?: string | null   // древо рода: { id, role, label, name, years, note, person_ids }[]
+  tree_sealed?: string | null   // древо рода: { id, role, label, name, years, note, person_ids, parent_ids?, partner_ids?, sibling_ids? }[]
   // голосовое приветствие; файл зашифрован тем же ключом, у каждой новой записи своё имя `path`; `copies` — где лежат копии и когда проверены
   greeting?: { path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null
+  photos?: AboutPhoto[]         // до 5 фотографий профиля (размер учитывается в `user.used_bytes`)
   updated_at: Time
 }
+interface TreeLink { _id: Id; user_id: Id; token_hash: string; hide_notes: boolean; created_at: Time; expires_at: Time }   // временная ссылка только для чтения на древо рода; токен хранится только как хэш
+interface Feedback { _id: Id; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; at: Time }   // слепой отзыв без user_id и без аудио
+interface Idea { _id: Id; title: string; description: string; status: 'open' | 'working' | 'done'; voters: string[]; at: Time }   // предложения по улучшению; voters хранит только HMAC-хэш голоса с серверным секретом
+interface TesterNote { _id: Id; text: string; at: Time; dismissed_by: Id[] }   // короткое объявление разработчика для тестеров; `dismissed_by` — кто его закрыл
 interface Legacy {              // пожелания об архиве на будущее; только записываются
   _id: Id                       // id пользователя
   keepers: { person: Id | null; answer: 'waiting' | 'yes' | 'no' }[]   // не больше двух: основной и запасной
@@ -165,6 +183,7 @@ interface Memory {
   when_sealed?: string | null   // когда это было, словами автора; зашифровано ключом воспоминания
   participants_sealed?: string | null   // кто ещё говорит в записи: { name, person_id, relative_id }[]; зашифровано ключом воспоминания
   themes_sealed?: string | null         // темы, по которым автор находит рассказ: string[]; видит только автор; зашифровано ключом воспоминания
+  photos?: MemoryPhoto[]        // до 5 фотографий к рассказу; видят те же, кому открыт рассказ
   circle?: Id                   // семейная беседа, в которой это реплика
   access: {
     level: 'private' | 'selected'
@@ -179,6 +198,8 @@ interface Memory {
   updated_at: Time
   deleted_at: Time | null
 }
+
+interface MemoryPhoto { id: Id; path: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; size: number; sha256: string; meta_sealed: string; created_at: Time; copies?: Record<string, { checked_at: Date; ok: boolean }> }   // файл в memories/{id}/photos/{photo} и подпись с годом зашифрованы ключом рассказа
 
 interface Fact {
   id: Id

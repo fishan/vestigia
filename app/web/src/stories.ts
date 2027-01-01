@@ -20,6 +20,9 @@ export type Story = {
   parts: number
   finished: boolean
   title: string
+  description?: string
+  /** Held locally until the person chooses whether it is a new story or an addition to an existing one. */
+  hold?: boolean
   /** For an answer or an addition: the memory it belongs to, and the question. */
   memory?: string
   question?: string | null
@@ -65,13 +68,13 @@ export async function discardStory(id: string) {
 /** The part and the note about it are written together, so they cannot disagree. */
 export const keepPart = (story: Story, n: number, data: ArrayBuffer) =>
   change((stories, parts) => { parts.put({ story: story.id, n, data } satisfies Part); stories.put({ ...story, parts: n }) })
-/** Removes a story unless the person has just given it a new name, which has to be sent first. */
-async function forget(id: string, title: string) {
+/** Removes a story unless the person has just given it a new name or description, which has to be sent first. */
+async function forget(id: string, title: string, description = '') {
   let gone = true
   await change((stories, parts) => {
     const r = stories.get(id)
     r.onsuccess = () => {
-      if (r.result && r.result.title !== title) { gone = false; return }
+      if (r.result && (r.result.title !== title || (r.result.description ?? '') !== description)) { gone = false; return }
       stories.delete(id)
       parts.delete(allOf(id))
     }
@@ -121,11 +124,16 @@ const open = new Map<string, { id: string; received: Set<number> }>()
 
 async function send(story: Story) {
   if (!story.finished && (await isAbandoned(story.id))) {
-    if (!story.parts) { await forget(story.id, story.title); return }
+    if (!story.parts) { await forget(story.id, story.title, story.description); return }
     await update(story.id, { finished: true })
     story = { ...story, finished: true }
   }
-  if (!story.parts) return
+  if (story.hold || !story.parts) return
+  if (story.finished && story.kind === 'audio') {
+    let localBytes = 0
+    for (let n = 1; n <= story.parts; n++) localBytes += (await readPart(story.id, n))?.data.byteLength ?? 0
+    if (story.duration_ms < 2000 || localBytes < 512) { await discardStory(story.id); return }
+  }
   let upload = open.get(story.client_id)
   let saved: Memory | null = null
   let there = 0
@@ -177,7 +185,12 @@ async function send(story: Story) {
       upload.received.add(n)
     }
     if (!story.finished) { open.set(story.client_id, upload); return }
-    saved = (await api<{ memory: Memory }>('POST', `/uploads/${upload.id}/complete`, { parts: story.parts, duration_ms: Math.round(story.duration_ms) })).memory
+    try {
+      saved = (await api<{ memory: Memory }>('POST', `/uploads/${upload.id}/complete`, { parts: story.parts, duration_ms: Math.round(story.duration_ms) })).memory
+    } catch (e) {
+      if (e instanceof ApiFailure && e.code === 'recording_too_short') { await discardStory(story.id); return }
+      throw e
+    }
   } else {
     // The server may have finished the story by itself from fewer parts than we have here. Then the whole story is sent anew.
     for (let n = 1; n <= story.parts; n++) size += (await readPart(story.id, n))?.data.byteLength ?? 0
@@ -188,10 +201,16 @@ async function send(story: Story) {
     }
   }
   let title: string
+  let description: string
   do {
-    title = (await readStories()).find((s) => s.id === story.id)?.title ?? ''
-    if (title && title !== saved!.title) saved = (await api<{ memory: Memory }>('PATCH', `/memories/${saved!.id}`, { version: saved!.version, title })).memory
-  } while (!(await forget(story.id, title)))
+    const cur = (await readStories()).find((s) => s.id === story.id)
+    title = cur?.title ?? ''
+    description = cur?.description ?? ''
+    const patch: { version: number; title?: string; description?: string } = { version: saved!.version }
+    if (title && title !== saved!.title) patch.title = title
+    if (description && description !== (saved!.description ?? '')) patch.description = description
+    if (patch.title !== undefined || patch.description !== undefined) saved = (await api<{ memory: Memory }>('PATCH', `/memories/${saved!.id}`, patch)).memory
+  } while (!(await forget(story.id, title, description)))
   show({ arrived: { ...state.arrived, [story.id]: saved! } })
 }
 
@@ -235,12 +254,44 @@ export function watchStories(id: string | null) {
 }
 addEventListener('online', () => { delay = 2000; sendStories() })
 
+/** Releases a held quick recording to the archive: either as a new story (with optional title/description) or as an addition. */
+export async function placeStory(id: string, plan: { memory?: string; title?: string; description?: string }) {
+  const ok = await update(id, {
+    hold: false,
+    memory: plan.memory,
+    title: plan.title?.trim() ?? '',
+    description: plan.description?.trim() ?? '',
+  })
+  await refresh()
+  if (ok) sendStories()
+  return ok
+}
+
+/** Reads all locally stored parts of a recording into one playable Blob. */
+export async function readStoryBlob(id: string, parts: number, mime: string) {
+  const chunks: ArrayBuffer[] = []
+  for (let n = 1; n <= parts; n++) {
+    const part = await readPart(id, n)
+    if (!part) return null
+    chunks.push(part.data)
+  }
+  return chunks.length ? new Blob(chunks, { type: mime }) : null
+}
+
 /** Works both before and after the story has reached the archive. */
-export async function nameStory(id: string, title: string) {
-  if (!title) return
+export async function nameStory(id: string, title: string, description = '') {
+  if (!title && !description) return
+  const edit: Partial<Story> = {}
+  if (title) edit.title = title
+  if (description) edit.description = description
   const there = state.arrived[id]
-  if (!there && (await update(id, { title }))) return
+  if (!there && (await update(id, edit))) return
   // It may have arrived while we were looking.
   const memory = state.arrived[id] ?? there
-  if (memory) show({ arrived: { ...state.arrived, [id]: (await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, { version: memory.version, title })).memory } })
+  if (memory) {
+    const patch: { version: number; title?: string; description?: string } = { version: memory.version }
+    if (title) patch.title = title
+    if (description) patch.description = description
+    show({ arrived: { ...state.arrived, [id]: (await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, patch)).memory } })
+  }
 }

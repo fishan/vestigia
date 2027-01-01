@@ -214,12 +214,9 @@ export function Deck({
   )
 }
 
-/** The voice from which a text was written down. The player appears only when somebody wants to listen. */
-export function Voice({ t, src, ms, label, big = false, children }: { t: Text; src?: string; ms: number | null; label?: string; big?: boolean; /** A fuller player than the one of the browser. */ children?: React.ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return open ? (children ?? (src ? <Deck t={t} src={src} ms={ms} autoPlay /> : null)) : (
-    <button type="button" className={big ? 'quiet hear' : 'link voice'} onClick={() => setOpen(true)}><span aria-hidden="true">▶</span> {label ?? t.talk.listen}{ms ? ` · ${clock(ms)}` : ''}</button>
-  )
+/** Shows the recording player directly without hiding it behind an extra button. */
+export function Voice({ t, src, ms, children }: { t: Text; src?: string; ms: number | null; label?: string; big?: boolean; /** A fuller player than the one of the browser. */ children?: React.ReactNode }) {
+  return children ?? (src ? <Deck t={t} src={src} ms={ms} /> : null)
 }
 const voiceOf = (memory: string, media: string) => `/api/v1/memories/${memory}/media/${media}`
 export const originalOf = (memory: string, media: string) => `${voiceOf(memory, media)}?download`

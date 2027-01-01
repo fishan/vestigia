@@ -1,7 +1,7 @@
 import { networkInterfaces } from 'node:os'
 import { MongoServerError, type ClientSession, type Filter } from 'mongodb'
 import { z } from 'zod'
-import { dropGreeting } from './about.ts'
+import { dropAboutFiles } from './about.ts'
 import { SPEECH, speechHere, understands } from './ai/speech.ts'
 import { isCardNumber, newCard, plain, sameName, type CardSecrets } from './card.ts'
 import { PROVIDERS, type ProviderName } from './config.ts'
@@ -52,7 +52,7 @@ const secretName = z.object({ secret: z.string().max(200).default('') })
 
 const showUser = (s: Pick<Services, 'config'>, u: User) => ({
   // Whatever was chosen before stays on the list, even if nobody here understands it at the moment.
-  features: { video: s.config.video, panel: u.role === 'participant' ? null : u.role, blocked: Boolean(u.blocked_at), understood: understands(s, u.speech_language ?? u.language), speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
+  features: { video: s.config.video, panel: u.role === 'participant' ? null : u.role, tester: Boolean(u.tester || u.role === 'admin'), blocked: Boolean(u.blocked_at), understood: understands(s, u.speech_language ?? u.language), speech: [...new Set([...speechHere(s.config.ai), u.speech_language ?? u.language])] },
   id: u._id,
   email: u.email,
   name: u.name,
@@ -414,7 +414,7 @@ async function removeAccount(s: Member) {
     if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
     for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs, s.db.topics, s.db.hearings, s.db.collections] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })
     await s.db.consents.deleteMany({ user_id: id }, { session: tx })
-    await dropGreeting(s, tx, await s.db.abouts.findOneAndDelete({ _id: id }, { session: tx }))
+    await dropAboutFiles(s, tx, await s.db.abouts.findOneAndDelete({ _id: id }, { session: tx }))
     await s.db.legacies.deleteOne({ _id: id }, { session: tx })
     await removeReports(s, tx, id)
     await leaveEveryone(s, tx, id)

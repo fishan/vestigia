@@ -26,7 +26,7 @@ While there is no second person, the plan depends on one. Write names and teleph
 npm run alarm -- doors
 ```
 
-Everybody is signed out on all devices, links for chats are closed, and connected AIs are disconnected. Stories, close people, and settings do not change. People sign in again as usual. Those who have no way to come back (no email, no card, and nothing else) stay signed in, so that they do not lose their stories. The command says how many of them there are.
+Everybody is signed out on all devices, links for chats and temporary family tree links are closed, and connected AIs are disconnected. Stories, close people, and settings do not change. People sign in again as usual. Those who have no way to come back (no email, no card, and nothing else) stay signed in, so that they do not lose their stories. The command says how many of them there are.
 
 ## What happened and what to change
 

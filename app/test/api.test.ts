@@ -100,7 +100,7 @@ beforeEach(async () => {
   provider.setWorks(true)
   clock = Date.now()
   rmSync(files, { recursive: true, force: true })
-  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.notes, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.circles, db.legacies, db.deaths, db.uses, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings, db.counters, db.issued].map((c) => (c as unknown as Db['users']).deleteMany({})))
+  await Promise.all([db.users, db.sessions, db.codes, db.events, db.chains, db.limits, db.identities, db.providerRequests, db.joins, db.cards, db.memories, db.media, db.uploads, db.erasures, db.notes, db.transcripts, db.insights, db.consents, db.jobs, db.bonds, db.invites, db.asks, db.abouts, db.collections, db.circles, db.legacies, db.deaths, db.uses, db.friendCards, db.friendRequests, db.news, db.devices, db.agents, db.agentClients, db.agentRequests, db.agentKeys, db.readings, db.treeLinks, db.feedbacks, db.ideas, db.testerNotes, db.counters, db.issued].map((c) => (c as unknown as Db['users']).deleteMany({})))
 })
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers }
@@ -129,10 +129,10 @@ const wrongFor = (code: string) => (code === '000000' ? '111111' : '000000')
 
 test('every protected route refuses a visitor without a session', async () => {
   const open = routes.filter((r) => r.who === 'anyone').map((r) => r.path)
-  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/card/look', '/auth/card/forgot', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback', '/invites/look', '/friends/look'])
+  assert.deepEqual(open, ['/auth/code', '/auth/verify', '/auth/start', '/auth/card/sign-in', '/auth/card/look', '/auth/card/forgot', '/auth/join', '/auth/join/separate', '/auth/providers', '/auth/providers/:provider', '/auth/:provider/callback', '/invites/look', '/friends/look', '/tree/:token'])
   for (const r of routes.filter((r) => r.who !== 'anyone')) {
     for (const cookie of ['', 'session=made-up']) {
-      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google').replace(':n', '1').replace(':media', 'x').replace(':person', 'x').replace(':memory', 'x'), r.method === 'get' ? undefined : {}, cookie)
+      const reply = await call(r.method.toUpperCase(), r.path.replace(':id', 'x').replace(':provider', 'google').replace(':n', '1').replace(':media', 'x').replace(':person', 'x').replace(':memory', 'x').replace(':photo', 'x'), r.method === 'get' ? undefined : {}, cookie)
       assert.deepEqual([reply.status, reply.body.error.code], [401, 'sign_in_required'], `${r.method} ${r.path}`)
     }
   }
@@ -924,7 +924,7 @@ test('repeated and simultaneous requests do no harm', async () => {
   assert.deepEqual(sent.map((r) => r.status), [200, 200, 200])
   assert.equal(await usedBytes(cookie), part.length)
   assert.equal((await sendPart(cookie, x!.body.id, 1, randomBytes(10))).body.error.code, 'part_differs')
-  const finish = () => call('POST', `/uploads/${x!.body.id}/complete`, { parts: 1, duration_ms: 5 }, cookie)
+  const finish = () => call('POST', `/uploads/${x!.body.id}/complete`, { parts: 1, duration_ms: 3000 }, cookie)
   await Promise.all([finish(), finish()])
   const last = await finish()
   assert.deepEqual([last.status, last.body.memory.status], [200, 'saved'])
@@ -938,9 +938,9 @@ test('damaged, missing, huge, and strange parts are refused', async () => {
   assert.equal((await sendPart(cookie, story.upload, 1, Buffer.alloc(0))).status, 400)
   assert.equal((await sendPart(cookie, story.upload, 0, Buffer.from('a'))).status, 400)
   assert.equal((await sendPart(cookie, story.upload, 2, Buffer.from('b'))).status, 200)
-  assert.equal((await call('POST', `/uploads/${story.upload}/complete`, { parts: 2, duration_ms: 1 }, cookie)).body.error.code, 'parts_missing')
+  assert.equal((await call('POST', `/uploads/${story.upload}/complete`, { parts: 2, duration_ms: 3000 }, cookie)).body.error.code, 'parts_missing')
   assert.equal((await sendPart(cookie, story.upload, 1, Buffer.from('a'))).status, 200)
-  assert.equal((await call('POST', `/uploads/${story.upload}/complete`, { parts: 2, duration_ms: 1 }, cookie)).status, 200)
+  assert.equal((await call('POST', `/uploads/${story.upload}/complete`, { parts: 2, duration_ms: 3000 }, cookie)).status, 200)
   assert.equal((await listen(cookie, story)).bytes.toString(), 'ab')
   const other = await startStory(cookie)
   assert.equal((await call('POST', `/memories/${other.memory}/uploads`, { kind: 'audio', mime: 'text/html', client_id: randomUUID() }, cookie)).status, 400)
@@ -1120,7 +1120,7 @@ test('an answer is recorded into the same memory, and there are three questions 
   const begin = () => call('POST', `/memories/${story.memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id, question_id: question.id }, cookie)
   const upload = (await begin()).body.id
   await sendPart(cookie, upload, 1, Buffer.from('answer'))
-  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, cookie)
+  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 3000 }, cookie)
   assert.deepEqual(done.body.memory.media.map((m: any) => m.question), [null, 'Каким человеком был ваш отец?'])
   assert.deepEqual([(await begin()).body.done, (await begin()).body.id], [true, upload])
   assert.equal((await assistant(cookie, story.memory)).question, null)
@@ -1281,7 +1281,7 @@ async function answer(who: Someone, question_id: string, memory?: string) {
   memory ??= (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock) }, who.cookie)).body.memory.id as string
   const upload = (await call('POST', `/memories/${memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID(), question_id }, who.cookie)).body.id as string
   await sendPart(who.cookie, upload, 1, Buffer.from('He was kind'))
-  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, who.cookie)
+  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 3000 }, who.cookie)
   assert.equal(done.status, 200)
   return { memory, upload, saved: done.body.memory }
 }
@@ -2069,7 +2069,7 @@ async function converse(who: Someone, talk: { opening: string | null; title: str
     assert.equal((await sendPart(who.cookie, id, n, Buffer.from(`part ${n} `))).status, 200)
     await meanwhile?.(memory.id, id)
   }
-  assert.equal((await call('POST', `/uploads/${id}/complete`, { parts, duration_ms: 900 }, who.cookie)).status, 200)
+  assert.equal((await call('POST', `/uploads/${id}/complete`, { parts, duration_ms: 3000 }, who.cookie)).status, 200)
   return { memory: memory.id as string, upload: id as string }
 }
 
@@ -2234,7 +2234,7 @@ test('a story is told in a language of its own, whatever the language of the pag
   assert.equal(memory.language, 'pl')
   const upload = (await call('POST', `/memories/${memory.id}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID(), talk: { opening: null, title: '' } }, mary.cookie)).body.id
   await sendPart(mary.cookie, upload, 1, Buffer.from('one'))
-  await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, mary.cookie)
+  await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 3000 }, mary.cookie)
   await work(h)
   assert.deepEqual(h.got.spoken, ['pl'])
   assert.deepEqual(h.got.turns.find((x) => x.includes('Moja babcia miała ogród.'))!.slice(1), [wordsOf('pl')!.ask, 'Moja babcia miała ogród.'])
@@ -2496,6 +2496,118 @@ test('what people tell about themselves is seen by those close to them only when
   assert.doesNotMatch(JSON.stringify(await db.abouts.find().toArray()), /Елатьма|Матвей/)
   await call('DELETE', '/me', {}, mary.cookie)
   assert.deepEqual([await db.abouts.countDocuments(), greetings().length], [0, 0])
+})
+
+test('profile photographs are encrypted, capped at five, switch main avatar, stay hidden until shown, and erase cleanly', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('stranger@example.com', 'Чужой')
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('pretend-jpeg-photo-bytes')])
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('pretend-png-bytes')])
+  const upload = async (buf: Buffer, mime: string, query = '') => {
+    const r = await fetch(`${base}/me/about/photos${query ? `?${query}` : ''}`, {
+      method: 'POST',
+      body: new Uint8Array(buf),
+      headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': mime, 'X-Part-SHA256': createHash('sha256').update(buf).digest('hex') },
+    })
+    return { status: r.status, body: (await r.json()) as any }
+  }
+  const photoFiles = () => allFiles().filter((f) => f.includes('about_photos'))
+
+  // Fake bytes claiming to be JPEG are rejected.
+  assert.equal((await upload(Buffer.from('not-an-image'), 'image/jpeg')).body.error.code, 'photo_kind')
+
+  const first = await upload(jpeg, 'image/jpeg', `caption=${encodeURIComponent('У реки Оки')}&year=1978`)
+  assert.equal(first.status, 200)
+  assert.equal(first.body.photo.main, true)
+  assert.equal(first.body.photo.caption, 'У реки Оки')
+  assert.equal(first.body.photo.year, '1978')
+
+  const second = await upload(png, 'image/png', `caption=${encodeURIComponent('Семья')}&year=1995`)
+  assert.equal(second.status, 200)
+  assert.equal(second.body.photo.main, false)
+  assert.equal(second.body.items.length, 2)
+
+  // Captions and years are encrypted in the database, never plaintext.
+  assert.doesNotMatch(JSON.stringify(await db.abouts.find().toArray()), /У реки Оки|1978|Семья/)
+
+  // Hidden from close people while `shown` is false.
+  assert.deepEqual((await get(peter, `/people/${mary.id}`)).photos, [])
+  assert.equal((await get(peter, '/people')).items[0].avatar, null)
+  assert.equal((await fetch(`${base}/people/${mary.id}/about/photos/${first.body.photo.id}`, { headers: { Cookie: peter.cookie } })).status, 404)
+
+  // Once `shown` is true, close people see avatar and gallery; strangers still get 404.
+  await call('PUT', '/me/about', { shown: true, items: [] }, mary.cookie)
+  assert.equal((await get(peter, '/people')).items[0].avatar, first.body.photo.id)
+  assert.equal((await get(peter, `/people/${mary.id}`)).photos.length, 2)
+  const seenPhoto = await fetch(`${base}/people/${mary.id}/about/photos/${first.body.photo.id}`, { headers: { Cookie: peter.cookie } })
+  assert.equal(seenPhoto.status, 200)
+  assert.deepEqual(Buffer.from(await seenPhoto.arrayBuffer()), jpeg)
+  assert.equal((await fetch(`${base}/people/${mary.id}/about/photos/${first.body.photo.id}`, { headers: { Cookie: stranger.cookie } })).status, 404)
+
+  // Switch main photo and update caption/year.
+  const patched = await call('PATCH', `/me/about/photos/${second.body.photo.id}`, { main: true, caption: 'На даче', year: '1996' }, mary.cookie)
+  assert.equal(patched.status, 200)
+  assert.equal((await get(peter, '/people')).items[0].avatar, second.body.photo.id)
+  assert.equal(patched.body.items.find((p: any) => p.id === second.body.photo.id).caption, 'На даче')
+
+  // Upload up to 5 photos; the 6th is rejected cleanly.
+  for (let i = 0; i < 3; i++) assert.equal((await upload(jpeg, 'image/jpeg')).status, 200)
+  assert.equal((await upload(jpeg, 'image/jpeg')).body.error.code, 'too_many_photos')
+  assert.equal(photoFiles().length, 5)
+
+  // Deleting the main photo removes its file and promotes the first remaining photo to main.
+  const afterDel = await call('DELETE', `/me/about/photos/${second.body.photo.id}`, {}, mary.cookie)
+  assert.equal(afterDel.status, 200)
+  assert.equal(afterDel.body.items.length, 4)
+  assert.equal(afterDel.body.items[0].main, true)
+  assert.equal(photoFiles().length, 4)
+
+  // Deleting the account erases every remaining photo file.
+  await call('DELETE', '/me', {}, mary.cookie)
+  assert.equal(photoFiles().length, 0)
+})
+
+test('story photographs are encrypted with the story key, respect quota and sharing, and erase with the story', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('stranger2@example.com', 'Посторонний')
+  const story = await tell(mary.cookie, [Buffer.from('house-story-voice')])
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('house-jpeg-bytes')])
+  const upload = async (buf: Buffer, mime: string, query = '') => {
+    const r = await fetch(`${base}/memories/${story.memory}/photos${query ? `?${query}` : ''}`, {
+      method: 'POST',
+      body: new Uint8Array(buf),
+      headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': mime, 'X-Part-SHA256': createHash('sha256').update(buf).digest('hex') },
+    })
+    return { status: r.status, body: (await r.json()) as any }
+  }
+  const usedBefore = (await db.users.findOne({ _id: mary.id }))!.used_bytes
+  const added = await upload(jpeg, 'image/jpeg', `caption=${encodeURIComponent('Крыльцо нашего дома')}&year=1976`)
+  assert.equal(added.status, 200)
+  assert.equal(added.body.photo.caption, 'Крыльцо нашего дома')
+  assert.equal(added.body.photo.year, '1976')
+  assert.equal((await db.users.findOne({ _id: mary.id }))!.used_bytes, usedBefore + jpeg.length)
+  assert.doesNotMatch(JSON.stringify(await db.memories.findOne({ _id: story.memory })), /Крыльцо нашего дома|1976/)
+
+  // Close person cannot see photo before story is opened, and can see it once opened; stranger always gets 404.
+  assert.equal((await fetch(`${base}/memories/${story.memory}/photos/${added.body.photo.id}`, { headers: { Cookie: peter.cookie } })).status, 404)
+  await share(mary, story.memory, peter)
+  const seen = await fetch(`${base}/memories/${story.memory}/photos/${added.body.photo.id}`, { headers: { Cookie: peter.cookie } })
+  assert.equal(seen.status, 200)
+  assert.deepEqual(Buffer.from(await seen.arrayBuffer()), jpeg)
+  assert.equal((await get(peter, `/memories/${story.memory}`)).memory.photos.length, 1)
+  assert.equal((await fetch(`${base}/memories/${story.memory}/photos/${added.body.photo.id}`, { headers: { Cookie: stranger.cookie } })).status, 404)
+
+  // Update caption/year and enforce 5-photo cap.
+  const patched = await call('PATCH', `/memories/${story.memory}/photos/${added.body.photo.id}`, { caption: 'Дом у реки', year: '1977' }, mary.cookie)
+  assert.equal(patched.body.items[0].caption, 'Дом у реки')
+  for (let i = 0; i < 4; i++) assert.equal((await upload(jpeg, 'image/jpeg')).status, 200)
+  assert.equal((await upload(jpeg, 'image/jpeg')).body.error.code, 'too_many_photos')
+
+  // Deleting a single photo decrements used_bytes cleanly.
+  const beforeDel = (await db.users.findOne({ _id: mary.id }))!.used_bytes
+  const delRes = await call('DELETE', `/memories/${story.memory}/photos/${added.body.photo.id}`, {}, mary.cookie)
+  assert.equal(delRes.body.items.length, 4)
+  assert.equal((await db.users.findOne({ _id: mary.id }))!.used_bytes, beforeDel - jpeg.length)
 })
 
 const sayNote = async (who: Someone, query: string, sound = Buffer.from('hello-voice')) => {
@@ -2944,7 +3056,7 @@ async function replyIn(who: Someone, circle: string, question_id: string | null 
   const memory = (await call('POST', '/memories', { client_id: randomUUID(), language: 'ru', recorded_at: new Date(clock), circle }, who.cookie)).body.memory.id as string
   const upload = (await call('POST', `/memories/${memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID(), question_id }, who.cookie)).body.id as string
   await sendPart(who.cookie, upload, 1, randomBytes(500))
-  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, who.cookie)
+  const done = await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 3000 }, who.cookie)
   assert.equal(done.status, 200)
   return { memory, upload, saved: done.body.memory }
 }
@@ -3075,7 +3187,7 @@ test('whoever leaves a family conversation takes their own words along', async (
   const upload = (await call('POST', `/memories/${late}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, olga.cookie)).body.id
   await sendPart(olga.cookie, upload, 1, randomBytes(300))
   await call('DELETE', `/circles/${circle}/people/${olga.id}`, {}, peter.cookie)
-  const saved = (await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, olga.cookie)).body.memory
+  const saved = (await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 3000 }, olga.cookie)).body.memory
   assert.deepEqual([saved.status, saved.circle, saved.access.people], ['saved', null, 0])
   await call('DELETE', `/circles/${circle}/people/${peter.id}`, {}, peter.cookie)
   assert.equal(await db.circles.countDocuments(), 0)
@@ -3487,7 +3599,7 @@ test('video is off whatever the settings say, a film cannot come as a voice, and
     const upload = (await begin()).body.id
     await sendPart(mary.cookie, upload, 1, Buffer.from('moving pictures'))
     services.config.video = false
-    const { memory } = (await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 900 }, mary.cookie)).body
+    const { memory } = (await call('POST', `/uploads/${upload}/complete`, { parts: 1, duration_ms: 3000 }, mary.cookie)).body
     assert.equal(memory.media[0].kind, 'video')
     assert.equal((await listen(mary.cookie, { memory: memory.id, upload })).status, 200)
   } finally { services.config.video = false }
@@ -3618,7 +3730,7 @@ test('the panel is blind: no name, title, word, or key ever comes out of it', as
     for (const secret of ['Бабушкин', 'Сосновка', 'Иван Петрович', 'прадедушка', 'Елатьма', 'Внукам', 'яблоню', 'Мария', 'Пётр', 'example.com', 'secret-ticket', 'wrapped', 'sealed', 'hash', story.memory, story.upload, peter.id, ...hashes]) assert.ok(!all.includes(secret), secret)
     assert.deepEqual(touched, [])
     const [found] = replies.filter((r) => r.body.account)
-    assert.deepEqual(Object.keys(found!.body.account).sort(), ['blocked', 'created_at', 'death_status', 'fair_use', 'id', 'paused', 'quota_bytes', 'role', 'second_copy', 'stories', 'used_bytes'])
+    assert.deepEqual(Object.keys(found!.body.account).sort(), ['blocked', 'created_at', 'death_status', 'fair_use', 'id', 'paused', 'quota_bytes', 'role', 'second_copy', 'stories', 'tester', 'used_bytes'])
   } finally {
     Object.defineProperty(services.config, 'masterKey', { configurable: true, writable: true, value: key })
     services.storage.read = read
@@ -3826,13 +3938,17 @@ async function fullLife() {
   const agent = (await db.agents.findOne({ user_id: mary.id }))!._id
   await call('PUT', '/me/about', { shown: false, items: [{ kind: 'born', text: 'Елатьма', when: '1948' }] }, mary.cookie)
   await call('PUT', '/me/tree', { items: [{ id: 'r1', role: 'grandparent', label: '', name: 'Матвей', years: '', note: 'Рыбак', person_id: null }] }, mary.cookie)
+  const treeLink = (await call('POST', '/me/tree/links', { days: 7, hide_notes: false }, mary.cookie)).body.id as string
   const sound = Buffer.from('greeting')
   await fetch(`${base}/me/about/greeting?duration_ms=4200`, { method: 'POST', body: new Uint8Array(sound), headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'audio/webm', 'X-Part-SHA256': sha(sound) } })
+  const photoBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0])
+  const photoRes = await fetch(`${base}/me/about/photos?caption=${encodeURIComponent('Наш дом')}`, { method: 'POST', body: new Uint8Array(photoBytes), headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'image/png', 'X-Part-SHA256': sha(photoBytes) } })
+  const photo = ((await photoRes.json()) as { photo: { id: string } }).photo.id
   await call('PUT', `/people/${peter.id}/note`, { note: 'Рыбак из Касимова' }, mary.cookie)
   await call('PUT', '/me/legacy', { version: 0, main: { person_id: peter.id, name: '', contact: '' }, second: null, mode: 'archive_all', collections: [], letter: 'Береги самовар', donations: false }, mary.cookie)
   await device(mary, 'mary-phone')
   const session = (await db.sessions.findOne({ user_id: mary.id }))!._id
-  return { mary, peter, story, ids: { memories: story.memory, uploads: open.upload, media: story.upload, collections: collection, circles: circle, asks: asked, notes: note, 'talk/topics': topic, readings: reading, agents: agent, 'auth/sessions': session } as Record<string, string> }
+  return { mary, peter, story, ids: { memories: story.memory, uploads: open.upload, media: story.upload, collections: collection, circles: circle, asks: asked, notes: note, 'talk/topics': topic, readings: reading, agents: agent, 'auth/sessions': session, 'me/tree/links': treeLink, photo } as Record<string, string> }
 }
 /** Everything that is kept, without what counts attempts and remembers that a session is alive. */
 async function whole() {
@@ -3850,10 +3966,10 @@ test('nobody opens or changes what belongs to another, at any address', async ()
     'put /memories/:id/donations': { science: true, ai_training: true, version: AGREEMENT_VERSION }, 'post /memories/:id/assistant/skip': { question_id: randomUUID() }, 'post /memories/:id/confirm': { facts: [] },
     'put /memories/:id/transcript': { media_id: ids.media, version: 1, texts: [] }, 'patch /circles/:id': { title: 'Чужое' }, 'put /circles/:id/newcomers/:person': { open: true },
     'post /circles/:id/asks': { to: mary.id, text: 'Что было потом?' }, 'patch /collections/:id': { title: 'Чужое' }, 'patch /memories/:id': { version: 1, title: 'Чужое' },
-    'post /memories/:id/uploads': { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, 'post /uploads/:id/complete': { parts: 1, duration_ms: 900 }, 'put /memories/:id/sign': { sign: 'heart' }, 'put /people/:person/note': { note: 'Чужое' },
+    'post /memories/:id/uploads': { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, 'post /uploads/:id/complete': { parts: 1, duration_ms: 3000 }, 'put /memories/:id/sign': { sign: 'heart' }, 'put /people/:person/note': { note: 'Чужое' },
   }
   /** These agree to forget what is not there and tell nothing: the answer is the same for a made-up number. */
-  const silent = ['delete /readings/:id', 'delete /asks/:id', 'delete /auth/sessions/:id', 'delete /friends/requests/:person', 'delete /agents/:id', 'delete /people/:person', 'delete /keeping/:person']
+  const silent = ['delete /readings/:id', 'delete /asks/:id', 'delete /auth/sessions/:id', 'delete /friends/requests/:person', 'delete /agents/:id', 'delete /people/:person', 'delete /keeping/:person', 'delete /me/tree/links/:id']
   const sound = Buffer.from('not hers')
   const own = routes.filter((r) => r.who !== 'anyone' && /:(id|person)/.test(r.path) && !r.path.startsWith('/admin') && !r.path.startsWith('/agents/requests'))
   assert.ok(own.length > 60)
@@ -3862,7 +3978,7 @@ test('nobody opens or changes what belongs to another, at any address', async ()
   const attempt = async (who: Someone, r: (typeof own)[number]) => {
     const name = `${r.method} ${r.path}`
     const [, kind] = r.path.match(/^\/(.+?)\/:/)!
-    const path = r.path.replace(':id', ids[kind!] ?? 'missing').replace(':person', mary.id).replace(':memory', ids.memories!).replace(':media', ids.media!).replace(':n', '2')
+    const path = r.path.replace(':id', ids[kind!] ?? 'missing').replace(':person', mary.id).replace(':memory', ids.memories!).replace(':media', ids.media!).replace(':photo', ids.photo!).replace(':n', '2')
     assert.ok(!path.includes('missing'), `Say what belongs to Mary at ${name}`)
     const raw = /\/voice$|\/parts\/|\/document$/.test(r.path) && r.method !== 'get'
     const reply = await fetch(`${base}${path}${r.path.endsWith('asks/voice') ? `?to=${mary.id}&duration_ms=3000` : ''}`, {
@@ -3952,7 +4068,9 @@ test('in an emergency all doors are closed at once, and nobody loses their stori
   const { access } = await connect(mary.cookie, { memories: [story.memory], fresh: false })
   const told = (await db.memories.countDocuments()) + (await db.media.countDocuments())
   const done = await closeDoors(services)
-  assert.deepEqual([done.people, done.stayed, done.links], [2, 1, 1])
+  // One link for a chat and one to the family tree.
+  assert.deepEqual([done.people, done.stayed, done.links], [2, 1, 2])
+  assert.deepEqual([await db.readings.countDocuments(), await db.treeLinks.countDocuments()], [0, 0])
   for (const who of [mary, peter]) assert.equal((await call('GET', '/me', undefined, who.cookie)).status, 401)
   assert.equal((await call('GET', '/me', undefined, only.cookie)).status, 200, 'this person would never come back')
   assert.equal((await mcp(access, 'tools/list')).status, 401)
@@ -4004,4 +4122,47 @@ test('the words for the keeper can be spoken, but only by the owner who has just
   await sayNote(peter, 'kind=legacy')
   await work(helpers({ said: ['Всё сохранить.'] }))
   assert.deepEqual([(await get(peter, '/me/legacy')).letter, (await get(peter, '/me/legacy')).mode], ['Всё сохранить.', null])
+})
+
+test('closed-beta testers send blind text-only feedback, vote on published proposals, and read in-app developer notices', async () => {
+  const admin = await named('boss@example.com', 'Админ')
+  await db.users.updateOne({ _id: admin.id }, { $set: { role: 'admin' } })
+  const mary = await named('mary@example.com', 'Мария')
+  assert.equal((await get(mary, '/me')).user.features.tester, false)
+  assert.equal((await call('POST', '/feedback', { kind: 'bug', text: 'Кнопка мелковата', place: 'about', device: 'phone' }, mary.cookie)).status, 403)
+  assert.equal((await call('GET', '/ideas', undefined, mary.cookie)).status, 403)
+
+  // Operator enables tester tools for Mary through the panel.
+  assert.equal((await call('POST', '/admin/enter', {}, admin.cookie)).status, 200)
+  const enabled = await call('PUT', `/admin/accounts/${mary.id}/tester`, { tester: true, reason: 'Первая семья на тесте' }, admin.cookie)
+  assert.equal(enabled.body.account.tester, true)
+  assert.equal((await get(mary, '/me')).user.features.tester, true)
+
+  // Mary sends anonymous feedback: no user_id stored, UUIDs stripped from place, no email sent.
+  const lettersBefore = letters.length
+  const sent = await call('POST', '/feedback', { kind: 'idea', text: 'Сделать крупнее шрифт в настройках', place: `#/memory/${randomUUID()}`, device: 'phone' }, mary.cookie)
+  assert.equal(sent.status, 200)
+  assert.equal(letters.length, lettersBefore, 'feedback never floods the developer mailbox')
+  const stored = await db.feedbacks.findOne({})
+  assert.ok(stored && !('user_id' in stored) && stored.place === 'memory')
+
+  // Operator promotes the feedback to a public tester proposal; Mary votes and toggles vote.
+  const board1 = (await get(admin, '/admin/feedback'))
+  assert.equal(board1.open_count, 1)
+  const promoted = await call('POST', '/admin/ideas', { title: 'Выбор размера текста', description: 'Три размера текста в настройках', feedback_id: stored!._id }, admin.cookie)
+  assert.equal(promoted.body.open_count, 0)
+  const ideaId = promoted.body.ideas[0].id as string
+  const voted = await call('POST', `/ideas/${ideaId}/vote`, {}, mary.cookie)
+  assert.deepEqual([voted.body.idea.votes, voted.body.idea.voted], [1, true])
+  const storedIdea = await db.ideas.findOne({ _id: ideaId })
+  assert.ok(storedIdea && !storedIdea.voters.includes(mary.id), 'voter ID is hashed')
+  const unvoted = await call('POST', `/ideas/${ideaId}/vote`, {}, mary.cookie)
+  assert.deepEqual([unvoted.body.idea.votes, unvoted.body.idea.voted], [0, false])
+
+  // Operator sends an in-app notice to testers; Mary sees it and dismisses it.
+  const withNotice = await call('POST', '/admin/tester/notices', { text: 'Проверьте новые темы в настройках!' }, admin.cookie)
+  const noticeId = withNotice.body.notices[0].id as string
+  assert.equal((await get(mary, '/tester/notices')).items.length, 1)
+  assert.equal((await call('POST', `/tester/notices/${noticeId}/dismiss`, {}, mary.cookie)).status, 200)
+  assert.equal((await get(mary, '/tester/notices')).items.length, 0)
 })

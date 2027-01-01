@@ -77,6 +77,22 @@ function ofGreeting(s: Pick<Copying, 'db' | 'config' | 'now'>, a: About): Kept {
     },
   }
 }
+function ofMemoryPhoto(s: Pick<Copying, 'db' | 'config' | 'now'>, m: import('./db.ts').Memory, p: NonNullable<import('./db.ts').Memory['photos']>[number]): Kept {
+  return {
+    path: p.path, key: keyOf(s as never, m), size: p.size, sha256: p.sha256,
+    async mark(provider, ok) {
+      return Boolean((await s.db.memories.updateOne({ _id: m._id, 'photos.id': p.id }, { $set: { [`photos.$.copies.${provider}`]: { checked_at: s.now(), ok } } })).matchedCount)
+    },
+  }
+}
+function ofAboutPhoto(s: Pick<Copying, 'db' | 'config' | 'now'>, a: About, p: NonNullable<About['photos']>[number]): Kept {
+  return {
+    path: p.path, key: aboutKey(s as never, a), size: p.size, sha256: p.sha256,
+    async mark(provider, ok) {
+      return Boolean((await s.db.abouts.updateOne({ _id: a._id, 'photos.id': p.id }, { $set: { [`photos.$.copies.${provider}`]: { checked_at: s.now(), ok } } })).matchedCount)
+    },
+  }
+}
 function ofNote(s: Pick<Copying, 'db' | 'config' | 'now'>, n: Note): Kept {
   return {
     path: notePath(n), key: noteKey(s as never, n), size: n.size, sha256: n.sha256,
@@ -102,8 +118,10 @@ export async function sendNew(s: Copying) {
   }
   const waiting = [
     ...(await s.db.media.find({ 'copies.provider': { $ne: 'cloud' } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((f) => () => ofMedia(s, f)),
+    ...(await s.db.memories.find({ photos: { $elemMatch: { 'copies.cloud': { $exists: false } } } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).flatMap((m) => (m.photos ?? []).filter((p) => !p.copies?.cloud).map((p) => async () => ofMemoryPhoto(s, m, p))),
     ...(await s.db.asks.find({ voice: { $exists: true }, 'voice.copies.cloud': { $exists: false } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((a) => async () => ofAsk(s, a)),
     ...(await s.db.abouts.find({ ...GREETED, 'greeting.copies.cloud': { $exists: false } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((a) => async () => ofGreeting(s, a)),
+    ...(await s.db.abouts.find({ photos: { $elemMatch: { 'copies.cloud': { $exists: false } } } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).flatMap((a) => (a.photos ?? []).filter((p) => !p.copies?.cloud).map((p) => async () => ofAboutPhoto(s, a, p))),
     ...(await s.db.notes.find({ 'copies.cloud': { $exists: false } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((n) => async () => ofNote(s, n)),
   ]
   let sent = 0
@@ -171,11 +189,15 @@ export async function checkOld(s: Copying) {
   const before = new Date(s.now().getTime() - CHECK_AFTER)
   const old = { $elemMatch: { checked_at: { $lt: before } } }
   const media = await s.db.media.find({ copies: old, 'copies.provider': 'cloud' }).sort({ _id: 1 }).limit(10).toArray()
+  const memPhotoDocs = await s.db.memories.find({ photos: { $elemMatch: { 'copies.cloud.checked_at': { $lt: before } } } }).sort({ _id: 1 }).limit(10).toArray()
   const asks = await s.db.asks.find({ 'voice.copies.cloud.checked_at': { $lt: before } }).sort({ _id: 1 }).limit(10).toArray()
   const greetings = await s.db.abouts.find({ 'greeting.copies.cloud.checked_at': { $lt: before } }).sort({ _id: 1 }).limit(10).toArray()
+  const photoDocs = await s.db.abouts.find({ photos: { $elemMatch: { 'copies.cloud.checked_at': { $lt: before } } } }).sort({ _id: 1 }).limit(10).toArray()
   const notes = await s.db.notes.find({ 'copies.cloud.checked_at': { $lt: before } }).sort({ _id: 1 }).limit(10).toArray()
   let healed = 0
-  for (const f of [...await Promise.all(media.map((m) => ofMedia(s, m))), ...asks.map((a) => ofAsk(s, a)), ...greetings.map((a) => ofGreeting(s, a)), ...notes.map((n) => ofNote(s, n))]) {
+  const memPhotos = memPhotoDocs.flatMap((m) => (m.photos ?? []).filter((p) => p.copies?.cloud && p.copies.cloud.checked_at < before).map((p) => ofMemoryPhoto(s, m, p)))
+  const aboutPhotos = photoDocs.flatMap((a) => (a.photos ?? []).filter((p) => p.copies?.cloud && p.copies.cloud.checked_at < before).map((p) => ofAboutPhoto(s, a, p)))
+  for (const f of [...await Promise.all(media.map((m) => ofMedia(s, m))), ...memPhotos, ...asks.map((a) => ofAsk(s, a)), ...greetings.map((a) => ofGreeting(s, a)), ...aboutPhotos, ...notes.map((n) => ofNote(s, n))]) {
     if (!f) continue
     const here = await isWhole(s.storage, f).catch(() => false)
     // A line that is down says nothing about the copy.

@@ -7,8 +7,9 @@ import { Confirm, useGuarded } from './ways.tsx'
 import { Keeping } from './legacy.tsx'
 import { SharedCollections } from './life.tsx'
 import { AboutLines } from './own.tsx'
+import { Avatar, PhotoGallery } from './photo.tsx'
 import { FamilyTree } from './tree.tsx'
-import { Notes, SpeakNote } from './notes.tsx'
+import { applyDictated, DictateButton, Notes, settleDictated, SpeakNote } from './notes.tsx'
 import { recordShort, type Spoken } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason, Tell } from './tell.tsx'
@@ -119,12 +120,10 @@ function FriendCard({ t, name }: { t: Text; name: string }) {
       <p>{t.friends.cardLead}</p>
       {link ? (
         <>
-          <div className="paper">
-            <div>
+          <div className="paper qr-center">
+            <div className="qr-head">
               <b className="mark">Vestigia</b>
-              <p className="kind">{t.friends.card}</p>
               <p className="owner">{name}</p>
-              <p>{location.host}</p>
             </div>
             <Qr text={link} />
           </div>
@@ -218,8 +217,9 @@ export function useFresh<T>(path: string, changed?: unknown) {
 }
 
 /** `memory`: only what was asked about this story. `embedded`: renders inside an existing parent block (e.g. on PersonPage). */
-export function AskedYou({ t, video, all = false, person, memory, changed, embedded = false }: { t: Text; video: boolean; all?: boolean; person?: string; memory?: string; changed?: unknown; embedded?: boolean }) {
+export function AskedYou({ t, video, all = false, limit, person, memory, changed, embedded = false }: { t: Text; video: boolean; all?: boolean; limit?: number; person?: string; memory?: string; changed?: unknown; embedded?: boolean }) {
   const [asks, setAsks] = useFresh<AskState>('/asks', changed)
+  const [dropping, setDropping] = useState<string | null>(null)
   const { busy, error, run } = useAction(t)
   // The question that has waited longest comes first.
   const questions = asks?.to_me.filter((q) => (!person || q.person.id === person) && (!memory || q.about?.id === memory)).toReversed() ?? []
@@ -248,11 +248,21 @@ export function AskedYou({ t, video, all = false, person, memory, changed, embed
                     <Deck t={t} src={`/api/v1/asks/${q.id}/voice`} ms={q.voice.duration_ms} />
                   </>
                 )}
-                <div className="big entry-actions"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
-                <p className="row links">
-                  {video && <a className="link" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>}
-                  <button className="link" disabled={busy} onClick={() => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${q.id}`)))}>{t.people.dropQuestion}</button>
-                </p>
+                <div className="big entry-actions"><a className="speak-go button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
+                {dropping === q.id ? (
+                  <div className="confirm-inline q-drop-row">
+                    <p><b>{t.people.dropQuestionConfirm}</b></p>
+                    <p className="row">
+                      <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { setAsks(await api<AskState>('DELETE', `/asks/${q.id}`)); setDropping(null) })}>{t.people.dropQuestionYes}</button>
+                      <button type="button" className="quiet" onClick={() => setDropping(null)}>{t.confirm.cancel}</button>
+                    </p>
+                  </div>
+                ) : (
+                  <p className="row q-drop-row">
+                    {video && <a className="quiet button drop-question-btn" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>}
+                    <button type="button" className="quiet drop-question-btn" disabled={busy} onClick={() => setDropping(q.id)}>{t.people.dropQuestion}</button>
+                  </p>
+                )}
               </div>
             </article>
           </div>
@@ -264,19 +274,33 @@ export function AskedYou({ t, video, all = false, person, memory, changed, embed
 
   if (questions.length === 0) return <Problem>{error}</Problem>
 
-  const shown = questions.slice(0, all ? undefined : 2)
+  const cap = limit ?? (all ? undefined : 2)
+  const shown = cap === undefined ? questions : questions.slice(0, cap)
   const cards = (
     <div className="q-stack">
       {shown.map((q) => (
         <article key={q.id} className="q-box pastel pastel-coral">
-          <p className="q-who">{q.own ? t.chat.ownQuestion : <><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && <> {t.people.about} <a className="link" href={`#/memory/${q.about.id}`}>«{q.about.title || t.memories.untitled}»</a></>}:</>}</p>
+          <div className="q-head-row">
+            <p className="q-who">{q.own ? t.chat.ownQuestion : <><b>{q.person.name}</b>{q.ai && ` (${t.ai.ai})`} {t.people.asks}{q.about && <> {t.people.about} <a className="link" href={`#/memory/${q.about.id}`}>«{q.about.title || t.memories.untitled}»</a></>}:</>}</p>
+            <span className="q-badge q-badge-new">{t.people.newQuestion}</span>
+          </div>
           <p className="question">{q.text || t.people.spoken}</p>
-          {q.voice && <p><AskVoice t={t} ask={q.id} ms={q.voice.duration_ms} big /></p>}
-          <div className="big"><a className="main button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
-          <p className="row links">
-            {video && <a className="link" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>}
-            <button className="link" disabled={busy} onClick={() => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${q.id}`)))}>{t.people.dropQuestion}</button>
-          </p>
+          {q.voice && <AskVoice t={t} ask={q.id} ms={q.voice.duration_ms} big />}
+          <div className="big"><a className="speak-go button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
+          {dropping === q.id ? (
+            <div className="confirm-inline q-drop-row">
+              <p><b>{t.people.dropQuestionConfirm}</b></p>
+              <p className="row">
+                <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { setAsks(await api<AskState>('DELETE', `/asks/${q.id}`)); setDropping(null) })}>{t.people.dropQuestionYes}</button>
+                <button type="button" className="quiet" onClick={() => setDropping(null)}>{t.confirm.cancel}</button>
+              </p>
+            </div>
+          ) : (
+            <p className="row q-drop-row">
+              {video && <a className="quiet button drop-question-btn" href={`#/reply/${q.id}/video`}>{t.people.onVideo}</a>}
+              <button type="button" className="quiet drop-question-btn" disabled={busy} onClick={() => setDropping(q.id)}>{t.people.dropQuestion}</button>
+            </p>
+          )}
         </article>
       ))}
     </div>
@@ -297,7 +321,9 @@ export function AskedYou({ t, video, all = false, person, memory, changed, embed
       <h2>{t.people.questionsForYou}</h2>
       <p className="sub-kicker">{t.people.waitingFromYou}</p>
       {cards}
-      {!all && questions.length > 2 && <p className="links"><a className="link" href="#/people">{t.people.moreQuestions}: {questions.length - 2}</a></p>}
+      {cap !== undefined && questions.length > cap && (
+        <p className="links"><a className="quiet button" href="#/questions/to-me">{t.people.moreQuestions}: {questions.length - cap} »</a></p>
+      )}
       <Problem>{error}</Problem>
     </section>
   )
@@ -433,6 +459,7 @@ function NewInvite({ t }: { t: Text }) {
 type Mine = AskState['from_me']
 /** Every question leads to its own page; unanswered questions always stand first. */
 function Questions({ t, asks, named = false, here, onDrop }: { t: Text; asks: Mine; named?: boolean; here?: string; onDrop?: (id: string) => void }) {
+  const [dropping, setDropping] = useState<string | null>(null)
   const waiting = asks.filter((a) => !a.answer)
   const answered = asks.filter((a) => a.answer)
   const renderList = (list: Mine) => (
@@ -446,13 +473,23 @@ function Questions({ t, asks, named = false, here, onDrop }: { t: Text; asks: Mi
                 {named && <b>{a.person.name}</b>}
                 <span className="said">{a.text || t.people.spoken}</span>
                 {story && story.id !== here && <small>{t.people.story} «{story.title || t.memories.untitled}»</small>}
-                <span className={a.answer ? 'new' : 'asked'}>
-                  {a.answer ? (a.answer.heard === false ? t.home.unheardNote : t.people.answered) : t.people.waiting}
+                <span className={a.answer ? (a.answer.heard === false ? 'q-badge q-badge-answer' : 'q-badge q-badge-done') : 'asked'}>
+                  {a.answer ? (a.answer.heard === false ? t.people.newAnswer : t.people.answered) : t.people.waiting}
                 </span>
               </span>
             </a>
             {a.voice && <AskVoice t={t} ask={a.id} ms={a.voice.duration_ms} />}
-            {!a.answer && onDrop && <button className="link" onClick={() => onDrop(a.id)}>{t.assistant.drop}</button>}
+            {!a.answer && onDrop && (dropping === a.id ? (
+              <div className="confirm-inline" style={{ width: '100%' }}>
+                <p><b>{t.people.dropQuestionConfirm}</b></p>
+                <p className="row">
+                  <button type="button" className="danger" onClick={() => { setDropping(null); onDrop(a.id) }}>{t.people.dropQuestionYes}</button>
+                  <button type="button" className="quiet" onClick={() => setDropping(null)}>{t.confirm.cancel}</button>
+                </p>
+              </div>
+            ) : (
+              <button type="button" className="link" onClick={() => setDropping(a.id)}>{t.assistant.drop}</button>
+            ))}
           </li>
         )
       })}
@@ -515,10 +552,13 @@ export function People({ t, user }: { t: Text; user: User }) {
           <ul className="list memories rows">
             {people?.items.map((p) => (
               <li key={p.id} className="pastel pastel-cream"><a className="go" href={`#/person/${p.id}`}>
-                <span>
-                  <b className="name">{p.name}</b>
-                  {p.note && <span className="person-subnote">{p.note}</span>}
-                  <small>{between(p) || t.people.nothingYet}</small>
+                <span className="close-row-main">
+                  <Avatar name={p.name} src={p.avatar ? `/api/v1/people/${p.id}/about/photos/${p.avatar}` : null} size="md" />
+                  <span>
+                    <b className="name">{p.name}</b>
+                    {p.note && <span className="person-subnote">{p.note}</span>}
+                    <small>{between(p) || t.people.nothingYet}</small>
+                  </span>
                 </span>
                 {p.fresh > 0 && <span className="new">{t.people.fresh}</span>}
               </a></li>
@@ -527,15 +567,39 @@ export function People({ t, user }: { t: Text; user: User }) {
         </section>
 
         <Circles t={t} />
-        <AskedYou t={t} video={user.features.video} all />
+        <AskedYou t={t} video={user.features.video} limit={3} />
         <Problem>{error}</Problem>
 
-        {asks && asks.from_me.length > 0 && (
-          <section className="page-block">
-            <h2>{t.people.questionsFromMe}</h2>
-            <Questions t={t} asks={asks.from_me} named onDrop={(id) => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${id}`)))} />
-          </section>
-        )}
+        {asks && (() => {
+          const freshAnswers = asks.from_me.filter((a) => a.answer && a.answer.heard === false)
+          const recentWaiting = asks.from_me.filter((a) => !a.answer).slice(0, 3)
+          const activeFromMe = [...freshAnswers, ...recentWaiting]
+          const totalQuestions = asks.to_me.length + (asks.answered_to_me?.length ?? 0) + asks.from_me.length
+          if (totalQuestions === 0) return null
+          return (
+            <section className="page-block">
+              <h2>{t.people.questionsFromMe}</h2>
+              {activeFromMe.length > 0 ? (
+                <>
+                  <p className="hint after" style={{ marginBottom: '0.8rem' }}>{t.people.latestOnly}</p>
+                  <Questions t={t} asks={activeFromMe} named onDrop={(id) => run(async () => setAsks(await api<AskState>('DELETE', `/asks/${id}`)))} />
+                </>
+              ) : (
+                <p className="hint after" style={{ marginBottom: 0 }}>{t.people.latestOnly}</p>
+              )}
+              <div className="q-more-bar">
+                <a className="main button q-all-btn" href="#/questions">
+                  <span className="q-all-title">{t.people.allQuestionsBtn}</span>
+                  {(asks.to_me.length + freshAnswers.length) > 0 && (
+                    <span className="q-all-badges">
+                      <span className="q-badge q-badge-new">{t.people.newShort}: {asks.to_me.length + freshAnswers.length}</span>
+                    </span>
+                  )}
+                </a>
+              </div>
+            </section>
+          )
+        })()}
       </div>
     </section>
   )
@@ -561,10 +625,10 @@ function PersonNote({ t, person, able, onSaved }: { t: Text; person: Person; abl
       ) : (
         <div className="person-note-editor page-block pastel pastel-sky">
           <p className="hint after">{t.people.noteHint}</p>
-          <SpeakNote t={t} kind="person" of={person.id} longest={NOTE_MAX_MS} hasText={Boolean(draft.trim())} able={able} first={t.people.noteVoice}
-            before={async () => { if (draft.trim() !== (person.note ?? '').trim()) await save() }} onSent={() => { setSpoken((n) => n + 1); setEditing(false) }} />
           <Form onSubmit={() => run(async () => { await save(); setEditing(false) })}>
             <label>{t.people.noteOrWrite}<textarea name="note" maxLength={300} rows={2} value={draft} placeholder={t.people.notePlaceholder} onChange={(e) => setDraft(e.target.value)} /></label>
+            <SpeakNote t={t} kind="person" of={person.id} longest={NOTE_MAX_MS} hasText={Boolean(draft.trim())} able={able} first={t.people.noteVoice}
+              before={async () => { if (draft.trim() !== (person.note ?? '').trim()) await save() }} onSent={() => { setSpoken((n) => n + 1); setEditing(false) }} />
             <Problem>{error}</Problem>
             <p className="row">
               <button className="main" disabled={busy}>{t.profile.save}</button>
@@ -595,7 +659,9 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
   if (data === undefined) return null
   const back = <p className="links"><a className="link" href="#/people">{t.people.backToAll}</a></p>
   if (!data) return <section className="card"><Problem>{t.people.notClose}</Problem>{back}</section>
-  const { person, about, tree, greeting, stories, mine, from_me, answered } = data
+  const { person, about, tree, greeting, photos = [], stories, mine, from_me, answered } = data
+  const mainPhoto = photos.find((p) => p.main) ?? photos[0] ?? null
+  const personAvatar = mainPhoto ? `/api/v1/people/${person.id}/about/photos/${mainPhoto.id}` : null
   const day = (at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
   // The stories already open come first; the order does not change while the person is choosing.
   const shown = every ? mine : mine.filter((m, i) => m.open || i < FEW)
@@ -607,16 +673,22 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
   const orderedStories = stories.map((m) => ({ m, status: sharedStatus(m, openQuestions) })).sort((a, b) => (SHARED_RANK[a.status] - SHARED_RANK[b.status]) || Date.parse(b.m.updated_at ?? b.m.recorded_at) - Date.parse(a.m.updated_at ?? a.m.recorded_at))
   return (
     <section>
-      <h1>{person.name}</h1>
+      <div className="person-head">
+        {personAvatar && <Avatar name={person.name} src={personAvatar} size="lg" />}
+        <h1>{person.name}</h1>
+      </div>
       <PersonNote t={t} person={person} able={able} onSaved={(note) => setData((cur) => cur && { ...cur, person: { ...cur.person, note } })} />
       <div className="big first"><a className="speak-go button center" href={`#/ask/${id}`}>{t.people.ask}</a></div>
       <Problem>{error}</Problem>
       <div className="page-blocks">
-        {(about.length > 0 || greeting) && (
+        {(about.length > 0 || greeting || photos.length > 0) && (
           <section className="page-block">
             <h2>{t.people.aboutPerson} · {person.name}</h2>
+            {photos.length > 0 && (
+              <PhotoGallery t={t} photos={photos} urlOf={(pid) => `/api/v1/people/${person.id}/about/photos/${pid}`} readOnly />
+            )}
             {greeting && (
-              <div className="greeting-box" style={{ marginTop: 0, marginBottom: about.length ? '0.9rem' : 0 }}>
+              <div className="greeting-box" style={{ marginTop: photos.length ? '0.9rem' : 0, marginBottom: about.length ? '0.9rem' : 0 }}>
                 <h3>{t.about.greetingTitle}</h3>
                 <Deck t={t} src={`/api/v1/people/${person.id}/about/greeting`} ms={greeting.duration_ms} />
               </div>
@@ -628,7 +700,7 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
         {tree && tree.length > 0 && (
           <section className="page-block">
             <h2>{t.tree.title} · {person.name}</h2>
-            <FamilyTree t={t} readOnly items={tree} ownerName={person.name} />
+            <FamilyTree t={t} readOnly items={tree} ownerName={person.name} ownerAvatar={personAvatar} />
           </section>
         )}
 
@@ -722,6 +794,7 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
   const [ask] = useFresh<AskOne>(`/asks/${id}`)
   const [gone, setGone] = useState(false)
   const { busy, error, run } = useAction(t)
+  const [dropping, setDropping] = useState(false)
   useEffect(() => { api('GET', `/asks/${id}`).catch((e) => setGone(e instanceof ApiFailure && e.code === 'not_found')) }, [id])
   const back = (href: string, label: string) => <p className="links"><a className="link" href={href}>{label}</a></p>
   if (gone) return <section className="card"><Problem>{t.people.questionGone}</Problem>{back('#/people', t.people.backToAll)}</section>
@@ -729,22 +802,49 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
   const { person, answer, recording, mine } = ask
   const home = ask.own || ask.ai ? '#/people' : `#/person/${person.id}`
   const tale = answer ?? ask.about
+  const e = t.memories.entry
+  const askedDay = new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(ask.at))
   return (
     <section className="card wide">
-      <p>{ask.own ? t.chat.ownQuestion : mine ? <>{t.people.youAsk} <b>{person.name}</b></> : <><b>{person.name}</b>{ask.ai && ` (${t.ai.ai})`} {t.people.asks}</>}<br />{new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(ask.at))}</p>
-      <h1 className="question">{ask.text || t.people.spoken}</h1>
-      {ask.voice && <p><AskVoice t={t} ask={ask.id} ms={ask.voice.duration_ms} big /></p>}
-      <section className="block">
-        <h2>{ask.answered ? t.people.theAnswer : t.people.waiting}</h2>
-        {recording && <Recorded t={t} memory={answer!.id} file={recording} words={recording.words} onKnown={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
-        {!ask.answered && (mine ? <p>{t.people.waitingLead}</p> : <div className="big"><a className="main button" href={`#/reply/${ask.id}`}>{t.assistant.answer}</a></div>)}
-        {tale && <p>{answer ? t.people.answerIn : t.people.questionAbout} <a className="link" href={`#/memory/${tale.id}`}>«{tale.title || t.memories.untitled}»</a></p>}
-      </section>
+      <h1>{mine ? `${t.people.youAsk} ${person.name}` : ask.own ? e.wantedToTell : e.askedYou}</h1>
+      <div className="page-blocks">
+        <section className={ask.answered ? 'page-block pastel pastel-mint' : 'page-block pastel pastel-coral reply-card'}>
+          <div className="entry-head">
+            <span className="entry-tag">{askedDay}</span>
+            <span className="entry-pill">{ask.voice ? e.askedByVoice : e.writtenAsText}</span>
+          </div>
+          {!mine && !ask.own && <p className="q-who"><b>{person.name}</b>{ask.ai && ` (${t.ai.ai})`} {t.people.asks}:</p>}
+          <p className="reply-question">{ask.text || t.people.spoken}</p>
+          {ask.voice && (
+            <>
+              {ask.text && <p className="q-voice-hint">{e.transcribedBy}</p>}
+              <AskVoice t={t} ask={ask.id} ms={ask.voice.duration_ms} big />
+            </>
+          )}
+        </section>
+
+        <section className={ask.answered ? 'page-block pastel pastel-cream' : 'page-block pastel pastel-sky'}>
+          <h2>{ask.answered ? t.people.theAnswer : t.people.waiting}</h2>
+          {recording && <Recorded t={t} memory={answer!.id} file={recording} words={recording.words} onKnown={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
+          {!ask.answered && (mine ? <p>{t.people.waitingLead}</p> : <div className="big"><a className="speak-go button" href={`#/reply/${ask.id}`}>{t.assistant.answer}</a></div>)}
+          {tale && <p style={{ marginTop: '0.9rem', marginBottom: 0 }}>{answer ? t.people.answerIn : t.people.questionAbout} <a className="link" href={`#/memory/${tale.id}`}>«{tale.title || t.memories.untitled}»</a></p>}
+        </section>
+      </div>
       <Problem>{error}</Problem>
-      <p className="row links">
-        {mine && <a className="quiet button" href={`#/ask/${person.id}${tale ? `/${tale.id}` : ''}`}>{t.people.askMore}</a>}
-        {!ask.answered && <button className="link" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/asks/${ask.id}`); location.hash = home })}>{t.people.dropQuestion}</button>}
-      </p>
+      {!ask.answered && dropping ? (
+        <div className="confirm-inline">
+          <p><b>{t.people.dropQuestionConfirm}</b></p>
+          <p className="row">
+            <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/asks/${ask.id}`); location.hash = home })}>{t.people.dropQuestionYes}</button>
+            <button type="button" className="quiet" onClick={() => setDropping(false)}>{t.confirm.cancel}</button>
+          </p>
+        </div>
+      ) : (
+        <p className="row q-drop-row">
+          {mine && <a className="quiet button drop-question-btn" href={`#/ask/${person.id}${tale ? `/${tale.id}` : ''}`}>{t.people.askMore}</a>}
+          {!ask.answered && <button type="button" className="quiet drop-question-btn" disabled={busy} onClick={() => setDropping(true)}>{t.people.dropQuestion}</button>}
+        </p>
+      )}
       {back(home, ask.own || ask.ai ? t.people.backToAll : `${t.people.toPerson} ${person.name}`)}
     </section>
   )
@@ -764,7 +864,7 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
   }, [about])
   if (to === undefined) return null
   if (!to) return <section className="card"><Problem>{t.people.notClose}</Problem><a className="link" href="#/people">{t.people.title}</a></section>
-  const send = () => run(async () => { await api('POST', '/asks', { to: person, text, about: about ?? null }); setText(''); setSent(true) })
+  const send = () => run(async () => { settleDictated(); await api('POST', '/asks', { to: person, text, about: about ?? null }); setText(''); setSent(true) })
   const passages = story?.media.map((f) => ({
     id: f.id,
     question: f.question,
@@ -772,42 +872,58 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
   })).filter((p) => p.text || p.question) ?? []
   const hasStoryText = passages.some((p) => p.text)
   return (
-    <section className={about ? 'card wide' : 'card'}>
+    <section className={about ? 'card wide' : 'card tell-card'}>
       <h1>{sent ? t.people.sent : t.people.askTitle}</h1>
       <p>{sent ? t.people.sentLead : <>{t.people.to}: <b>{to.name}</b></>}</p>
-      {!sent && story && (
-        <section className="page-block pastel pastel-cream ask-story-box">
-          <h2>{t.people.aboutStoryHead}: «{story.title || t.memories.untitled}»</h2>
-          {hasStoryText ? (
-            <div className="ask-story-scroll">
-              {passages.map((p) => (
-                <div key={p.id} className="ask-story-part">
-                  {p.question && <p className="ask-story-q">{p.question}</p>}
-                  {p.text && <p className="said">{p.text}</p>}
+      <div className="page-blocks">
+        {!sent && story && (
+          <section className="page-block pastel pastel-cream ask-story-box">
+            <h2>{t.people.aboutStoryHead}: «{story.title || t.memories.untitled}»</h2>
+            {hasStoryText ? (
+              <div className="ask-story-scroll">
+                {passages.map((p) => (
+                  <div key={p.id} className="ask-story-part">
+                    {p.question && <p className="ask-story-q">{p.question}</p>}
+                    {p.text && <p className="said">{p.text}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="hint after">{t.people.aboutStoryNoText} <a className="link" href={`#/memory/${story.id}`}>{t.people.look}</a></p>
+            )}
+          </section>
+        )}
+        {sent ? (
+          <section className="page-block pastel pastel-mint">
+            <div className="big">
+              <button className="main" onClick={onDone}>{t.tell.done}</button>
+              <button className="quiet" onClick={() => setSent(false)}>{t.people.askMore}</button>
+            </div>
+          </section>
+        ) : (
+          <>
+            <section className="page-block pastel pastel-mint">
+              <AskAloud t={t} to={person} about={about} onSent={() => setSent(true)} />
+            </section>
+            <section className="page-block pastel pastel-cream">
+              <Form onSubmit={send}>
+                <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
+                <DictateButton t={t} hasText={Boolean(text.trim())} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+                <Problem>{error}</Problem>
+                <div className="big">
+                  <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <p className="hint after">{t.people.aboutStoryNoText} <a className="link" href={`#/memory/${story.id}`}>{t.people.look}</a></p>
-          )}
-        </section>
-      )}
-      {sent ? <div className="big"><button className="main" onClick={onDone}>{t.tell.done}</button><button className="link" onClick={() => setSent(false)}>{t.people.askMore}</button></div> : (
-        <>
-        <AskAloud t={t} to={person} about={about} onSent={() => setSent(true)} />
-        <Form onSubmit={send}>
-          <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
-          <Problem>{error}</Problem>
-          <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>
-          {!about && (
-            <div className="ideas">
-              <h3>{t.people.ideasTitle}</h3>
-              {t.people.ideas.map((i) => <button key={i} type="button" className="provider" onClick={() => setText(i)}>{i}</button>)}
-            </div>
-          )}
-        </Form>
-        </>
-      )}
+                {!about && (
+                  <div className="ideas">
+                    <h3>{t.people.ideasTitle}</h3>
+                    {t.people.ideas.map((i) => <button key={i} type="button" className="provider" onClick={() => setText(i)}>{i}</button>)}
+                  </div>
+                )}
+              </Form>
+            </section>
+          </>
+        )}
+      </div>
     </section>
   )
 }
@@ -873,7 +989,7 @@ export function Reply({ t, user, onUser, id, video, onDone }: { t: Text; user: U
   useEffect(() => { api<AskState>('GET', '/asks').then((s) => setAsk(s.to_me.find((a) => a.id === id) ?? null), () => setAsk(null)) }, [id])
   if (ask === undefined) return null
   if (!ask) return <section className="card"><Problem>{t.people.noQuestion}</Problem><a className="link" href="#/memories">{t.memories.back}</a></section>
-  return <Tell t={t} user={user} onUser={onUser} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, question: ask, from: ask.own ? undefined : { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
+  return <Tell t={t} user={user} onUser={onUser} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, aboutTitle: ask.about?.title, question: ask, from: ask.own ? undefined : { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
 }
 
 // ---- Opening a story to someone

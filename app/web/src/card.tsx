@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { encode } from 'uqr'
 import { api, ApiFailure, type CardSecrets, type CardState, type Methods, type User } from './api.ts'
+import { applyDictated, DictateButton } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import type { Language, Text } from './text.ts'
 
@@ -154,22 +155,26 @@ function SecretStep({ t, asked, busy, error, onEnter, onForgot }: { t: Text; ask
   const [secret, setSecret] = useState('')
   const [forgot, setForgot] = useState(Boolean(asked.entry_at))
   return (
-    <section className="card">
+    <section className="card tell-card">
       <h1>{t.card.secret}</h1>
-      <p>{t.card.secretAsk}</p>
-      <Form onSubmit={() => onEnter(secret)}>
-        <label>{t.card.secret}<input name="secret" autoComplete="off" autoCapitalize="words" spellCheck={false} autoFocus required maxLength={80} disabled={busy} value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
-        {asked.hint && <p>{t.card.yourHint} <b>{asked.hint}</b></p>}
-        <Problem>{error}</Problem>
-        <div className="big"><button className="main" disabled={busy}>{t.signIn.enter}</button></div>
-      </Form>
-      {!forgot && <p className="links"><button className="link" onClick={() => setForgot(true)}>{t.card.forgot}</button></p>}
-      {forgot && (
-        <div className="panel notice forgot">
-          <p>{!asked.can_wait ? t.card.otherWay : !asked.entry_at ? t.card.waitLead : `${t.card.waitUntil} ${longDay(asked.entry_at)}. ${t.card.waitKeep}`}</p>
-          {asked.can_wait && !asked.entry_at && <button className="quiet" disabled={busy} onClick={onForgot}>{t.card.waitStart}</button>}
-        </div>
-      )}
+      <div className="page-blocks">
+        <section className="page-block pastel pastel-cream">
+          <p>{t.card.secretAsk}</p>
+          <Form onSubmit={() => onEnter(secret)}>
+            <label>{t.card.secret}<input name="secret" autoComplete="off" autoCapitalize="words" spellCheck={false} autoFocus required maxLength={80} disabled={busy} value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
+            {asked.hint && <p>{t.card.yourHint} <b>{asked.hint}</b></p>}
+            <Problem>{error}</Problem>
+            <div className="big"><button className="main" disabled={busy}>{t.signIn.enter}</button></div>
+          </Form>
+          {!forgot && <p className="links"><button className="link" onClick={() => setForgot(true)}>{t.card.forgot}</button></p>}
+          {forgot && (
+            <div className="panel notice forgot">
+              <p>{!asked.can_wait ? t.card.otherWay : !asked.entry_at ? t.card.waitLead : `${t.card.waitUntil} ${longDay(asked.entry_at)}. ${t.card.waitKeep}`}</p>
+              {asked.can_wait && !asked.entry_at && <button className="quiet" disabled={busy} onClick={onForgot}>{t.card.waitStart}</button>}
+            </div>
+          )}
+        </section>
+      </div>
     </section>
   )
 }
@@ -198,19 +203,23 @@ export function CardSignIn({ t, token, onDone, onBack }: { t: Text; token: strin
     )
   }
   return (
-    <section className="card">
+    <section className="card tell-card">
       <h1>{t.card.signInTitle}</h1>
-      {token && !error ? (
-        <>
-          <p>{t.card.signInScanned}</p>
-          <div className="big"><button className="main" disabled={busy} onClick={() => enter({ token })}>{t.signIn.enter}</button></div>
-        </>
-      ) : (
-        <>
-          <p>{t.card.signInLead}</p>
-          <ShowCard t={t} busy={busy} error={error} onCard={enter} />
-        </>
-      )}
+      <div className="page-blocks">
+        <section className="page-block pastel pastel-sky">
+          {token && !error ? (
+            <>
+              <p>{t.card.signInScanned}</p>
+              <div className="big"><button className="main" disabled={busy} onClick={() => enter({ token })}>{t.signIn.enter}</button></div>
+            </>
+          ) : (
+            <>
+              <p>{t.card.signInLead}</p>
+              <ShowCard t={t} busy={busy} error={error} onCard={enter} />
+            </>
+          )}
+        </section>
+      </div>
       <p className="links"><button className="link" onClick={onBack}>{t.card.back}</button></p>
     </section>
   )
@@ -229,7 +238,12 @@ export function SecretFields({ t, value, onChange }: { t: Text; value: { secret:
   return (
     <>
       <label>{t.card.secretNew}<input name="new_secret" autoComplete="off" spellCheck={false} maxLength={80} value={value.secret} onChange={(e) => onChange({ ...value, secret: e.target.value })} /></label>
-      {value.secret.trim() && <label>{t.card.hint}<input name="secret_hint" autoComplete="off" maxLength={120} placeholder={t.card.hintExample} value={value.hint} onChange={(e) => onChange({ ...value, hint: e.target.value })} /></label>}
+      {value.secret.trim() && (
+        <>
+          <label>{t.card.hint}<input name="secret_hint" autoComplete="off" maxLength={120} placeholder={t.card.hintExample} value={value.hint} onChange={(e) => onChange({ ...value, hint: e.target.value })} /></label>
+          <DictateButton t={t} compact hasText={Boolean(value.hint.trim())} onText={(w, m) => onChange({ ...value, hint: applyDictated(value.hint, w, m).slice(0, 120) })} />
+        </>
+      )}
     </>
   )
 }
@@ -246,26 +260,34 @@ export function CardScreen({ t, user, card, leaving, onDone, onLeave }: { t: Tex
   return (
     <section className="card wide">
       <h1>{t.card.title}</h1>
-      <p>{leaving ? t.card.leaving : t.card.lead}</p>
-      <div className="paper">
-        <div>
-          <b className="mark">Vestigia</b>
-          <p className="kind">{t.card.key}</p>
-          <p className="owner">{user.display_name}</p>
-          <p className="digits">{inFours(card.number)}</p>
-          <p>{location.host}</p>
-        </div>
-        <Qr text={cardLink(card.token)} />
+      <p className="lead">{leaving ? t.card.leaving : t.card.lead}</p>
+      <div className="page-blocks">
+        <section className="page-block">
+          <div className="paper">
+            <div>
+              <b className="mark">Vestigia</b>
+              <p className="kind">{t.card.key}</p>
+              <p className="owner">{user.display_name}</p>
+              <p className="digits">{inFours(card.number)}</p>
+              <p>{location.host}</p>
+            </div>
+            <Qr text={cardLink(card.token)} />
+          </div>
+          <p>{t.card.byHand}</p>
+          <p style={{ marginBottom: 0 }}>{t.card.keep}</p>
+        </section>
+        <section className="page-block pastel pastel-cream">
+          <h2>{t.card.secret}</h2>
+          {hasSecret ? <p style={{ marginBottom: 0 }}>{t.card.secretStays}</p> : <><p>{t.card.secretLead}</p><SecretFields t={t} value={words} onChange={setWords} /></>}
+        </section>
+        <section className="page-block pastel pastel-mint">
+          <Problem>{error}</Problem>
+          <p className="row" style={{ marginBottom: 0 }}>
+            <button className="speak-go" disabled={busy} onClick={saved}>{leaving ? t.card.savedLeave : t.card.saved}</button>
+            <button className="quiet" onClick={() => print()}>{t.card.print}</button>
+          </p>
+        </section>
       </div>
-      <p>{t.card.byHand}</p>
-      <p>{t.card.keep}</p>
-      <h2>{t.card.secret}</h2>
-      {hasSecret ? <p>{t.card.secretStays}</p> : <><p>{t.card.secretLead}</p><SecretFields t={t} value={words} onChange={setWords} /></>}
-      <Problem>{error}</Problem>
-      <p className="row">
-        <button className="main" disabled={busy} onClick={saved}>{leaving ? t.card.savedLeave : t.card.saved}</button>
-        <button className="quiet" onClick={() => print()}>{t.card.print}</button>
-      </p>
       <p className="links">
         {leaving && <button className="link" onClick={() => onLeave(true)}>{t.card.leaveWithout}</button>}
         <button className="link" onClick={onDone}>{leaving ? t.card.stay : t.card.later}</button>

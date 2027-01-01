@@ -104,8 +104,15 @@ function convert(ffmpeg: string, original: AsyncIterable<Buffer>, size: number) 
   return { sound: sound(), levels, stop: () => program.kill() }
 }
 
-/** What failed before a new start may succeed after it. */
-export const tryAgain = (s: Core) => s.db.media.updateMany({ listening_tries: { $exists: true } }, { $unset: { listening_tries: true, listening_error: true } })
+/**
+ * Transient failures (such as a shutdown mid-conversion) are retried after a restart.
+ * Permanently unreadable files (`FFMPEG_*`, `NO_SOUND`) and deleted stories are not retried on every boot.
+ */
+export const tryAgain = (s: Core) =>
+  s.db.media.updateMany(
+    { listening_tries: { $exists: true }, listening_error: { $not: /^(FFMPEG_|NO_SOUND$|DELETED$)/ } },
+    { $unset: { listening_tries: true, listening_error: true } },
+  )
 
 /** Makes one copy that is still missing, the newest first. Returns false if there is nothing to do. */
 export async function prepareOne(s: Core, ffmpeg: string): Promise<boolean> {
@@ -118,7 +125,10 @@ export async function prepareOne(s: Core, ffmpeg: string): Promise<boolean> {
   )
   if (!media) return false
   const memory = await s.db.memories.findOne({ _id: media.memory_id })
-  if (!memory) return true
+  if (!memory || memory.status === 'deleted') {
+    await s.db.media.updateOne({ _id: media._id }, { $set: { listening_tries: MAX_TRIES, listening_error: 'DELETED' } })
+    return true
+  }
   const path = listeningPath(media)
   const work = convert(ffmpeg, getFile(s.storage, keyOf(s, memory), originalPath(media), media.size), media.size)
   try {

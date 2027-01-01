@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiFailure, type Person, type User } from './api.ts'
-import { Notes, SpeakNote } from './notes.tsx'
+import { applyDictated, DictateButton, Notes, settleDictated, SpeakNote } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useFresh } from './people.tsx'
 import type { Text } from './text.ts'
@@ -28,7 +28,9 @@ function Choose({ t, label, name, value, people, taken, onChange }: { t: Text; l
       {value?.answer === 'outside' ? (
         <>
           <label>{t.legacy.name}<input name={`${name}-name`} required maxLength={100} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} /></label>
+          <DictateButton t={t} compact hasText={Boolean(value.name.trim())} onText={(w, m) => onChange({ ...value, name: applyDictated(value.name, w, m).slice(0, 100) })} />
           <label>{t.legacy.contact}<input name={`${name}-contact`} maxLength={200} value={value.contact} onChange={(e) => onChange({ ...value, contact: e.target.value })} /></label>
+          <DictateButton t={t} compact hasText={Boolean(value.contact.trim())} onText={(w, m) => onChange({ ...value, contact: applyDictated(value.contact, w, m).slice(0, 200) })} />
         </>
       ) : value && <p className="hint">{t.legacy.answers[value.answer]}</p>}
     </div>
@@ -55,6 +57,7 @@ export function LegacyPage({ t, user }: { t: Text; user: User }) {
   const put = (change: Partial<Legacy>) => { setWishes({ ...wishes, ...change }); setSaved(false) }
   const [first, second] = wishes.keepers
   const keep = async () => {
+    settleDictated()
     setWishes(await api<Legacy>('PUT', '/me/legacy', {
       mode: wishes.mode, collections: wishes.mode === 'selected_collections' ? wishes.collections : [], letter: wishes.letter, donations: wishes.donations,
       keepers: wishes.keepers.map((k) => (k.person ? { person: k.person } : { name: k.name, contact: k.contact })),

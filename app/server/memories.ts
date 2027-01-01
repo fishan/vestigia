@@ -7,7 +7,7 @@ import { afterRecording, allowListening, answerQuestion, beginTalk, followRecord
 import { circleFor, circlesOf, enterCircle, together } from './circles.ts'
 import { newId, sha256 } from './crypto.ts'
 import { SPEECH, understands } from './ai/speech.ts'
-import { SIGNS, type MediaFile, type Memory, type Upload } from './db.ts'
+import { SIGNS, type MediaFile, type Memory, type MemoryPhoto, type Upload } from './db.ts'
 import { record, userChain } from './events.ts'
 import { countDropped, countUse, sentToday } from './fair.ts'
 import { mustBeHere } from './farewell.ts'
@@ -26,11 +26,32 @@ const ABANDONED_MS = 24 * HOUR
 const CLOSING_MS = HOUR / 4
 const MAX_PART = 8 * 1024 ** 2
 const MAX_PARTS = 5000
+const MIN_STORY_MS = 2000
+export const MAX_MEMORY_PHOTOS = 5
+const MAX_MEMORY_PHOTO_BYTES = 2 * 1024 ** 2
+const PHOTO_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const
 /** Begun and not yet sent. More than a telephone keeps waiting after weeks without a connection; empty ones go after a day. */
 const MAX_DRAFTS = 50
+
+export type MemoryPhotoView = { id: string; caption: string; year: string; size: number; created_at: Date }
+
+function validPhotoBytes(mime: (typeof PHOTO_MIMES)[number], body: Buffer) {
+  if (mime === 'image/jpeg') return body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff
+  if (mime === 'image/png') return body.length >= 4 && body[0] === 0x89 && body[1] === 0x50 && body[2] === 0x4e && body[3] === 0x47
+  return body.length >= 12 && body.subarray(0, 4).toString('ascii') === 'RIFF' && body.subarray(8, 12).toString('ascii') === 'WEBP'
+}
+
+export function memoryPhotosOf(s: Core, m: Memory): MemoryPhotoView[] {
+  if (!m.photos?.length) return []
+  const key = keyOf(s, m)
+  return m.photos.map((p) => {
+    const meta = (p.meta_sealed ? open(key, `photo:${p.id}`, p.meta_sealed) : { caption: '', year: '' }) as { caption?: string; year?: string }
+    return { id: p.id, caption: meta.caption ?? '', year: meta.year ?? '', size: p.size, created_at: p.created_at }
+  })
+}
 // The type is chosen from this list and never taken from the file, so a file cannot pretend to be a web page.
 export const TYPES = { audio: ['audio/webm', 'audio/mp4', 'audio/ogg'], video: ['video/webm', 'video/mp4'] } as const
-export const EXTENSIONS: Record<string, string> = { webm: 'webm', mp4: 'mp4', ogg: 'ogg' }
+export const EXTENSIONS: Record<string, string> = { webm: 'webm', mp4: 'mp4', ogg: 'ogg', jpeg: 'jpg', png: 'png', webp: 'webp' }
 
 const id = z.uuid()
 const title = z.string().trim().max(200)
@@ -84,12 +105,12 @@ export async function showShared(s: Member, list: Memory[]) {
   const media = await s.db.media.find({ memory_id: { $in: list.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
   return list.map((m) => {
     const owned = media.filter((f) => f.memory_id === m._id)
-    const { id: memoryId, title, recorded_at, language, media: files, status, version, participants } = show(s, m, owned)
+    const { id: memoryId, title, recorded_at, language, media: files, photos, status, version, participants } = show(s, m, owned)
     const masked = files.map((f, i) => (owned[i]!.question_voice?.from === s.auth.user._id ? f : { ...f, question_voice: null }))
     const access = m.access.people?.find((p) => p.id === s.auth.user._id)
     const participated = participants.some((p) => p.person_id === s.auth.user._id)
     return {
-      id: memoryId, status, version, title, recorded_at, updated_at: m.updated_at, language, media: masked,
+      id: memoryId, status, version, title, recorded_at, updated_at: m.updated_at, language, media: masked, photos,
       participants: participants.map((p) => ({ name: p.name })), participated,
       owner: { id: m.owner_id, name: owners.find((o) => o._id === m.owner_id)?.display_name ?? '' },
       heard: Boolean(access?.heard_at), heard_at: access?.heard_at ?? null, sign: access?.sign ?? null,
@@ -129,6 +150,7 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   recorded_at: m.recorded_at,
   deleted_at: m.deleted_at,
   erased_after: m.deleted_at && new Date(m.deleted_at.getTime() + RESTORE_MS),
+  photos: memoryPhotosOf(s, m),
   media: media.map((f) => ({ question_by: askedBy(f, questionOf(s, m, f)), id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f), question_voice: f.question_voice?.ask ?? null, listening: listeningOf(f) })),
 })
 const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
@@ -288,7 +310,7 @@ export async function eraseMemory(s: Services, memory: Memory) {
   await s.db.transaction(async (tx) => {
     const files = await s.db.media.find({ memory_id: memory._id }, { session: tx }).toArray()
     const uploads = await s.db.uploads.find({ memory_id: memory._id }, { session: tx }).toArray()
-    const size = [...files, ...uploads.flatMap((u) => u.parts)].reduce((sum, f) => sum + f.size, 0)
+    const size = [...files, ...uploads.flatMap((u) => u.parts), ...(memory.photos ?? [])].reduce((sum, f) => sum + f.size, 0)
     const { deletedCount } = await s.db.memories.deleteOne({ _id: memory._id }, { session: tx })
     if (!deletedCount) return
     await s.db.media.deleteMany({ memory_id: memory._id }, { session: tx })
@@ -321,7 +343,7 @@ async function dropUpload(s: Services, upload: Upload) {
 }
 
 /** What server/copies.ts sends to the second place. */
-const COPIED = /^(memories|asks|about_greeting|notes)\//
+const COPIED = /^(memories|asks|about_greeting|about_photos|notes)\//
 
 /** Removes files that no longer have a key. The list is kept until each one is really gone. */
 export async function removeErasedFiles(s: Services) {
@@ -367,6 +389,7 @@ async function changeStatus(s: Member, memory: Memory, to: 'saved' | 'deleted') 
       { returnDocument: 'after', session: tx },
     )
     if (m) await countDropped(s, tx, m, to === 'deleted' ? at : memory.deleted_at ?? at, to === 'saved')
+    if (m && to === 'saved') await s.db.media.updateMany({ memory_id: m._id, listening_error: 'DELETED' }, { $unset: { listening_tries: true, listening_error: true } }, { session: tx })
     if (m) await record(s.db, tx, { chain: userChain(userId), type: to === 'deleted' ? 'MemoryDeleted' : 'MemoryRestored', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, at })
     return m
   })
@@ -565,6 +588,16 @@ export const memoryRoutes: Route[] = [
       const body = z.object({ parts: z.number().int().min(1).max(MAX_PARTS), duration_ms: z.number().int().min(0).max(48 * HOUR).nullable() }).parse(s.req.body)
       const upload = await ownUpload(s)
       if (upload) {
+        if (body.duration_ms !== null && body.duration_ms < MIN_STORY_MS) {
+          const memory = await s.db.memories.findOne({ _id: upload.memory_id })
+          if (memory && memory.status === 'draft' && (await s.db.media.countDocuments({ memory_id: memory._id })) === 0) {
+            await eraseMemory(s, memory)
+          } else {
+            await dropUpload(s, upload)
+          }
+          await removeErasedFiles(s)
+          throw new ApiError('recording_too_short', 'Recordings shorter than two seconds are not kept.')
+        }
         const memory = await finishUpload(s, upload._id, body)
         if (memory) return { memory: await showOne(s, memory) }
       }
@@ -626,6 +659,122 @@ export const memoryRoutes: Route[] = [
       const file = await s.db.media.findOne({ _id: String(s.req.params.media), memory_id: memory._id })
       if (!file?.listening) throw missing()
       await sendRecording(s, keyOf(s, memory), listeningPath(file), file.listening)
+    },
+  },
+  {
+    method: 'post', path: '/memories/:id/photos', who: 'member',
+    async run(s) {
+      await mustBeHere(s)
+      const me = s.auth.user._id
+      await limit(s, 'memory_photo', me, 30, HOUR)
+      const memory = await openMemory(s, s.req.params.id, ['saved'])
+      const parsedMime = z.enum(PHOTO_MIMES).safeParse(s.req.headers['content-type'])
+      if (!parsedMime.success) throw new ApiError('photo_kind', 'Please choose a JPEG, PNG, or WebP photograph.')
+      const mime = parsedMime.data
+      const q = z.object({
+        caption: z.string().trim().max(240).optional().default(''),
+        year: z.string().trim().max(40).optional().default(''),
+      }).parse(s.req.query)
+      let body: Buffer
+      try {
+        body = await readBody(s, MAX_MEMORY_PHOTO_BYTES)
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'invalid_request') throw new ApiError('photo_size', 'This photograph is too large.')
+        throw e
+      }
+      checkSent(s.req, body)
+      if (!validPhotoBytes(mime, body)) throw new ApiError('photo_kind', 'Please choose a JPEG, PNG, or WebP photograph.')
+      if ((memory.photos?.length ?? 0) >= MAX_MEMORY_PHOTOS) throw new ApiError('too_many_photos', 'You can attach up to five photographs to a story.')
+      const space = { _id: me, $expr: { $lte: [{ $add: ['$used_bytes', body.length] }, '$quota_bytes'] } }
+      if (!(await s.db.users.countDocuments(space))) throw new ApiError('quota_exceeded', 'There is no space left.')
+      if ((await s.storage.free()) - body.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+      const photoId = newId(s.now().getTime())
+      const path = `memories/${memory._id}/photos/${photoId}`
+      const key = keyOf(s, memory)
+      const file = await putFile(s.storage, key, path, (async function* () { yield body })())
+      const now = s.now()
+      const meta_sealed = seal(key, `photo:${photoId}`, { caption: q.caption, year: q.year })
+      const nextPhoto: MemoryPhoto = { id: photoId, path, mime, size: file.size, sha256: file.sha256, meta_sealed, created_at: now }
+      let updated: Memory | null = null
+      try {
+        await s.db.transaction(async (tx) => {
+          const cur = await s.db.memories.findOne({ _id: memory._id, owner_id: me, status: 'saved' }, { session: tx })
+          if (!cur) throw missing()
+          if ((cur.photos?.length ?? 0) >= MAX_MEMORY_PHOTOS) throw new ApiError('too_many_photos', 'You can attach up to five photographs to a story.')
+          const { matchedCount: fits } = await s.db.users.updateOne(space, { $inc: { used_bytes: file.size } }, { session: tx })
+          if (!fits) throw new ApiError('quota_exceeded', 'There is no space left.')
+          const nextPhotos = [...(cur.photos ?? []), nextPhoto]
+          updated = await s.db.memories.findOneAndUpdate({ _id: memory._id }, { $set: { photos: nextPhotos, updated_at: now } }, { returnDocument: 'after', session: tx })
+          await record(s.db, tx, { chain: userChain(me), type: 'MemoryUpdated', actor: { kind: 'user', id: me }, subject: { kind: 'memory', id: memory._id }, data: { photos: nextPhotos.length }, at: now })
+        })
+      } catch (e) {
+        await s.storage.remove(path).catch(() => {})
+        throw e
+      }
+      const items = memoryPhotosOf(s, updated!)
+      return { photo: items.find((p) => p.id === photoId)!, items }
+    },
+  },
+  {
+    method: 'patch', path: '/memories/:id/photos/:photo', who: 'member',
+    async run(s) {
+      await mustBeHere(s)
+      const me = s.auth.user._id
+      const memory = await openMemory(s, s.req.params.id, ['saved'])
+      const photoId = z.uuid().parse(s.req.params.photo)
+      const patch = z.strictObject({
+        caption: z.string().trim().max(240).optional(),
+        year: z.string().trim().max(40).optional(),
+      }).parse(s.req.body)
+      let updated: Memory | null = null
+      await s.db.transaction(async (tx) => {
+        const cur = await s.db.memories.findOne({ _id: memory._id, owner_id: me, status: 'saved' }, { session: tx })
+        const list = cur?.photos ?? []
+        const target = list.find((p) => p.id === photoId)
+        if (!cur || !target) throw missing()
+        const key = keyOf(s, cur)
+        const prev = (target.meta_sealed ? open(key, `photo:${target.id}`, target.meta_sealed) : { caption: '', year: '' }) as { caption?: string; year?: string }
+        const nextSealed = seal(key, `photo:${target.id}`, {
+          caption: patch.caption !== undefined ? patch.caption : (prev.caption ?? ''),
+          year: patch.year !== undefined ? patch.year : (prev.year ?? ''),
+        })
+        const nextList = list.map((p) => (p.id === photoId ? { ...p, meta_sealed: nextSealed } : p))
+        updated = await s.db.memories.findOneAndUpdate({ _id: memory._id }, { $set: { photos: nextList, updated_at: s.now() } }, { returnDocument: 'after', session: tx })
+      })
+      return { items: memoryPhotosOf(s, updated!) }
+    },
+  },
+  {
+    method: 'delete', path: '/memories/:id/photos/:photo', who: 'member',
+    async run(s) {
+      await mustBeHere(s)
+      const me = s.auth.user._id
+      const memory = await openMemory(s, s.req.params.id, ['saved'])
+      const photoId = z.uuid().parse(s.req.params.photo)
+      let updated: Memory | null = null
+      await s.db.transaction(async (tx) => {
+        const cur = await s.db.memories.findOne({ _id: memory._id, owner_id: me, status: 'saved' }, { session: tx })
+        const list = cur?.photos ?? []
+        const target = list.find((p) => p.id === photoId)
+        if (!cur || !target) throw missing()
+        const nextList = list.filter((p) => p.id !== photoId)
+        updated = await s.db.memories.findOneAndUpdate({ _id: memory._id }, { $set: { photos: nextList, updated_at: s.now() } }, { returnDocument: 'after', session: tx })
+        await s.db.users.updateOne({ _id: me }, { $inc: { used_bytes: -target.size } }, { session: tx })
+        await s.db.erasures.updateOne({ _id: target.path }, { $set: { _id: target.path } }, { upsert: true, session: tx })
+        await record(s.db, tx, { chain: userChain(me), type: 'MemoryUpdated', actor: { kind: 'user', id: me }, subject: { kind: 'memory', id: memory._id }, data: { photos: nextList.length }, at: s.now() })
+      })
+      await removeErasedFiles(s)
+      return { items: memoryPhotosOf(s, updated!) }
+    },
+  },
+  {
+    method: 'get', path: '/memories/:id/photos/:photo', who: 'member',
+    async run(s) {
+      const memory = await openToHear(s, s.req.params.id, ['saved', 'deleted'])
+      const photoId = z.uuid().parse(s.req.params.photo)
+      const photo = memory.photos?.find((p) => p.id === photoId)
+      if (!photo) throw missing()
+      await sendRecording(s, keyOf(s, memory), photo.path, photo)
     },
   },
 ]

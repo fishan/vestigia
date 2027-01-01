@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type AboutLine, type Memory } from './api.ts'
+import { api, type AboutLine, type Memory, type Relative } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useFresh } from './people.tsx'
-import { Notes, NotesHeard, SpeakNote } from './notes.tsx'
+import { applyDictated, DictateButton, Notes, NotesHeard, settleDictated, SpeakNote } from './notes.tsx'
 import { clock } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 
@@ -28,8 +28,9 @@ function When({ t, language, story, onSaved }: { t: Text; language: Language; st
   return (
     <li className="pastel pastel-cream">
       <span><a className="link" href={`#/memory/${story.id}`}><b>{called(t, story)}</b></a><small>{t.life.recorded} {day(language, story.recorded_at)}</small></span>
-      <Form onSubmit={() => run(async () => { await api('PATCH', `/memories/${story.id}`, { version: story.version, when }); await onSaved() })}>
+      <Form onSubmit={() => run(async () => { settleDictated(); await api('PATCH', `/memories/${story.id}`, { version: story.version, when }); await onSaved() })}>
         <span className="row"><input name="when" aria-label={t.life.when} maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => setWhen(e.target.value)} /><button className="quiet" disabled={busy || when.trim() === story.when}>{t.tell.done}</button></span>
+        <DictateButton t={t} compact hasText={Boolean(when.trim())} onText={(w, m) => setWhen((prev) => applyDictated(prev, w, m).slice(0, 60))} />
         {story.when && when === story.when && <small>{t.life.unclear}</small>}
         <Problem>{error}</Problem>
       </Form>
@@ -37,10 +38,31 @@ function When({ t, language, story, onSaved }: { t: Text; language: Language; st
   )
 }
 
-function Cloud({ t, title, hint, tone, list }: { t: Text; title: string; hint: string; tone: string; list: Named[] }) {
+const normName = (v: string) => v.toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}\s]+/gu, ' ').replace(/\s+/g, ' ').trim()
+
+function findInTree(name: string, tree: Relative[]): Relative | null {
+  const words = normName(name).split(' ').filter((w) => w.length >= 3)
+  if (!words.length) return null
+  for (const r of tree) {
+    const rn = normName(r.name)
+    if (!rn) continue
+    if (rn === normName(name)) return r
+    const rWords = rn.split(' ').filter((w) => w.length >= 3)
+    const matched = words.some((w) => rWords.some((rw) => rw.startsWith(w.slice(0, Math.max(3, w.length - 1))) || w.startsWith(rw.slice(0, Math.max(3, rw.length - 1)))))
+    if (matched) return r
+  }
+  return null
+}
+
+function Cloud({ t, title, hint, tone, list, tree, onShowInTree }: { t: Text; title: string; hint: string; tone: string; list: Named[]; tree?: Relative[]; onShowInTree?: (relId: string) => void }) {
   const [picked, setPicked] = useState<string | null>(null)
   if (!list.length) return null
   const active = list.find((p) => p.name === picked) ?? null
+  const activeInTree = active && tree?.length ? findInTree(active.name, tree) : null
+  const openTree = (relId: string) => {
+    if (onShowInTree) onShowInTree(relId)
+    else location.hash = `#/about/tree/${relId}`
+  }
   return (
     <section className={`page-block pastel ${tone}`}>
       <h2>{title}</h2>
@@ -63,6 +85,13 @@ function Cloud({ t, title, hint, tone, list }: { t: Text; title: string; hint: s
             </div>
             <button type="button" className="link" onClick={() => setPicked(null)}>{t.life.hide}</button>
           </div>
+          {activeInTree && (
+            <p className="row" style={{ marginTop: 0, marginBottom: '0.75rem' }}>
+              <button type="button" className="choice-btn voice small-choice" onClick={() => openTree(activeInTree.id)}>
+                {t.life.showInTree} ({activeInTree.label || t.tree.roles[activeInTree.role]}) »
+              </button>
+            </p>
+          )}
           <ul className="rel-stories-list">
             {active.stories.map((m) => (
               <li key={m.id}><a href={`#/memory/${m.id}`}><span>{called(t, m)}</span><span>»</span></a></li>
@@ -74,14 +103,30 @@ function Cloud({ t, title, hint, tone, list }: { t: Text; title: string; hint: s
   )
 }
 
-const DECADE_TONES = ['pastel-cream', 'pastel-sky', 'pastel-mint', 'pastel-lavender', 'pastel-peach']
+// Every decade pairs an outer background with a DIFFERENT inner card tone so cards never blend into their container,
+// and all events inside the same decade share one consistent color.
+const DECADE_PAIRS: [string, string][] = [
+  ['pastel-sky', 'pastel-cream'],
+  ['pastel-mint', 'pastel-peach'],
+  ['pastel-cream', 'pastel-mint'],
+  ['pastel-lavender', 'pastel-sky'],
+  ['pastel-peach', 'pastel-lavender'],
+]
 
 /** Embeddable Timeline of Life view, used both inside "About me" tabs and on `#/life`. */
-export function LifeView({ t, language, showAboutHint = true }: { t: Text; language: Language; showAboutHint?: boolean }) {
+export function LifeView({ t, language, showAboutHint = true, onShowInTree }: { t: Text; language: Language; showAboutHint?: boolean; onShowInTree?: (relId: string) => void }) {
   const [life, setLife] = useState<Life | null>(null)
+  const [tree, setTree] = useState<Relative[]>([])
   const [era, setEra] = useState<number | 'all'>('all')
   const { error, run } = useAction(t)
-  const load = useCallback(async () => setLife(await api<Life>('GET', '/life')), [])
+  const load = useCallback(async () => {
+    const [l, tr] = await Promise.all([
+      api<Life>('GET', '/life'),
+      api<{ items: Relative[] }>('GET', '/me/tree').catch(() => ({ items: [] })),
+    ])
+    setLife(l)
+    setTree(tr.items)
+  }, [])
   useEffect(() => { run(load) }, [load])
   if (!life) return <Problem>{error}</Problem>
   const { born, placed, undated } = life
@@ -104,8 +149,10 @@ export function LifeView({ t, language, showAboutHint = true }: { t: Text; langu
         </div>
       )}
       {placed.length === 0 && <section className="page-block pastel pastel-sky"><p>{t.life.empty}</p></section>}
-      {visible.map(([decade, items], i) => (
-        <section key={decade} className={`page-block pastel ${DECADE_TONES[i % DECADE_TONES.length]} decade`}>
+      {visible.map(([decade, items], i) => {
+        const [outerTone, cardTone] = DECADE_PAIRS[i % DECADE_PAIRS.length]!
+        return (
+        <section key={decade} className={`page-block pastel ${outerTone} decade`}>
           <div className="decade-head">
             <span className="decade-badge">{decade}{t.life.decade}</span>
           </div>
@@ -118,7 +165,7 @@ export function LifeView({ t, language, showAboutHint = true }: { t: Text; langu
                 return (
                   <li key={x.story.id}>
                     <span className="trunk-node" aria-hidden="true" />
-                    <a className="life-card story-leaf" href={`#/memory/${x.story.id}`}>
+                    <a className={`life-card story-leaf pastel ${cardTone}`} href={`#/memory/${x.story.id}`}>
                       <div className="life-card-top">
                         <span className="life-year">{span}</span>
                         {sub && <span className="life-age-tag">{sub}</span>}
@@ -138,7 +185,7 @@ export function LifeView({ t, language, showAboutHint = true }: { t: Text; langu
               return (
                 <li key={`${x.line!.kind}${x.from}${x.line!.text}`}>
                   <span className="trunk-node milestone" aria-hidden="true" />
-                  <div className="life-card milestone-leaf">
+                  <div className={`life-card milestone-leaf pastel ${cardTone}`}>
                     <div className="life-card-top">
                       <span className="life-year">{span}</span>
                       <span className="life-age-tag">{t.life.milestoneBadge}</span>
@@ -151,7 +198,8 @@ export function LifeView({ t, language, showAboutHint = true }: { t: Text; langu
             })}
           </ol>
         </section>
-      ))}
+        )
+      })}
       {born === null && showAboutHint && <section className="page-block pastel pastel-sky"><p>{t.life.noBirth} <a className="link" href="#/about">{t.about.title}</a></p></section>}
       {undated.length > 0 && (
         <section className="page-block">
@@ -160,7 +208,7 @@ export function LifeView({ t, language, showAboutHint = true }: { t: Text; langu
           <ul className="list rows undated">{undated.map((m) => <When key={`${m.id}${m.version}`} t={t} language={language} story={m} onSaved={load} />)}</ul>
         </section>
       )}
-      <Cloud t={t} title={t.home.names} hint={t.life.peopleHint} tone="pastel-cream" list={life.people} />
+      <Cloud t={t} title={t.home.names} hint={t.life.peopleHint} tone="pastel-cream" list={life.people} tree={tree} onShowInTree={onShowInTree} />
       <Cloud t={t} title={t.home.places} hint={t.life.placesHint} tone="pastel-sky" list={life.places} />
     </div>
   )
@@ -187,13 +235,14 @@ type One = { id: string; title: string; description?: string; owner: { id: strin
 function NewCollection({ t, taken, memory, onMade }: { t: Text; taken: string[]; memory?: string; onMade: (id: string) => void }) {
   const [title, setTitle] = useState('')
   const { busy, error, run } = useAction(t)
-  const make = (name: string) => run(async () => { onMade((await api<One>('POST', '/collections', { title: name, ...(memory ? { memory } : {}) })).id); setTitle('') })
+  const make = (name: string) => run(async () => { settleDictated(); onMade((await api<One>('POST', '/collections', { title: name, ...(memory ? { memory } : {}) })).id); setTitle('') })
   const ideas = t.collections.ideas.filter((x) => !taken.includes(x))
   return (
     <>
       <p className="row ideas-row">{ideas.map((x) => <button key={x} type="button" className="provider" disabled={busy} onClick={() => make(x)}>{x}</button>)}</p>
       <Form onSubmit={() => make(title)}>
         <label>{t.collections.own}<input name="collection" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 100))} />
         <Problem>{error}</Problem>
         <button className={title.trim() ? 'main' : 'quiet'} disabled={busy || !title.trim()}>{t.collections.create}</button>
       </Form>
@@ -273,6 +322,7 @@ export function CollectionPage({ t, language, id, able }: { t: Text; language: L
   if (!one) return <section className="card"><Problem>{error}</Problem>{back}</section>
   const flip = (what: 'memories' | 'people', key: string, on: boolean) => run(async () => put(await api<One>(on ? 'PUT' : 'DELETE', `/collections/${id}/${what}/${key}`)))
   const saveDetails = () => run(async () => {
+    settleDictated()
     put(await api<One>('PATCH', `/collections/${id}`, { title, description }))
     setSaved(true)
   })
@@ -326,6 +376,7 @@ export function CollectionPage({ t, language, id, able }: { t: Text; language: L
               <h2>{t.collections.settingsTitle}</h2>
               <Form onSubmit={saveDetails}>
                 <label>{t.collections.name}<input name="title" required maxLength={100} value={title} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
+                <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => { setTitle((prev) => applyDictated(prev, w, m).slice(0, 100)); setSaved(false) }} />
                 <label>{t.collections.description}<textarea name="description" maxLength={2000} rows={3} value={description} placeholder={t.collections.descriptionPlaceholder} onChange={(e) => { setDescription(e.target.value); setSaved(false) }} /></label>
                 <SpeakNote t={t} kind="collection" of={id} longest={DESC_MAX_MS} hasText={Boolean(description.trim())} able={able} first={t.memories.aboutVoice} onSent={() => setSpoken((n) => n + 1)}
                   before={async () => { if (description.trim() !== (one.description ?? '').trim()) put(await api<One>('PATCH', `/collections/${id}`, { description })) }} />

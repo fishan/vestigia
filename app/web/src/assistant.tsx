@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Assistant, type Fact, type Memory } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
+import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import type { Text } from './text.ts'
 
 /** What the assistant is doing with one story. While it works, the page looks every few seconds; `news` asks to look now. */
@@ -57,6 +58,7 @@ export function AssistantFacts({ t, state, memory, onChange }: { t: Text; state:
   const edit = (key: string, change: Partial<Draft>) => setDraft(facts.map((f) => (f.key === key ? { ...f, ...change } : f)))
   const add = (kind: Draft['kind']) => { const key = crypto.randomUUID(); setDraft([...facts, { key, kind, value: '', note: '' }]); setOpen(key) }
   const save = () => run(async () => {
+    settleDictated()
     onChange(await api<Assistant>('POST', `/memories/${memory}/confirm`, { facts: facts.filter((f) => f.value.trim()).map(({ id, kind, value, note }) => ({ ...(id ? { id } : {}), kind, value, note })) }))
     setDraft(null)
     setOpen('')
@@ -78,7 +80,13 @@ export function AssistantFacts({ t, state, memory, onChange }: { t: Text; state:
                     {open === f.key ? (
                       <div className="fields">
                         <label>{t.assistant.fields[kind]}<input maxLength={120} autoFocus value={f.value} onChange={(e) => edit(f.key, { value: e.target.value })} /></label>
-                        {kind === 'person' && <label>{t.assistant.relation}<input maxLength={80} value={f.note} placeholder={t.assistant.relationExample} onChange={(e) => edit(f.key, { note: e.target.value })} /></label>}
+                        <DictateButton t={t} compact hasText={Boolean(f.value.trim())} onText={(w, m) => edit(f.key, { value: applyDictated(f.value, w, m).slice(0, 120) })} />
+                        {kind === 'person' && (
+                          <>
+                            <label>{t.assistant.relation}<input maxLength={80} value={f.note} placeholder={t.assistant.relationExample} onChange={(e) => edit(f.key, { note: e.target.value })} /></label>
+                            <DictateButton t={t} compact hasText={Boolean(f.note.trim())} onText={(w, m) => edit(f.key, { note: applyDictated(f.note, w, m).slice(0, 80) })} />
+                          </>
+                        )}
                       </div>
                     ) : <span><b>{f.value}</b>{f.note && <small>{f.note}</small>}</span>}
                     <span className="row tight">

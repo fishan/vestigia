@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'Aplicația poate fi deja încercată',
-    text: 'Acum are loc o testare închisă. Invităm oamenii treptat, ca să îl ajutăm pe fiecare și să îndreptăm la timp ce este incomod.',
+    heading: 'Prima versiune (MVP) este gata — o puteți încerca',
+    text: 'Versiunea de bază a aplicației este gata și funcționează în testare închisă. Invităm familiile treptat, ca să îi ajutăm pe toți și să finisăm detaliile.',
     steps: [
       ['Primiți o invitație', 'V-o poate trimite cineva apropiat care este deja cu noi. Sau scrieți-ne, și vă vom răspunde.'],
       ['Deschideți Vestigia', 'Pe telefon sau pe calculator, într-un browser obișnuit. Nu trebuie instalat nimic.'],
@@ -99,7 +99,7 @@ export default {
         'Experiența și înțelepciunea strămoșilor rămân în familie, în loc să se piardă ca atâtea lucruri din trecut',
         'O poveste este ascultată doar de cei dragi cărora le-o deschideți dumneavoastră',
         'La o poveste se răspunde cu propria amintire în loc de un „like” — versiuni diferite ale aceleiași întâmplări trăiesc una lângă alta',
-        'Linia vieții și arborele familiei leagă generațiile: lângă fiecare rudă se adună poveștile despre ea și propria ei voce vie',
+        'Un arbore genealogic interactiv cu fotografii și linia vieții leagă generațiile: lângă fiecare rudă se află portretul și poveștile ei, ramurile celor dragi se suprapun ca straturi, iar schema poate fi salvată ca imagine sau partajată printr-un link temporar',
         'Înregistrarea poveștilor împreună la masă cu rudele și prietenii apropie familia mult mai cald decât obișnuitele grupuri de chat în text',
         'Conversații de familie: o singură temă pentru toți, iar fiecare răspunde cu propria voce când îi este la îndemână, până se adună o amintire comună',
       ]],
@@ -111,7 +111,7 @@ export default {
       ]],
       ['Arhiva dumneavoastră personală', [
         'Colecții pentru cei dragi: „pentru copii”, „istoria familiei”, „doar pentru mine”',
-        'Înregistrați vocea cu un singur buton mare — fără formulare complicate',
+        'Înregistrați vocea cu un singur buton mare, dictați orice câmp în loc să tastați și alegeți dintre șase teme de culoare (inclusiv contrast ridicat) și șapte fonturi',
         'Alegeți separat cine ascultă fiecare înregistrare: doar dumneavoastră sau cei dragi aleși',
         'Textul, numele, locurile și datele se adună singure în timp ce vorbiți',
         'Puteți descărca oricând întreaga arhivă într-un singur pachet și format deschis',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'Cum ajungem acolo',
     stages: [
-      ['Acum', 'Începem să construim', ['Un nepot o poate întreba deja pe bunica despre străbunic și îi poate auzi răspunsul viu', 'Un asistent ascultă cu grijă, așterne povestea în scris și pune o întrebare caldă', 'Se poate începe chiar și fără e-mail și înregistra imediat vocea', 'Căutăm oameni care împărtășesc ideea și primele familii care să o încerce', 'Manifestul, proiectul de constituție, planul și <a href="/ro/money/">pagina „Unde se duc banii”</a> sunt gata']],
-      ['Prima versiune', 'Se poate povesti', ['Linia vieții, arborele familiei, povești spuse împreună în familie și colecții pentru cei dragi', 'Transmiterea arhivei familiei pentru viitor', 'Înregistrare vocală simplă și asistentul', '1 GB gratuit — cam 33 de ore de voce vie', 'Arhiva personală și descărcarea completă']],
-      ['După aceea', 'Creștem', ['Arhiva familiei: fotografiile, scrisorile și poveștile strămoșilor', 'Fondul arhivei și păstrarea timp de secole — până la scrierea în sticlă', 'Propriul agent AI și contribuție voluntară la știință', 'Propuneri și voturi deschise despre arhivă']],
+      ['Acum', 'MVP gata: probă închisă', ['Înregistrare rapidă dintr-un buton și asistent integrat care ascultă și pune o întrebare caldă', 'Arbore genealogic interactiv cu fotografii, straturi ale rudelor, export PNG și linkuri temporare doar pentru citire pentru familia din afara Vestigia', 'Linia vieții, amintiri comune, colecții, întrebări între cei apropiați și acces fără e-mail cu card de hârtie și cod QR', '1 GB gratuit (aproximativ 33 de ore de voce), criptare, copie de rezervă, dorințe pentru viitor și descărcarea completă a arhivei', 'Șase teme de culoare, șapte fonturi, text mare, dictare vocală și <a href="/ro/money/">pagina „Unde se duc banii”</a>']],
+      ['Spre lansarea deschisă', 'Ne pregătim să deschidem porțile', ['Traducerea aplicației în toate limbile acestui site', 'Adăugarea fotografiilor direct în interiorul fiecărei povești', 'Verificarea juridică a termenilor, confidențialității și predării arhivei', 'Test independent de restaurare de la zero și mutarea pe un server dedicat', 'Înscriere deschisă pentru toate familiile fără invitație']],
+      ['După aceea', 'Creștem', ['Galerii foto mari de familie, scrisori scanate și documente de familie', 'Fondul arhivei și păstrarea timp de secole — până la scrierea în sticlă', 'Corpus curățat voluntar pentru știință și AI — doar când autorul bifează separat', 'Propuneri și voturi deschise ale participanților despre arhivă']],
     ],
     link: 'Planul detaliat pe GitHub (în engleză)',
   },

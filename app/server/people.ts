@@ -1,6 +1,6 @@
 import type { ClientSession, Filter } from 'mongodb'
 import { z } from 'zod'
-import { aboutOf, greetingOf, treeOf } from './about.ts'
+import { aboutOf, avatarsOf, greetingOf, photosOf, treeOf } from './about.ts'
 import { circlesOf, leaveCircles, meetInCircles, partInCircles, together } from './circles.ts'
 import { hmac, newId, newToken, sha256 } from './crypto.ts'
 import { agentsFor, removeAgents } from './agents.ts'
@@ -141,6 +141,7 @@ async function asksOf(s: Member) {
   const { nameOf, seen, view } = await lookAt(s, asks)
   return {
     to_me: asks.filter((a) => a.to === me && !a.answer && nameOf(a.from) !== undefined).map((a) => view(a, a.from)),
+    answered_to_me: asks.filter((a) => a.to === me && a.answer && nameOf(a.from) !== undefined).map((a) => ({ ...view(a, a.from), answer: seen(a.answer) })),
     // Whether an answer has been recorded but not shared stays the business of its author.
     from_me: asks.filter((a) => a.from === me && a.to !== me && nameOf(a.to)).map((a) => ({ ...view(a, a.to), answer: seen(a.answer) })),
   }
@@ -173,14 +174,16 @@ async function withCounts(s: Member) {
   const me = s.auth.user._id
   const people = await peopleOf(s, me)
   const ids = people.map((p) => p.id)
-  const [stories, { to_me, from_me }] = await Promise.all([
+  const [stories, { to_me, from_me }, avatars] = await Promise.all([
     s.db.memories.find({ status: 'saved', $or: [{ owner_id: { $in: ids }, ...(await openToMe(s)) }, { owner_id: me, 'access.people.id': { $in: ids } }] }, { projection: { owner_id: 1, 'access.people': 1 } }).toArray(),
     asksOf(s),
+    avatarsOf(s, ids),
   ])
   return people.map((p) => {
     const theirs = stories.filter((m) => m.owner_id === p.id)
     return {
       ...p,
+      avatar: avatars.get(p.id) ?? null,
       stories: theirs.length,
       fresh: theirs.filter((m) => !m.access.people?.find((x) => x.id === me)?.heard_at).length,
       open: stories.filter((m) => m.owner_id === me && m.access.people?.some((x) => x.id === p.id)).length,
@@ -205,8 +208,9 @@ async function personPage(s: Member) {
   return {
     person,
     about: await aboutOf(s, person.id, true),
-    tree: await treeOf(s, person.id, true),
+    tree: await treeOf(s, person.id, me),
     greeting: await greetingOf(s, person.id, true),
+    photos: await photosOf(s, person.id, true),
     stories: await showShared(s, theirs),
     mine: mine.map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, open: Boolean(given(m)), heard_at: given(m)?.heard_at ?? null, sign: given(m)?.sign ?? null })),
     from_me: asks.from_me.filter((a) => a.person.id === person.id),
@@ -271,6 +275,7 @@ async function part(s: Core, tx: ClientSession, a: string, b: string) {
   for (const [owner, other] of [[a, b], [b, a]] as const) {
     await s.db.memories.updateMany({ owner_id: owner, 'access.people.id': other }, { $pull: { 'access.people': { id: other } } }, { session: tx })
     await s.db.collections.updateMany({ owner_id: owner, people: other }, { $pull: { people: other } }, { session: tx })
+    await s.db.abouts.updateOne({ _id: owner }, { $pull: { tree_shared_with: other } }, { session: tx })
     await dropAsks(s, tx, { from: owner, to: other })
     await untell(s, tx, { from: owner, to: other })
     await leaveKeeping(s, tx, owner, other)
@@ -287,6 +292,7 @@ export async function leaveEveryone(s: Core, tx: ClientSession, userId: string) 
   await s.db.friendCards.deleteOne({ _id: userId }, { session: tx })
   await dropAsks(s, tx, { from: userId })
   await s.db.readings.deleteMany({ user_id: userId }, { session: tx })
+  await s.db.treeLinks.deleteMany({ user_id: userId }, { session: tx })
   await untell(s, tx, { from: userId })
   await untell(s, tx, { to: userId })
   await s.db.devices.deleteMany({ user_id: userId }, { session: tx })

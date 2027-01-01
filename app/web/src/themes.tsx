@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Memory } from './api.ts'
 import { Problem, useAction } from './parts.tsx'
+import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import type { Text } from './text.ts'
 
 export type Look = { text: string; show: 'all' | 'waiting' | 'open' | 'closed' | 'together' | 'loose' | 'unthemed'; sort: 'new' | 'old' | 'long'; theme: string }
@@ -46,7 +47,7 @@ export function Themes({ t, memory, texts = 0, onChange }: { t: Text; memory: st
       {list.map((x) => <button key={x} type="button" className={`part-chip${has(chosen, x) ? ' active' : ''}`} aria-pressed={has(chosen, x)} disabled={busy || (full && !has(chosen, x))} onClick={() => flip(x)}>{x}</button>)}
     </div>
   )
-  const add = () => { const x = own.replace(/\s+/g, ' ').trim(); if (!x || full) return; setOwn(''); if (!has(chosen, x)) save([...chosen, known.choices.find((y) => sameTheme(x, y)) ?? x]) }
+  const add = () => { settleDictated(); const x = own.replace(/\s+/g, ' ').trim(); if (!x || full) return; setOwn(''); if (!has(chosen, x)) save([...chosen, known.choices.find((y) => sameTheme(x, y)) ?? x]) }
   return (
     <div className="section-sub themes">
       <h3>{t.themes.title}</h3>
@@ -54,10 +55,13 @@ export function Themes({ t, memory, texts = 0, onChange }: { t: Text; memory: st
       {known.suggested.length > 0 && <><h4>{t.themes.suggested}</h4>{chips(known.suggested)}<h4>{t.themes.others}</h4></>}
       {chips(rest)}
       {full ? <p className="hint">{t.themes.full}</p> : (
-        <div className="row theme-own">
-          <label>{t.themes.own}<input name="theme" maxLength={40} value={own} placeholder={t.themes.example} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} /></label>
-          <button type="button" className="quiet" disabled={busy || !own.trim()} onClick={add}>{t.themes.add}</button>
-        </div>
+        <>
+          <div className="row theme-own">
+            <label>{t.themes.own}<input name="theme" maxLength={40} value={own} placeholder={t.themes.example} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} /></label>
+            <button type="button" className="quiet" disabled={busy || !own.trim()} onClick={add}>{t.themes.add}</button>
+          </div>
+          <DictateButton t={t} compact hasText={Boolean(own.trim())} onText={(w, m) => setOwn((prev) => applyDictated(prev, w, m).slice(0, 40))} />
+        </>
       )}
       <Problem>{error}</Problem>
     </div>

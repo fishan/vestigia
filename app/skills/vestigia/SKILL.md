@@ -32,7 +32,7 @@ Then the person runs `/mcp`, chooses `vestigia`, and signs in through the browse
 
 **In another MCP client**, add a remote server with the type “Streamable HTTP” and the same address. No key has to be typed in: the client opens the browser for permission.
 
-**If your application cannot connect to MCP servers**, say so plainly. The person can open the settings of Vestigia, “My own AI”, and give you chosen stories there by a link or as text.
+**If your application cannot connect to MCP servers**, say so plainly. The person can open the settings of Vestigia, “Advanced and technical settings”, “My own AI”, and give you chosen stories there by a link or as text.
 
 ### For those who write a client
 
@@ -53,7 +53,8 @@ Then the person runs `/mcp`, chooses `vestigia`, and signs in through the browse
 
 ## Limits
 
-- You see only the stories opened to you. If the list is empty or a story is missing, the person can open it in the settings of Vestigia, under “My own AI”. Do not press them to open more.
+- You see only the stories opened to you. If the list is empty or a story is missing, the person can open it in the settings of Vestigia, “Advanced and technical settings”, under “My own AI”. Do not press them to open more.
+- You do not see photographs, the family tree, the page “About me”, themes, or the list of close people. If the person mentions them, ask them to tell you; do not guess what is there.
 - You get text, never the recordings. A story marked “only a recording, no text yet” cannot be read until the person lets Vestigia turn it into text.
 - You cannot change, delete, publish or share anything, and you cannot write a story for the person.
 - At most 3 of your questions may wait for an answer, and at most 20 can be left in a day. At most 120 requests a minute.

@@ -15,6 +15,8 @@ export type User = {
   /** The language the person tells their stories in; absent if it is the language of the pages. */
   speech_language?: Speech
   role: 'participant' | 'moderator' | 'admin'
+  /** Closed-beta tester: sees the footer feedback bar, improvement proposals, and developer notices in the app. */
+  tester?: boolean
   identity_status: 'unverified' | 'verified'
   /** Which terms the person accepted by joining, and when; absent for those who came before there were any. */
   terms?: { version: string; at: Date }
@@ -48,6 +50,17 @@ export type Session = {
 /** `browser` is the hash of a secret that only the browser which asked for the code holds. */
 export type SignInCode = { _id: string; email: string; browser: string; code_hash: string; attempts: number; expires_at: Date }
 export type Identity = { _id: string; provider: ProviderName; subject: string; user_id: string; label: string | null; created_at: Date }
+/** One photograph attached to a story, encrypted with the story's own key. Never shared with science/AI corpora. */
+export type MemoryPhoto = {
+  id: string
+  path: string
+  mime: 'image/jpeg' | 'image/png' | 'image/webp'
+  size: number
+  sha256: string
+  meta_sealed: string
+  created_at: Date
+  copies?: Record<string, { checked_at: Date; ok: boolean }>
+}
 export type Memory = {
   _id: string
   owner_id: string
@@ -62,6 +75,8 @@ export type Memory = {
   participants_sealed?: string | null
   /** Words by which the author finds the story, for the author alone; encrypted with the key of the memory. See themes.ts. */
   themes_sealed?: string | null
+  /** Up to 5 photographs attached to this story (e.g. family house, old portrait). */
+  photos?: MemoryPhoto[]
   /** The language of the story, not of the pages. */
   language: Speech
   /** Closed unless the owner has opened it to someone. `heard_at` is when that person first listened. */
@@ -269,6 +284,8 @@ export type AgentKey = { _id: string; agent_id: string; kind: 'code' | 'access' 
 export type Topic = { _id: string; owner_id: string; language: Speech; wrapped_key: string; sealed: string; expires_at: Date }
 /** A secret link to the text of chosen stories, for a chat that a person talks with. */
 export type Reading = { _id: string; token_hash: string; user_id: string; memories: string[]; created_at: Date; expires_at: Date; opened: number; last_at: Date | null }
+/** A temporary read-only link to view someone's family tree outside Vestigia. Revocable at any time. */
+export type TreeLink = { _id: string; token_hash: string; user_id: string; hide_notes: boolean; created_at: Date; expires_at: Date }
 /** `subject` is the memory, the collection, the family conversation, or the question it is about. */
 export type News = { _id: string; to: string; kind: 'question' | 'story' | 'collection' | 'circle' | 'circle_reply' | 'circle_question' | 'friend' | 'friends' | 'heard' | 'sign' | 'card' | 'keeper' | 'keeper_yes' | 'keeper_no' | 'keeper_free' | 'death' | 'alive' | 'death_document' | 'death_checked' | /** For those who check documents. */ 'report' | /** From those who look after the server to everybody; see alarm.ts. */ 'notice'; sign?: Sign; said?: Record<Language, string>; mailed?: boolean; from: string | null; subject: string | null; seen: boolean; expires_at: Date }
 /** Wishes for the archive in the time after its owner. Who the keepers are and whether they agree is outside the seal, because they answer themselves. */
@@ -343,8 +360,20 @@ export type Device = { _id: string; user_id: string; session_id: string; endpoin
 /** A question from one person to another; the text is sealed with its own key.
  * A question asked with the voice has a recording. Its text is written down later by the program and is empty until then. */
 export type Ask = { _id: string; from: string; to: string; about: string | null; /** Asked in a family conversation, so everyone there sees it. */ circle?: string; answer: string | null; voice?: { mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> }; wrapped_key: string; sealed: string; created_at: Date }
-/** What people tell about themselves. Those close to them see it only if `shown`. */
-export type About = { _id: string; shown: boolean; wrapped_key: string; sealed: string; tree_sealed?: string | null; greeting?: { /** Every greeting is a new file. The first ones have no `path`; see `greetingPath` in about.ts. */ path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null; updated_at: Date }
+/** One profile photo stored encrypted in storage, with caption and year sealed under the About key. */
+export type AboutPhoto = {
+  id: string
+  path: string
+  mime: 'image/jpeg' | 'image/png' | 'image/webp'
+  size: number
+  sha256: string
+  main: boolean
+  meta_sealed: string
+  created_at: Date
+  copies?: Record<string, { checked_at: Date; ok: boolean }>
+}
+/** What people tell about themselves. Those close to them see it only if `shown`. Family tree sharing can be set per close person via `tree_shared_with`. */
+export type About = { _id: string; shown: boolean; tree_shared_with?: string[]; wrapped_key: string; sealed: string; tree_sealed?: string | null; greeting?: { /** Every greeting is a new file. The first ones have no `path`; see `greetingPath` in about.ts. */ path?: string; mime: string; size: number; duration_ms: number; sha256: string; copies?: Record<string, { checked_at: Date; ok: boolean }> } | null; photos?: AboutPhoto[]; updated_at: Date }
 export type Event = {
   _id: string
   chain: string
@@ -361,6 +390,12 @@ export type Chain = { _id: string; seq: number; hash: string }
 /** How often something happened in one hour, or since the beginning if there is no hour; see tally.ts. */
 export type Counter = { _id: string; name: string; hour: Date | null; count: number; ms: number; expires_at?: Date }
 export type Limit = { _id: string; count: number; expires_at: Date }
+/** Anonymous text-only feedback from closed-beta testers. Stores NO user_id and NO audio. */
+export type Feedback = { _id: string; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; at: Date }
+/** Improvement proposals published by the developer for testers to vote on. `voters` holds one-way hashes only. */
+export type Idea = { _id: string; title: string; description: string; status: 'open' | 'working' | 'done'; voters: string[]; at: Date }
+/** In-app message sent by the developer to testers (zero emails). */
+export type TesterNote = { _id: string; text: string; at: Date; dismissed_by: string[] }
 
 export type Db = {
   users: Collection<User>
@@ -392,6 +427,7 @@ export type Db = {
   agentRequests: Collection<AgentRequest>
   agentKeys: Collection<AgentKey>
   readings: Collection<Reading>
+  treeLinks: Collection<TreeLink>
   topics: Collection<Topic>
   hearings: Collection<Hearing>
   news: Collection<News>
@@ -405,6 +441,9 @@ export type Db = {
   chains: Collection<Chain>
   limits: Collection<Limit>
   counters: Collection<Counter>
+  feedbacks: Collection<Feedback>
+  ideas: Collection<Idea>
+  testerNotes: Collection<TesterNote>
   /** Bytes on the disk, with the indexes. */
   size(): Promise<number>
   /** Every document as it was at one moment, for a copy. */
@@ -448,6 +487,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     agentRequests: base.collection('agent_requests'),
     agentKeys: base.collection('agent_keys'),
     readings: base.collection('readings'),
+    treeLinks: base.collection('tree_links'),
     topics: base.collection('topics'),
     hearings: base.collection('hearings'),
     news: base.collection('news'),
@@ -460,6 +500,9 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     chains: base.collection('chains'),
     limits: base.collection('limits'),
     counters: base.collection('counters'),
+    feedbacks: base.collection('feedbacks'),
+    ideas: base.collection('ideas'),
+    testerNotes: base.collection('tester_notes'),
     size: async () => Number((await base.command({ dbStats: 1 })).totalSize ?? 0),
     async *everything(except) {
       const session = client.startSession({ snapshot: true })
@@ -524,6 +567,9 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.readings.createIndex({ token_hash: 1 }, { unique: true }),
     db.readings.createIndex({ user_id: 1 }),
     db.readings.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    db.treeLinks.createIndex({ token_hash: 1 }, { unique: true }),
+    db.treeLinks.createIndex({ user_id: 1 }),
+    db.treeLinks.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     db.news.createIndex({ to: 1, seen: 1, _id: -1 }),
     db.news.createIndex({ subject: 1 }),
     db.news.createIndex({ from: 1 }),

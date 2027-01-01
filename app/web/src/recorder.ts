@@ -7,6 +7,10 @@ const TYPES: Record<Kind, string[]> = {
 const PART_MS = 5000
 /** For one voice this is hard to tell from the double, and takes half the space: about 0.5 MB a minute. */
 const VOICE_BITS = 64_000
+/** Any real WebM/MP4/Ogg recording is well over 512 bytes; tiny browser glitches (e.g. 5-byte stubs) must never be uploaded. */
+export const MIN_AUDIO_BYTES = 512
+/** Stories and replies shorter than 2 seconds are discarded and never kept in the archive. */
+export const MIN_STORY_MS = 2000
 
 export type Recording = {
   story: Story
@@ -76,8 +80,9 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
       release()
       level.close()
       const mime = mimeType.split(';')[0]!
-      const empty = duration_ms < 700 || (sampled > 0 && heardMs < 150)
-      onEnd({ sound: new Blob(pieces, { type: mime }), mime, duration_ms, empty })
+      const sound = new Blob(pieces, { type: mime })
+      const empty = sound.size < MIN_AUDIO_BYTES || duration_ms < 700 || (sampled > 0 && heardMs < 150)
+      onEnd({ sound, mime, duration_ms, empty })
     }
     recorder.start()
     return { stream, elapsed, loudness: level.loudness, taken: () => stream.getAudioTracks()[0]!.muted, stop }
@@ -88,7 +93,7 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
 }
 
 /** `onEnd` is called if the recording stops by itself, for example when a phone call takes the microphone. */
-export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk' | 'circle'>, onEnd: (story: Story | null, deviceFull: boolean) => void): Promise<Recording> {
+export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk' | 'circle' | 'hold' | 'description'> & { title?: string }, onEnd: (story: Story | null, deviceFull: boolean) => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: VOICE,
     video: kind === 'video' ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
@@ -134,16 +139,18 @@ export async function record(kind: Kind, user: string, language: string, answer:
     // Parts are written strictly one after another.
     let writing = Promise.resolve()
     let deviceFull = false
+    let totalBytes = 0
     recorder.ondataavailable = ({ data }) => {
       if (!data.size) return
+      totalBytes += data.size
       writing = writing.then(async () => {
         if (deviceFull) return
         const next = { ...story, duration_ms: elapsed() }
         await keepPart(next, story.parts + 1, await data.arrayBuffer())
         story = { ...next, parts: story.parts + 1 }
-        // Do not upload a silent or accidental recording before any voice has been heard.
-        if (!sending && (heardMs >= 150 || (sampled === 0 && elapsed() >= 1000))) sending = true
-        if (sending) sendStories()
+        // Do not upload a silent, too-short (< 2s), or broken tiny recording before real speech exists.
+        if (!sending && elapsed() >= MIN_STORY_MS && totalBytes >= MIN_AUDIO_BYTES && (heardMs >= 150 || sampled === 0)) sending = true
+        if (sending && !story.hold) sendStories()
       }).catch(() => { deviceFull = true; if (recorder.state !== 'inactive') recorder.stop() })
     }
     let asked = false
@@ -154,7 +161,7 @@ export async function record(kind: Kind, user: string, language: string, answer:
         release()
         level.close()
         await writing
-        const empty = !sending && (before < 800 || (sampled > 0 && heardMs < 150))
+        const empty = before < MIN_STORY_MS || totalBytes < MIN_AUDIO_BYTES || story.parts === 0 || (sampled > 0 && heardMs < 150)
         if (empty) {
           await discardStory(story.id).catch(() => {})
           unlock()
@@ -165,7 +172,7 @@ export async function record(kind: Kind, user: string, language: string, answer:
         story = { ...story, duration_ms: before, finished: true }
         await keepStory(story).catch(() => {})
         unlock()
-        sendStories()
+        if (!story.hold) sendStories()
         done(story)
         if (!asked) onEnd(story, deviceFull)
       }

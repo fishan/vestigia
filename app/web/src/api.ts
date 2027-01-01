@@ -1,6 +1,6 @@
 export type User = {
   /** What is turned on at this server. */
-  features: { video: boolean; /** For those who look after the server. */ panel: 'moderator' | 'admin' | null; /** The operator has closed the account: only the archive can be taken away. */ blocked: boolean; /** Whether the assistant can write down what this person says. */ understood: boolean; speech: string[] }
+  features: { video: boolean; /** For those who look after the server. */ panel: 'moderator' | 'admin' | null; /** Closed-beta tester: sees the footer feedback bar, proposals, and developer notices. */ tester: boolean; /** The operator has closed the account: only the archive can be taken away. */ blocked: boolean; /** Whether the assistant can write down what this person says. */ understood: boolean; speech: string[] }
   id: string
   email: string | null
   name: string | null
@@ -14,6 +14,7 @@ export type User = {
 }
 export type Sign = 'heart' | 'hug' | 'smile' | 'flowers' | 'bravo' | 'thanks'
 export type Participant = { name: string; person_id?: string | null; relative_id?: string | null }
+export type StoryPhoto = { id: string; caption: string; year: string; size: number; created_at: string }
 export type Memory = {
   id: string
   status: 'draft' | 'saved' | 'deleted'
@@ -42,6 +43,7 @@ export type Memory = {
   heard?: boolean
   heard_at?: string | null
   sign?: Sign | null
+  photos?: StoryPhoto[]
   media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The name at the beginning of the question. */ question_by?: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening; /** Only in a memory of someone else; the author has it from the assistant. */ words?: Words | null }[]
 }
 export type CirclePerson = { id: string; name: string; me: boolean; tint: number }
@@ -63,17 +65,48 @@ export type Circle = {
 export type Listening = { duration_ms: number; pauses: [from_ms: number, to_ms: number][] } | null
 export type Person = { id: string; name: string; since: string; note?: string }
 /** With what has passed between the two. */
-export type Close = Person & { stories: number; fresh: number; open: number; waiting: number; asks: number }
+export type Close = Person & { avatar?: string | null; stories: number; fresh: number; open: number; waiting: number; asks: number }
+/** One profile photo stored in "About me". */
+export type AboutPhoto = { id: string; main: boolean; caption: string; year: string; size: number; created_at: string }
 /** What people tell about themselves, line by line. */
 export type AboutLine = { kind: 'born' | 'parents' | 'grew' | 'lived' | 'family' | 'studied' | 'worked' | 'served' | 'languages' | 'loves' | 'travelled' | 'proud' | 'dream' | 'other'; text: string; when: string }
 export type About = { shown: boolean; items: AboutLine[] }
-export type RelativeRole = 'great_grandparent' | 'grandparent' | 'parent' | 'aunt_uncle' | 'spouse' | 'sibling' | 'child' | 'grandchild' | 'other'
-export type Relative = { id: string; role: RelativeRole; label: string; name: string; years: string; note: string; person_ids: string[] }
+export type RelativeRole =
+  | 'great_great_grandparent'
+  | 'great_grandparent'
+  | 'grandparent'
+  | 'grand_uncle_aunt'
+  | 'parent'
+  | 'aunt_uncle'
+  | 'in_law_parent'
+  | 'spouse'
+  | 'sibling'
+  | 'cousin'
+  | 'in_law_peer'
+  | 'child'
+  | 'nephew_niece'
+  | 'in_law_child'
+  | 'grandchild'
+  | 'great_grandchild'
+  | 'other'
+export type Relative = {
+  id: string
+  role: RelativeRole
+  label: string
+  name: string
+  years: string
+  note: string
+  person_ids: string[]
+  parent_ids?: string[]
+  partner_ids?: string[]
+  sibling_ids?: string[]
+}
 export type PersonPage = {
   person: Person
   about: AboutLine[]
   tree?: Relative[]
   greeting?: { duration_ms: number } | null
+  photos?: AboutPhoto[]
   stories: Memory[]
   mine: { id: string; title: string; recorded_at: string; open: boolean; heard_at: string | null; sign: Sign | null }[]
   from_me: AskState['from_me']
@@ -84,7 +117,8 @@ export type Agent = { id: string; name: string; host: string; company: string | 
 type Spoken = { duration_ms: number } | null
 /** The text of a question asked with the voice is empty until the program has written it down. */
 export type Ask = { id: string; own: boolean; ai: { sees_new: boolean } | null; text: string; voice: Spoken; person: { id: string; name: string }; about: { id: string; title: string } | null; at: string }
-export type AskState = { to_me: Ask[]; from_me: (Ask & { answer: { id: string; title: string; heard?: boolean } | null })[] }
+export type AskAnswered = Ask & { answer: { id: string; title: string; heard?: boolean } | null }
+export type AskState = { to_me: Ask[]; answered_to_me?: AskAnswered[]; from_me: AskAnswered[] }
 /** One question on a page of its own. The recording is there if this person may hear the answer. */
 export type AskOne = AskState['from_me'][number] & { mine: boolean; answered: boolean; recording: { id: string; kind: 'audio' | 'video'; duration_ms: number | null; listening: Listening; words: Words | null } | null }
 export type Segment = { start_ms: number; end_ms: number; text: string }

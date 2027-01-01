@@ -129,13 +129,14 @@ A person can talk with the built-in assistant: it asks, they answer with their v
 
 AI is connected as a replaceable module. The archive works without it: recording and keeping the original never depend on AI.
 
-A person will be able to connect an AI agent they already use through MCP, an open standard. With that person's permission, the agent reads what it needs from their archive and works for them. The archive does not ask for their AI account password, and the project does not charge for the connection.
+A person can connect an AI agent they already use through MCP, an open standard. With that person's permission, the agent reads the text of the stories they have opened to it, talks with them, and may leave a question. The archive does not ask for their AI account password, and the project does not charge for the connection.
 
 Rules for such an agent:
 
 - the voice is recorded in Vestigia, so the original never depends on the agent;
 - it sees only the recordings the person has opened to it, and access can be revoked at any time;
-- everything it adds is marked as inferred by AI until the person confirms it;
+- it gets only the text of stories and the facts the person has confirmed: no voice, no photographs, no family tree, no “About me” page, and no list of close people;
+- it adds nothing to the stories: it can only leave a question (at most three may wait), and the person answers it with their own voice;
 - it cannot publish, delete, change access or consents, or vote;
 - its actions are recorded in the person's private event log;
 - before connecting, the person is told which company will receive the text.

@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'Du kan allerede prøve appen',
-    text: 'Lige nu er der en lukket test. Vi inviterer folk lidt efter lidt, så vi kan hjælpe alle og i tide rette det, der er besværligt.',
+    heading: 'Første udgave (MVP) er klar — du kan prøve den',
+    text: 'Kerneudgaven af appen er færdig og kører i lukket test. Vi inviterer familier lidt efter lidt, så vi kan hjælpe alle og finpudse detaljerne.',
     steps: [
       ['Få en invitation', 'En, der står dig nær og allerede er med, kan sende dig den. Eller skriv til os, så svarer vi.'],
       ['Åbn Vestigia', 'På en telefon eller computer, i en almindelig browser. Du skal ikke installere noget.'],
@@ -99,7 +99,7 @@ export default {
         'Forfædrenes erfaring og visdom bliver i familien i stedet for at forsvinde som så meget fra fortiden',
         'En historie høres kun af de nære, du selv åbner den for',
         'Man svarer på en historie med sit eget minde i stedet for et like — forskellige udgaver står side om side',
-        'Livslinjen og stamtræet forbinder generationerne: ved siden af hver slægtning ligger historierne om dem og deres egen levende stemme',
+        'Det interaktive stamtræ med billeder og livslinjen forbinder generationerne: ved siden af hver slægtning står portræt og historier, familiens grene lægges på som lag, og stamtræet kan gemmes som billede eller deles med et midlertidigt link',
         'Optag historier sammen med familie og venner omkring bordet: en varmere måde at samle slægten på end familiechats med ren tekst',
         'Familiesamtaler: ét emne for alle, og hver svarer med sin egen stemme, når det passer, indtil et fælles minde tager form',
       ]],
@@ -111,7 +111,7 @@ export default {
       ]],
       ['Dit personlige arkiv', [
         'Samlinger til dine kære: »til børnene«, »familiens historie«, »kun til mig«',
-        'Optag din stemme med én stor knap — uden indviklede skemaer',
+        'Optag med én stor knap, diktér i stedet for at taste, og vælg mellem seks farvetemaer (herunder høj kontrast) og syv skrifttyper',
         'Vælg for hver optagelse, hvem der må høre den: kun dig eller udvalgte nære',
         'Tekst, navne, steder og datoer samler sig selv, mens du taler',
         'Hent hele arkivet når som helst som én pakke i et åbent format',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'Sådan når vi dertil',
     stages: [
-      ['Nu', 'Vi begynder at bygge', ['Et barnebarn kan allerede spørge mormor om oldefar og høre hendes levende svar', 'En assistent lytter nænsomt, skriver historien ned og stiller et varmt spørgsmål', 'Man kan begynde helt uden e-mail og optage sin stemme med det samme', 'Vi leder efter mennesker, der deler idéen, og de første familier til at prøve', 'Manifestet, udkastet til forfatning, planen og <a href="/da/money/">siden om, hvor pengene går hen</a> er klar']],
-      ['Første udgave', 'Man kan fortælle', ['Livslinje, stamtræ, fælles familiehistorier og samlinger til dine nære', 'At give arkivet videre til familien i fremtiden', 'Enkel stemmeoptagelse og assistenten', '1 GB gratis — omkring 33 timers levende stemme', 'Eget arkiv og fuld download']],
-      ['Derefter', 'Vi vokser', ['Familiearkiv: forfædrenes fotos, breve og historier', 'Bevaringsfond og opbevaring i århundreder — helt til skrivning i glas', 'Din egen AI-agent og frivilligt bidrag til forskningen', 'Forslag og åbne afstemninger om arkivet']],
+      ['Nu', 'MVP er klar: lukket prøve', ['Hurtig stemmeoptagelse med én knap og en indbygget assistent, der lytter og stiller varme spørgsmål', 'Interaktivt stamtræ med fotos, slægtslag, PNG-eksport og midlertidige skrivebeskyttede links til familie uden for Vestigia', 'Livslinje, fælles minder, samlinger, spørgsmål mellem nære og start uden e-mail med papirkort og QR-kode', '1 GB gratis (ca. 33 timers stemme), kryptering, sikkerhedskopi, ønsker for fremtiden og fuld arkiv-download', 'Seks farvetemaer, syv skrifttyper, stor tekst, stemmediktering og <a href="/da/money/">siden om, hvor pengene går hen</a>']],
+      ['Mod åben lancering', 'Vi gør klar til at åbne dørene', ['Oversættelse af appen til alle sprogene på denne side', 'Tilføjelse af fotos direkte inde i enkelte historier', 'Juridisk gennemgang af vilkår, privatliv og videregivelse af arkivet', 'Uafhængig genoprettelsestest fra bunden og flytning til en fast server', 'Åben tilmelding for alle familier uden invitation']],
+      ['Derefter', 'Vi vokser', ['Større familiefotogallerier, indscannede breve og familiedokumenter', 'Bevaringsfond og opbevaring i århundreder — helt til skrivning i glas', 'Frivilligt renset korpus til forskning og AI — kun når forfatteren sætter flueben', 'Forslag og åbne afstemninger om arkivet']],
     ],
     link: 'Den udførlige plan på GitHub (på engelsk)',
   },

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type AskState, type Assistant, type Memory, type User } from './api.ts'
 import { useAssistant } from './assistant.tsx'
 import { Form, Named, Problem, useAction } from './parts.tsx'
+import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import { useFresh } from './people.tsx'
@@ -84,8 +85,9 @@ function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text
         </div>
       )}
       <Problem>{error}</Problem>
-      <Form onSubmit={() => ask(topic.trim())}>
+      <Form onSubmit={() => { settleDictated(); ask(topic.trim()) }}>
         <label>{t.talk.topic}<input name="topic" maxLength={200} value={topic} placeholder={t.talk.topicExample} onChange={(e) => setTopic(e.target.value)} /></label>
+        <DictateButton t={t} compact hasText={Boolean(topic.trim())} onText={(w, m) => setTopic((prev) => applyDictated(prev, w, m).slice(0, 200))} />
         <p className="row"><button className="quiet" disabled={sending || Boolean(asked) || topic.trim().length < 2}>{t.talk.topicGo}</button>
           <button type="button" className="link" disabled={sending || Boolean(asked)} onClick={() => ask('')}>{before.length ? t.talk.suggestAgain : t.talk.suggest}</button></p>
       </Form>
@@ -109,6 +111,7 @@ function Subject({ t, memory, name, onChange }: { t: Text; memory: Memory; name:
   const [draft, setDraft] = useState<string | null>(null)
   const { busy, error, run } = useAction(t)
   const save = () => run(async () => {
+    settleDictated()
     const title = draft!.trim()
     if (title && title !== memory.title) {
       const { memory: now } = await api<{ memory: Memory }>('GET', `/memories/${memory.id}`)
@@ -120,6 +123,7 @@ function Subject({ t, memory, name, onChange }: { t: Text; memory: Memory; name:
     return (
       <Form onSubmit={save}>
         <label>{t.talk.subject}<input name="subject" maxLength={200} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
+        <DictateButton t={t} compact hasText={Boolean(draft.trim())} onText={(w, m) => setDraft((prev) => applyDictated(prev ?? '', w, m).slice(0, 200))} />
         <Problem>{error}</Problem>
         <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button><button type="button" className="link" onClick={() => setDraft(null)}>{t.confirm.cancel}</button></p>
       </Form>
@@ -225,7 +229,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
             <div className="told">
               <p>{said || (said === '' ? t.assistant.noWords : t.talk.voiceOnly)}</p>
               {/* An old answer must not sound into the recording of a new one. */}
-              {!voice.recording && <Voice t={t} ms={m.duration_ms}><Player t={t} memory={id!} file={m} autoPlay /></Voice>}
+              {!voice.recording && <Voice t={t} ms={m.duration_ms}><Player t={t} memory={id!} file={m} /></Voice>}
             </div>
           </div>
         )

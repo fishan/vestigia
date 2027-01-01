@@ -64,8 +64,8 @@ export default {
   },
 
   trial: {
-    heading: 'Vous pouvez déjà essayer l’application',
-    text: 'Nous sommes en phase de test privé. Nous invitons les personnes petit à petit, pour aider chacun et corriger à temps ce qui n’est pas commode.',
+    heading: 'La première version (MVP) est prête — vous pouvez l’essayer',
+    text: 'La version principale de l’application est prête et tourne en essai privé. Nous invitons les familles petit à petit pour accompagner chacun et peaufiner les détails.',
     steps: [
       ['Recevez une invitation', 'Un proche qui est déjà parmi nous peut vous l’envoyer. Ou écrivez-nous, et nous vous répondrons.'],
       ['Ouvrez Vestigia', 'Sur un téléphone ou un ordinateur, dans un navigateur ordinaire. Il n’y a rien à installer.'],
@@ -99,7 +99,7 @@ export default {
         'L’expérience et la sagesse des aînés restent dans la famille au lieu de disparaître comme tant de choses du passé',
         'Une histoire n’est entendue que par les proches à qui vous l’ouvrez vous-même',
         'On répond à une histoire par un souvenir plutôt que par un « j’aime » — plusieurs versions d’un même événement vivent côte à côte',
-        'La ligne de vie et l’arbre familial relient les générations : près de chaque proche se rassemblent les récits à son sujet et sa propre voix vivante',
+        'Un arbre généalogique interactif avec photos et la ligne de vie relient les générations : près de chaque proche figurent son portrait et ses récits, les branches familiales se superposent en calques et l’arbre peut être enregistré en image ou partagé par lien temporaire',
         'Enregistrez des histoires ensemble autour de la table avec la famille et les amis : une façon bien plus chaleureuse de réunir les proches que les groupes de discussion en texte',
         'Les conversations de famille : un même sujet pour tous, et chacun répond de sa propre voix quand il le souhaite, jusqu’à former un souvenir commun',
       ]],
@@ -111,7 +111,7 @@ export default {
       ]],
       ['Votre archive personnelle', [
         'Des recueils pour les vôtres : « pour les enfants », « histoire de la famille », « rien que pour moi »',
-        'Enregistrer sa voix avec un seul grand bouton — sans formulaires compliqués',
+        'Enregistrer sa voix d’un seul grand bouton, dicter chaque champ plutôt que taper, et choisir parmi six thèmes de couleur (dont contraste élevé) et sept polices',
         'Choisir pour chaque enregistrement qui peut l’écouter : vous seul ou les proches choisis',
         'Le texte, les noms, les lieux et les dates se rassemblent d’eux-mêmes pendant que vous parlez',
         'Télécharger toute l’archive à tout moment en un seul paquet, dans un format ouvert',
@@ -133,9 +133,9 @@ export default {
   steps: {
     heading: 'Comment nous y arriverons',
     stages: [
-      ['Maintenant', 'Nous commençons à construire', ['Un petit-fils peut déjà interroger sa grand-mère sur l’arrière-grand-père et entendre sa réponse vivante', 'Un assistant écoute avec bienveillance, met l’histoire par écrit et pose une question chaleureuse', 'On peut commencer même sans e-mail et enregistrer sa voix tout de suite', 'Nous cherchons des personnes qui partagent cette idée et les premières familles pour essayer', 'Le manifeste, le projet de constitution, le plan et <a href="/fr/money/">la page « Où va l’argent »</a> sont prêts']],
-      ['Première version', 'On peut raconter', ['La ligne de vie, l’arbre familial, les récits partagés en famille et les recueils pour les proches', 'La transmission de l’archive aux proches pour l’avenir', 'Un enregistrement vocal simple et l’assistant', '1 Go gratuit — environ 33 heures de voix vivante', 'L’archive personnelle et le téléchargement complet']],
-      ['Ensuite', 'Nous grandissons', ['L’archive familiale : photos, lettres et récits des ancêtres', 'Le fonds de conservation et la sauvegarde sur des siècles — jusqu’à l’écriture dans le verre', 'Votre propre agent IA et contribution volontaire à la science', 'Les propositions et les votes ouverts sur l’archive']],
+      ['Maintenant', 'MVP prêt : essai privé', ['Enregistrement vocal rapide en un bouton et assistant intégré qui écoute et pose une question bienveillante', 'Arbre généalogique interactif avec photos, calques familiaux, export PNG et liens temporaires en lecture seule pour la famille hors de Vestigia', 'Ligne de vie, souvenirs partagés, recueils, questions entre proches et accès sans e-mail par carte papier à code QR', '1 Go gratuit (environ 33 heures de voix), chiffrement, copie de sauvegarde, volontés pour l’avenir et téléchargement complet', 'Six thèmes de couleur, sept polices, grand texte, dictée vocale et <a href="/fr/money/">la page « Où va l’argent »</a>']],
+      ['Vers l’ouverture', 'Nous préparons l’ouverture publique', ['Traduction de l’application dans toutes les langues de ce site', 'Ajout de photographies directement dans chaque récit', 'Vérification juridique des conditions, de la confidentialité et de la transmission d’archive', 'Test indépendant de restauration à partir de zéro et passage sur un serveur dédié', 'Inscription ouverte à toutes les familles sans invitation']],
+      ['Ensuite', 'Nous grandissons', ['Grandes galeries photo familiales, lettres numérisées et documents de famille', 'Fonds de conservation et sauvegarde sur des siècles — jusqu’à l’écriture dans le verre', 'Corpus nettoyé volontaire pour la science et l’IA — uniquement si l’auteur coche un récit', 'Propositions et votes ouverts des participants sur l’archive']],
     ],
     link: 'Le plan détaillé sur GitHub (en anglais)',
   },

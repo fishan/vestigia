@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { api, type Assistant, type Words } from './api.ts'
+import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { clock } from './tell.tsx'
 import type { Text } from './text.ts'
@@ -21,6 +22,7 @@ export function Recorded({ t, memory, file, words, onKnown, fix }: { t: Text; me
   // The text has gone, and the person must not be left somewhere far below.
   const close = () => { flip(); requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'center' })) }
   const save = () => run(async () => {
+    settleDictated()
     fix!.onChange(await api<Assistant>('PUT', `/memories/${memory}/transcript`, { media_id: file.id, version: draft!.version, texts: draft!.texts }))
     setDraft(null)
   })
@@ -38,8 +40,11 @@ export function Recorded({ t, memory, file, words, onKnown, fix }: { t: Text; me
               {draft ? (
                 <Form onSubmit={save}>
                   {draft.texts.map((text, i) => (
-                    <textarea key={i} className="said" aria-label={`${t.assistant.passage} ${i + 1}`} maxLength={5000} rows={Math.ceil(text.length / 30) + 1} value={text}
-                      onChange={(e) => setDraft({ ...draft, texts: draft.texts.map((x, n) => (n === i ? e.target.value : x)) })} />
+                    <div key={i}>
+                      <textarea className="said" aria-label={`${t.assistant.passage} ${i + 1}`} maxLength={5000} rows={Math.ceil(text.length / 30) + 1} value={text}
+                        onChange={(e) => setDraft({ ...draft, texts: draft.texts.map((x, n) => (n === i ? e.target.value : x)) })} />
+                      <DictateButton t={t} hasText={Boolean(text.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => (cur ? { ...cur, texts: cur.texts.map((x, n) => (n === i ? applyDictated(x, w, m).slice(0, 5000) : x)) } : cur))} />
+                    </div>
                   ))}
                   <Problem>{error}</Problem>
                   <div className="big"><button className="main" disabled={busy}>{t.profile.save}</button><button type="button" className="link" onClick={() => setDraft(null)}>{t.confirm.cancel}</button></div>

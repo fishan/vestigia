@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
-import { api, ApiFailure, type About, type AboutLine, type Relative, type User } from './api.ts'
+import { api, ApiFailure, type About, type AboutLine, type AboutPhoto, type Relative, type User } from './api.ts'
 import { useAwake } from './awake.ts'
 import { LifeView } from './life.tsx'
 import { PaperText, usePaper, versionOf } from './papers.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
+import { Avatar, PhotoGallery } from './photo.tsx'
 import { recordShort } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { clock, Live, reason } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { FamilyTree } from './tree.tsx'
-import { DictateButton, Notes, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, Notes, settleDictated } from './notes.tsx'
 import { Deck } from './voice.tsx'
 import { Confirm, useGuarded } from './ways.tsx'
 
@@ -25,12 +26,6 @@ const CHAPTERS: { key: keyof Text['about']['chapters']; tone: string; kinds: Abo
 ]
 
 const GREETING_MAX_MS = 60_000
-
-function initialsOf(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return 'V'
-  return parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')
-}
 
 function Line({ t, line }: { t: Text; line: AboutLine }) {
   return (
@@ -51,30 +46,46 @@ export const AboutLines = ({ t, items }: { t: Text; items: AboutLine[] }) => (
 type Tab = 'profile' | 'life' | 'tree'
 
 /** Unified "About me" hub: visiting card + 4 life chapters + Timeline of life + Family tree, without crowding the top menu. */
-export function AboutPage({ t, user, language }: { t: Text; user: User; language: Language }) {
-  const [tab, setTab] = useState<Tab>('profile')
+export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }: { t: Text; user: User; onUser: (u: User) => void; language: Language; initialTab?: Tab; focusTreeId?: string }) {
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'profile')
+  const [treeFocusId, setTreeFocusId] = useState<string | undefined>(focusTreeId)
   const [about, setAbout] = useState<About | null>(null)
   const [tree, setTree] = useState<Relative[]>([])
+  const [photos, setPhotos] = useState<AboutPhoto[]>([])
   const [greeting, setGreeting] = useState<{ duration_ms: number } | null>(null)
   const [greetingTick, setGreetingTick] = useState(0)
   const [liveGreeting, setLiveGreeting] = useState<Awaited<ReturnType<typeof recordShort>> | null>(null)
   const [greetingProblem, setGreetingProblem] = useState('')
   const [storiesCount, setStoriesCount] = useState<number | null>(null)
   const [open, setOpen] = useState<{ at: number; chapter: string; line: AboutLine } | null>(null)
+  const [editName, setEditName] = useState(false)
+  const [nameDraft, setNameDraft] = useState({ display_name: user.display_name, name: user.name ?? '' })
+  const [nameSaved, setNameSaved] = useState(false)
   const [preview, setPreview] = useState(false)
   const { busy, error, run } = useAction(t)
 
   useEffect(() => {
+    if (initialTab) setTab(initialTab)
+    if (focusTreeId) setTreeFocusId(focusTreeId)
+  }, [initialTab, focusTreeId])
+
+  useEffect(() => {
+    setNameDraft({ display_name: user.display_name, name: user.name ?? '' })
+  }, [user.display_name, user.name])
+
+  useEffect(() => {
     run(async () => {
-      const [a, tr, gr, ov] = await Promise.all([
+      const [a, tr, gr, ph, ov] = await Promise.all([
         api<About>('GET', '/me/about'),
         api<{ items: Relative[] }>('GET', '/me/tree').catch(() => ({ items: [] })),
         api<{ greeting: { duration_ms: number } | null }>('GET', '/me/about/greeting/meta').catch(() => ({ greeting: null })),
+        api<{ items: AboutPhoto[] }>('GET', '/me/about/photos').catch(() => ({ items: [] })),
         api<{ mine?: { stories: number } }>('GET', '/overview').catch(() => ({ mine: undefined })),
       ])
       setAbout(a)
       setTree(tr.items)
       setGreeting(gr.greeting)
+      setPhotos(ph.items)
       if (ov.mine) setStoriesCount(ov.mine.stories)
     })
   }, [])
@@ -89,6 +100,23 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
     setAbout(await api<About>('PUT', '/me/about', { shown: change.shown ?? about.shown, items }))
     if (change.items) settleDictated()
     setOpen(null)
+  })
+
+  const saveName = () => run(async () => {
+    settleDictated()
+    try {
+      const reply = await api<{ user: User }>('PATCH', '/me', {
+        version: user.version,
+        display_name: nameDraft.display_name,
+        name: nameDraft.name || null,
+      })
+      onUser(reply.user)
+      setEditName(false)
+      setNameSaved(true)
+    } catch (e) {
+      if (e instanceof ApiFailure && e.code === 'version_conflict') onUser((await api<{ user: User }>('GET', '/me')).user)
+      throw e
+    }
   })
 
   const recordGreeting = () => run(async () => {
@@ -116,14 +144,17 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
   const { items } = about
   const born = items.find((x) => x.kind === 'born')
   const lived = items.find((x) => x.kind === 'lived')
+  const mainPhoto = photos.find((p) => p.main) ?? photos[0] ?? null
+  const myAvatarUrl = mainPhoto ? `/api/v1/me/about/photos/${mainPhoto.id}` : null
 
   const renderEditor = () => open && (
     <div className="editor-box">
       <Form onSubmit={() => put({ items: open.at < items.length ? items.map((x, i) => (i === open.at ? open.line : x)) : [...items, open.line] })}>
         <h3>{t.about.kinds[open.line.kind]}</h3>
         <label>{t.about.text}<textarea name="text" required autoFocus maxLength={500} rows={2} value={open.line.text} placeholder={t.about.examples[open.line.kind]} onChange={(e) => setOpen({ ...open, line: { ...open.line, text: e.target.value } })} /></label>
-        <DictateButton t={t} able={user.features.understood} disabled={busy} onText={(words) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, text: cur.line.text.trim() ? `${cur.line.text.trim()} ${words}` : words } } : cur))} />
+        <DictateButton t={t} able={user.features.understood} hasText={Boolean(open.line.text.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, text: applyDictated(cur.line.text, words, mode).slice(0, 500) } } : cur))} />
         <label>{t.about.when}<input name="when" maxLength={60} value={open.line.when} placeholder={open.line.kind === 'parents' ? t.about.whenLived : t.about.whenExample} onChange={(e) => setOpen({ ...open, line: { ...open.line, when: e.target.value } })} /></label>
+        <DictateButton t={t} compact hasText={Boolean(open.line.when.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, when: applyDictated(cur.line.when, words, mode).slice(0, 60) } } : cur))} />
         <Problem>{error}</Problem>
         <p className="row" style={{ marginBottom: 0 }}>
           <button className="main" disabled={busy || !open.line.text.trim()}>{t.profile.save}</button>
@@ -153,8 +184,8 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
         </button>
       </div>
 
-      {tab === 'life' && <LifeView t={t} language={language} showAboutHint={false} />}
-      {tab === 'tree' && <FamilyTree t={t} user={user} />}
+      {tab === 'life' && <LifeView t={t} language={language} showAboutHint={false} onShowInTree={(relId) => { setTreeFocusId(relId); setTab('tree') }} />}
+      {tab === 'tree' && <FamilyTree t={t} user={user} ownerAvatar={myAvatarUrl} focusId={treeFocusId} />}
 
       {tab === 'profile' && (
         <div className="page-blocks">
@@ -165,12 +196,23 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
             </div>
           )}
 
-          {/* Visiting card header + voice greeting */}
+          {/* Visiting card header + name editor + photos + voice greeting */}
           <section className="page-block pastel pastel-cream">
             <div className="hero-card">
-              <div className="avatar-circle" aria-hidden="true">{initialsOf(user.name || user.display_name)}</div>
+              <Avatar name={user.name || user.display_name} src={myAvatarUrl} size="lg" />
               <div className="hero-info">
-                <p className="hero-name">{user.name || user.display_name}</p>
+                <div className="hero-name-row">
+                  <p className="hero-name">{user.name || user.display_name}</p>
+                  {!preview && !editName && (
+                    <span className="row tight">
+                      <button type="button" className="quiet small-btn" onClick={() => { setEditName(true); setNameSaved(false) }}>{t.about.editName}</button>
+                      {nameSaved && <span className="hint after" role="status">{t.profile.saved}</span>}
+                    </span>
+                  )}
+                </div>
+                {!preview && user.name && user.name !== user.display_name && (
+                  <p className="hint after" style={{ marginBottom: '0.35rem' }}>{t.profile.displayName}: {user.display_name}</p>
+                )}
                 <div className="hero-meta">
                   {born?.when && <span className="meta-pill">{born.when}</span>}
                   {(born?.text || lived?.text) && <span className="meta-pill">{(born?.text || lived?.text)!.slice(0, 40)}</span>}
@@ -179,6 +221,36 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
                 {!preview && <p className="hint after">{t.about.heroHint}</p>}
               </div>
             </div>
+
+            {!preview && editName && (
+              <div className="editor-box">
+                <Form onSubmit={saveName}>
+                  <h3>{t.about.nameBoxTitle}</h3>
+                  <label>{t.profile.displayName}<input name="display_name" required maxLength={80} value={nameDraft.display_name} onChange={(e) => setNameDraft((d) => ({ ...d, display_name: e.target.value }))} /></label>
+                  <DictateButton t={t} compact able={user.features.understood} hasText={Boolean(nameDraft.display_name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, display_name: applyDictated(d.display_name, w, m).slice(0, 80) }))} />
+                  {nameDraft.display_name.trim() !== user.display_name && <p className="hint" role="status">{t.profile.newName}</p>}
+                  <label>{t.profile.name}<input name="name" autoComplete="name" maxLength={120} value={nameDraft.name} onChange={(e) => setNameDraft((d) => ({ ...d, name: e.target.value }))} aria-describedby="about-name-hint" /></label>
+                  <DictateButton t={t} compact able={user.features.understood} hasText={Boolean(nameDraft.name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, name: applyDictated(d.name, w, m).slice(0, 120) }))} />
+                  <p className="hint" id="about-name-hint">{t.profile.nameHint}</p>
+                  <Problem>{error}</Problem>
+                  <p className="row" style={{ marginBottom: 0 }}>
+                    <button className="main" disabled={busy || !nameDraft.display_name.trim()}>{t.profile.save}</button>
+                    <button type="button" className="link" onClick={() => { setEditName(false); setNameDraft({ display_name: user.display_name, name: user.name ?? '' }) }}>{t.confirm.cancel}</button>
+                  </p>
+                </Form>
+              </div>
+            )}
+
+            {(photos.length > 0 || !preview) && (
+              <PhotoGallery
+                t={t}
+                photos={photos}
+                urlOf={(pid) => `/api/v1/me/about/photos/${pid}`}
+                readOnly={preview}
+                able={user.features.understood}
+                onChange={setPhotos}
+              />
+            )}
 
             {(greeting || !preview) && (
               <div className="greeting-box">
@@ -284,6 +356,7 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
                 <input type="checkbox" name="shown" checked={about.shown} disabled={busy} onChange={() => put({ shown: !about.shown })} />
                 <span><b>{t.about.shown}</b><small>{about.shown ? t.about.shownYes : t.about.shownNo}</small></span>
               </label>
+              {tree.length > 0 && <TreeSeen key={String(about.shown)} t={t} onChange={() => setTab('tree')} />}
               <p className="row" style={{ marginTop: '0.85rem', marginBottom: 0 }}>
                 <button type="button" className="quiet" onClick={() => setPreview(true)}>{t.about.previewBtn}</button>
               </p>
@@ -292,6 +365,23 @@ export function AboutPage({ t, user, language }: { t: Text; user: User; language
         </div>
       )}
     </section>
+  )
+}
+
+/** The tree has its own list of people and may stay open while the page is closed, so this is said right here. */
+function TreeSeen({ t, onChange }: { t: Text; onChange: () => void }) {
+  const [names, setNames] = useState<string[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    api<{ people: { name: string; open: boolean }[] }>('GET', '/me/tree/sharing').then((r) => { if (alive) setNames(r.people.filter((p) => p.open).map((p) => p.name)) }, () => {})
+    return () => { alive = false }
+  }, [])
+  if (!names) return null
+  return (
+    <p role="status" style={{ marginTop: '0.85rem', marginBottom: 0 }}>
+      {names.length ? <>{t.about.treeSeen}: <b>{names.join(', ')}</b>.</> : t.about.treeHidden}{' '}
+      <button type="button" className="link" onClick={onChange}>{t.about.treeChange}</button>
+    </p>
   )
 }
 

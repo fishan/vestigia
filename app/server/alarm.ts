@@ -24,7 +24,7 @@ export async function closeDoors({ db, now }: Alarm) {
     await db.sessions.deleteMany({ user_id: id }, { session: tx })
     await record(db, tx, { chain: userChain(id), type: 'EveryoneSignedOut', actor: { kind: 'system', id: null }, subject: { kind: 'user', id }, at })
   })
-  const links = (await db.readings.deleteMany({})).deletedCount
+  const links = (await db.readings.deleteMany({})).deletedCount + (await db.treeLinks.deleteMany({})).deletedCount
   const agents = (await db.agentKeys.distinct('agent_id')).length
   for (const started of [db.agentKeys, db.agentRequests, db.codes, db.joins, db.providerRequests]) await started.deleteMany({})
   await db.transaction((tx) => record(db, tx, { chain: STAFF, type: 'EveryoneSignedOut', actor: { kind: 'system', id: null }, subject: { kind: 'staff', id: STAFF }, data: { people: people.length, links, agents }, at }))

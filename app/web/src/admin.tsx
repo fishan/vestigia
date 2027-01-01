@@ -169,7 +169,7 @@ function InvitesBlock(p: P) {
   )
 }
 
-type Account = { id: string; created_at: string; role: 'participant' | 'moderator' | 'admin'; death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'; used_bytes: number; quota_bytes: number; stories: number; fair_use: 'usual' | 'later' | 'paused'; paused: boolean; blocked: boolean; second_copy: { recordings: number; copied: number } }
+type Account = { id: string; created_at: string; role: 'participant' | 'moderator' | 'admin'; tester: boolean; death_status: 'ALIVE' | 'DEATH_REPORTED' | 'DEATH_VERIFIED'; used_bytes: number; quota_bytes: number; stories: number; fair_use: 'usual' | 'later' | 'paused'; paused: boolean; blocked: boolean; second_copy: { recordings: number; copied: number } }
 type Signals = { people: { user_id: string; sent: number; dropped: number; full_days: number }[]; refused: { what: string; count: number }[] }
 function PeoplePart(p: P) {
   const { a, user, language } = p
@@ -196,11 +196,12 @@ function PeoplePart(p: P) {
           {one.blocked && <p className="problem">{x.isBlocked}</p>}
           {one.paused && <p className="problem">{x.isPaused}.</p>}
           {done && <p className="good" role="status">{a.done}</p>}
-          <Lines items={[['ID', <span className="id">{one.id}</span>], [x.created, day(language, one.created_at)], [x.role, x.roles[one.role]], [x.space, `${size(a, one.used_bytes)} ${a.of} ${size(a, one.quota_bytes)}`], [x.stories, one.stories], [x.copy2, `${one.second_copy.copied} ${a.of} ${one.second_copy.recordings}`], [x.fair, x.paces[one.fair_use]], [x.death, x.deaths[one.death_status]]]} />
+          <Lines items={[['ID', <span className="id">{one.id}</span>], [x.created, day(language, one.created_at)], [x.role, x.roles[one.role]], [x.tester, one.tester ? x.testerYes : x.testerNo], [x.space, `${size(a, one.used_bytes)} ${a.of} ${size(a, one.quota_bytes)}`], [x.stories, one.stories], [x.copy2, `${one.second_copy.copied} ${a.of} ${one.second_copy.recordings}`], [x.fair, x.paces[one.fair_use]], [x.death, x.deaths[one.death_status]]]} />
           <div className="row acts" key={one.id}>
             <Because {...button} label={x.change} onDo={change('quota', { quota_bytes: Math.round(Number(quota) * 1024 ** 3) })}>
               <label>{x.quota}<input name="quota" type="number" min={0} max={10_000} step="0.1" required value={quota} onChange={(e) => setQuota(e.target.value)} /></label>
             </Because>
+            <Because {...button} label={one.tester ? x.noTester : x.makeTester} onDo={change('tester', { tester: !one.tester })} />
             <Because {...button} label={one.paused ? x.resume : x.pause} onDo={change('pause', { paused: !one.paused })} />
             {mayChange && <Because {...button} label={one.role === 'moderator' ? x.noChecker : x.makeChecker} onDo={change('role', { role: one.role === 'moderator' ? 'participant' : 'moderator' })} />}
             {mayChange && <Because {...button} danger={!one.blocked} label={one.blocked ? x.unblock : x.block} onDo={change('block', { blocked: !one.blocked })} />}
@@ -214,6 +215,128 @@ function PeoplePart(p: P) {
         {signals && signals.refused.length > 0 && <><h3>{x.refused}</h3><Lines items={signals.refused.map((r) => [r.what, r.count])} /></>}
       </section>
     </>
+  )
+}
+
+// ---- 3b. Closed-test anonymous feedback, published proposals, and in-app tester notices
+
+type AdminBoard = {
+  feedback: { id: string; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; at: string }[]
+  ideas: { id: string; title: string; description: string; status: 'open' | 'working' | 'done'; votes: number; at: string }[]
+  notices: { id: string; text: string; at: string }[]
+  open_count: number
+}
+
+function FeedbackPart(p: P) {
+  const { a, t, language } = p
+  const { data, setData, load, act, busy, door } = usePart<AdminBoard>(p, '/admin/feedback')
+  const [promoting, setPromoting] = useState<{ id?: string; title: string; description: string } | null>(null)
+  const [noticeText, setNoticeText] = useState('')
+  const x = a.feedback
+
+  const publish = () => act(async () => {
+    if (!promoting?.title.trim()) return
+    setData(await api<AdminBoard>('POST', '/admin/ideas', {
+      title: promoting.title.trim(),
+      description: promoting.description.trim(),
+      ...(promoting.id ? { feedback_id: promoting.id } : {}),
+    }))
+    setPromoting(null)
+  })
+
+  const sendNotice = () => act(async () => {
+    if (noticeText.trim().length < 3) return
+    setData(await api<AdminBoard>('POST', '/admin/tester/notices', { text: noticeText.trim() }))
+    setNoticeText('')
+  })
+
+  return (
+    <div className="page-blocks">
+      {door}
+      <section className="page-block">
+        <h2>{x.inboxTitle}{data && data.open_count > 0 ? ` (${data.open_count})` : ''}</h2>
+        {data?.feedback.length === 0 && <p>{x.inboxEmpty}</p>}
+        <ul className="list">
+          {data?.feedback.map((f) => (
+            <li key={f.id} className="wraps">
+              <span>
+                <b>{x.kinds[f.kind]} · {x.statuses[f.status]}</b>
+                <span className="said">{f.text}</span>
+                <small>{x.page}: #{f.place} · {x.devices[f.device]} · {moment(language, f.at)}</small>
+              </span>
+              <span className="row tight">
+                {f.status !== 'promoted' && (
+                  <button type="button" className="quiet" disabled={busy} onClick={() => setPromoting({ id: f.id, title: f.text.slice(0, 80), description: f.text })}>{x.promote}</button>
+                )}
+                <button type="button" className="quiet" disabled={busy} onClick={() => act(async () => setData(await api<AdminBoard>('PUT', `/admin/feedback/${f.id}`, { status: f.status === 'done' ? 'new' : 'done' })))}>
+                  {f.status === 'done' ? x.reopen : x.markDone}
+                </button>
+                <button type="button" className="link" disabled={busy} onClick={() => act(async () => setData(await api<AdminBoard>('DELETE', `/admin/feedback/${f.id}`)))}>{x.remove}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="row" style={{ marginBottom: 0 }}><button type="button" className="quiet" disabled={busy} onClick={load}>{a.refresh}</button></p>
+      </section>
+
+      <section className="page-block">
+        <h2>{x.ideasTitle}</h2>
+        <p>{x.ideasLead}</p>
+        {promoting ? (
+          <div className="panel">
+            <Form onSubmit={publish}>
+              <label>{x.ideaTitle}<input required minLength={3} maxLength={160} value={promoting.title} onChange={(e) => setPromoting({ ...promoting, title: e.target.value })} /></label>
+              <label>{x.ideaDesc}<textarea rows={3} maxLength={1000} value={promoting.description} onChange={(e) => setPromoting({ ...promoting, description: e.target.value })} /></label>
+              <p className="row" style={{ marginBottom: 0 }}>
+                <button className="main" disabled={busy}>{x.publish}</button>
+                <button type="button" className="quiet pale" onClick={() => setPromoting(null)}>{a.cancel}</button>
+              </p>
+            </Form>
+          </div>
+        ) : (
+          <p><button type="button" className="main" onClick={() => setPromoting({ title: '', description: '' })}>{x.addIdea}</button></p>
+        )}
+        <ul className="list">
+          {data?.ideas.map((item) => (
+            <li key={item.id} className="wraps">
+              <span>
+                <b>{item.title}</b>
+                {item.description && <small>{item.description}</small>}
+                <small>{x.votes}: <b>{item.votes}</b> · {t.feedback.statuses[item.status]} · {day(language, item.at)}</small>
+              </span>
+              <span className="row tight">
+                {(['open', 'working', 'done'] as const).map((st) => (
+                  item.status !== st && (
+                    <button key={st} type="button" className="quiet" disabled={busy} onClick={() => act(async () => setData(await api<AdminBoard>('PUT', `/admin/ideas/${item.id}`, { status: st })))}>
+                      {t.feedback.statuses[st]}
+                    </button>
+                  )
+                ))}
+                <button type="button" className="link" disabled={busy} onClick={() => act(async () => setData(await api<AdminBoard>('DELETE', `/admin/ideas/${item.id}`)))}>{x.remove}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="page-block">
+        <h2>{x.noticesTitle}</h2>
+        <p>{x.noticesLead}</p>
+        <Form onSubmit={sendNotice}>
+          <label>{x.noticeText}<textarea required minLength={3} maxLength={1000} rows={2} value={noticeText} onChange={(e) => setNoticeText(e.target.value)} /></label>
+          <p className="row"><button className="main" disabled={busy || noticeText.trim().length < 3}>{x.sendNotice}</button></p>
+        </Form>
+        {data?.notices.length === 0 && <p>{x.noticesEmpty}</p>}
+        <ul className="list">
+          {data?.notices.map((n) => (
+            <li key={n.id} className="wraps">
+              <span><span className="said">{n.text}</span><small>{moment(language, n.at)}</small></span>
+              <button type="button" className="link" disabled={busy} onClick={() => act(async () => setData(await api<AdminBoard>('DELETE', `/admin/tester/notices/${n.id}`)))}>{x.remove}</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   )
 }
 
@@ -286,11 +409,11 @@ function JournalPart(p: P) {
   )
 }
 
-const PARTS: Record<Part, (p: P) => ReactNode> = { health: HealthPart, statistics: NumbersPart, people: PeoplePart, deaths: DeathsPart, journal: JournalPart }
+const PARTS: Record<Part, (p: P) => ReactNode> = { health: HealthPart, statistics: NumbersPart, people: PeoplePart, feedback: FeedbackPart, deaths: DeathsPart, journal: JournalPart }
 
 export default function AdminPage({ t, user, language, part, waiting, onDecided }: { t: Text; user: User; language: Language; part: string; waiting: number; onDecided: () => void }) {
   const a = adminTexts[language]
-  const mine: Part[] = user.features.panel === 'admin' ? ['health', 'statistics', 'people', 'deaths', 'journal'] : ['health', 'deaths']
+  const mine: Part[] = user.features.panel === 'admin' ? ['health', 'statistics', 'people', 'feedback', 'deaths', 'journal'] : ['health', 'deaths']
   const now = mine.find((x) => x === part) ?? 'health'
   const Shown = PARTS[now]
   return (

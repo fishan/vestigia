@@ -79,7 +79,19 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /me/about/greeting/meta` | U | Whether I have a voice greeting, and how long it is |
 | `GET`, `DELETE /me/about/greeting` | U | Listen to my greeting, or remove it |
 | `POST /me/about/greeting?duration_ms` | U | Record a greeting: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to a minute in the app |
-| `GET`, `PUT /me/tree` | U | The family tree, up to 120 people: `role` (how they are related), `label`, `name`, `years`, `note`, and `person_ids`, their accounts among my close people (usually one). Close people see the tree together with the page about me when `shown` is on |
+| `GET /me/about/photos` | U | List profile photographs (up to 5): `id`, `main`, `caption`, `year`, `size`, `created_at` |
+| `POST /me/about/photos?caption&year&main` | U | Upload a profile photograph (JPEG, PNG, or WebP up to 2 MB, with `X-Part-SHA256`; the browser resizes and strips EXIF first; size counts toward `used_bytes` quota) |
+| `PATCH /me/about/photos/{photo}` | U | Update `caption`, `year`, or make the photograph the main portrait (`main: true`) |
+| `GET`, `DELETE /me/about/photos/{photo}` | U | Fetch or delete one of my profile photographs |
+| `POST /contact` | U | Blind “Write to us” form from the home page: delivers text only, without `user_id` |
+| `POST /feedback` | U, tester | Blind feedback from the closed test: `kind` (`bug` or `idea`), `text`, the section `place` without identifiers, and `device`; no `user_id` |
+| `GET /ideas`, `POST /ideas/{id}/vote` | U, tester | Proposals for improvement and my vote; a second press takes the vote back |
+| `GET /tester/notices`, `POST /tester/notices/{id}/dismiss` | U, tester | Notices from the developer, and “read” |
+| `GET`, `PUT /me/tree` | U | The family tree, up to 300 people: `role`, `label`, `name`, `years`, `note`, graph links `parent_ids` / `partner_ids` / `sibling_ids`, and `person_ids` (account link among close people). When shown to another person, the server strips all foreign `person_ids` |
+| `GET /me/tree/sharing`, `PUT`, `DELETE /me/tree/sharing/{person}` | U | Per-person list of close people allowed to view my family tree. Until a choice is made, the tree is seen by those who see the page “About me”; after the first choice only that list counts, even while the page is closed; returns `404` for unknown UUIDs |
+| `GET /me/tree/layers` | U | Family trees shared with me by close people, overlaid as toggleable non-destructive family layers |
+| `GET /me/tree/links`, `POST /me/tree/links`, `DELETE /me/tree/links/{id}` | U / C | Revocable temporary read-only tree links (7 or 30 days, with `hide_notes`). Creation requires fresh confirmation (`C`) and is logged in the audit chain |
+| `GET /tree/{token}` | — | Public read-only family tree view by temporary link (no `person_ids`, rate-limited at `60/hour` per IP, disabled if the owner is blocked or emergency `closeDoors` is run) |
 | `POST /notes?kind&of&mode&duration_ms` | U | Speak instead of typing: about a story (`memory`), a collection (`collection`), someone close (`person`), words for the keeper (`legacy`, without `of`, right after confirming who one is), or a line about oneself or for the tree (`dictate`, without `of`). `append` adds, `replace` replaces. An empty result changes nothing |
 | `GET /notes?kind&of`, `GET /notes/{id}` | O | What has become of it: `waiting`, `written`, `unclear`, `kept`. Whoever a collection is open to sees its `kept` notes |
 | `GET /notes/{id}/voice` | O | Listen |
@@ -95,9 +107,10 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /people` | U | People close to me; each with `note`, my private reminder about them |
-| `GET /people/{id}` | U | Everything between us: stories open to me, mine that are open to this person, the questions of both. If the person shows the page about themselves, also `about`, `tree`, and `greeting` |
+| `GET /people` | U | People close to me; each with `note` (my private reminder) and `avatar` (main photo `id` if “About me” is shown) |
+| `GET /people/{id}` | U | Everything between us: stories open to me, mine that are open to this person, the questions of both. If the person shows the page about themselves, also `about`, `greeting`, and `photos`; `tree` if the tree is open to me |
 | `GET /people/{id}/about/greeting` | U | Listen to the greeting of someone close, if they show it |
+| `GET /people/{id}/about/photos/{photo}` | U | View a profile photograph of someone close, if they show “About me” |
 | `PUT /people/{id}/note` | U | A reminder to myself of who this is; the person never sees it |
 | `DELETE /people/{id}` | U | Part: shared stories and questions close at once, in both directions |
 | `POST /invites` | U | An invitation for one person, valid for 14 days. While registration is by invitation, requests that create an account carry it as `invite` |
@@ -115,7 +128,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /devices` | U | The public key for notifications |
 | `PUT /devices` | U | Send notifications to this device while I am signed in on it |
 | `DELETE /devices` | U | Stop sending them here |
-| `GET /asks` | U | Questions to me and from me |
+| `GET /asks` | U | Questions to me (`to_me` and answered `answered_to_me`) and from me (`from_me`) |
 | `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
 | `POST /asks/voice?to&about&duration_ms` | U | Ask with the voice: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to two minutes in the application. The program writes the words down later |
 | `GET /asks/{id}` | U | One question on a page of its own: who, about what, and whether there is an answer; `recording` is the answer with its text (`words`) if I may hear it. The one who asked learns of it only after the story is opened to them |
@@ -139,6 +152,9 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | `PUT`, `DELETE /memories/{id}/access/{person}` | O | Open the memory to someone close, or close it |
 | `DELETE /memories/{id}` | O | Delete; it can be restored for 14 days, so no confirmation is asked for |
 | `POST /memories/{id}/restore` | O | Restore |
+| `POST /memories/{id}/photos?caption&year` | O | Attach a photograph to the story (JPEG, PNG, or WebP up to 2 MB, at most 5 for a story, with `X-Part-SHA256`); the file is encrypted with the key of the story and counts toward the quota |
+| `PATCH`, `DELETE /memories/{id}/photos/{photo}` | O | Change the caption and the year, or delete the photograph |
+| `GET /memories/{id}/photos/{photo}` | A | See the photograph; it is open to the same people as the story |
 
 ### Recording
 
@@ -234,13 +250,18 @@ Here A is anyone in the conversation, and O the one who began it. When they leav
 | `PUT /admin/accounts/{id}/pause` | Op | Pause transcription: `paused` |
 | `PUT /admin/accounts/{id}/block` | Op | Block: `blocked` |
 | `PUT /admin/accounts/{id}/role` | Op | `participant` or `moderator` |
+| `PUT /admin/accounts/{id}/tester` | Op | Turn the tools of the closed test on or off: `tester` |
+| `GET /admin/feedback` | Op | Blind feedback, proposals, and notices |
+| `PUT`, `DELETE /admin/feedback/{id}` | Op | Mark feedback as dealt with, or delete it |
+| `POST /admin/ideas`, `PUT`, `DELETE /admin/ideas/{id}` | Op | Publish, change, or remove a proposal |
+| `POST /admin/tester/notices`, `DELETE /admin/tester/notices/{id}` | Op | A notice for testers inside the application |
 | `GET /admin/deaths` | M | Reports of death, without names |
 | `GET /admin/deaths/{id}/document` | M | The document; `X-Document` holds its hash and `X-Person` the name to compare with. Every look is written down. For the first 30 days after the report the answer is `too_early` |
 | `POST /admin/deaths/{id}` | M | `good` or not, for exactly the document with this `sha256` |
 | `GET /admin/journal` | Op | The log of actions and a check that it is whole |
 | `GET /funding` | — | Where the money goes |
 
-Every `/admin/*` request that changes something needs a `reason` in its body (for an invitation it is the `note`) and goes to two logs: the one of the staff and the one of the person. The rules of the panel: [ADMIN.md](ADMIN.md).
+Every `/admin/*` request that changes something needs a `reason` in its body (for an invitation it is the `note`) and goes to two logs: the one of the staff and the one of the person. The exception is feedback, proposals, and notices for testers: they concern nobody's account, so they need no reason and are not logged. The rules of the panel: [ADMIN.md](ADMIN.md).
 
 ## Recording a memory, step by step
 
@@ -284,11 +305,13 @@ An AI connects through MCP at `/mcp` (Streamable HTTP, versions 2025-03-26 to 20
 |---|---|
 | `list_stories` | The stories the person has opened to this AI, and the state of its questions |
 | `read_story` | The text of an opened story and the facts the person has confirmed, by pages; no recordings |
-| `leave_question` | A question that waits in Vestigia for an answer by voice; at most 3 may wait |
+| `leave_question` | A question that waits in Vestigia for an answer by voice; at most 3 may wait, and at most 20 can be left in a day |
 
 Instructions for the AI itself, how to connect and how to treat the stories, are open to everyone at `/SKILL.md`; the source is [app/skills/vestigia/SKILL.md](../../app/skills/vestigia/SKILL.md).
 
-There are no tools to publish, delete, share, or change anything. In the application:
+There are no tools to publish, delete, share, or change anything. The AI gets no photographs, family tree, “About me” page, themes of stories, or list of close people, even if these are open to some people.
+
+In the application (settings, “Advanced and technical settings”, “My own AI”):
 
 | Request | Who | What it does |
 |---|---|---|
@@ -323,6 +346,8 @@ An AI may offer the link `/#question=…`. Vestigia shows this question, and the
 | Status | Code | Meaning |
 |---|---|---|
 | 400 | `invalid_request` | The request is malformed |
+| 400 | `recording_too_short` | A recording shorter than two seconds is not kept |
+| 400 | `photo_kind` | A JPEG, PNG, or WebP photograph is needed |
 | 401 | `sign_in_required` | Sign-in is needed |
 | 403 | `confirmation_required` | Identity must be confirmed again |
 | 403 | `staff_only` | Only for those who look after the server |
@@ -340,9 +365,11 @@ An AI may offer the link `/#question=…`. Vestigia shows this question, and the
 | 409 | `last_method` | This is the only way to sign in |
 | 409 | `card_first` | There is no way back yet: the card number has not been kept |
 | 409 | `parts_missing` | Not all parts have arrived yet |
+| 409 | `too_many_photos` | There are already five photographs |
 | 409 | `part_differs` | A different part with this number is already here |
 | 409 | `wrong_stage` | Not allowed at this stage of the initiative |
 | 413 | `quota_exceeded` | Not enough space |
+| 413 | `photo_size` | The photograph is larger than 2 MB |
 | 422 | `hash_mismatch` | The file was damaged in transfer |
 | 429 | `too_many_requests` | Try again later |
 

@@ -10,7 +10,7 @@ Vestigia is an open, private project for preserving human memory — built for f
 
 It is not a social network, a public broadcasting platform, a cloud drive, or a mandatory data collection effort for AI.
 
-**Status:** early development. Accounts, recording of voice, conversations with the assistant, and questions between close people work on a developer’s computer (see the [roadmap](docs/en/ROADMAP.md)). The service has not been launched.
+**Status:** MVP complete; closed trial active. Voice recording (with one-button quick start and pause-safe chunked upload), built-in AI assistant, timeline of life, interactive family tree (with photos, toggleable family layers, PNG export, and temporary read-only links), shared family memories, collections, questions between close people, profile photo gallery, 6 accessibility themes, 7 fonts, posthumous wishes, cloud backup, and full offline ZIP export are all implemented and verified (see the [roadmap](docs/en/ROADMAP.md)). Public sign-up will open after legal review and multi-language app translation.
 
 ## Documents
 

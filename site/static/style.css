@@ -219,12 +219,13 @@ section { padding: var(--gap) var(--gutter); }
 .join dt { font-size: 1.35rem; font-weight: 700; margin-bottom: 0.3rem; }
 .join dd { margin: 0; }
 
-.contact { background: var(--stage); }
-.contact p { font-size: 1.15rem; margin: 1rem 0 0; }
+.contact { background: var(--stage); text-align: center; }
+.contact > h2, .contact > p { max-width: 46rem; margin-inline: auto; }
+.contact p { font-size: 1.15rem; margin: 1rem auto 0; }
 .contact a { color: var(--ink); }
 .contact .address { font-size: clamp(1.35rem, 5vw, 3.2rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .contact .note { font-size: 0.95rem; }
-.letter { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; max-width: 46rem; margin: 2rem 0; padding: clamp(1.2rem, 3vw, 2rem); background: var(--paper); border-radius: 1.5rem; }
+.letter { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; max-width: 46rem; margin: 2rem auto; padding: clamp(1.2rem, 3vw, 2rem); background: var(--paper); border-radius: 1.5rem; text-align: left; }
 .letter[hidden] { display: none; }
 .letter label { font-weight: 600; }
 .letter .wide { grid-column: 1 / -1; margin: 0; }

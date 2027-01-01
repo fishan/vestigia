@@ -97,6 +97,7 @@ Metrics exist for capacity planning and budgeting, never for tracking individual
 - **Deleted accounts and refusals** are counted from the installation of v1; there were no such counters before.
 - **No names in the queue of reports.** The reviewer sees the name to compare with only together with the opened document, and never sees the name of the keeper.
 - **The log is hash-chained**, and the panel checks all of it when it is opened. This makes tampering visible, not impossible: whoever controls both the server and the database could rewrite the whole chain. An independent copy of the last hash will protect against that.
+- **Closed test and “Write to us” (tab “Test & ideas”).** The panel collects blind text-only messages from testers and from the “Write to us” form on the home page (no `user_id`, email, or audio). The operator can publish good ideas to the “Improvement proposals” voting page, post short notices to testers, and toggle the `tester` flag on an account. The `tester` flag needs a reason and goes to both logs. Sorting feedback, proposals, and notices concern nobody personally, so they are not logged.
 
 ## Rollout order
 

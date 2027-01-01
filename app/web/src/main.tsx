@@ -14,7 +14,9 @@ import { Help, helpFor } from './help.tsx'
 import { Menu, ThemeSwitch } from './menu.tsx'
 import { LegacyPage } from './legacy.tsx'
 import { AreYouWell, FarewellPage, type Reported } from './farewell.tsx'
+import { FeedbackPage, IdeasPage, TesterNotices } from './feedback.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
+import { PublicTreePage } from './tree.tsx'
 import { Foot, isPaper, PaperPage, siteOf } from './papers.tsx'
 import { CirclePage, CirclePart, CirclesPage } from './circle.tsx'
 import { ShelfPage } from './shelf.tsx'
@@ -23,6 +25,9 @@ import { CodeField, Form, Problem, useAction } from './parts.tsx'
 import { speechList } from './speech.tsx'
 import { dropStories, sendStories, useStories, watchStories, type Kind } from './stories.ts'
 import { Home } from './home.tsx'
+import { applyDictated, DictateButton, settleDictated, setSpeechAble } from './notes.tsx'
+import { QuickRecord } from './quick.tsx'
+import { QuestionsPage } from './questions.tsx'
 import { TalkPage } from './talk.tsx'
 import { Answer, Tell } from './tell.tsx'
 import { texts, type Language, type Text } from './text.ts'
@@ -94,51 +99,65 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
   if (withCard) return <CardSignIn t={t} token={scanned} onDone={onDone} onBack={() => setWithCard(false)} />
   if (others.length) {
     return (
-      <section className="card">
+      <section className="card tell-card">
         <h1>{t.join.title}</h1>
-        <p>{t.join.lead}</p>
-        <ProviderButtons t={t} language={language} only={others} />
-        <Problem>{error}</Problem>
-        <p className="links"><button className="link" disabled={busy} onClick={separate}>{t.join.separate}</button></p>
+        <div className="page-blocks">
+          <section className="page-block pastel pastel-sky">
+            <p>{t.join.lead}</p>
+            <ProviderButtons t={t} language={language} only={others} />
+            <Problem>{error}</Problem>
+            <p className="links"><button className="link" disabled={busy} onClick={separate}>{t.join.separate}</button></p>
+          </section>
+        </div>
       </section>
     )
   }
   return sent ? (
-    <section className="card">
+    <section className="card tell-card">
       <h1>{t.signIn.codeTitle}</h1>
-      <p>{t.signIn.codeLead} <b>{email}</b></p>
-      <Form onSubmit={enter}>
-        <CodeField t={t} value={code} onChange={setCode} />
-        <Problem>{error}</Problem>
-        {note && !error && <p role="status">{note}</p>}
-        <button className="main" disabled={busy}>{t.signIn.enter}</button>
-      </Form>
-      <p className="links">
-        <button className="link" disabled={busy} onClick={send}>{t.signIn.again}</button>
-        <button className="link" onClick={() => { setSent(false); setNote('') }}>{t.signIn.other}</button>
-      </p>
+      <div className="page-blocks">
+        <section className="page-block pastel pastel-cream">
+          <p>{t.signIn.codeLead} <b>{email}</b></p>
+          <Form onSubmit={enter}>
+            <CodeField t={t} value={code} onChange={setCode} />
+            <Problem>{error}</Problem>
+            {note && !error && <p role="status">{note}</p>}
+            <div className="big"><button className="main" disabled={busy}>{t.signIn.enter}</button></div>
+          </Form>
+          <p className="links">
+            <button className="link" disabled={busy} onClick={send}>{t.signIn.again}</button>
+            <button className="link" onClick={() => { setSent(false); setNote('') }}>{t.signIn.other}</button>
+          </p>
+        </section>
+      </div>
     </section>
   ) : (
-    <section className="card">
+    <section className="card tell-card">
       <h1>{t.signIn.title}</h1>
-      {!joining && <ProviderButtons t={t} language={language} />}
-      <p>{t.signIn.lead}</p>
-      <Form onSubmit={send}>
-        <label>{t.signIn.email}<input name="email" type="email" autoComplete="email" required maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <Problem>{error}</Problem>
-        <button className="main" disabled={busy}>{t.signIn.send}</button>
-      </Form>
-      {joining && <p className="hint after">{t.papers.joining} <a href="#/terms">{t.papers.joiningTerms}</a>.</p>}
-      {!joining && (
-        <div className="providers">
-          <p className="or">{t.card.noEmail}</p>
-          <button className="main" disabled={fresh.busy} onClick={start}>{t.card.start}</button>
-          <Problem>{fresh.error}</Problem>
-          <p className="hint after">{t.card.helper}</p>
-          <button className="provider" onClick={() => setWithCard(true)}>{t.card.have}</button>
-          <p className="hint after">{t.papers.joining} <a href="#/terms">{t.papers.joiningTerms}</a>.</p>
-        </div>
-      )}
+      <div className="page-blocks">
+        <section className="page-block pastel pastel-sky">
+          {!joining && <ProviderButtons t={t} language={language} />}
+          <p>{t.signIn.lead}</p>
+          <Form onSubmit={send}>
+            <label>{t.signIn.email}<input name="email" type="email" autoComplete="email" required maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <Problem>{error}</Problem>
+            <div className="big"><button className="main" disabled={busy}>{t.signIn.send}</button></div>
+          </Form>
+          {joining && <p className="hint after" style={{ marginTop: '0.8rem', marginBottom: 0 }}>{t.papers.joining} <a href="#/terms">{t.papers.joiningTerms}</a>.</p>}
+        </section>
+        {!joining && (
+          <section className="page-block pastel pastel-mint">
+            <h2>{t.card.name}</h2>
+            <p className="hint after" style={{ marginBottom: '0.9rem' }}>{t.card.helper}</p>
+            <div className="big">
+              <button className="speak-go" disabled={fresh.busy} onClick={start}>{t.card.start}</button>
+              <button className="provider" onClick={() => setWithCard(true)}>{t.card.have}</button>
+            </div>
+            <Problem>{fresh.error}</Problem>
+            <p className="hint after" style={{ marginTop: '0.9rem', marginBottom: 0 }}>{t.papers.joining} <a href="#/terms">{t.papers.joiningTerms}</a>.</p>
+          </section>
+        )}
+      </div>
     </section>
   )
 }
@@ -146,13 +165,14 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
 function Welcome({ t, user, onChange, onLeave }: { t: Text; user: User; onChange: (u: User) => void; onLeave: () => void }) {
   const [name, setName] = useState(user.name?.slice(0, 80) ?? '')
   const { busy, error, run } = useAction(t)
-  const save = () => run(async () => onChange((await api<{ user: User }>('PATCH', '/me', { version: user.version, display_name: name })).user))
+  const save = () => run(async () => { settleDictated(); onChange((await api<{ user: User }>('PATCH', '/me', { version: user.version, display_name: name })).user) })
   return (
     <section className="card">
       <h1>{t.welcome.title}</h1>
       <p>{t.welcome.lead}</p>
       <Form onSubmit={save}>
         <label>{t.profile.displayName}<input name="display_name" autoComplete="nickname" required maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <DictateButton t={t} compact hasText={Boolean(name.trim())} onText={(w, m) => setName((prev) => applyDictated(prev, w, m).slice(0, 80))} />
         <Problem>{error}</Problem>
         <button className="main" disabled={busy}>{t.welcome.next}</button>
       </Form>
@@ -161,7 +181,7 @@ function Welcome({ t, user, onChange, onLeave }: { t: Text; user: User; onChange
   )
 }
 
-function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: User) => void }) {
+function LanguageAndPrefs({ t, user, onChange }: { t: Text; user: User; onChange: (u: User) => void }) {
   const [draft, setDraft] = useState(user)
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useAction(t)
@@ -170,7 +190,11 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
   const save = () => run(async () => {
     try {
       const reply = await api<{ user: User }>('PATCH', '/me', {
-        version: user.version, display_name: draft.display_name, name: draft.name || null, language: draft.language, speech_language: draft.speech_language,
+        version: user.version,
+        language: draft.language,
+        speech_language: draft.speech_language,
+        governance_preferences: draft.governance_preferences,
+        archive_preferences: draft.archive_preferences,
       })
       onChange(reply.user)
       setSaved(true)
@@ -180,13 +204,9 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
     }
   })
   return (
-    <section className="page-block pastel pastel-cream">
-      <h2>{t.profile.title}</h2>
+    <section className="page-block pastel pastel-sky">
+      <h2>{t.profile.langPrefsTitle}</h2>
       <Form onSubmit={save}>
-        <label>{t.profile.displayName}<input name="display_name" required maxLength={80} value={draft.display_name} onChange={(e) => edit({ display_name: e.target.value })} /></label>
-        {draft.display_name.trim() !== user.display_name && <p className="hint" role="status">{t.profile.newName}</p>}
-        <label>{t.profile.name}<input name="name" autoComplete="name" maxLength={120} value={draft.name ?? ''} onChange={(e) => edit({ name: e.target.value })} aria-describedby="name-hint" /></label>
-        <p className="hint" id="name-hint">{t.profile.nameHint}</p>
         <label>{t.profile.language}
           <select value={draft.language} onChange={(e) => edit({ language: e.target.value as Language })}>
             {Object.entries(texts).map(([k, v]) => <option key={k} value={k}>{v.languageName}</option>)}
@@ -198,35 +218,6 @@ function Profile({ t, user, onChange }: { t: Text; user: User; onChange: (u: Use
           </select>
         </label>
         <p className="hint">{draft.speech_language === 'und' ? t.speech.otherLead : t.speech.missing}</p>
-        <Problem>{error}</Problem>
-        <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button> <span role="status">{saved && !error ? t.profile.saved : ''}</span></p>
-      </Form>
-    </section>
-  )
-}
-
-function Preferences({ t, user, onChange }: { t: Text; user: User; onChange: (u: User) => void }) {
-  const [draft, setDraft] = useState(user)
-  const [saved, setSaved] = useState(false)
-  const { busy, error, run } = useAction(t)
-  useEffect(() => setDraft(user), [user])
-  const edit = (change: Partial<User>) => { setDraft({ ...draft, ...change }); setSaved(false) }
-  const save = () => run(async () => {
-    try {
-      const reply = await api<{ user: User }>('PATCH', '/me', {
-        version: user.version, governance_preferences: draft.governance_preferences, archive_preferences: draft.archive_preferences,
-      })
-      onChange(reply.user)
-      setSaved(true)
-    } catch (e) {
-      if (e instanceof ApiFailure && e.code === 'version_conflict') onChange((await api<{ user: User }>('GET', '/me')).user)
-      throw e
-    }
-  })
-  return (
-    <section className="page-block pastel pastel-sky">
-      <h2>{t.profile.prefsTitle}</h2>
-      <Form onSubmit={save}>
         <label>{t.assistant.setting}
           <select value={draft.archive_preferences.assistant} onChange={(e) => edit({ archive_preferences: { ...draft.archive_preferences, assistant: e.target.value as 'ask' } })}>
             {(['ask', 'always', 'never'] as const).map((k) => <option key={k} value={k}>{t.assistant.settings[k]}</option>)}
@@ -240,6 +231,7 @@ function Preferences({ t, user, onChange }: { t: Text; user: User; onChange: (u:
         <Problem>{error}</Problem>
         <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button> <span role="status">{saved && !error ? t.profile.saved : ''}</span></p>
       </Form>
+      <p className="settings-about-link">{t.profile.nameMovedHint} <a className="link" href="#/about">{t.about.title} »</a></p>
     </section>
   )
 }
@@ -328,6 +320,7 @@ function App() {
   const { stories } = useStories()
   const [notSent, setNotSent] = useState(false)
   useEffect(() => { watchStories(user?.id ?? null) }, [user?.id])
+  useEffect(() => { setSpeechAble(Boolean(user?.features.understood)) }, [user?.features.understood])
   const [connect, setConnect] = useState(keptConnect)
   const [question, setQuestion] = useState(keptQuestion)
   const [invite, inviteDone] = useInvite(user === undefined ? undefined : user?.id ?? 'guest')
@@ -363,7 +356,7 @@ function App() {
   const news = useNews(user?.id)
   // Whoever has come to the story knows about it already.
   // An invitation or a question that came with a link takes the place of the page.
-  const topic = connect || question || friend || (invite && invite.state !== 'open') ? null : helpFor(page.name)
+  const topic = connect || question || friend || (invite && invite.state !== 'open') ? null : helpFor(page.name, page.extra)
   const known = page.name === 'memory' ? news.items.find((n) => n.memory?.id === page.detail)?.id : page.name === 'collection' ? news.items.find((n) => n.collection?.id === page.detail)?.id : page.name === 'circle' ? news.items.find((n) => n.circle?.id === page.detail)?.id : undefined
   useEffect(() => { if (known) news.seen([known]) }, [known])
   // Whoever looks at the list of documents has seen that there is a new report.
@@ -376,8 +369,6 @@ function App() {
     if (user?.id) api<{ reported: Reported | null }>('GET', '/me').then((r) => setReported(r.reported), () => {})
   }, [user?.id, worried])
   const knocking = useKnocking(t, user)
-  // Only the settings stand in two columns.
-  const broad = Boolean(user?.display_name) && !card && !connect && !question && !friend && (!invite || invite.state === 'open') && page.name === 'settings'
   const message = outcome && t.outcomes[outcome]
 
   return (
@@ -394,7 +385,7 @@ function App() {
         {user?.display_name && !card && !user.features.blocked && (
           <Menu t={t} place={`${page.name}/${page.detail}`}>
             <a className="link" href="#/memories" aria-current={['memories', 'stories', 'life', 'collections', 'collection', 'legacy'].includes(page.name) ? 'page' : undefined}>{t.home.archive}</a>
-            <a className="link" href="#/people" aria-current={['people', 'person', 'question'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
+            <a className="link" href="#/people" aria-current={['people', 'person', 'question', 'questions'].includes(page.name) ? 'page' : undefined}>{t.people.title}</a>
             <a className="link" href="#/circles" aria-current={['circles', 'circle'].includes(page.name) ? 'page' : undefined}>{t.circle.menu}</a>
             <a className="link" href="#/about" aria-current={page.name === 'about' ? 'page' : undefined}>{t.about.title}</a>
             <a className="link" href="#/settings" aria-current={page.name === 'settings' ? 'page' : undefined}>{t.home.settings}</a>
@@ -405,17 +396,18 @@ function App() {
           </Menu>
         )}
       </header>
-      <main className={broad ? 'broad' : undefined}>
+      <main>
         {message && user !== undefined && <p className={['linked', 'joined', 'confirmed', 'email_taken'].includes(outcome) ? 'good' : 'problem'} role="status">{message}</p>}
         {!isSecureContext && <Problem>{t.errors.insecure!}</Problem>}
         {offline && <Problem>{t.errors.offline!}</Problem>}
         {notSent && stories.length > 0 && <Problem>{t.home.notSent}</Problem>}
-        {isPaper(page.name) ? <PaperPage t={t} name={page.name} language={language} /> : <>
+        {page.name === 'tree' && page.detail ? <PublicTreePage key={page.detail} t={t} token={page.detail} />
+        : isPaper(page.name) ? <PaperPage t={t} name={page.name} language={language} /> : <>
         {user === null && invite && <InviteBanner t={t} invite={invite} />}
         {user === null && friend && <FriendBanner t={t} friend={friend} />}
         {user === null && connect && <p className="good" role="status">{t.ai.signInFirst}</p>}
         {user === null && question && <p className="good" role="status">{t.chat.signInFirst}</p>}
-        {user === null && <SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} />}
+        {user === null && <><Help t={t} topic="signIn" /><SignIn t={t} language={language} joining={outcome === 'email_taken'} onDone={(u, result) => { setOffline(false); setOutcome(result ?? null); setUser(u) }} onCard={setCard} /></>}
         {user && !user.display_name && !user.features.blocked && <Welcome t={t} user={user} onChange={setUser} onLeave={() => signOut()} />}
         {user?.display_name && card && <CardScreen t={t} user={user} card={card} leaving={leaving} onDone={() => { setCard(null); setLeaving(false); noteChange() }} onLeave={signOut} />}
         {user?.features.blocked && (
@@ -429,8 +421,9 @@ function App() {
         {user?.display_name && !user.features.blocked && !card && (
           <>
             {reported && <AreYouWell t={t} language={language} reported={reported} onDone={() => setReported(null)} />}
+            <TesterNotices t={t} active={Boolean(user.features.tester)} />
             <CardNotice t={t} language={language} version={`${user.version}-${changes}`} onCard={setCard} />
-            {topic && <Help t={t} topic={topic} />}
+            {topic && <Help t={t} topic={topic} showBack={Boolean(page.name)} />}
             {['memories', 'stories', 'people', 'person', 'settings', 'memory', 'ask', 'chat'].includes(page.name) && <NewsBar t={t} items={news.items.filter((n) => n.kind !== 'death')} />}
             {connect ? <ConnectScreen t={t} user={user} language={language} request={connect} onDone={() => setConnect('')} />
               : invite && invite.state !== 'open' ? <InviteScreen t={t} invite={invite} onDone={inviteDone} />
@@ -440,7 +433,9 @@ function App() {
               : page.name === 'person' ? <PersonPage key={page.detail} t={t} video={user.features.video} able={user.features.understood} language={language} id={page.detail} />
               : page.name === 'circles' ? <CirclesPage t={t} />
               : page.name === 'circle' ? (page.extra ? <CirclePart key={page.detail + page.extra} t={t} user={user} onUser={setUser} id={page.detail} part={page.extra} /> : <CirclePage key={page.detail} t={t} language={language} id={page.detail} />)
-              : page.name === 'about' ? <AboutPage t={t} user={user} language={language} />
+              : page.name === 'about' ? <AboutPage t={t} user={user} onUser={setUser} language={language} initialTab={page.detail === 'life' || page.detail === 'tree' ? page.detail : undefined} focusTreeId={page.detail === 'tree' && page.extra ? page.extra : undefined} />
+              : page.name === 'feedback' && user.features.tester ? <FeedbackPage t={t} able={user.features.understood} from={page.detail || undefined} />
+              : page.name === 'ideas' && user.features.tester ? <IdeasPage t={t} />
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} user={user} language={language} memory={page.detail || undefined} />
               : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
@@ -452,6 +447,7 @@ function App() {
               : page.name === 'collections' ? <CollectionsPage t={t} />
               : page.name === 'collection' ? <CollectionPage key={page.detail} able={user.features.understood} t={t} language={language} id={page.detail} />
               : page.name === 'question' ? <QuestionPage key={page.detail} t={t} language={language} id={page.detail} />
+              : page.name === 'questions' ? <QuestionsPage t={t} language={language} video={user.features.video} initial={page.detail || undefined} />
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
@@ -460,8 +456,9 @@ function App() {
                   <>
                     <h1>{t.home.archive}</h1>
                     <div className="page-blocks">
-                      <Choice t={t} video={user.features.video} />
+                      <QuickRecord t={t} user={user} language={language} />
                       <WaitingTalk t={t} />
+                      <Choice t={t} video={user.features.video} />
                       <OtherViews t={t} />
                       <SharedCollections t={t} />
                       <SharedWithMe t={t} language={language} />
@@ -471,30 +468,38 @@ function App() {
                 ) : page.name !== 'settings' ? <Home t={t} user={user} language={language} news={news.items} onSeen={news.seen} knocking={knocking} /> : (
                   <>
                     <h1>{t.home.settings}</h1>
-            <div className="columns settings-grid">
-              <div>
-                <Profile t={t} user={user} onChange={setUser} />
-                <Preferences t={t} user={user} onChange={setUser} />
-                <FontPicker t={t} />
-                <Agents t={t} user={user} language={language} onLog={noteChange} />
-                <TakeAll t={t} user={user} />
-              </div>
-              <div>
-                <Ways t={t} user={user} onChange={setUser} onLog={noteChange} onCard={setCard} />
-                <InstallSetting t={t} />
-                <KnockSetting t={t} knocking={knocking} />
-                <Devices t={t} language={language} onSignOut={() => signOut()} />
-                <Log t={t} language={language} version={`${user.version}-${changes}`} />
-                <Remove t={t} user={user} onLeave={leave} onLog={noteChange} />
-              </div>
-            </div>
+                    <div className="page-blocks">
+                      <LanguageAndPrefs t={t} user={user} onChange={setUser} />
+                      <FontPicker t={t} />
+                      <Ways t={t} user={user} onChange={setUser} onLog={noteChange} onCard={setCard} />
+                      <KnockSetting t={t} knocking={knocking} />
+                      <InstallSetting t={t} />
+                      <section className="page-block pastel pastel-warm">
+                        <h2>{t.legacy.settingsTitle}</h2>
+                        <p>{t.legacy.settingsLead}</p>
+                        <p className="row"><a className="button main" href="#/legacy">{t.legacy.settingsButton}</a></p>
+                      </section>
+                      <TakeAll t={t} user={user} />
+                      <details className="page-block settings-extra">
+                        <summary>
+                          <span className="settings-extra-title">{t.settingsExtra.title}</span>
+                          <span className="settings-extra-hint">{t.settingsExtra.hint}</span>
+                        </summary>
+                        <div className="settings-extra-body">
+                          <Agents t={t} user={user} language={language} onLog={noteChange} />
+                          <Devices t={t} language={language} onSignOut={() => signOut()} />
+                          <Log t={t} language={language} version={`${user.version}-${changes}`} />
+                        </div>
+                      </details>
+                      <Remove t={t} user={user} onLeave={leave} onLog={noteChange} />
+                    </div>
                   </>
                 )}
           </>
         )}
         </>}
       </main>
-      <Foot t={t} language={language} />
+      <Foot t={t} language={language} tester={Boolean(user?.display_name && !user.features.blocked && !card && user.features.tester)} place={page.name} />
     </>
   )
 }

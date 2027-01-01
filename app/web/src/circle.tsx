@@ -3,6 +3,7 @@ import { api, type Circle, type CirclePerson, type CircleReply, type Close, type
 import { Invite, useAssistant } from './assistant.tsx'
 import { Warmth } from './memories.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
+import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import { AskAloud, useFresh } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
 import { useStories } from './stories.ts'
@@ -33,13 +34,14 @@ const Rows = ({ t, rows }: { t: Text; rows: Row[] }) => (
   </ul>
 )
 
-/** On other pages: only for those who have a conversation already. */
-export function Circles({ t }: { t: Text }) {
+/** On other pages: only for those who have a conversation already (or only fresh/unanswered ones on Home). */
+export function Circles({ t, freshOnly = false }: { t: Text; freshOnly?: boolean }) {
   const [all] = useFresh<{ items: Row[] }>('/circles', useStories().arrived)
-  return !all?.items.length ? null : (
+  const rows = (all?.items ?? []).filter((c) => !freshOnly || c.fresh > 0 || c.asks > 0)
+  return !rows.length ? null : (
     <section className="page-block">
       <h2>{t.circle.title}</h2>
-      <Rows t={t} rows={all.items.slice(0, 5)} />
+      <Rows t={t} rows={rows.slice(0, 5)} />
       <p className="row"><a className="quiet button" href="#/circles">{t.circle.begin}</a></p>
     </section>
   )
@@ -51,7 +53,7 @@ export function CirclesPage({ t }: { t: Text }) {
   const [title, setTitle] = useState('')
   const [people, setPeople] = useState<string[]>([])
   const { busy, error, run } = useAction(t)
-  const begin = () => run(async () => { location.hash = at((await api<Circle>('POST', '/circles', { title, people })).id) })
+  const begin = () => run(async () => { settleDictated(); location.hash = at((await api<Circle>('POST', '/circles', { title, people })).id) })
   return (
     <section>
       <h1>{t.circle.title}</h1>
@@ -65,6 +67,7 @@ export function CirclesPage({ t }: { t: Text }) {
               <div className="topic-parts">
                 <div className="topic-part pastel pastel-cream">
                   <label>{t.circle.about}<input name="title" required minLength={2} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+                  <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 120))} />
                   <h3>{t.people.ideasTitle}</h3>
                   <p className="part-chips">{t.circle.ideas.map((x) => <button key={x} type="button" className={`part-chip${title === x ? ' active' : ''}`} aria-pressed={title === x} onClick={() => setTitle(x)}>{x}</button>)}</p>
                 </div>
@@ -130,6 +133,7 @@ export function CirclePage({ t, language, id }: { t: Text; language: Language; i
   const { stories, problem, arrived } = useStories()
   const [circle, setCircle] = useFresh<Circle>(`/circles/${id}`, arrived)
   const [missing, setMissing] = useState(false)
+  const [dropping, setDropping] = useState<string | null>(null)
   const { busy, error, run } = useAction(t)
   useEffect(() => { api('GET', `/circles/${id}`).catch((e) => setMissing(e?.code === 'not_found')) }, [id])
   const back = <p className="links"><a className="link" href="#/circles">{t.circle.back}</a></p>
@@ -165,7 +169,17 @@ export function CirclePage({ t, language, id }: { t: Text; language: Language; i
               <p className="q-text">{x.text || t.people.spoken}</p>
               {x.voice && <AskVoice t={t} ask={x.id} ms={x.voice.duration_ms} big={x.to.me} />}
               {x.to.me && <div className="big"><a className="speak-go button" href={at(id, x.id)}>{t.circle.answer}</a></div>}
-              {(x.from.me || x.to.me) && <p className="links"><button className="link" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/asks/${x.id}`); setCircle(await api<Circle>('GET', `/circles/${id}`)) })}>{t.people.dropQuestion}</button></p>}
+              {(x.from.me || x.to.me) && (dropping === x.id ? (
+                <div className="confirm-inline q-drop-row">
+                  <p><b>{t.people.dropQuestionConfirm}</b></p>
+                  <p className="row">
+                    <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/asks/${x.id}`); setDropping(null); setCircle(await api<Circle>('GET', `/circles/${id}`)) })}>{t.people.dropQuestionYes}</button>
+                    <button type="button" className="quiet" onClick={() => setDropping(null)}>{t.confirm.cancel}</button>
+                  </p>
+                </div>
+              ) : (
+                <p className="row q-drop-row"><button type="button" className="quiet drop-question-btn" disabled={busy} onClick={() => setDropping(x.id)}>{t.people.dropQuestion}</button></p>
+              ))}
             </div>
           </article>
         ))}
@@ -212,8 +226,9 @@ function Settings({ t, circle, onChange }: { t: Text; circle: Circle; onChange: 
       </section>
       {circle.mine && (
         <section className="story-section">
-          <Form onSubmit={() => run(async () => onChange(await api<Circle>('PATCH', `/circles/${circle.id}`, { title })))}>
+          <Form onSubmit={() => run(async () => { settleDictated(); onChange(await api<Circle>('PATCH', `/circles/${circle.id}`, { title })) })}>
             <label>{t.circle.about}<input name="title" required minLength={2} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+            <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 120))} />
             <p className="row"><button className="main" disabled={busy || title.trim().length < 2 || title.trim() === circle.title}>{t.profile.save}</button></p>
           </Form>
         </section>
@@ -251,20 +266,33 @@ function Ask({ t, circle, first }: { t: Text; circle: Circle; first?: string }) 
   const { busy, error, run } = useAction(t)
   const done = () => { location.hash = at(circle.id) }
   return (
-    <section className="card">
+    <section className="card tell-card">
       <h1>{t.people.askTitle}</h1>
-      <p>{t.circle.one} «{circle.title}»</p>
-      <h2>{t.circle.askWhom}</h2>
-      <p className="part-chips">{others.map((p) => <button key={p.id} type="button" className={`part-chip${to === p.id ? ' active' : ''}`} aria-pressed={to === p.id} onClick={() => setTo(p.id)}>{p.name}</button>)}</p>
-      <p className="hint after">{t.circle.askHint}</p>
-      {to && <>
-        <AskAloud key={to} t={t} to={to} path={`/circles/${circle.id}/asks/voice`} onSent={done} />
-        <Form onSubmit={() => run(async () => { await api('POST', `/circles/${circle.id}/asks`, { to, text }); done() })}>
-          <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
-          <Problem>{error}</Problem>
-          <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>
-        </Form>
-      </>}
+      <p>{t.circle.one}: <b>«{circle.title}»</b></p>
+      <div className="page-blocks">
+        <section className="page-block pastel pastel-sky">
+          <h2>{t.circle.askWhom}</h2>
+          <p className="part-chips">{others.map((p) => <button key={p.id} type="button" className={`part-chip${to === p.id ? ' active' : ''}`} aria-pressed={to === p.id} onClick={() => setTo(p.id)}>{p.name}</button>)}</p>
+          <p className="hint after" style={{ marginBottom: 0 }}>{t.circle.askHint}</p>
+        </section>
+        {to && (
+          <>
+            <section className="page-block pastel pastel-mint">
+              <AskAloud key={to} t={t} to={to} path={`/circles/${circle.id}/asks/voice`} onSent={done} />
+            </section>
+            <section className="page-block pastel pastel-cream">
+              <Form onSubmit={() => run(async () => { settleDictated(); await api('POST', `/circles/${circle.id}/asks`, { to, text }); done() })}>
+                <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
+                <DictateButton t={t} hasText={Boolean(text.trim())} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+                <Problem>{error}</Problem>
+                <div className="big">
+                  <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>
+                </div>
+              </Form>
+            </section>
+          </>
+        )}
+      </div>
       <p className="links"><a className="link" href={at(circle.id)}>{t.circle.toCircle}</a></p>
     </section>
   )
@@ -280,50 +308,87 @@ function Speak({ t, user, onUser, circle, question }: { t: Text; user: User; onU
   const asked = question ? circle.items.find((x) => x.kind === 'question' && x.id === question && x.to.me) : undefined
   const ask = asked?.kind === 'question' ? asked : null
   const back = at(circle.id)
+  const e = t.memories.entry
   if (question && !ask) return <section className="card"><h1>{t.people.noQuestion}</h1><p className="links"><a className="link" href={back}>{t.circle.toCircle}</a></p></section>
+
+  const questionCard = ask ? (
+    <section className="page-block pastel pastel-coral reply-card">
+      <div className="entry-head">
+        <span className="entry-tag">{e.askedYou}</span>
+        <span className="entry-pill">{ask.voice ? e.askedByVoice : e.writtenAsText}</span>
+      </div>
+      <p className="q-who"><b>{ask.from.name}</b> {t.people.asks}:</p>
+      <p className="reply-question">{ask.text || t.people.spoken}</p>
+      {ask.voice && !recording && (
+        <>
+          {ask.text && <p className="q-voice-hint">{e.transcribedBy}</p>}
+          <AskVoice t={t} ask={ask.id} ms={ask.voice.duration_ms} big />
+        </>
+      )}
+    </section>
+  ) : null
+
   if (finished) {
     return (
-      <section className="card">
+      <section className="card tell-card">
         <h1>{t.tell.thanks}</h1>
-        <Problem>{problem}</Problem>
-        <p role="status" className={memory ? 'good' : ''}>{memory ? (memory.circle ? `${t.circle.hears}: ${namesOf(circle.hear)}.` : t.circle.onlyArchive) : sending ? delayed(t, sending) : t.tell.sending}</p>
-        {memory && helper?.available && !helper.asked_before && !agreed && <>
-          <p>{t.circle.textLead}</p>
-          <Invite t={t} memory={memory.id} onAnswer={() => setAgreed(true)} />
-        </>}
-        <div className="big"><a className="main button" href={back}>{t.circle.toCircle}</a></div>
+        <div className="page-blocks">
+          <section className="page-block pastel pastel-mint">
+            <Problem>{problem}</Problem>
+            <p role="status" className={memory ? 'good' : ''}>{memory ? (memory.circle ? `${t.circle.hears}: ${namesOf(circle.hear)}.` : t.circle.onlyArchive) : sending ? delayed(t, sending) : t.tell.sending}</p>
+            <div className="big"><a className="main button" href={back}>{t.circle.toCircle}</a></div>
+          </section>
+          {memory && helper?.available && !helper.asked_before && !agreed && (
+            <section className="page-block pastel pastel-sky">
+              <p>{t.circle.textLead}</p>
+              <Invite t={t} memory={memory.id} onAnswer={() => setAgreed(true)} />
+            </section>
+          )}
+        </div>
       </section>
     )
   }
+
+  if (recording) {
+    return (
+      <section className="card tell-card">
+        <div className="page-blocks">
+          {questionCard}
+          <section className="page-block pastel pastel-mint">
+            <p className="hint after" style={{ marginBottom: '0.6rem' }}>{t.circle.hears}: <b>{namesOf(circle.hear)}</b></p>
+            <Live t={t} recording={recording} paused={paused} kind="audio" />
+            <Problem>{problem || voice.error}</Problem>
+            <div className="big">
+              <button className="main" disabled={voice.busy} onClick={stop}>{t.tell.finish}</button>
+              <button className="quiet" onClick={pause}>{paused ? t.tell.resume : t.tell.pause}</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    )
+  }
+
   return (
-    <section className="card">
-      {recording ? <Live t={t} recording={recording} paused={paused} kind="audio" /> : <>
-        {ask ? (
-          <div className="asked-you">
-            <p><b>{ask.from.name}</b> {t.people.asks}:</p>
-            <h1>{ask.text || t.people.spoken}</h1>
-            {ask.voice && <AskVoice t={t} ask={ask.id} ms={ask.voice.duration_ms} big />}
+    <section className="card tell-card">
+      <h1>{ask ? t.circle.answer : circle.title}</h1>
+      <div className="page-blocks">
+        {questionCard}
+        <section className="page-block pastel pastel-sky tell-lang">
+          <p>{t.circle.hears}: <b>{namesOf(circle.hear)}</b></p>
+          <SpeechChoice t={t} user={user} onUser={onUser} />
+        </section>
+        <section className="page-block pastel pastel-mint">
+          <div className="reply-notes">
+            <p>{t.tell.lead}</p>
+            <p className="hint after">{t.circle.yoursNote}</p>
           </div>
-        ) : <h1>{circle.title}</h1>}
-        <p>{t.tell.lead}</p>
-        <SpeechChoice t={t} user={user} onUser={onUser} />
-      </>}
-      {ask && recording && <p className="panel question">{ask.text || t.people.spoken}</p>}
-      {/* Before every recording the person sees whom they are talking to. */}
-      <p className="panel">{t.circle.hears}: <b>{namesOf(circle.hear)}</b></p>
-      <Problem>{problem || voice.error}</Problem>
-      {recording ? (
-        <div className="big">
-          <button className="quiet" onClick={pause}>{paused ? t.tell.resume : t.tell.pause}</button>
-          <button className="main" disabled={voice.busy} onClick={stop}>{t.tell.finish}</button>
-        </div>
-      ) : (
-        <div className="big">
-          <button className="record" disabled={voice.busy} onClick={() => start({ question: ask?.id ?? null, circle: circle.id })}>{t.tell.start}</button>
-          <a className="link" href={back}>{t.tell.back}</a>
-        </div>
-      )}
-      {!recording && <p className="hint after">{t.circle.yoursNote}</p>}
+          <Problem>{problem || voice.error}</Problem>
+          <div className="big">
+            <button className="speak-go" disabled={voice.busy} onClick={() => start({ question: ask?.id ?? null, circle: circle.id })}>{t.tell.start}</button>
+            <a className="link" href={back}>{t.tell.back}</a>
+          </div>
+        </section>
+      </div>
     </section>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Invite, useAssistant } from './assistant.tsx'
 import { api, type Assistant, type Memory, type User } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
+import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
 import { record, type Recording } from './recorder.ts'
 import { useAwake } from './awake.ts'
 import { OfferToShare } from './people.tsx'
@@ -79,7 +80,7 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
   }
   return {
     recording, paused, problem, busy, error,
-    start: (answer: { memory?: string; question: string | null; circle?: string; talk?: { opening: string | null; title: string } }) => run(async () => {
+    start: (answer: { memory?: string; question: string | null; circle?: string; talk?: { opening: string | null; title: string }; hold?: boolean; title?: string; description?: string }) => run(async () => {
       setProblem('')
       try {
         const r = await record(kind, user.id, user.speech_language, answer, (story, deviceFull) => {
@@ -98,76 +99,144 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
   }
 }
 
-export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user: User; onUser: (u: User) => void; kind: Kind; answer?: { memory?: string; question: { id: string; text: string; voice?: { duration_ms: number } | null } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
+export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user: User; onUser: (u: User) => void; kind: Kind; answer?: { memory?: string; aboutTitle?: string; question: { id: string; text: string; voice?: { duration_ms: number } | null } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
   const [finished, setFinished] = useState<string | null>(null)
-  const [idea, setIdea] = useState(() => Math.floor(Math.random() * t.tell.ideas.length))
   const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
   const { recording, paused, problem, start, stop, pause, ...voice } = useVoice(t, user, kind, setFinished)
   const { busy, error, run } = useAction(t)
   const { arrived, problem: sending } = useStories()
   const memory = finished ? arrived[finished] : undefined
   const [helper] = useAssistant(answer?.memory ? undefined : memory?.id)
   const [offered, setOffered] = useState<boolean | null>(null)
+  const e = t.memories.entry
+
+  const questionCard = answer?.question ? (
+    <section className="page-block pastel pastel-coral reply-card">
+      <div className="entry-head">
+        <span className="entry-tag">{answer.from ? e.askedYou : e.wantedToTell}</span>
+        <span className="entry-pill">{answer.question.voice ? e.askedByVoice : e.writtenAsText}</span>
+      </div>
+      {answer.from && (
+        <p className="q-who">
+          <b>{answer.from.name}</b>{answer.from.ai && ` (${t.ai.ai})`} {t.people.asks}
+          {answer.aboutTitle && <> {t.people.about} «{answer.aboutTitle}»</>}:
+        </p>
+      )}
+      <p className="reply-question">{answer.question.text || t.people.spoken}</p>
+      {answer.question.voice && !recording && (
+        <>
+          {answer.question.text && <p className="q-voice-hint">{e.transcribedBy}</p>}
+          <AskVoice t={t} ask={answer.question.id} ms={answer.question.voice.duration_ms} big />
+        </>
+      )}
+    </section>
+  ) : null
 
   if (finished) {
     const here = Boolean(memory)
-    const name = () => nameStory(finished, title.trim())
+    const name = () => nameStory(finished, title.trim(), description.trim())
     return (
-      <section className="card">
+      <section className="card tell-card">
         <h1>{t.tell.thanks}</h1>
-        <Problem>{problem}</Problem>
-        <p role="status" className={here ? 'good' : ''}>{here ? (answer?.shared || offered ? t.people.savedShared : t.tell.saved) : sending ? delayed(t, sending) : t.tell.sending}</p>
-        {answer?.memory ? <button className="main" onClick={() => onDone(answer.memory)}>{t.assistant.toStory}</button> : <>
-        {memory && answer?.from && offered === null && <OfferToShare t={t} memory={memory.id} person={answer.from} onAnswer={setOffered} />}
-        {memory && (!answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { await name(); onDone(memory.id) } }} />}
-        <Form onSubmit={() => run(async () => { await name(); onDone(helper?.allowed ? memory?.id : undefined) })}>
-          <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
-          <p className="hint">{t.tell.nameHint}</p>
-          <Problem>{error}</Problem>
-          <button className="main" disabled={busy}>{t.tell.done}</button>
-        </Form>
-        </>}
+        <div className="page-blocks">
+          <section className="page-block pastel pastel-mint">
+            <Problem>{problem}</Problem>
+            <p role="status" className={here ? 'good' : ''} style={{ marginBottom: 0 }}>{here ? (answer?.shared || offered ? t.people.savedShared : t.tell.saved) : sending ? delayed(t, sending) : t.tell.sending}</p>
+            {answer?.memory && <div className="big" style={{ marginTop: '1rem' }}><button className="main" onClick={() => onDone(answer.memory)}>{t.assistant.toStory}</button></div>}
+          </section>
+          {!answer?.memory && (
+            <>
+              {memory && answer?.from && offered === null && <OfferToShare t={t} memory={memory.id} person={answer.from} onAnswer={setOffered} />}
+              {memory && (!answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { settleDictated(); await name(); onDone(memory.id) } }} />}
+              <section className="page-block pastel pastel-cream">
+                <Form onSubmit={() => run(async () => { settleDictated(); await name(); onDone(helper?.allowed ? memory?.id : undefined) })}>
+                  <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
+                  <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+                  <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
+                  <DictateButton t={t} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
+                  <p className="hint after" style={{ marginBottom: '1rem' }}>{t.tell.nameHint}</p>
+                  <Problem>{error}</Problem>
+                  <div className="big">
+                    <button className="main" disabled={busy}>{t.tell.done}</button>
+                  </div>
+                </Form>
+              </section>
+            </>
+          )}
+        </div>
       </section>
     )
   }
-  return (
-    <section className="card">
-      {recording ? <Live t={t} recording={recording} paused={paused} kind={kind} /> : (
-        <>
-          {/* The question is what the person has come for, so nothing on the page is larger. */}
-          {answer?.question ? (
-            <div className="asked-you">
-              {answer.from && <p><b>{answer.from.name}</b> {t.people.asks}:</p>}
-              <h1>{answer.question.text || t.people.spoken}</h1>
-              {answer.question.voice && <AskVoice t={t} ask={answer.question.id} ms={answer.question.voice.duration_ms} big />}
+
+  if (recording) {
+    return (
+      <section className="card tell-card">
+        <div className="page-blocks">
+          {questionCard}
+          <section className="page-block pastel pastel-mint">
+            {title.trim() && <h2>{title.trim()}</h2>}
+            <Live t={t} recording={recording} paused={paused} kind={kind} />
+            <Problem>{problem || voice.error}</Problem>
+            <div className="big">
+              <button className="main" disabled={voice.busy} onClick={stop}>{t.tell.finish}</button>
+              <button className="quiet" onClick={pause}>{paused ? t.tell.resume : t.tell.pause}</button>
             </div>
-          ) : <h1>{answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>}
-          <p>{t.tell.lead}</p>
-          <p className="hint">{t.tell.together}</p>
-          {!answer?.memory && <SpeechChoice t={t} user={user} onUser={onUser} />}
-        </>
-      )}
-      {answer ? <>
-        {recording && answer.question && <p className="panel question">{answer.question.text || t.people.spoken}</p>}
-        {answer.shared && !recording && <p>{t.people.addsToShared}</p>}
-      </> : (
-        <div className="idea">
-          <p>{t.tell.ideas[idea]}</p>
-          <button className="link" onClick={() => setIdea((idea + 1) % t.tell.ideas.length)}>{t.tell.another}</button>
+          </section>
         </div>
-      )}
-      <Problem>{problem || voice.error}</Problem>
-      {recording ? (
-        <div className="big">
-          <button className="quiet" onClick={pause}>{paused ? t.tell.resume : t.tell.pause}</button>
-          <button className="main" disabled={voice.busy} onClick={stop}>{t.tell.finish}</button>
-        </div>
-      ) : (
-        <div className="big">
-          <button className="record" disabled={voice.busy} onClick={() => start({ memory: answer?.memory, question: answer?.question?.id ?? null })}>{t.tell.start}</button>
-          <button className="link" onClick={() => onDone(answer?.memory)}>{t.tell.back}</button>
-        </div>
-      )}
+      </section>
+    )
+  }
+
+  return (
+    <section className="card tell-card">
+      <h1>{answer?.question ? (kind === 'video' ? t.people.onVideo : t.assistant.answer) : answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
+
+      <div className="page-blocks">
+        {questionCard}
+
+        {!answer && (
+          <section className="page-block pastel pastel-cream">
+            <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
+            <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+            <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
+            <DictateButton t={t} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
+            <p className="hint after" style={{ marginBottom: 0 }}>{t.tell.nameHint}</p>
+          </section>
+        )}
+
+        {!answer?.memory && (
+          <section className="page-block pastel pastel-sky tell-lang">
+            <SpeechChoice t={t} user={user} onUser={onUser} />
+          </section>
+        )}
+
+        <section className="page-block pastel pastel-mint">
+          <div className="reply-notes">
+            <p>{t.tell.lead}</p>
+            {answer?.shared && <p className="hint after">{t.people.addsToShared}</p>}
+            <p className="hint after">{t.tell.together}</p>
+          </div>
+          <Problem>{problem || voice.error}</Problem>
+          <div className="big">
+            <button
+              className="speak-go"
+              disabled={voice.busy}
+              onClick={() => {
+                settleDictated()
+                start({
+                  memory: answer?.memory,
+                  question: answer?.question?.id ?? null,
+                  ...(answer ? {} : { title: title.trim() || undefined, description: description.trim() || undefined }),
+                })
+              }}
+            >
+              {t.tell.start}
+            </button>
+            <button className="link" onClick={() => onDone(answer?.memory)}>{t.tell.back}</button>
+          </div>
+        </section>
+      </div>
     </section>
   )
 }

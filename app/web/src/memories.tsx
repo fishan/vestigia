@@ -6,8 +6,9 @@ import { InCollections } from './life.tsx'
 import { ThemeLinks, Themes } from './themes.tsx'
 import { Help } from './help.tsx'
 import { StoryLanguage } from './speech.tsx'
-import { Notes, SpeakNote } from './notes.tsx'
+import { applyDictated, DictateButton, Notes, settleDictated, SpeakNote } from './notes.tsx'
 import { Donate } from './own.tsx'
+import { PhotoGallery } from './photo.tsx'
 import { Deck, originalOf } from './voice.tsx'
 import { FACES, Form, Named, Problem, useAction } from './parts.tsx'
 import { useStories, type Kind } from './stories.ts'
@@ -54,12 +55,12 @@ export function Choice({ t, video }: { t: Text; video: boolean }) {
   return (
     <section className="page-block">
       <h2>{t.memories.newStory}</h2>
-      <div className="sub-grid">
+      <div className="sub-grid three">
         <div className="sub-card pastel pastel-cream">
           <h3>{t.memories.tellNow}</h3>
           <p>{t.memories.tellNowLead}</p>
           <div className="sub-actions">
-            <a className="choice-btn voice" href="#/tell/audio"><Icon kind="audio" />{t.memories.byVoice}</a>
+            <a className="choice-btn talk" href="#/tell/audio"><Icon kind="audio" />{t.memories.byVoice}</a>
             {video && <a className="choice-btn video" href="#/tell/video"><Icon kind="video" />{t.memories.onVideo}</a>}
           </div>
         </div>
@@ -98,7 +99,8 @@ export function WaitingTalk({ t }: { t: Text }) {
 /** Stories that are still on this device, for example because there was no connection. */
 export function OnTheWay({ t }: { t: Text }) {
   const { stories, problem } = useStories()
-  return stories.length > 0 && <div className="panel notice"><p><b>{t.memories.onTheWay}: {stories.length}.</b> {problem ? delayed(t, problem) : t.tell.sending}</p></div>
+  const sending = stories.filter((s) => !s.hold)
+  return sending.length > 0 && <div className="panel notice"><p><b>{t.memories.onTheWay}: {sending.length}.</b> {problem ? delayed(t, problem) : t.tell.sending}</p></div>
 }
 
 const LATEST = 5
@@ -283,7 +285,7 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
   const heard = () => { if (!told) { setTold(true); api('POST', `/memories/${memory.id}/heard`).catch(() => setTold(false)) } }
   return (
     <section className="card wide">
-      <Help t={t} topic="heard" />
+      <Help t={t} topic="heard" showBack />
       <h1>{nameOf(t, memory)}</h1>
       <p>{t.people.tells} <a className="link" href={`#/person/${owner.id}`}><b>{owner.name}</b></a><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
       {memory.participants && memory.participants.length > 0 && (
@@ -291,6 +293,18 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
       )}
       <Legend t={t} showWaiting={false} />
       <Recordings t={t} memory={memory} onKnown={heard} />
+      {memory.photos && memory.photos.length > 0 && (
+        <div className="story-photos-wrap">
+          <PhotoGallery
+            t={t}
+            photos={memory.photos}
+            urlOf={(pid) => `/api/v1/memories/${memory.id}/photos/${pid}`}
+            readOnly
+            allowMain={false}
+            title={t.memories.photosTitle}
+          />
+        </div>
+      )}
       <p className="hint after heard-note">{t.people.heardHint}</p>
       <div className="story-sections">
         <section className="story-section">
@@ -406,8 +420,9 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
           {t.memories.participantsAdd}
           <input maxLength={120} value={extra} placeholder={t.memories.participantsPlaceholder} onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom() } }} />
         </label>
-        <button type="button" className="quiet" style={{ alignSelf: 'flex-end' }} disabled={busy || !extra.trim()} onClick={addCustom}>{t.memories.participantsAddBtn}</button>
+        <button type="button" className="quiet" style={{ alignSelf: 'flex-end' }} disabled={busy || !extra.trim()} onClick={() => { settleDictated(); addCustom() }}>{t.memories.participantsAddBtn}</button>
       </div>
+      <DictateButton t={t} compact hasText={Boolean(extra.trim())} onText={(w, m) => setExtra((prev) => applyDictated(prev, w, m).slice(0, 120))} />
       {closedParticipants.length > 0 && (
         <div className="part-open-box pastel pastel-mint">
           <p>{t.memories.participantsOpenOffer}</p>
@@ -449,13 +464,13 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
 
   if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
 
-  const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name, when, description })).memory); setSaved(true) })
+  const save = (name = title) => run(async () => { settleDictated(); put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name, when, description })).memory); setSaved(true) })
   const write = () => { const field = document.querySelector<HTMLTextAreaElement>('[name=description]'); field?.focus(); field?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
   const waiting = stories.some((s) => s.memory === id)
   const dirty = title.trim() !== memory.title || when.trim() !== (memory.when ?? '') || description.trim() !== (memory.description ?? '')
   return (
     <section className="card wide">
-      <Help t={t} topic="memory" />
+      <Help t={t} topic="memory" showBack />
       <h1>{nameOf(t, memory)}</h1>
       <p>{memory.when && <><b>{memory.when}</b><br /></>}{memory.when && `${t.life.recorded} `}{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
       {memory.participants && memory.participants.length > 0 && (
@@ -467,6 +482,20 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
       <Legend t={t} showWaiting />
       <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper }} />
       {waiting && <div className="entry-wrap"><p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p></div>}
+      <div className="story-photos-wrap">
+        <PhotoGallery
+          t={t}
+          photos={memory.photos ?? []}
+          urlOf={(pid) => `/api/v1/memories/${memory.id}/photos/${pid}`}
+          allowMain={false}
+          able={able}
+          uploadPath={`/memories/${memory.id}/photos`}
+          title={t.memories.photosTitle}
+          lead={t.memories.photosLead}
+          privacyHint={t.memories.photosPrivacy}
+          onChange={(next) => setMemory((cur) => (cur ? { ...cur, photos: next } : cur))}
+        />
+      </div>
       {/* Those who are close come before the assistant. */}
       <AskedYou t={t} video={video} memory={id} changed={latest} />
       <AssistantPart t={t} memory={memory} state={helper} setState={setHelper} onName={save} />
@@ -479,7 +508,9 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
           <div className="topic-part details pastel pastel-cream">
           <Form onSubmit={() => save()}>
             <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
+            <DictateButton t={t} compact hasText={Boolean(title.trim())} onText={(w, m) => { setTitle((prev) => applyDictated(prev, w, m).slice(0, 200)); setSaved(false) }} />
             <label>{t.life.when}<input name="when" maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => { setWhen(e.target.value); setSaved(false) }} /></label>
+            <DictateButton t={t} compact hasText={Boolean(when.trim())} onText={(w, m) => { setWhen((prev) => applyDictated(prev, w, m).slice(0, 60)); setSaved(false) }} />
             <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => { setDescription(e.target.value); setSaved(false) }} /></label>
             <SpeakNote t={t} kind="memory" of={id} longest={DESC_MAX_MS} hasText={Boolean(description.trim())} able={able} first={t.memories.aboutVoice} onSent={() => setSpoken((n) => n + 1)}
               before={async () => { if (description.trim() !== (memory.description ?? '').trim()) put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, description })).memory) }} />

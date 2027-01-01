@@ -45,7 +45,7 @@ To keep contributed data legally clean and safe for you and the people around yo
 
 ## 6. After your death
 
-In the "Future of the archive" settings, you choose whether ticks you placed on your stories stay in force after your death. Your archive keeper cannot place these ticks on your behalf if you did not place them yourself.
+In “The archive in the future” settings, you choose whether ticks you placed on your stories stay in force after your death. Your archive keeper cannot place these ticks on your behalf if you did not place them yourself.
 
 ## 7. Consent record
 

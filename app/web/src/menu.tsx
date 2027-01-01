@@ -7,10 +7,11 @@ const Drawing = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 
 
 /** Light or dark. The choice belongs to this device; public/theme.js keeps it and shows it before the page is drawn. */
 export function ThemeSwitch({ t }: { t: Text }) {
-  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+  const isDark = () => document.documentElement.dataset.theme === 'dark' || document.documentElement.dataset.theme === 'contrast-dark'
+  const [dark, setDark] = useState(isDark)
   useEffect(() => {
     const root = document.documentElement
-    const watch = new MutationObserver(() => setDark(root.dataset.theme === 'dark'))
+    const watch = new MutationObserver(() => setDark(isDark()))
     watch.observe(root, { attributeFilter: ['data-theme'] })
     return () => watch.disconnect()
   }, [])

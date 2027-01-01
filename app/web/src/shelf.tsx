@@ -3,6 +3,7 @@ import { api, type Memory, type Sign, type User } from './api.ts'
 import { InCollections } from './life.tsx'
 import { day, Icon, nameOf, OnTheWay, Talk, weight } from './memories.tsx'
 import { TakeAll } from './own.tsx'
+import { applyDictated, DictateButton } from './notes.tsx'
 import { FACES, Problem, useAction, voiceTime } from './parts.tsx'
 import { Listeners } from './people.tsx'
 import { useStories } from './stories.ts'
@@ -59,9 +60,9 @@ function Card({ t, user, language, item, look, theme, onTheme, onChanged }: { t:
         <div><dt>{t.collections.title}</dt><dd>{item.collections.length || s.none}<small>{item.collections.map((c) => <a key={c.id} className="link" href={`#/collection/${c.id}`}>{c.title}</a>)}</small></dd></div>
       </dl>
       {item.participants.length > 0 && <p className="shelf-with"><b>{t.memories.participantsHeader}:</b> {item.participants.join(', ')}</p>}
-      <p className="row shelf-actions">
+      <p className="shelf-actions">
         <a className="main button" href={`#/memory/${item.id}`}>{q.waiting ? s.answer : s.look}</a>
-        <a className="quiet button" href={`#/answer/${item.id}`}><Icon kind="audio" />{s.add}</a>
+        <a className="speak-go button" href={`#/answer/${item.id}`}><Icon kind="audio" />{s.add}</a>
         <a className="quiet button" href={`#/talk/${item.id}`}><Talk />{t.memories.continueTalk}</a>
         <button className="quiet" aria-expanded={managing} onClick={() => setManaging(!managing)}>{managing ? s.done : s.manage}</button>
       </p>
@@ -103,6 +104,7 @@ function Deleted({ t, language, onBack }: { t: Text; language: Language; onBack:
 export function ShelfPage({ t, language, user }: { t: Text; language: Language; user: User }) {
   const [look, setLook] = useState(looked.last)
   const [found, setFound] = useState<Found | null>(null)
+  const [totalVoice, setTotalVoice] = useState<number | null>(null)
   const [version, setVersion] = useState(0)
   const { arrived } = useStories()
   const { busy, error, run } = useAction(t)
@@ -112,7 +114,13 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
     looked.last = look
     // Only the answer to the last question is shown, however long the earlier ones take.
     const mine = ++latest.current
-    const timer = setTimeout(() => run(async () => { const r = await search(look); if (latest.current === mine) setFound(r) }), found ? 350 : 0)
+    const timer = setTimeout(() => run(async () => {
+      const r = await search(look)
+      if (latest.current === mine) {
+        setFound(r)
+        if (!look.text.trim() && look.show === 'all' && !look.theme) setTotalVoice(r.voice_ms)
+      }
+    }), found ? 350 : 0)
     return () => clearTimeout(timer)
   }, [look, version, arrived])
   const more = () => run(async () => {
@@ -126,14 +134,32 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
     if (fresh) setFound((cur) => cur && { ...cur, items: cur.items.map((x) => (x.id === id ? { ...fresh, found: x.found } : x)) })
   })
   const nothing = found?.total === 0 && !look.text && look.show === 'all' && !look.theme
+  const filtered = Boolean(look.text.trim()) || look.show !== 'all' || Boolean(look.theme)
   const flip = (theme: string) => setLook({ ...look, theme: sameTheme(theme, look.theme) ? '' : theme })
   const themes = found && (look.theme && !found.themes.some((x) => sameTheme(x.name, look.theme)) ? [{ name: look.theme, count: 0 }, ...found.themes] : found.themes)
   return (
     <>
       <h1>{t.memories.title}</h1>
       <div className="page-blocks">
+        {found && (
+          <div className="tiles shelf-stats">
+            <button type="button" className="tile" onClick={() => setLook({ ...EVERYTHING, sort: look.sort })}>
+              <b>{found.counts.all}</b><span>{t.home.stories}</span>
+            </button>
+            <div className="tile">
+              <b>{voiceTime(t, totalVoice ?? found.voice_ms)}</b><span>{t.home.voice}</span>
+            </div>
+            <button type="button" className="tile tile-mint" onClick={() => setLook({ ...look, show: look.show === 'open' ? 'all' : 'open' })}>
+              <b>{found.counts.open}</b><span>{s.kinds.open}</span>
+            </button>
+            <button type="button" className={found.counts.waiting > 0 ? 'tile tile-coral' : 'tile'} onClick={() => setLook({ ...look, show: look.show === 'waiting' ? 'all' : 'waiting' })}>
+              <b>{found.counts.waiting}</b><span>{t.home.questionsWaiting}</span>
+            </button>
+          </div>
+        )}
         <section className="page-block shelf-search">
           <label>{s.search}<input type="search" name="search" maxLength={100} value={look.text} placeholder={s.example} onChange={(e) => setLook({ ...look, text: e.target.value })} /></label>
+          <DictateButton t={t} compact hasText={Boolean(look.text.trim())} onText={(w, m) => setLook((cur) => ({ ...cur, text: applyDictated(cur.text, w, m).slice(0, 100) }))} />
           <p className="hint after">{s.hint}</p>
           <div className="part-chips" role="group" aria-label={s.filter}>
             {KINDS.filter((k) => k === 'all' || k === look.show || found?.counts[k]).map((k) => (
@@ -149,14 +175,17 @@ export function ShelfPage({ t, language, user }: { t: Text; language: Language; 
               </div>
             </div>
           )}
-          <label className="shelf-sort">{s.sort}<select name="sort" value={look.sort} onChange={(e) => setLook({ ...look, sort: e.target.value as Look['sort'] })}>{SORTS.map((k) => <option key={k} value={k}>{s.sorts[k]}</option>)}</select></label>
+          <div className="shelf-bar">
+            <label className="shelf-sort">{s.sort}<select name="sort" value={look.sort} onChange={(e) => setLook({ ...look, sort: e.target.value as Look['sort'] })}>{SORTS.map((k) => <option key={k} value={k}>{s.sorts[k]}</option>)}</select></label>
+            {filtered && found && <p className="shelf-found-count" role="status">{found.total === 0 ? s.nothing : <>{t.home.stories}: <b>{found.total}</b></>}</p>}
+          </div>
         </section>
         <OnTheWay t={t} />
         <Problem>{error}</Problem>
         {found && (
           <section>
-            <p className="shelf-sum" role="status">{nothing ? t.memories.empty : found.total === 0 ? s.nothing : <>{t.home.stories}: <b>{found.total}</b>{found.voice_ms > 0 && <> · {s.voice}: <b>{voiceTime(t, found.voice_ms)}</b></>}</>}</p>
-            {nothing && <p className="row"><a className="main button" href="#/tell/audio">{t.memories.byVoice}</a></p>}
+            {nothing && <p className="shelf-sum" role="status">{t.memories.empty}</p>}
+            {nothing && <p className="row"><a className="speak-go button" href="#/tell/audio">{t.memories.byVoice}</a></p>}
             {found.total === 0 && !nothing && <p className="row"><button className="quiet" onClick={() => setLook({ ...EVERYTHING, sort: look.sort })}>{s.reset}</button></p>}
             <ul className="shelf">{found.items.map((x) => <Card key={x.id} t={t} user={user} language={language} item={x} look={look.text} theme={look.theme} onTheme={flip} onChanged={again} />)}</ul>
             {found.next !== null && <p className="row"><button className="quiet" disabled={busy} onClick={more}>{t.log.more}</button></p>}

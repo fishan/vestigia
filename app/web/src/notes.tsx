@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, ApiFailure } from './api.ts'
 import { useAwake } from './awake.ts'
 import { copyText, Problem, useAction } from './parts.tsx'
-import { recordShort } from './recorder.ts'
+import { MIN_AUDIO_BYTES, recordShort } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason } from './tell.tsx'
 import type { Text } from './text.ts'
@@ -31,8 +31,8 @@ function useWords(t: Text, longest: number, onSpoken: (s: { sound: Blob; mime: s
       await before?.()
       setLive(await recordShort(longest, (s) => {
         setLive(null)
-        // Quiet words are sent too: the person decides whether anything was said.
-        if (s.duration_ms < 700) { setProblem(t.tell.emptyRecording); return }
+        // Quiet words are sent too, as long as real audio bytes arrived.
+        if (s.duration_ms < 700 || s.sound.size < MIN_AUDIO_BYTES) { setProblem(t.tell.emptyRecording); return }
         void deliver(s)
       }))
     } catch (e) {
@@ -151,10 +151,39 @@ export function SpeakNote({ t, kind, of, longest, hasText, able, first, before, 
 const inForms = new Set<string>()
 export const settleDictated = () => { for (const id of inForms) { inForms.delete(id); api('DELETE', `/notes/${id}`).catch(() => {}) } }
 
-/** A line about oneself or a note in the family tree, spoken into the field above. */
-export function DictateButton({ t, able, onText, disabled }: { t: Text; able: boolean; onText: (words: string) => void; disabled?: boolean }) {
+/** Shared flag so any text field in the app knows whether voice-to-text is available for the current user. */
+let speechAble = false
+const speechListeners = new Set<() => void>()
+export function setSpeechAble(able: boolean) {
+  if (speechAble === able) return
+  speechAble = able
+  for (const l of speechListeners) l()
+}
+export const useSpeechAble = () => useSyncExternalStore((l) => { speechListeners.add(l); return () => speechListeners.delete(l) }, () => speechAble)
+
+/** Joins or replaces a text field value with newly dictated words. */
+export const applyDictated = (prev: string, words: string, mode: 'append' | 'replace' = 'append') =>
+  mode === 'replace' || !prev.trim() ? words : `${prev.trim()} ${words}`
+
+/**
+ * Voice-to-text dictation helper placed under any text input or textarea.
+ * Shows "Speak it aloud" when empty, or "Add by voice" / "Replace by voice" when text is already present.
+ */
+export function DictateButton({
+  t, able, hasText = false, onText, disabled, compact = false,
+}: {
+  t: Text
+  able?: boolean
+  hasText?: boolean
+  onText: (words: string, mode: 'append' | 'replace') => void
+  disabled?: boolean
+  compact?: boolean
+}) {
+  const globalAble = useSpeechAble()
+  const canDictate = able ?? globalAble
   const [note, setNote] = useState<Note | null>(null)
-  const { live, busy, start, panel } = useWords(t, 90_000, async (s) => setNote(await send('dictate', '', 'append', s)))
+  const mode = useRef<'append' | 'replace'>('append')
+  const { live, busy, start, panel } = useWords(t, compact ? 45_000 : 90_000, async (s) => setNote(await send('dictate', '', 'append', s)))
   const put = useRef(onText)
   put.current = onText
   useEffect(() => {
@@ -162,19 +191,27 @@ export function DictateButton({ t, able, onText, disabled }: { t: Text; able: bo
     const timer = setInterval(() => {
       api<{ note: Note }>('GET', `/notes/${note.id}`).then(({ note: n }) => {
         if (n.state === 'waiting') return
-        if (n.state === 'written') { inForms.add(n.id); put.current(n.text) }
+        if (n.state === 'written') { inForms.add(n.id); put.current(n.text, mode.current) }
         // The text stands in the field, so it is not shown for the second time.
         setNote({ ...n, text: '' })
       }, () => {})
     }, 1500)
     return () => clearInterval(timer)
   }, [note?.id, note?.state])
-  if (!able) return <p className="hint after">{t.notes.noDictation}</p>
+  if (!canDictate) return compact ? null : <p className="hint after">{t.notes.noDictation}</p>
+  const speak = (how: 'append' | 'replace') => { mode.current = how; void start() }
   return (
-    <div className="dictate-wrap">
-      {!live && note?.state !== 'waiting' && <button type="button" className="speak-go" disabled={busy || disabled} onClick={() => start()}>{t.about.dictate}</button>}
+    <div className={compact ? 'dictate-wrap compact' : 'dictate-wrap'}>
+      {!live && note?.state !== 'waiting' && (hasText ? (
+        <div className="voice-choice">
+          <button type="button" className="speak-go" disabled={busy || disabled} onClick={() => speak('append')}>{t.people.noteAppend}</button>
+          <button type="button" className="quiet" disabled={busy || disabled} onClick={() => speak('replace')}>{t.people.noteReplace}</button>
+        </div>
+      ) : (
+        <button type="button" className="speak-go" disabled={busy || disabled} onClick={() => speak('append')}>{t.about.dictate}</button>
+      ))}
       {panel}
-      {note && !live && <NoteItem t={t} note={note} able={able} onChange={(n, old) => { inForms.delete(old.id); setNote(n) }} />}
+      {note && !live && <NoteItem t={t} note={note} able={canDictate} onChange={(n, old) => { inForms.delete(old.id); setNote(n) }} />}
     </div>
   )
 }

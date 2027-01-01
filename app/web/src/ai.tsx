@@ -113,9 +113,9 @@ export function Agents({ t, user, language, onLog }: { t: Text; user: User; lang
   const [open, setOpen] = useState<{ id: string; what: 'stories' | 'leaving' } | null>(null)
   const [choice, setChoice] = useState<Choice>({ memories: [], fresh: false })
   const { busy, error, run } = useAction(t)
+  const guard = useGuarded(t)
   useEffect(() => { api<State>('GET', '/agents').then(setState, () => {}) }, [])
   if (!state) return null
-  const guard = useGuarded(t)
   const send = (method: 'PUT' | 'DELETE', id: string, body?: Choice) => (method === 'PUT' ? guard.run : run)(async () => { setState(await api<State>(method, `/agents/${id}`, body)); setOpen(null); onLog() })
   return (
     <section className="page-block pastel pastel-sky">

@@ -29,12 +29,13 @@ const TYPES = ['application/pdf', 'image/jpeg', 'image/png']
 /** For the keeper of an archive. */
 export function FarewellPage({ t, user, language, person }: { t: Text; user: User; language: Language; person: string }) {
   const [data, setData] = useState<{ name: string; report: Report } | null>(null)
+  const [confirming, setConfirming] = useState(false)
   const { busy, error, run, pending, forget } = useGuarded(t)
   const path = `/keeping/${person}/death`
   useEffect(() => { run(async () => setData(await api('GET', path))) }, [])
   if (!data) return <Problem>{error}</Problem>
   const { name, report } = data
-  const take = (r: { report: Report }) => setData({ name, report: r.report })
+  const take = (r: { report: Report }) => { setConfirming(false); setData({ name, report: r.report }) }
   const send = (file: File | undefined) => file && run(async () => {
     if (!TYPES.includes(file.type)) throw new ApiFailure('document_kind')
     if (file.size > 10 * 1024 ** 2) throw new ApiFailure('document_size')
@@ -42,31 +43,45 @@ export function FarewellPage({ t, user, language, person }: { t: Text; user: Use
     take(await api<{ report: Report }>('PUT', `${path}/document?type=${encodeURIComponent(file.type)}`, new Blob([bytes], { type: 'application/octet-stream' }), { 'X-Part-SHA256': await hashOf(bytes) }))
   })
   return (
-    <section>
+    <section className="card tell-card">
       <h1>{name}</h1>
-      {!report ? (
-        <>
-          <p className="lead">{t.farewell.sorry}</p>
-          <p>{t.farewell.what}</p>
-          <ul>{t.farewell.steps.map((x) => <li key={x}>{x}</li>)}</ul>
-          {!pending && <p className="row"><button className="main" disabled={busy} onClick={() => run(async () => take(await api<{ report: Report }>('POST', path)))}>{t.farewell.report}</button></p>}
-        </>
-      ) : (
-        <>
-          <p className="lead">{report.status === 'verified' ? t.farewell.verified : `${t.farewell.received} ${until(language, report.at)}`}</p>
-          {report.status === 'open' && (
-            <>
-              <p>{report.document ? `${t.farewell.documentHere} ${until(language, report.from)}` : t.farewell.documentLead}</p>
-              <label className={`button ${report.document ? 'quiet' : 'main'} file`}>{report.document ? t.farewell.documentOther : t.farewell.document}
-                <input type="file" name="document" accept={TYPES.join()} disabled={busy} onChange={(e) => { send(e.target.files?.[0]); e.target.value = '' }} />
-              </label>
-              <p className="hint after">{t.farewell.documentSafe}</p>
-              {report.mine && <p className="links"><button className="link" disabled={busy} onClick={() => run(async () => take(await api<{ report: Report }>('DELETE', path)))}>{t.farewell.mistake}</button></p>}
-            </>
-          )}
-        </>
-      )}
-      {pending && <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} onLost={() => {}} />}
+      <div className="page-blocks">
+        {!report ? (
+          <section className="page-block pastel pastel-sky">
+            <p className="lead" style={{ marginBottom: '1rem' }}>{t.farewell.sorry}</p>
+            <p>{t.farewell.what}</p>
+            <ul className="steps">{t.farewell.steps.map((x) => <li key={x}>{x}</li>)}</ul>
+            {!pending && (confirming ? (
+              <div className="confirm-inline">
+                <p><b>{t.farewell.reportConfirm}</b></p>
+                <p className="row">
+                  <button type="button" className="danger" disabled={busy} onClick={() => run(async () => take(await api<{ report: Report }>('POST', path)))}>{t.farewell.reportYes}</button>
+                  <button type="button" className="quiet" onClick={() => setConfirming(false)}>{t.confirm.cancel}</button>
+                </p>
+              </div>
+            ) : (
+              <p className="row" style={{ marginBottom: 0 }}>
+                <button type="button" className="main" disabled={busy} onClick={() => setConfirming(true)}>{t.farewell.report}</button>
+              </p>
+            ))}
+          </section>
+        ) : (
+          <section className="page-block pastel pastel-cream">
+            <p className="lead" style={{ marginBottom: '1rem' }}>{report.status === 'verified' ? t.farewell.verified : `${t.farewell.received} ${until(language, report.at)}`}</p>
+            {report.status === 'open' && (
+              <>
+                <p>{report.document ? `${t.farewell.documentHere} ${until(language, report.from)}` : t.farewell.documentLead}</p>
+                <label className={`button ${report.document ? 'quiet' : 'main'} file`}>{report.document ? t.farewell.documentOther : t.farewell.document}
+                  <input type="file" name="document" accept={TYPES.join()} disabled={busy} onChange={(e) => { send(e.target.files?.[0]); e.target.value = '' }} />
+                </label>
+                <p className="hint after">{t.farewell.documentSafe}</p>
+                {report.mine && <p className="links"><button type="button" className="link" disabled={busy} onClick={() => run(async () => take(await api<{ report: Report }>('DELETE', path)))}>{t.farewell.mistake}</button></p>}
+              </>
+            )}
+          </section>
+        )}
+        {pending && <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} onLost={() => {}} />}
+      </div>
       <Problem>{error}</Problem>
       <p className="links"><a className="link" href="#/people">{t.people.title}</a></p>
     </section>
