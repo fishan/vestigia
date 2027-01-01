@@ -224,7 +224,7 @@ const en = {
   tree: {
     title: 'Family tree', lead: 'Blood relatives and spouses. Tap any person on the tree to see their close family, stories, or add a parent, child, brother, sister, or spouse.', empty: 'Tap your card or one of the dotted slots around it to begin your family tree.',
     viewTopDown: 'Ancestors on top', viewBottomUp: 'Roots at bottom', viewFloors: 'By generations', centerMe: 'Centre on me', fitAll: 'Fit all', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen',
-    zoomIn: 'Larger', zoomOut: 'Smaller', scrollHint: 'Move the tree with a finger or the mouse. Spread two fingers to make it larger. Tap a card to see the family.',
+    goDetail: 'family and stories', zoomIn: 'Larger', zoomOut: 'Smaller', scrollHint: 'Move the tree with a finger or the mouse. Spread two fingers to make it larger. Tap a card to see the family.',
     slotPrompt: 'Choose which side to add a relative:', slotChangeDir: 'Back',
     slotParent: '+ Parent', slotParentHint: 'Mother or father',
     slotChild: '+ Child', slotChildHint: 'Son or daughter',
@@ -707,7 +707,7 @@ const ru: Text = {
   tree: {
     title: 'Древо рода', lead: 'Кровные родные и супруги. Нажмите на любую карточку, чтобы увидеть ближайших родных, рассказы или добавить родителя, ребёнка, брата, сестру или супруга.', empty: 'Нажмите на свою карточку или пунктирный слот вокруг неё, чтобы начать древо рода.',
     viewTopDown: 'Предки сверху', viewBottomUp: 'Корни снизу', viewFloors: 'По поколениям', centerMe: 'Найти меня', fitAll: 'Уместить всё', fullscreen: 'Во весь экран', exitFullscreen: 'Свернуть',
-    zoomIn: 'Крупнее', zoomOut: 'Мельче', scrollHint: 'Двигайте древо пальцем или мышкой. Раздвиньте два пальца, чтобы приблизить. Нажмите на карточку, чтобы увидеть родню.',
+    goDetail: 'родня и рассказы', zoomIn: 'Крупнее', zoomOut: 'Мельче', scrollHint: 'Двигайте древо пальцем или мышкой. Раздвиньте два пальца, чтобы приблизить. Нажмите на карточку, чтобы увидеть родню.',
     slotPrompt: 'Выберите, кого добавить к этому человеку:', slotChangeDir: 'Назад',
     slotParent: '+ Родитель', slotParentHint: 'Мама или папа',
     slotChild: '+ Ребёнок', slotChildHint: 'Сын или дочь',

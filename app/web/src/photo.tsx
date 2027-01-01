@@ -250,7 +250,7 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
       {photos.length > 0 && (
         <div className="photo-grid">
           {photos.map((p, idx) => (
-            <figure key={p.id} className={`photo-card${allowMain && p.main ? ' is-main' : ''}`}>
+            <figure key={p.id} className={`photo-card${allowMain && p.main ? ' is-main' : ''}${editing?.id === p.id || removing === p.id ? ' is-open' : ''}`}>
               <button type="button" className="photo-thumb-btn" onClick={() => setViewing(idx)} aria-label={p.caption || t.about.photoOpen}>
                 <img src={urlOf(p.id)} alt={p.caption || heading} className="photo-thumb" loading="lazy" />
                 {allowMain && p.main && <span className="photo-main-badge">{t.about.photoMain}</span>}

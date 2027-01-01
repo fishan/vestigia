@@ -839,6 +839,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
     )
   }
 
+  const fullscreenButton = <button type="button" className="tree-ctrl-btn" onClick={() => setFullscreen((v) => !v)}>{fullscreen ? t.tree.exitFullscreen : t.tree.fullscreen}</button>
   const anchorSpouses = selectedId ? (layout.graph.partnersOf.get(selectedId) ?? []).filter((pid) => !layerMeta.has(pid)) : []
 
   return (
@@ -939,12 +940,13 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
                 <button type="button" className="tree-ctrl-btn" aria-label={t.tree.zoomOut} disabled={zoom <= MIN_ZOOM + 0.01} onClick={() => zoomAt(zoom - 0.18)}>−</button>
                 <button type="button" className="tree-ctrl-btn tree-ctrl-pct" onClick={fitAll}>{Math.round(zoom * 100)}%</button>
                 <button type="button" className="tree-ctrl-btn" aria-label={t.tree.zoomIn} disabled={zoom >= MAX_ZOOM - 0.01} onClick={() => zoomAt(zoom + 0.18)}>+</button>
+                {fullscreen && fullscreenButton}
               </div>
               <div className="tree-ctrl-row">
                 <button type="button" className="tree-ctrl-btn" onClick={fitAll}>{t.tree.fitAll}</button>
                 <button type="button" className="tree-ctrl-btn" onClick={() => { selectPerson(ME_ID); centerOnNode(ME_ID, 0.95) }}>{t.tree.centerMe}</button>
-                <button type="button" className="tree-ctrl-btn" onClick={handleDownloadPng}>{t.tree.downloadPng}</button>
-                <button type="button" className="tree-ctrl-btn" onClick={() => setFullscreen((v) => !v)}>{fullscreen ? t.tree.exitFullscreen : t.tree.fullscreen}</button>
+                {!fullscreen && <button type="button" className="tree-ctrl-btn" onClick={handleDownloadPng}>{t.tree.downloadPng}</button>}
+                {!fullscreen && fullscreenButton}
               </div>
             </div>
 
@@ -1079,6 +1081,17 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
                   )
                 })}
               </div>
+              {/* The canvas is as tall as the screen, so what is under it has to be announced. */}
+              {selectedId && (
+                <button
+                  type="button"
+                  className="tree-go-detail"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                >
+                  <span>{nameOf(selectedId)}: {t.tree.goDetail}</span> <span aria-hidden="true">↓</span>
+                </button>
+              )}
             </div>
           </>
         )}
