@@ -342,6 +342,8 @@ export type Note = {
   of: string
   /** For `dictate`: the page and the field where it was said, so that words which were not saved wait there. Never any content. */
   place?: string
+  /** For `dictate` that stays for good beside the text it was said for: a title, a caption, a card in the family tree. Counts towards the space of the person. */
+  home?: { at: 'memory' | 'collection' | 'self' | 'tree'; /** The story, the collection, or the person. */ of: string; field: string }
   mode: 'append' | 'replace'
   state: 'waiting' | 'written' | 'unclear' | 'kept'
   language: Speech
@@ -563,6 +565,7 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.topics.createIndex({ owner_id: 1 }),
     db.notes.createIndex({ owner_id: 1, kind: 1, of: 1 }),
     db.notes.createIndex({ kind: 1, of: 1 }),
+    db.notes.createIndex({ 'home.of': 1 }, { sparse: true }),
     db.hearings.createIndex({ memory_id: 1 }),
     db.hearings.createIndex({ owner_id: 1 }),
     db.hearings.createIndex({ updated_at: 1 }, { expireAfterSeconds: 3 * 24 * 3600 }),

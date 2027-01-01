@@ -69,7 +69,7 @@ export type Close = Person & { avatar?: string | null; stories: number; fresh: n
 /** One profile photo stored in "About me". */
 export type AboutPhoto = { id: string; main: boolean; caption: string; year: string; size: number; created_at: string }
 /** What people tell about themselves, line by line. */
-export type AboutLine = { kind: 'born' | 'parents' | 'grew' | 'lived' | 'family' | 'studied' | 'worked' | 'served' | 'languages' | 'loves' | 'travelled' | 'proud' | 'dream' | 'other'; text: string; when: string }
+export type AboutLine = { kind: 'born' | 'parents' | 'grew' | 'lived' | 'family' | 'studied' | 'worked' | 'served' | 'languages' | 'loves' | 'travelled' | 'proud' | 'dream' | 'other'; text: string; when: string; /** A voice beside the line holds on to it. */ id?: string }
 export type About = { shown: boolean; items: AboutLine[] }
 export type RelativeRole =
   | 'great_great_grandparent'

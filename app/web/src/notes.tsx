@@ -3,7 +3,8 @@ import { api, ApiFailure } from './api.ts'
 import { useAwake } from './awake.ts'
 import { copyText, Problem, useAction, useHere } from './parts.tsx'
 import { MIN_AUDIO_BYTES, recordShort } from './recorder.ts'
-import { hashOf } from './stories.ts'
+import { forgetSaid, loadSaid, SaidHere } from './said.tsx'
+import { hashOf, type SaidForStory } from './stories.ts'
 import { Live, reason } from './tell.tsx'
 import type { Text } from './text.ts'
 import { Deck } from './voice.tsx'
@@ -173,6 +174,9 @@ const inForms = new Set<string>()
 /** Those that a field is showing by itself at the moment, and those that are settled. */
 const held = new Set<string>()
 const settled = new Set<string>()
+/** Where the voice of a dictated line stays once its text is saved: `tree::<id>.name`, `memory:<id>:title`. */
+type Keeping = { home?: string; /** The text was said anew instead of the old one. */ replace: boolean }
+const keeping = new Map<string, Keeping>()
 /** The fields on the screen, and the one the person wants to come to. */
 const fields = new Map<string, number>()
 let sought = ''
@@ -213,11 +217,65 @@ const putLeft = (next: Note | null, old: Note) => {
   if (next?.state === 'waiting') void loadLeft(true)
 }
 /** Somebody else may sign in on this device. */
-export const forgetLeft = () => { left = []; lost.clear(); askedAt = 0; sought = ''; clearTimeout(again); changed() }
+export const forgetLeft = () => { left = []; lost.clear(); keeping.clear(); forgetSaid(); askedAt = 0; sought = ''; clearTimeout(again); changed() }
 
-export const settleDictated = () => {
-  for (const id of inForms) { inForms.delete(id); settled.add(id); api('DELETE', `/notes/${id}`).catch(() => {}) }
+/** `self::photo.1.caption` is the field `photo.1.caption` beside `self:`. */
+const parted = (home: string) => { const at = home.indexOf(':', home.indexOf(':') + 1); return { beside: home.slice(0, at), field: home.slice(at + 1) } }
+/** One after another: a voice that replaces the old ones must not take away those that were said after it. */
+async function keepVoices(ids: string[], name: (home: string) => string = (x) => x) {
+  for (const id of ids) {
+    settled.add(id)
+    const { home, replace } = keeping.get(id) ?? { replace: false }
+    if (!home) { api('DELETE', `/notes/${id}`).catch(() => {}); continue }
+    const { beside, field } = parted(name(home))
+    const [at, of] = beside.split(':')
+    try {
+      await api('PUT', `/notes/${id}/keep`, { at, ...(of ? { of } : {}), field, replace })
+      await loadSaid(beside)
+    } catch {
+      // It waits at its field again, and the person decides.
+      settled.delete(id)
+    }
+  }
   changed()
+}
+/** The form is saved: the person has read the text. The voice stays beside it, or goes if the text was only on its way somewhere. `name` gives the right name to what had none yet. */
+export const settleDictated = (name?: (home: string) => string) => {
+  const ids = [...inForms]
+  inForms.clear()
+  for (const id of ids) settled.add(id)
+  changed()
+  void keepVoices(ids, name)
+}
+/** For a story that is still on its way: its voices go with it and are kept as soon as it arrives; see stories.ts. */
+export function saidForStory() {
+  const list: SaidForStory[] = []
+  for (const id of inForms) {
+    const { home, replace } = keeping.get(id) ?? { replace: false }
+    if (!home?.startsWith('memory:new:')) continue
+    inForms.delete(id)
+    settled.add(id)
+    list.push({ note: id, field: parted(home).field, replace })
+  }
+  changed()
+  return list
+}
+
+/** The person said no: what is dictated in the form that is closing now waits for them and is not saved by itself. */
+let refused = false
+export const cancelDictated = () => { refused = true; setTimeout(() => { refused = false }, 50) }
+/** What was left without an answer is saved in turn, so that two fields of one form do not overwrite each other. */
+let queue: Promise<unknown> = Promise.resolve()
+const inTurn = (work: () => Promise<unknown>) => { queue = queue.then(work, work).catch(() => {}) }
+/** The words may still be on their way when the person leaves. */
+async function wordsOf(id: string) {
+  for (let n = 0; n < 90; n++) {
+    const { note } = await api<{ note: Note }>('GET', `/notes/${id}`)
+    if (note.state === 'written') return note.text
+    if (note.state !== 'waiting') break
+    await new Promise((r) => setTimeout(r, LOOK_MS))
+  }
+  throw new Error('No words')
 }
 
 const SPOT = /^#\/[\w/:-]{0,100}\|[\w.-]{1,100}$/
@@ -305,6 +363,20 @@ type Dictating = {
   compact?: boolean
   /** The field may go off the screen before the form is saved, and its text stays in the form. */
   stays?: boolean
+  /** Where the voice stays beside the text: `memory:<id>:title`. Without it the voice goes as soon as the form is saved. */
+  home?: string
+  /**
+   * Saves this one field if the person leaves without an answer. Only for a field that was empty: nothing that was there before is changed by itself.
+   * `words` are given if they came after the person had left.
+   */
+  accept?: (words: string | undefined, said: SaidForStory[]) => Promise<unknown>
+}
+const isNew = (home: string) => /[:.]new[:.]/.test(home)
+/** Puts words into a field only if it is still empty. */
+export const intoEmpty = (now: string | null | undefined, words: string) => {
+  if (!words) throw new Error('The person has taken the words out')
+  if (now && now !== words) throw new Error('The field is not empty any more')
+  return words
 }
 /**
  * Voice-to-text dictation helper placed under any text input or textarea.
@@ -317,7 +389,7 @@ export function DictateButton(p: Dictating) {
   // Another person of the tree or another photograph is another field.
   return <Dictate key={place} {...p} place={place} />
 }
-function Dictate({ t, place, able, hasText = false, onText, disabled, compact = false, stays = false }: Dictating) {
+function Dictate({ t, place, able, hasText = false, onText, disabled, compact = false, stays = false, home, accept }: Dictating) {
   const globalAble = useSpeechAble()
   const canDictate = able ?? globalAble
   const [note, setNote] = useState<Note | null>(null)
@@ -327,7 +399,10 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
   const box = useRef<HTMLDivElement>(null)
   // Everything that was said in this field while it was on the screen.
   const mine = useRef(new Set<string>())
-  const take = (n: Note) => { mine.current.add(n.id); held.add(n.id); setNote(n); changed() }
+  const latest = useRef({ accept, note, home })
+  latest.current = { accept, note, home }
+  const wasEmpty = useRef(false)
+  const take = (n: Note) => { keeping.set(n.id, { home, replace: mode.current === 'replace' }); mine.current.add(n.id); held.add(n.id); setNote(n); changed() }
   const { live, busy, start, panel } = useWords(t, compact ? 45_000 : 90_000, async (s) => {
     const n = await send('dictate', '', 'append', s, SPOT.test(place) ? place : undefined)
     if (here.current) {
@@ -344,6 +419,24 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
     void loadLeft()
     return () => {
       here.current = false
+      const { accept, note, home } = latest.current
+      const coming = note?.state === 'waiting' ? note.id : null
+      const said = [...mine.current].filter((id) => inForms.has(id) || id === coming)
+      if (accept && !refused && wasEmpty.current && said.length) {
+        for (const id of said) { inForms.delete(id); keeping.set(id, { ...keeping.get(id)!, home }) }
+        inTurn(async () => {
+          try {
+            const words = coming ? await wordsOf(coming) : undefined
+            if (!home?.startsWith('memory:new:')) { await accept(words, []); await keepVoices(said); return }
+            await accept(words, said.map((note) => ({ note, field: parted(home).field, replace: false })))
+            for (const id of said) settled.add(id)
+          } finally {
+            for (const id of said) held.delete(id)
+            void loadLeft(true)
+          }
+        })
+        return
+      }
       for (const id of mine.current) { if (isSearch(place) && !settled.has(id)) erase(id); held.delete(id); if (!stays) inForms.delete(id) }
       // The form was closed without saving: the words wait here until next time.
       if (mine.current.size) { void loadLeft(true); changed() }
@@ -383,10 +476,13 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
     }, 1500)
     return () => clearInterval(timer)
   }, [note?.id, note?.state])
-  if (!canDictate) return compact ? null : <p className="hint after">{t.notes.noDictation}</p>
-  const speak = (how: 'append' | 'replace') => { mode.current = how; setMissed(false); void start() }
+  const voices = home && !isNew(home) ? <SaidHere t={t} {...parted(home)} /> : null
+  if (!canDictate) return compact ? voices : <p className="hint after">{t.notes.noDictation}</p>
+  const speak = (how: 'append' | 'replace') => { if (!mine.current.size) wasEmpty.current = !hasText; mode.current = how; setMissed(false); void start() }
   const shown = note && !settled.has(note.id) ? note : null
   const insert = (n: Note) => (words: string) => {
+    if (!mine.current.size) wasEmpty.current = !hasText
+    mode.current = 'append'
     if (note) held.delete(note.id)
     inForms.add(n.id)
     onText(words, 'append')
@@ -406,6 +502,7 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
       {missed && !live && <p className="hint after" role="status">{t.notes.searchMissed}</p>}
       {shown && !live && <NoteItem t={t} note={shown} able={canDictate} onChange={(n, old) => { inForms.delete(old.id); if (!n) settled.add(old.id); setNote(n); changed() }} />}
       {!live && waitingHere(place).map((n) => <NoteItem key={n.id} t={t} note={n} able={canDictate} loose onInsert={insert(n)} onChange={putLeft} />)}
+      {!live && voices}
     </div>
   )
 }

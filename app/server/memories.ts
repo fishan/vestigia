@@ -14,7 +14,7 @@ import { mustBeHere } from './farewell.ts'
 import { ApiError, limit, type Core, type Member, type Route, type Services } from './http.ts'
 import { mishap } from './mishap.ts'
 import { knock, tell, untell } from './news.ts'
-import { dropNotes, tellOfForgotten } from './notes.ts'
+import { dropNotes, dropVoices, tellOfForgotten } from './notes.ts'
 import { answerAsk, areClose, dropAnswered } from './people.ts'
 import { themesInput, themesOf } from './themes.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
@@ -80,7 +80,7 @@ export async function openMemory(s: Member, memoryId: unknown, statuses: Memory[
 }
 
 /** The only place that decides who may listen: the owner, and those the owner has opened the memory to, while they are close or take part in the same family conversation. */
-async function openToHear(s: Member, memoryId: unknown, statuses: Memory['status'][] = ['saved']) {
+export async function openToHear(s: Member, memoryId: unknown, statuses: Memory['status'][] = ['saved']) {
   const me = s.auth.user._id
   const parsed = id.safeParse(memoryId)
   const memory = parsed.success && (await s.db.memories.findOne({ _id: parsed.data, $or: [{ owner_id: me, status: { $in: statuses } }, { 'access.people.id': me, status: 'saved' }] }))
@@ -327,7 +327,7 @@ export async function eraseMemory(s: Services, memory: Memory) {
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
     for (const u of uploads) await s.db.erasures.insertOne({ _id: `uploads/${u._id}` }, { session: tx })
     await s.db.erasures.insertOne({ _id: `memories/${memory._id}` }, { session: tx })
-    await dropNotes(s, tx, { kind: 'memory', of: memory._id })
+    await dropNotes(s, tx, { $or: [{ kind: 'memory', of: memory._id }, { 'home.at': 'memory', 'home.of': memory._id }] })
   })
 }
 
@@ -761,6 +761,7 @@ export const memoryRoutes: Route[] = [
         updated = await s.db.memories.findOneAndUpdate({ _id: memory._id }, { $set: { photos: nextList, updated_at: s.now() } }, { returnDocument: 'after', session: tx })
         await s.db.users.updateOne({ _id: me }, { $inc: { used_bytes: -target.size } }, { session: tx })
         await s.db.erasures.updateOne({ _id: target.path }, { $set: { _id: target.path } }, { upsert: true, session: tx })
+        await dropVoices(s, tx, { at: 'memory', of: memory._id }, (field) => field.startsWith(`photo.${photoId}.`))
         await record(s.db, tx, { chain: userChain(me), type: 'MemoryUpdated', actor: { kind: 'user', id: me }, subject: { kind: 'memory', id: memory._id }, data: { photos: nextList.length }, at: s.now() })
       })
       await removeErasedFiles(s)

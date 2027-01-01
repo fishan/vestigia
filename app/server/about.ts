@@ -6,12 +6,13 @@ import type { About, AboutPhoto, TreeLink } from './db.ts'
 import { record, userChain } from './events.ts'
 import { addressOf, ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { checkSent, onlySound, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
+import { dropVoices } from './notes.ts'
 import { areClose, peopleOf } from './people.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
 /** What people tell about themselves, line by line: only the lines they have chosen, with a time beside any of them. */
 export const ABOUT = ['born', 'parents', 'grew', 'lived', 'family', 'studied', 'worked', 'served', 'languages', 'loves', 'travelled', 'proud', 'dream', 'other'] as const
-export type AboutLine = { kind: (typeof ABOUT)[number]; text: string; when: string }
+export type AboutLine = { kind: (typeof ABOUT)[number]; text: string; when: string; /** Made on the page; a voice beside the line holds on to it. */ id?: string }
 
 /** Generational and extended family roles so any branch (great-uncles, cousins, nephews, in-laws) has a clear home. */
 export const RELATIVE_ROLES = [
@@ -80,7 +81,7 @@ export const dropAboutFiles = async (s: Core, tx: ClientSession, about: About | 
 
 const page = z.strictObject({
   shown: z.boolean(),
-  items: z.array(z.strictObject({ kind: z.enum(ABOUT), text: z.string().trim().min(1).max(500), when: z.string().trim().max(60).default('') })).max(60),
+  items: z.array(z.strictObject({ kind: z.enum(ABOUT), text: z.string().trim().min(1).max(500), when: z.string().trim().max(60).default(''), id: z.uuid().optional() })).max(60),
 })
 
 /** At first a relative could have only one account. */
@@ -128,14 +129,16 @@ export async function aboutOf(s: Core, userId: string, forOthers = false): Promi
   return about ? (open(openKey(s.config.masterKey, userId, about.wrapped_key), 'about', about.sealed) as AboutLine[]) : []
 }
 
+/** Whether somebody close may see the family tree. That they are close is checked before. */
+export const treeOpenTo = (about: Pick<About, 'shown' | 'tree_shared_with'>, viewer: string) => about.tree_shared_with !== undefined ? about.tree_shared_with.includes(viewer) : Boolean(about.shown)
+
 /** Family tree entries for the owner, or for a close person when shared with them (falling back to `shown` if per-person sharing was not yet configured).
  *  When viewed by another user, strips third-party user UUIDs from `person_ids` so unrelated accounts are never disclosed. */
 export async function treeOf(s: Core, userId: string, viewer?: string | boolean): Promise<Relative[]> {
   const about = await s.db.abouts.findOne({ _id: userId })
   if (!about?.tree_sealed) return []
   if (typeof viewer === 'string') {
-    const allowed = about.tree_shared_with !== undefined ? about.tree_shared_with.includes(viewer) : Boolean(about.shown)
-    if (!allowed) return []
+    if (!treeOpenTo(about, viewer)) return []
   } else if (viewer === true && !about.shown) {
     return []
   }
@@ -212,7 +215,9 @@ export const aboutRoutes: Route[] = [
           { upsert: true, session: tx },
         )
         await record(s.db, tx, { chain: userChain(me), type: 'AboutChanged', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: me }, data: { shown }, at: s.now() })
+        await dropVoices(s, tx, { at: 'self', of: me }, (field) => field.startsWith('line.') && !items.some((x) => x.id === field.split('.')[1]))
       })
+      await removeErasedFiles(s)
       return { shown, items }
     },
   },
@@ -381,7 +386,9 @@ export const aboutRoutes: Route[] = [
           await s.db.abouts.insertOne({ _id: me, shown: false, wrapped_key, sealed: seal(key, 'about', []), tree_sealed, greeting: null, updated_at: s.now() }, { session: tx })
         }
         await record(s.db, tx, { chain: userChain(me), type: 'AboutChanged', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: me }, data: { tree: items.length }, at: s.now() })
+        await dropVoices(s, tx, { at: 'tree', of: me }, (field) => !items.some((x) => x.id === field.split('.')[0]))
       })
+      await removeErasedFiles(s)
       return { items }
     },
   },
@@ -551,6 +558,7 @@ export const aboutRoutes: Route[] = [
         updated = await s.db.abouts.findOneAndUpdate({ _id: me }, { $set: { photos: nextList, updated_at: s.now() } }, { returnDocument: 'after', session: tx })
         await s.db.users.updateOne({ _id: me }, { $inc: { used_bytes: -target.size } }, { session: tx })
         await s.db.erasures.updateOne({ _id: target.path }, { $set: { _id: target.path } }, { upsert: true, session: tx })
+        await dropVoices(s, tx, { at: 'self', of: me }, (field) => field.startsWith(`photo.${photoId}.`))
         await record(s.db, tx, { chain: userChain(me), type: 'AboutChanged', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: me }, data: { photos: nextList.length }, at: s.now() })
       })
       await removeErasedFiles(s)

@@ -3,6 +3,8 @@ import { api, type AboutLine, type Memory, type Relative } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import { useFresh } from './people.tsx'
 import { applyDictated, DictateButton, Notes, NotesHeard, settleDictated, SpeakNote } from './notes.tsx'
+import { fillStory } from './memories.tsx'
+import { SaidBy } from './said.tsx'
 import { clock } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 
@@ -28,9 +30,9 @@ function When({ t, language, story, onSaved }: { t: Text; language: Language; st
   return (
     <li className="pastel pastel-cream">
       <span><a className="link" href={`#/memory/${story.id}`}><b>{called(t, story)}</b></a><small>{t.life.recorded} {day(language, story.recorded_at)}</small></span>
-      <Form onSubmit={() => run(async () => { settleDictated(); await api('PATCH', `/memories/${story.id}`, { version: story.version, when }); await onSaved() })}>
+      <Form onSubmit={() => run(async () => { await api('PATCH', `/memories/${story.id}`, { version: story.version, when }); settleDictated(); await onSaved() })}>
         <span className="row"><input name="when" aria-label={t.life.when} maxLength={60} value={when} placeholder={t.life.whenExample} onChange={(e) => setWhen(e.target.value)} /><button className="quiet" disabled={busy || when.trim() === story.when}>{t.tell.done}</button></span>
-        <DictateButton t={t} place={`#/about/life|date.${story.id}.when`} compact hasText={Boolean(when.trim())} onText={(w, m) => setWhen((prev) => applyDictated(prev, w, m).slice(0, 60))} />
+        <DictateButton t={t} place={`#/about/life|date.${story.id}.when`} home={`memory:${story.id}:when`} accept={(w) => fillStory(story.id, 'when', w ?? when)} compact hasText={Boolean(when.trim())} onText={(w, m) => setWhen((prev) => applyDictated(prev, w, m).slice(0, 60))} />
         {story.when && when === story.when && <small>{t.life.unclear}</small>}
         <Problem>{error}</Problem>
       </Form>
@@ -235,14 +237,19 @@ type One = { id: string; title: string; description?: string; owner: { id: strin
 function NewCollection({ t, taken, memory, onMade }: { t: Text; taken: string[]; memory?: string; onMade: (id: string) => void }) {
   const [title, setTitle] = useState('')
   const { busy, error, run } = useAction(t)
-  const make = (name: string) => run(async () => { settleDictated(); onMade((await api<One>('POST', '/collections', { title: name, ...(memory ? { memory } : {}) })).id); setTitle('') })
+  const make = (name: string) => run(async () => {
+    const { id } = await api<One>('POST', '/collections', { title: name, ...(memory ? { memory } : {}) })
+    settleDictated((home) => home.replace('collection:new:', `collection:${id}:`))
+    onMade(id)
+    setTitle('')
+  })
   const ideas = t.collections.ideas.filter((x) => !taken.includes(x))
   return (
     <>
       <p className="row ideas-row">{ideas.map((x) => <button key={x} type="button" className="provider" disabled={busy} onClick={() => make(x)}>{x}</button>)}</p>
       <Form onSubmit={() => make(title)}>
         <label>{t.collections.own}<input name="collection" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 100))} />
+        <DictateButton t={t} place="title" home="collection:new:title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 100))} />
         <Problem>{error}</Problem>
         <button className={title.trim() ? 'main' : 'quiet'} disabled={busy || !title.trim()}>{t.collections.create}</button>
       </Form>
@@ -322,15 +329,15 @@ export function CollectionPage({ t, language, id, able }: { t: Text; language: L
   if (!one) return <section className="card"><Problem>{error}</Problem>{back}</section>
   const flip = (what: 'memories' | 'people', key: string, on: boolean) => run(async () => put(await api<One>(on ? 'PUT' : 'DELETE', `/collections/${id}/${what}/${key}`)))
   const saveDetails = () => run(async () => {
-    settleDictated()
     put(await api<One>('PATCH', `/collections/${id}`, { title, description }))
+    settleDictated()
     setSaved(true)
   })
   const inside = new Set(one.stories.map((m) => m.id))
   const dirty = title.trim() !== one.title || description.trim() !== (one.description ?? '')
   return (
     <section className="wide">
-      <h1>{one.title}</h1>
+      <h1>{one.title} <SaidBy t={t} beside={`collection:${id}`} field="title" /></h1>
       {one.owner && <p>{t.people.tells} <a className="link" href={`#/person/${one.owner.id}`}><b>{one.owner.name}</b></a></p>}
       {one.description && <p className="story-desc">{one.description}</p>}
       {one.owner && <NotesHeard t={t} of={id} />}
@@ -376,7 +383,7 @@ export function CollectionPage({ t, language, id, able }: { t: Text; language: L
               <h2>{t.collections.settingsTitle}</h2>
               <Form onSubmit={saveDetails}>
                 <label>{t.collections.name}<input name="title" required maxLength={100} value={title} onChange={(e) => { setTitle(e.target.value); setSaved(false) }} /></label>
-                <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => { setTitle((prev) => applyDictated(prev, w, m).slice(0, 100)); setSaved(false) }} />
+                <DictateButton t={t} place="title" home={`collection:${id}:title`} compact hasText={Boolean(title.trim())} onText={(w, m) => { setTitle((prev) => applyDictated(prev, w, m).slice(0, 100)); setSaved(false) }} />
                 <label>{t.collections.description}<textarea name="description" maxLength={2000} rows={3} value={description} placeholder={t.collections.descriptionPlaceholder} onChange={(e) => { setDescription(e.target.value); setSaved(false) }} /></label>
                 <SpeakNote t={t} kind="collection" of={id} longest={DESC_MAX_MS} hasText={Boolean(description.trim())} able={able} first={t.memories.aboutVoice} onSent={() => setSpoken((n) => n + 1)}
                   before={async () => { if (description.trim() !== (one.description ?? '').trim()) put(await api<One>('PATCH', `/collections/${id}`, { description })) }} />

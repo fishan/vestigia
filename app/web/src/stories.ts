@@ -30,7 +30,12 @@ export type Story = {
   circle?: string
   /** The beginning of a conversation: the question it began with and its subject. */
   talk?: { opening: string | null; title: string }
+  /** The voices with which its title and description were said. */
+  said?: SaidForStory[]
 }
+export type SaidForStory = { note: string; field: string; replace: boolean }
+/** What could not be kept waits for the person where it was said; the story itself must not wait for it. */
+const keepSaid = async (memory: string, said: SaidForStory[] = []) => { for (const { note, field, replace } of said) await api('PUT', `/notes/${note}/keep`, { at: 'memory', of: memory, field, replace }).catch((e) => { if (!(e instanceof ApiFailure)) throw e }) }
 type Part = { story: string; n: number; data: ArrayBuffer }
 
 const wait = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
@@ -69,12 +74,12 @@ export async function discardStory(id: string) {
 export const keepPart = (story: Story, n: number, data: ArrayBuffer) =>
   change((stories, parts) => { parts.put({ story: story.id, n, data } satisfies Part); stories.put({ ...story, parts: n }) })
 /** Removes a story unless the person has just given it a new name or description, which has to be sent first. */
-async function forget(id: string, title: string, description = '') {
+async function forget(id: string, title: string, description = '', said = 0) {
   let gone = true
   await change((stories, parts) => {
     const r = stories.get(id)
     r.onsuccess = () => {
-      if (r.result && (r.result.title !== title || (r.result.description ?? '') !== description)) { gone = false; return }
+      if (r.result && (r.result.title !== title || (r.result.description ?? '') !== description || (r.result.said?.length ?? 0) > said)) { gone = false; return }
       stories.delete(id)
       parts.delete(allOf(id))
     }
@@ -202,6 +207,7 @@ async function send(story: Story) {
   }
   let title: string
   let description: string
+  let said = 0
   do {
     const cur = (await readStories()).find((s) => s.id === story.id)
     title = cur?.title ?? ''
@@ -210,7 +216,9 @@ async function send(story: Story) {
     if (title && title !== saved!.title) patch.title = title
     if (description && description !== (saved!.description ?? '')) patch.description = description
     if (patch.title !== undefined || patch.description !== undefined) saved = (await api<{ memory: Memory }>('PATCH', `/memories/${saved!.id}`, patch)).memory
-  } while (!(await forget(story.id, title, description)))
+    await keepSaid(saved!.id, cur?.said?.slice(said))
+    said = cur?.said?.length ?? 0
+  } while (!(await forget(story.id, title, description, said)))
   show({ arrived: { ...state.arrived, [story.id]: saved! } })
 }
 
@@ -255,12 +263,13 @@ export function watchStories(id: string | null) {
 addEventListener('online', () => { delay = 2000; sendStories() })
 
 /** Releases a held quick recording to the archive: either as a new story (with optional title/description) or as an addition. */
-export async function placeStory(id: string, plan: { memory?: string; title?: string; description?: string }) {
+export async function placeStory(id: string, plan: { memory?: string; title?: string; description?: string; said?: SaidForStory[] }) {
   const ok = await update(id, {
     hold: false,
     memory: plan.memory,
     title: plan.title?.trim() ?? '',
     description: plan.description?.trim() ?? '',
+    said: plan.said,
   })
   await refresh()
   if (ok) sendStories()
@@ -279,11 +288,13 @@ export async function readStoryBlob(id: string, parts: number, mime: string) {
 }
 
 /** Works both before and after the story has reached the archive. */
-export async function nameStory(id: string, title: string, description = '') {
+export async function nameStory(id: string, title: string, description = '', said: SaidForStory[] = []) {
   if (!title && !description) return
   const edit: Partial<Story> = {}
   if (title) edit.title = title
   if (description) edit.description = description
+  const before = (await readStories().catch(() => [])).find((s) => s.id === id)?.said ?? []
+  if (said.length) edit.said = [...before, ...said]
   const there = state.arrived[id]
   if (!there && (await update(id, edit))) return
   // It may have arrived while we were looking.
@@ -293,5 +304,6 @@ export async function nameStory(id: string, title: string, description = '') {
     if (title) patch.title = title
     if (description) patch.description = description
     show({ arrived: { ...state.arrived, [id]: (await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, patch)).memory } })
+    await keepSaid(memory.id, said)
   }
 }

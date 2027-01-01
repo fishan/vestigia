@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type AboutPhoto, type StoryPhoto } from './api.ts'
-import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
+import { applyDictated, DictateButton, cancelDictated, intoEmpty, settleDictated, useSought } from './notes.tsx'
+import { SaidBy } from './said.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { hashOf } from './stories.ts'
 import type { Text } from './text.ts'
@@ -127,6 +128,7 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
   lead,
   privacyHint,
   onChange,
+  beside,
 }: {
   t: Text
   photos: T[]
@@ -139,6 +141,8 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
   lead?: string
   privacyHint?: string
   onChange?: (next: T[]) => void
+  /** What the photographs belong to, for the voices of their captions; see said.tsx. */
+  beside?: string
 }) {
   const [pending, setPending] = useState<PendingUpload | null>(null)
   const [preparing, setPreparing] = useState(false)
@@ -202,7 +206,6 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
 
   const upload = () => run(async () => {
     if (!pending) return
-    settleDictated()
     const params = new URLSearchParams()
     if (pending.caption.trim()) params.set('caption', pending.caption.trim())
     if (pending.year.trim()) params.set('year', pending.year.trim())
@@ -212,6 +215,7 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
       'Content-Type': pending.mime,
       'X-Part-SHA256': sha,
     })
+    settleDictated((home) => home.replace('photo.new.', `photo.${reply.photo.id}.`))
     onChange?.(reply.items)
     cancelPending()
   })
@@ -223,14 +227,20 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
 
   const saveEdit = () => run(async () => {
     if (!editing) return
-    settleDictated()
     const reply = await api<{ items: T[] }>('PATCH', `${uploadPath}/${editing.id}`, {
       caption: editing.caption.trim(),
       year: editing.year.trim(),
     })
+    settleDictated()
     onChange?.(reply.items)
     setEditing(null)
   })
+  /** The person has left without an answer: only this one field is saved. */
+  const accept = (field: 'caption' | 'year', most: number) => async (words?: string) => {
+    const { id, [field]: written } = editing!
+    const text = intoEmpty(photos.find((p) => p.id === id)?.[field], (words ?? written).trim().slice(0, most))
+    onChange?.((await api<{ items: T[] }>('PATCH', `${uploadPath}/${id}`, { [field]: text })).items)
+  }
 
   const remove = (id: string) => run(async () => {
     const reply = await api<{ items: T[] }>('DELETE', `${uploadPath}/${id}`)
@@ -263,8 +273,8 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
               </button>
               {(p.year || p.caption) && (
                 <figcaption className="photo-caption">
-                  {p.year && <span className="photo-year">{p.year}</span>}
-                  {p.caption && <span>{p.caption}</span>}
+                  {p.year && <span className="photo-year">{p.year} <SaidBy t={t} beside={beside} field={`photo.${p.id}.year`} /></span>}
+                  {p.caption && <span>{p.caption} <SaidBy t={t} beside={beside} field={`photo.${p.id}.caption`} /></span>}
                 </figcaption>
               )}
 
@@ -272,12 +282,12 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
                 <div className="editor-box photo-editor">
                   <Form onSubmit={saveEdit}>
                     <label>{t.about.photoCaption}<input maxLength={240} value={editing.caption} placeholder={t.about.photoCaptionPlaceholder} onChange={(e) => setEditing({ ...editing, caption: e.target.value })} /></label>
-                    <DictateButton t={t} place={`${where}photo.${p.id}.caption`} compact able={able} hasText={Boolean(editing.caption.trim())} disabled={busy} onText={(w, m) => setEditing((cur) => (cur ? { ...cur, caption: applyDictated(cur.caption, w, m).slice(0, 240) } : cur))} />
+                    <DictateButton t={t} place={`${where}photo.${p.id}.caption`} home={`${beside}:photo.${p.id}.caption`} accept={accept('caption', 240)} compact able={able} hasText={Boolean(editing.caption.trim())} disabled={busy} onText={(w, m) => setEditing((cur) => (cur ? { ...cur, caption: applyDictated(cur.caption, w, m).slice(0, 240) } : cur))} />
                     <label>{t.about.photoYear}<input maxLength={40} value={editing.year} placeholder={t.about.photoYearPlaceholder} onChange={(e) => setEditing({ ...editing, year: e.target.value })} /></label>
-                    <DictateButton t={t} place={`${where}photo.${p.id}.year`} compact able={able} hasText={Boolean(editing.year.trim())} disabled={busy} onText={(w, m) => setEditing((cur) => (cur ? { ...cur, year: applyDictated(cur.year, w, m).slice(0, 40) } : cur))} />
+                    <DictateButton t={t} place={`${where}photo.${p.id}.year`} home={`${beside}:photo.${p.id}.year`} accept={accept('year', 40)} compact able={able} hasText={Boolean(editing.year.trim())} disabled={busy} onText={(w, m) => setEditing((cur) => (cur ? { ...cur, year: applyDictated(cur.year, w, m).slice(0, 40) } : cur))} />
                     <p className="row" style={{ marginBottom: 0 }}>
                       <button className="main small-btn" disabled={busy}>{t.profile.save}</button>
-                      <button type="button" className="link" onClick={() => setEditing(null)}>{t.confirm.cancel}</button>
+                      <button type="button" className="link" onClick={() => { cancelDictated(); setEditing(null) }}>{t.confirm.cancel}</button>
                     </p>
                   </Form>
                 </div>
@@ -314,9 +324,9 @@ export function PhotoGallery<T extends PhotoItem = AboutPhoto>({
           </p>
           <Form onSubmit={upload}>
             <label>{t.about.photoCaption}<input maxLength={240} value={pending.caption} placeholder={t.about.photoCaptionPlaceholder} onChange={(e) => setPending((cur) => (cur ? { ...cur, caption: e.target.value } : cur))} /></label>
-            <DictateButton t={t} place={`${where}photo.new.caption`} compact able={able} hasText={Boolean(pending.caption.trim())} disabled={busy} onText={(w, m) => setPending((cur) => (cur ? { ...cur, caption: applyDictated(cur.caption, w, m).slice(0, 240) } : cur))} />
+            <DictateButton t={t} place={`${where}photo.new.caption`} home={`${beside}:photo.new.caption`} compact able={able} hasText={Boolean(pending.caption.trim())} disabled={busy} onText={(w, m) => setPending((cur) => (cur ? { ...cur, caption: applyDictated(cur.caption, w, m).slice(0, 240) } : cur))} />
             <label>{t.about.photoYear}<input maxLength={40} value={pending.year} placeholder={t.about.photoYearPlaceholder} onChange={(e) => setPending((cur) => (cur ? { ...cur, year: e.target.value } : cur))} /></label>
-            <DictateButton t={t} place={`${where}photo.new.year`} compact able={able} hasText={Boolean(pending.year.trim())} disabled={busy} onText={(w, m) => setPending((cur) => (cur ? { ...cur, year: applyDictated(cur.year, w, m).slice(0, 40) } : cur))} />
+            <DictateButton t={t} place={`${where}photo.new.year`} home={`${beside}:photo.new.year`} compact able={able} hasText={Boolean(pending.year.trim())} disabled={busy} onText={(w, m) => setPending((cur) => (cur ? { ...cur, year: applyDictated(cur.year, w, m).slice(0, 40) } : cur))} />
             {allowMain && photos.length > 0 && (
               <label className="tick" style={{ marginBottom: '0.9rem' }}>
                 <input type="checkbox" checked={pending.main} onChange={(e) => setPending((cur) => (cur ? { ...cur, main: e.target.checked } : cur))} />

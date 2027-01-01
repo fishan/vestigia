@@ -129,6 +129,8 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2027-01-01 | MVP (v1.0) completed and hardened via an internal PoC security audit: foreign account IDs are stripped when sharing trees, local storage enforces symlink/junction containment, profile photos count toward storage quota, vote hashes use server-keyed HMAC, and all protections are locked with automated regression tests |
 | 2027-01-02 | The space taken is shown only in Settings and in hours of stories, so that nobody saves their words. When more than 80% is taken, it is said before a recording |
 | 2027-01-02 | What to do with a dictation that was not saved is decided at the field it was said for. The list on “About me” has only the place and a button that leads there. A recording can be deleted from the list only when its place no longer opens |
+| 2027-01-02 | The voice of dictated titles, captions, lines about oneself, and cards of the family tree always stays beside the text. It is heard by those to whom the text is open. Whoever leaves the screen without an answer has the words saved if the field was empty |
+| 2027-01-02 | The downloaded archive also has the family tree as one large picture (SVG) with its links, photographs, and notes: it opens in any browser without Vestigia |
 
 ## The name
 

@@ -10,7 +10,8 @@ import { hashOf } from './stories.ts'
 import { clock, Live, reason } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { FamilyTree } from './tree.tsx'
-import { applyDictated, DictateButton, LeftNotes, settleDictated, useSought, useSoughtPage } from './notes.tsx'
+import { applyDictated, cancelDictated, DictateButton, intoEmpty, LeftNotes, settleDictated, useSought, useSoughtPage } from './notes.tsx'
+import { SaidBy } from './said.tsx'
 import { Deck } from './voice.tsx'
 import { Confirm, useGuarded } from './ways.tsx'
 
@@ -27,19 +28,20 @@ const CHAPTERS: { key: keyof Text['about']['chapters']; tone: string; kinds: Abo
 
 const GREETING_MAX_MS = 60_000
 
-function Line({ t, line }: { t: Text; line: AboutLine }) {
+function Line({ t, line, beside }: { t: Text; line: AboutLine; beside?: string }) {
+  const voice = (field: string) => line.id && <SaidBy t={t} beside={beside} field={`line.${line.id}.${field}`} />
   return (
     <div className="fact-main">
-      <div className="fact-label">{t.about.kinds[line.kind]}{line.when && <span className="fact-when">{line.when}</span>}</div>
-      <p className="fact-text">{line.text}</p>
+      <div className="fact-label">{t.about.kinds[line.kind]}{line.when && <span className="fact-when">{line.when}</span>}{voice('when')}</div>
+      <p className="fact-text">{line.text} {voice('text')}</p>
     </div>
   )
 }
 
 /** Shared view of "About me" lines shown on a close person's page. */
-export const AboutLines = ({ t, items }: { t: Text; items: AboutLine[] }) => (
+export const AboutLines = ({ t, items, beside }: { t: Text; items: AboutLine[]; beside?: string }) => (
   <div className="fact-list">
-    {items.map((x, i) => <div key={i} className="fact-card"><Line t={t} line={x} /></div>)}
+    {items.map((x, i) => <div key={i} className="fact-card"><Line t={t} line={x} beside={beside} /></div>)}
   </div>
 )
 
@@ -95,7 +97,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
   const soughtPage = useSoughtPage()
   useEffect(() => { if (/^#\/about(\/|$)/.test(soughtPage)) { setTab(soughtPage === '#/about/tree' ? 'tree' : soughtPage === '#/about/life' ? 'life' : 'profile'); setPreview(false) } }, [soughtPage])
   useSought('#/about|self', () => setEditName(true))
-  useSought('#/about|line', ([chapter, kind]) => setOpen((cur) => cur ?? { at: about!.items.length, chapter: chapter!, line: { kind: kind as AboutLine['kind'], text: '', when: '' } }), about !== null)
+  useSought('#/about|line', ([chapter, kind]) => setOpen((cur) => cur ?? { at: about!.items.length, chapter: chapter!, line: { kind: kind as AboutLine['kind'], text: '', when: '', id: crypto.randomUUID() } }), about !== null)
   useEffect(() => () => liveGreeting?.stop(), [liveGreeting])
   useAwake(liveGreeting !== null)
 
@@ -108,14 +110,31 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
     setOpen(null)
   })
 
+  const putLines = async (now: About, items: AboutLine[]) => setAbout(await api<About>('PUT', '/me/about', { shown: now.shown, items: items.toSorted((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind)) }))
+  /** The person has left without an answer. The line is taken as it is now, and only the dictated part of it changes. */
+  const acceptLine = (field: 'text' | 'when') => async (words?: string) => {
+    const { at, line } = open!
+    const text = (words ?? line[field]).trim().slice(0, field === 'text' ? 500 : 60)
+    const now = await api<About>('GET', '/me/about')
+    const old = about.items[at]
+    const same = now.items.find((x) => x.id === line.id) ?? (old && now.items.find((x) => !x.id && x.kind === old.kind && x.text === old.text && x.when === old.when))
+    if (same) return putLines(now, now.items.map((x) => (x === same ? { ...x, id: line.id, [field]: intoEmpty(x[field], text) } : x)))
+    if (old || field === 'when' || !text) throw new Error('There is no such line')
+    await putLines(now, [...now.items, { ...line, text }])
+  }
+  const acceptFullName = async (words?: string) => {
+    const now = (await api<{ user: User }>('GET', '/me')).user
+    onUser((await api<{ user: User }>('PATCH', '/me', { version: now.version, name: intoEmpty(now.name, (words ?? nameDraft.name).trim().slice(0, 120)) })).user)
+  }
+
   const saveName = () => run(async () => {
-    settleDictated()
     try {
       const reply = await api<{ user: User }>('PATCH', '/me', {
         version: user.version,
         display_name: nameDraft.display_name,
         name: nameDraft.name || null,
       })
+      settleDictated()
       onUser(reply.user)
       setEditName(false)
       setNameSaved(true)
@@ -158,13 +177,13 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
       <Form onSubmit={() => put({ items: open.at < items.length ? items.map((x, i) => (i === open.at ? open.line : x)) : [...items, open.line] })}>
         <h3>{t.about.kinds[open.line.kind]}</h3>
         <label>{t.about.text}<textarea name="text" required autoFocus maxLength={500} rows={2} value={open.line.text} placeholder={t.about.examples[open.line.kind]} onChange={(e) => setOpen({ ...open, line: { ...open.line, text: e.target.value } })} /></label>
-        <DictateButton t={t} place={`#/about|line.${open.chapter}.${open.line.kind}.text`} able={user.features.understood} hasText={Boolean(open.line.text.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, text: applyDictated(cur.line.text, words, mode).slice(0, 500) } } : cur))} />
+        <DictateButton t={t} place={`#/about|line.${open.chapter}.${open.line.kind}.text`} home={`self::line.${open.line.id}.text`} accept={acceptLine('text')} able={user.features.understood} hasText={Boolean(open.line.text.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, text: applyDictated(cur.line.text, words, mode).slice(0, 500) } } : cur))} />
         <label>{t.about.when}<input name="when" maxLength={60} value={open.line.when} placeholder={open.line.kind === 'parents' ? t.about.whenLived : t.about.whenExample} onChange={(e) => setOpen({ ...open, line: { ...open.line, when: e.target.value } })} /></label>
-        <DictateButton t={t} place={`#/about|line.${open.chapter}.${open.line.kind}.when`} compact hasText={Boolean(open.line.when.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, when: applyDictated(cur.line.when, words, mode).slice(0, 60) } } : cur))} />
+        <DictateButton t={t} place={`#/about|line.${open.chapter}.${open.line.kind}.when`} home={`self::line.${open.line.id}.when`} accept={acceptLine('when')} compact hasText={Boolean(open.line.when.trim())} disabled={busy} onText={(words, mode) => setOpen((cur) => (cur ? { ...cur, line: { ...cur.line, when: applyDictated(cur.line.when, words, mode).slice(0, 60) } } : cur))} />
         <Problem>{error}</Problem>
         <p className="row" style={{ marginBottom: 0 }}>
           <button className="main" disabled={busy || !open.line.text.trim()}>{t.profile.save}</button>
-          <button type="button" className="link" onClick={() => setOpen(null)}>{t.confirm.cancel}</button>
+          <button type="button" className="link" onClick={() => { cancelDictated(); setOpen(null) }}>{t.confirm.cancel}</button>
         </p>
       </Form>
     </div>
@@ -208,7 +227,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
               <Avatar name={user.name || user.display_name} src={myAvatarUrl} size="lg" />
               <div className="hero-info">
                 <div className="hero-name-row">
-                  <p className="hero-name">{user.name || user.display_name}</p>
+                  <p className="hero-name">{user.name || user.display_name} <SaidBy t={t} beside="self:" field={user.name ? 'full' : 'name'} /></p>
                   {!preview && !editName && (
                     <span className="row tight">
                       <button type="button" className="quiet small-btn" onClick={() => { setEditName(true); setNameSaved(false) }}>{t.about.editName}</button>
@@ -233,15 +252,15 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
                 <Form onSubmit={saveName}>
                   <h3>{t.about.nameBoxTitle}</h3>
                   <label>{t.profile.displayName}<input name="display_name" required maxLength={80} value={nameDraft.display_name} onChange={(e) => setNameDraft((d) => ({ ...d, display_name: e.target.value }))} /></label>
-                  <DictateButton t={t} place="#/about|self.name" compact able={user.features.understood} hasText={Boolean(nameDraft.display_name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, display_name: applyDictated(d.display_name, w, m).slice(0, 80) }))} />
+                  <DictateButton t={t} place="#/about|self.name" home="self::name" compact able={user.features.understood} hasText={Boolean(nameDraft.display_name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, display_name: applyDictated(d.display_name, w, m).slice(0, 80) }))} />
                   {nameDraft.display_name.trim() !== user.display_name && <p className="hint" role="status">{t.profile.newName}</p>}
                   <label>{t.profile.name}<input name="name" autoComplete="name" maxLength={120} value={nameDraft.name} onChange={(e) => setNameDraft((d) => ({ ...d, name: e.target.value }))} aria-describedby="about-name-hint" /></label>
-                  <DictateButton t={t} place="#/about|self.full" compact able={user.features.understood} hasText={Boolean(nameDraft.name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, name: applyDictated(d.name, w, m).slice(0, 120) }))} />
+                  <DictateButton t={t} place="#/about|self.full" home="self::full" accept={acceptFullName} compact able={user.features.understood} hasText={Boolean(nameDraft.name.trim())} disabled={busy} onText={(w, m) => setNameDraft((d) => ({ ...d, name: applyDictated(d.name, w, m).slice(0, 120) }))} />
                   <p className="hint" id="about-name-hint">{t.profile.nameHint}</p>
                   <Problem>{error}</Problem>
                   <p className="row" style={{ marginBottom: 0 }}>
                     <button className="main" disabled={busy || !nameDraft.display_name.trim()}>{t.profile.save}</button>
-                    <button type="button" className="link" onClick={() => { setEditName(false); setNameDraft({ display_name: user.display_name, name: user.name ?? '' }) }}>{t.confirm.cancel}</button>
+                    <button type="button" className="link" onClick={() => { cancelDictated(); setEditName(false); setNameDraft({ display_name: user.display_name, name: user.name ?? '' }) }}>{t.confirm.cancel}</button>
                   </p>
                 </Form>
               </div>
@@ -253,6 +272,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
                 photos={photos}
                 urlOf={(pid) => `/api/v1/me/about/photos/${pid}`}
                 readOnly={preview}
+                beside="self:"
                 able={user.features.understood}
                 onChange={setPhotos}
               />
@@ -302,10 +322,10 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
                         <div key={idx}>{renderEditor()}</div>
                       ) : (
                         <div key={idx} className="fact-card">
-                          <Line t={t} line={line} />
+                          <Line t={t} line={line} beside="self:" />
                           {!preview && (
                             <span className="row tight">
-                              <button type="button" className="link" onClick={() => setOpen({ at: idx, chapter: ch.key, line })}>{t.assistant.fix}</button>
+                              <button type="button" className="link" onClick={() => setOpen({ at: idx, chapter: ch.key, line: { ...line, id: line.id ?? crypto.randomUUID() } })}>{t.assistant.fix}</button>
                               <button type="button" className="link" disabled={busy} onClick={() => put({ items: items.filter((_, n) => n !== idx) })}>{t.assistant.drop}</button>
                             </span>
                           )}
@@ -324,7 +344,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
                         key={k}
                         type="button"
                         className="chip-add"
-                        onClick={() => setOpen({ at: items.length, chapter: ch.key, line: { kind: k, text: '', when: '' } })}
+                        onClick={() => setOpen({ at: items.length, chapter: ch.key, line: { kind: k, text: '', when: '', id: crypto.randomUUID() } })}
                       >
                         + {t.about.kinds[k]}
                       </button>

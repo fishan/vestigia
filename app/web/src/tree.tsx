@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Close, type Relative, type RelativeRole, type User } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import { Avatar } from './photo.tsx'
-import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
+import { applyDictated, cancelDictated, DictateButton, intoEmpty, settleDictated, useSought } from './notes.tsx'
+import { SaidBy } from './said.tsx'
 import type { Text } from './text.ts'
 import { downloadTreePng } from './treeExport.ts'
 import { adoptLayerNode, composeTreeWithLayers, countNewInLayer, detectDefaultAnchor, type LayerAnchor, type SharedTreeLayer } from './treeLayers.ts'
@@ -139,7 +140,7 @@ const formatShortDate = (iso: string) => {
 }
 
 /** Interactive blood-and-spouse family tree with classic/living-tree direction toggle, family layers, PNG export, and sharing. */
-export function FamilyTree({ t, user, readOnly = false, items: givenItems, ownerName, ownerAvatar, focusId }: { t: Text; user?: User; readOnly?: boolean; items?: Relative[]; ownerName?: string; ownerAvatar?: string | null; focusId?: string }) {
+export function FamilyTree({ t, user, readOnly = false, items: givenItems, ownerName, ownerAvatar, focusId, beside = readOnly ? undefined : 'tree:' }: { /** Whose tree it is, for the voices of its cards; see said.tsx. */ beside?: string; t: Text; user?: User; readOnly?: boolean; items?: Relative[]; ownerName?: string; ownerAvatar?: string | null; focusId?: string }) {
   const [items, setItems] = useState<Relative[]>(givenItems ?? [])
   const [loaded, setLoaded] = useState(Boolean(givenItems))
   const [people, setPeople] = useState<LifePerson[]>([])
@@ -550,6 +551,13 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
     if (rel) { setSelected(rel.id); startEdit(rel) }
   }, loaded)
 
+  /** The person has left without an answer. Only the dictated field of a card that is already there is saved. */
+  const accept = (field: 'name' | 'years' | 'label' | 'note', most: number) => async (words?: string) => {
+    const now = (await api<{ items: Relative[] }>('GET', '/me/tree')).items
+    if (!now.some((x) => x.id === draft.id)) throw new Error('There is no such card')
+    const text = (words ?? draft[field]).trim().slice(0, most)
+    setItems((await api<{ items: Relative[] }>('PUT', '/me/tree', { items: now.map((x) => (x.id === draft.id ? { ...x, [field]: intoEmpty(x[field], text) } : x)) })).items)
+  }
   const startQuickAdd = (anchorId: string, kind: SlotKind) => {
     const anchor = anchorId === ME_ID ? undefined : relById.get(anchorId)
     const role = smartRole(anchorId, anchor, kind)
@@ -679,20 +687,21 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
 
   const activeFloors = FLOORS.filter((f) => f.includesMe || displayItems.some((r) => f.roles.includes(r.role)))
 
-  const handleDownloadPng = () => {
-    downloadTreePng({
+  const handleDownloadPng = () => run(async () => {
+    await downloadTreePng({
       layout,
       title: `${t.tree.title} · ${meName}`,
       footer: t.tree.publicJoin,
       nameOf,
       roleOf,
       yearsOf,
+      photoOf: avatarOf,
       layerLabelOf: (id) => {
         const m = layerMeta.get(id)
         return m ? `${t.tree.layerFrom} ${m.ownerName}` : null
       },
     })
-  }
+  })
 
   const renderInVestigiaPill = (rel: Relative) => {
     const linkedClose = closeOf(rel)
@@ -738,14 +747,14 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
           <Avatar name={nameOf(anchorId)} src={avatarOf(anchorId)} size="md" />
           <div className="slot-center-info">
             <div className="slot-center-badges">
-              <span className="slot-who-pill">{roleOf(anchorId)}</span>
-              {current?.years && <span className="slot-years-pill">{current.years}</span>}
+              <span className="slot-who-pill">{roleOf(anchorId)}</span><SaidBy t={t} beside={beside} field={`${anchorId}.label`} />
+              {current?.years && <span className="slot-years-pill">{current.years}</span>}<SaidBy t={t} beside={beside} field={`${anchorId}.years`} />
               {layerInfo && <span className="slot-years-pill">{t.tree.layerFrom} {layerInfo.ownerName}</span>}
             </div>
-            <h3 className="slot-center-name">{nameOf(anchorId)}</h3>
+            <h3 className="slot-center-name">{nameOf(anchorId)} <SaidBy t={t} beside={beside} field={`${anchorId}.name`} /></h3>
           </div>
         </div>
-        {current?.note && <p className="slot-center-note">{current.note}</p>}
+        {current?.note && <p className="slot-center-note">{current.note} <SaidBy t={t} beside={beside} field={`${anchorId}.note`} /></p>}
         {isLayerNode && !readOnly && (
           <div className="slot-center-actions">
             <p className="slot-center-note" style={{ fontSize: '0.88rem' }}>{t.tree.layerNote}</p>
@@ -1186,7 +1195,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
                       ? `${t.tree.addingHeading[slotKind]} ${nameOf(selectedId)}`
                       : t.tree.editTitle}
                   </b>
-                  <button type="button" className="link" onClick={() => { setEditing(null); setSlotKind(null); setAddingParentOf(null); setAddingMode(editing === 'new') }}>
+                  <button type="button" className="link" onClick={() => { cancelDictated(); setEditing(null); setSlotKind(null); setAddingParentOf(null); setAddingMode(editing === 'new') }}>
                     {t.tree.slotChangeDir}
                   </button>
                 </div>
@@ -1226,7 +1235,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
 
                   <label>{t.tree.nameField}<input required maxLength={120} value={draft.name} placeholder={t.tree.namePlaceholder} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
                   <div className="dictate-row">
-                    <DictateButton t={t} place={`${spot}.name`} compact hasText={Boolean(draft.name.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, name: applyDictated(cur.name, w, m).slice(0, 120) }))} />
+                    <DictateButton t={t} place={`${spot}.name`} home={`tree::${draft.id}.name`} compact hasText={Boolean(draft.name.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, name: applyDictated(cur.name, w, m).slice(0, 120) }))} />
                     {!draft.name.trim() && (
                       <button type="button" className="quiet" onClick={() => setDraft((cur) => ({ ...cur, name: t.tree.unknownNameVal }))}>
                         {t.tree.unknownNameBtn}
@@ -1235,13 +1244,13 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
                   </div>
 
                   <label>{t.tree.yearsField}<input maxLength={60} value={draft.years} placeholder={t.tree.yearsPlaceholder} onChange={(e) => setDraft({ ...draft, years: e.target.value })} /></label>
-                  <DictateButton t={t} place={`${spot}.years`} compact hasText={Boolean(draft.years.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, years: applyDictated(cur.years, w, m).slice(0, 60) }))} />
+                  <DictateButton t={t} place={`${spot}.years`} home={`tree::${draft.id}.years`} accept={accept('years', 60)} compact hasText={Boolean(draft.years.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, years: applyDictated(cur.years, w, m).slice(0, 60) }))} />
 
                   <label>{t.tree.roleLabel}<input maxLength={60} value={draft.label} placeholder={t.tree.roleLabelPlaceholder} onChange={(e) => setDraft({ ...draft, label: e.target.value })} /></label>
-                  <DictateButton t={t} place={`${spot}.label`} compact hasText={Boolean(draft.label.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, label: applyDictated(cur.label, w, m).slice(0, 60) }))} />
+                  <DictateButton t={t} place={`${spot}.label`} home={`tree::${draft.id}.label`} accept={accept('label', 60)} compact hasText={Boolean(draft.label.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, label: applyDictated(cur.label, w, m).slice(0, 60) }))} />
 
                   <label>{t.tree.noteField}<textarea maxLength={500} rows={2} value={draft.note} placeholder={t.tree.notePlaceholder} onChange={(e) => setDraft({ ...draft, note: e.target.value })} /></label>
-                  <DictateButton t={t} place={`${spot}.note`} able={user?.features.understood} hasText={Boolean(draft.note.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, note: applyDictated(cur.note, w, m).slice(0, 500) }))} />
+                  <DictateButton t={t} place={`${spot}.note`} home={`tree::${draft.id}.note`} accept={accept('note', 500)} able={user?.features.understood} hasText={Boolean(draft.note.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => ({ ...cur, note: applyDictated(cur.note, w, m).slice(0, 500) }))} />
 
                   {close.length > 0 && (
                     <fieldset className="linked-close">
@@ -1280,7 +1289,7 @@ export function FamilyTree({ t, user, readOnly = false, items: givenItems, owner
                   <Problem>{error}</Problem>
                   <p className="row" style={{ marginBottom: 0 }}>
                     <button className="main" disabled={busy || !draft.name.trim()}>{t.tree.saveBtn}</button>
-                    <button type="button" className="link" onClick={() => { setEditing(null); setSlotKind(null); setAddingParentOf(null); setDraft(emptyDraft()) }}>{t.confirm.cancel}</button>
+                    <button type="button" className="link" onClick={() => { cancelDictated(); setEditing(null); setSlotKind(null); setAddingParentOf(null); setDraft(emptyDraft()) }}>{t.confirm.cancel}</button>
                   </p>
                 </Form>
               </div>

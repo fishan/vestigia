@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Invite, useAssistant } from './assistant.tsx'
 import { api, type Assistant, type Memory, type User } from './api.ts'
 import { Form, Problem, useAction, useHere } from './parts.tsx'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, intoEmpty, saidForStory, settleDictated } from './notes.tsx'
 import { NotNeeded, record, type Recording } from './recorder.ts'
 import { useAwake } from './awake.ts'
 import { OfferToShare } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
 import { AskVoice } from './voice.tsx'
 import { SpaceLeft, ToSpace } from './space.tsx'
-import { nameStory, useStories, type Kind } from './stories.ts'
+import { nameStory, useStories, type Kind, type SaidForStory } from './stories.ts'
 import type { Text } from './text.ts'
 
 export function clock(ms: number) {
@@ -83,7 +83,7 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
   }
   return {
     recording, paused, problem, busy, error,
-    start: (answer: { memory?: string; question: string | null; circle?: string; talk?: { opening: string | null; title: string }; hold?: boolean; title?: string; description?: string }) => run(async () => {
+    start: (answer: { memory?: string; question: string | null; circle?: string; talk?: { opening: string | null; title: string }; hold?: boolean; title?: string; description?: string; said?: SaidForStory[] }) => run(async () => {
       setProblem('')
       try {
         const r = await record(kind, user.id, user.speech_language, answer, (story, deviceFull) => {
@@ -138,7 +138,7 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
 
   if (finished) {
     const here = Boolean(memory)
-    const name = () => nameStory(finished, title.trim(), description.trim())
+    const name = () => { const said = saidForStory(); settleDictated(); return nameStory(finished, title.trim(), description.trim(), said) }
     return (
       <section className="card tell-card">
         <h1>{t.tell.thanks}</h1>
@@ -151,13 +151,13 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
           {!answer?.memory && (
             <>
               {memory && answer?.from && offered === null && <OfferToShare t={t} memory={memory.id} person={answer.from} onAnswer={setOffered} />}
-              {memory && (!answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { settleDictated(); await name(); onDone(memory.id) } }} />}
+              {memory && (!answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { await name(); onDone(memory.id) } }} />}
               <section className="page-block pastel pastel-cream">
-                <Form onSubmit={() => run(async () => { settleDictated(); await name(); onDone(helper?.allowed ? memory?.id : undefined) })}>
+                <Form onSubmit={() => run(async () => { await name(); onDone(helper?.allowed ? memory?.id : undefined) })}>
                   <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
-                  <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+                  <DictateButton t={t} place="title" home="memory:new:title" accept={async (w, said) => nameStory(finished, intoEmpty('', (w ?? title).trim()), '', said)} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
                   <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
-                  <DictateButton t={t} place="description" hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
+                  <DictateButton t={t} place="description" home="memory:new:description" accept={async (w, said) => nameStory(finished, '', intoEmpty('', (w ?? description).trim()), said)} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
                   <p className="hint after" style={{ marginBottom: '1rem' }}>{t.tell.nameHint}</p>
                   <Problem>{error}</Problem>
                   <div className="big">
@@ -201,9 +201,9 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
         {!answer && (
           <section className="page-block pastel pastel-cream">
             <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
-            <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+            <DictateButton t={t} place="title" home="memory:new:title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
             <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
-            <DictateButton t={t} place="description" hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
+            <DictateButton t={t} place="description" home="memory:new:description" hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
             <p className="hint after" style={{ marginBottom: 0 }}>{t.tell.nameHint}</p>
           </section>
         )}
@@ -227,11 +227,12 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
               className="speak-go"
               disabled={voice.busy}
               onClick={() => {
+                const said = answer ? [] : saidForStory()
                 settleDictated()
                 start({
                   memory: answer?.memory,
                   question: answer?.question?.id ?? null,
-                  ...(answer ? {} : { title: title.trim() || undefined, description: description.trim() || undefined }),
+                  ...(answer ? {} : { title: title.trim() || undefined, description: description.trim() || undefined, said }),
                 })
               }}
             >

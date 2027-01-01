@@ -98,6 +98,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /notes/{id}/again` | O | Try again |
 | `POST /notes/{id}/undo` | O | Bring the old text back, as long as the new one has not been changed by hand |
 | `PUT /notes/{id}/keep` | O | Leave it as a voice |
+| `PUT /notes/{id}/keep` for `dictate`: `{at, of?, field, replace?}` | O | Keep the voice beside the saved text: `memory` (`title`, `when`, `description`, `photo.<id>.caption`, `photo.<id>.year`), `collection` (`title`), `self` (`name`, `full`, `line.<id>.text`, `line.<id>.when`, photographs), `tree` (`<id>.name`, `years`, `label`, `note`). `replace` erases the earlier voice of this field. Counts towards the quota |
+| `GET /voices?at&of` | U | Voices beside texts, `id` and `field`. Heard by those who read the text itself: listeners of a story get only its title and the captions of photographs, the full name is heard only by the person; `404` for everybody else. The sound comes from `GET /notes/{id}/voice` |
 | `DELETE /notes/{id}` | O | The text is right, or the recording is not needed: only now the voice is erased |
 | `GET /overview` | U | The first page: what my archive holds, how many close people I have and how many questions they have asked, a conversation that waits for me, and the totals of the project once there are at least 10 people |
 | `GET /life` | U | The timeline of a life: stories and lines about oneself in the order of years, stories without a time, people (also those who took part in a story), and places. Only what the author has written or confirmed |
@@ -213,7 +215,7 @@ Here A is anyone in the conversation, and O the one who began it. When they leav
 | `PUT`, `DELETE /collections/{id}/memories/{memory}` | O | Add a story or take it out |
 | `PUT`, `DELETE /collections/{id}/people/{person}` | O | Open the collection to someone close, or close it. Its stories open and close with it; a story held by another collection open to the same person stays open |
 | `DELETE /collections/{id}` | O | Take it apart; the stories stay with their author |
-| `GET /me/export` | C | The entire archive as one ZIP file: recordings, texts, questions, the greeting, the page about oneself, the family tree, those who took part in stories, one’s own notes about close people, collections, a page that opens without the internet, and `archive.json` with SHA-256 checksums. |
+| `GET /me/export` | C | The entire archive as one ZIP file: recordings, texts, questions, the greeting, the page about oneself, the family tree as a list and as one large picture (SVG with links, photographs, and notes), voices beside their texts, those who took part in stories, one’s own notes about close people, collections, a page that opens without the internet, and `archive.json` with SHA-256 checksums. |
 
 ### Governance
 

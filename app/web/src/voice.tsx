@@ -5,7 +5,8 @@ import type { Text } from './text.ts'
 
 const STEP = 10
 const WITH_PAUSES = 'vestigia-with-pauses'
-const PLAY_EVENT = 'vestigia-deck-play'
+/** Whatever begins to play stops the others. */
+export const PLAY_EVENT = 'vestigia-deck-play'
 
 const Icon = ({ kind }: { kind: 'play' | 'pause' | 'stop' | 'back' | 'forward' }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className="deck-icon">

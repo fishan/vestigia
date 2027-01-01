@@ -1,8 +1,10 @@
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { aboutKey, aboutOf, greetingPath, photosOf, treeOf } from './about.ts'
+import { computeTreeLayout, ME_ID } from '../web/src/treeLayout.ts'
+import { treeSvg } from '../web/src/treePicture.ts'
+import { aboutKey, aboutOf, avatarsOf, greetingPath, photosOf, treeOf } from './about.ts'
 import { donationsOf, heard, thoughtsOf } from './assistant.ts'
-import type { Ask, Language, MediaFile } from './db.ts'
+import type { Ask, Language, MediaFile, Note } from './db.ts'
 import { record, userChain } from './events.ts'
 import { legacyOf } from './legacy.ts'
 import { limit, type Member, type Route } from './http.ts'
@@ -18,10 +20,10 @@ const DAY = 24 * 3_600_000
 const SAY = {
   ru: {
     title: 'Архив Vestigia', of: 'Архив', made: 'Скачан', page: 'ОТКРОЙТЕ МЕНЯ.html', stories: 'Рассказы', questions: 'Вопросы', about: 'О себе', untitled: 'Рассказ без названия', question: 'Вопрос', toMe: 'Вопросы вам', fromMe: 'Ваши вопросы', byVoice: 'вопрос голосом', text: 'рассказ.txt', voice: 'голос', guess: 'записано программой, возможны ошибки',
-    circle: 'Из совместного воспоминания', greeting: 'приветствие', photo: 'фото', tree: 'Древо рода', people: 'Близкие люди', together: 'В рассказе участвуют', themes: 'Темы', since: 'на связи с',
+    circle: 'Из совместного воспоминания', greeting: 'приветствие', photo: 'фото', tree: 'Древо рода', treePage: 'Большая картинка: нажмите, чтобы открыть её целиком', people: 'Близкие люди', together: 'В рассказе участвуют', themes: 'Темы', since: 'на связи с',
     notes: 'Заметки голосом', noteOf: { memory: 'О рассказе', collection: 'О коллекции', person: 'О близком человеке', legacy: 'Слова хранителю архива', dictate: 'Надиктованная строка' },
     collections: 'Коллекции', readme: 'ПРОЧТИТЕ.txt', broken: 'НЕ УДАЛОСЬ ПРОЧИТАТЬ.txt',
-    lines: ['Это весь ваш архив Vestigia: рассказы, голоса, тексты, вопросы близких, сведения о вас, древо рода и ваши заметки о близких.', '', 'Распакуйте архив и откройте файл «ОТКРОЙТЕ МЕНЯ.html»: он работает без интернета, в любом браузере.', 'Записи голоса лежат в папке «Рассказы» точно такими, какими их сохранила Vestigia. Вопросы голосом лежат в папке «Вопросы», ваше приветствие в папке «О себе», а описания и заметки, оставленные голосом, в папке «Заметки голосом».', '', 'archive.json: те же сведения для программ. Для каждой записи там указана контрольная сумма SHA-256.', '', 'Недавно удалённых рассказов здесь нет. Рассказы ваших близких и их голоса в совместных воспоминаниях остаются у них.', 'Файлы не зашифрованы. Храните их там, где доверяете.'],
+    lines: ['Это весь ваш архив Vestigia: рассказы, голоса, тексты, вопросы близких, сведения о вас, древо рода и ваши заметки о близких.', '', 'Распакуйте архив и откройте файл «ОТКРОЙТЕ МЕНЯ.html»: он работает без интернета, в любом браузере.', 'Записи голоса лежат в папке «Рассказы» точно такими, какими их сохранила Vestigia. Вопросы голосом лежат в папке «Вопросы», ваше приветствие, фотографии и большая картинка древа рода в папке «О себе», а описания, подписи и заметки, сказанные голосом, в папке «Заметки голосом».', '', 'archive.json: те же сведения для программ. Для каждой записи там указана контрольная сумма SHA-256.', '', 'Недавно удалённых рассказов здесь нет. Рассказы ваших близких и их голоса в совместных воспоминаниях остаются у них.', 'Файлы не зашифрованы. Храните их там, где доверяете.'],
     kinds: { born: 'Место рождения', parents: 'Родители', grew: 'Детство', lived: 'Места жизни', family: 'Семья', studied: 'Учёба', worked: 'Работа', served: 'Служба', languages: 'Языки', loves: 'Любимые занятия', travelled: 'Путешествия', proud: 'Чем горжусь', dream: 'Мечта', other: 'Ещё о себе' },
     roles: {
       great_great_grandparent: 'Прапрабабушка или прапрадедушка',
@@ -45,10 +47,10 @@ const SAY = {
   },
   en: {
     title: 'Vestigia archive', of: 'Archive of', made: 'Downloaded', page: 'OPEN ME.html', stories: 'Stories', questions: 'Questions', about: 'About me', untitled: 'Untitled story', question: 'Question', toMe: 'Questions to you', fromMe: 'Your questions', byVoice: 'asked with the voice', text: 'story.txt', voice: 'voice', guess: 'written down by a program, there may be mistakes',
-    circle: 'From a shared memory', greeting: 'greeting', photo: 'photo', tree: 'Family tree', people: 'People close to you', together: 'In this story', themes: 'Themes', since: 'connected since',
+    circle: 'From a shared memory', greeting: 'greeting', photo: 'photo', tree: 'Family tree', treePage: 'A large picture: press it to open the whole', people: 'People close to you', together: 'In this story', themes: 'Themes', since: 'connected since',
     notes: 'Spoken notes', noteOf: { memory: 'About a story', collection: 'About a collection', person: 'About someone close', legacy: 'Words for the keeper of the archive', dictate: 'A dictated line' },
     collections: 'Collections', readme: 'READ ME.txt', broken: 'COULD NOT BE READ.txt',
-    lines: ['This is your whole Vestigia archive: stories, voices, texts, questions from those close to you, what you have told about yourself, your family tree, and your notes about those close to you.', '', 'Unpack the archive and open "OPEN ME.html": it works without the internet, in any browser.', 'The recordings are in the folder "Stories", exactly as Vestigia keeps them. Questions asked with the voice are in "Questions", your greeting is in "About me", and descriptions and notes left as a voice are in "Spoken notes".', '', 'archive.json has the same for programs, with a SHA-256 checksum for every recording.', '', 'Stories deleted recently are not here. The stories of people close to you, and their voices in shared memories, stay with them.', 'The files are not encrypted. Keep them in a place you trust.'],
+    lines: ['This is your whole Vestigia archive: stories, voices, texts, questions from those close to you, what you have told about yourself, your family tree, and your notes about those close to you.', '', 'Unpack the archive and open "OPEN ME.html": it works without the internet, in any browser.', 'The recordings are in the folder "Stories", exactly as Vestigia keeps them. Questions asked with the voice are in "Questions", your greeting, photographs, and a large picture of the family tree are in "About me", and descriptions, captions, and notes said with your voice are in "Spoken notes".', '', 'archive.json has the same for programs, with a SHA-256 checksum for every recording.', '', 'Stories deleted recently are not here. The stories of people close to you, and their voices in shared memories, stay with them.', 'The files are not encrypted. Keep them in a place you trust.'],
     kinds: { born: 'Place of birth', parents: 'Parents', grew: 'Childhood', lived: 'Places lived in', family: 'Family', studied: 'Studies', worked: 'Work', served: 'Service', languages: 'Languages', loves: 'Favourite things to do', travelled: 'Travels', proud: 'What I am proud of', dream: 'Dream', other: 'More about me' },
     roles: {
       great_great_grandparent: 'Great-great-grandparent',
@@ -78,7 +80,7 @@ const safe = (v: string) => v.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+
 const html = (v: string) => v.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const link = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 
-const STYLE = 'body{font:20px/1.5 system-ui,sans-serif;color:#211c4b;max-width:46rem;margin:0 auto;padding:1.5rem}h1{font-size:2.2rem;line-height:1.1}h2{margin-top:3rem;border-top:3px solid #ffce3a;padding-top:1rem}article{margin:2.5rem 0}h3{font-size:1.5rem;margin:0}small,.hint{color:#55517a}audio,video{width:100%;margin:.6rem 0}.q{font-weight:700;margin:1.2rem 0 0}li{margin:.4rem 0}.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:1rem;margin:1rem 0}figure{margin:0}figure img{width:100%;height:auto;border-radius:.6rem;display:block}figcaption{font-size:.92rem;color:#55517a;margin-top:.3rem}'
+const STYLE = 'body{font:20px/1.5 system-ui,sans-serif;color:#211c4b;max-width:46rem;margin:0 auto;padding:1.5rem}h1{font-size:2.2rem;line-height:1.1}h2{margin-top:3rem;border-top:3px solid #ffce3a;padding-top:1rem}article{margin:2.5rem 0}h3{font-size:1.5rem;margin:0}small,.hint{color:#55517a}audio,video{width:100%;margin:.6rem 0}.q{font-weight:700;margin:1.2rem 0 0}li{margin:.4rem 0}.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:1rem;margin:1rem 0}figure{margin:0}figure img{width:100%;height:auto;border-radius:.6rem;display:block}.tree img{width:100%;height:auto;border:1px solid #dcd9ea;border-radius:.6rem;display:block}figcaption{font-size:.92rem;color:#55517a;margin-top:.3rem}'
 
 /** Everything that belongs to the person, gathered before the first byte is sent. */
 async function gather(s: Member) {
@@ -110,8 +112,11 @@ async function gather(s: Member) {
     const view = aboutPhotos.find((x) => x.id === p.id)
     const file = `${t.about}/${t.photo}-${i + 1}.${extension(p.mime)}`
     if (self) files.push({ name: file, size: p.size, open: () => getFile(s.storage, aboutKey(s, self), p.path, p.size) })
-    return { file, mime: p.mime, size: p.size, sha256: p.sha256, main: p.main, caption: view?.caption ?? '', year: view?.year ?? '', created_at: p.created_at }
+    return { id: p.id, file, mime: p.mime, size: p.size, sha256: p.sha256, main: p.main, caption: view?.caption ?? '', year: view?.year ?? '', created_at: p.created_at }
   })
+  const noteFile = (n: Note) => `${t.notes}/${day(n.created_at)} ${n._id.slice(-6)}.${extension(n.mime)}`
+  /** The voices that stay beside a text are heard beside it. */
+  const said = (at: NonNullable<Note['home']>['at'], of: string, ...fields: string[]) => notes.filter((n) => n.home?.at === at && n.home.of === of && fields.includes(n.home.field)).map((n) => `<audio controls preload="none" src="${link(noteFile(n))}"></audio>`).join('')
   const stories = []
   const parts: string[] = []
   for (const m of memories) {
@@ -138,9 +143,9 @@ async function gather(s: Member) {
       const view = storyPhotoViews.find((x) => x.id === p.id)
       const file = `${folder}/${t.photo}-${idx + 1}.${extension(p.mime)}`
       files.push({ name: file, size: p.size, open: () => getFile(s.storage, key, p.path, p.size) })
-      return { file, mime: p.mime, size: p.size, sha256: p.sha256, caption: view?.caption ?? '', year: view?.year ?? '', created_at: p.created_at }
+      return { id: p.id, file, mime: p.mime, size: p.size, sha256: p.sha256, caption: view?.caption ?? '', year: view?.year ?? '', created_at: p.created_at }
     })
-    const storyPhotosHtml = storyPhotos.length ? `<div class="photos">${storyPhotos.map((p) => `<figure><img src="${link(p.file)}" alt="${html(p.caption || title)}">${p.caption || p.year ? `<figcaption>${html([p.year, p.caption].filter(Boolean).join(' · '))}</figcaption>` : ''}</figure>`).join('')}</div>` : ''
+    const storyPhotosHtml = storyPhotos.length ? `<div class="photos">${storyPhotos.map((p) => `<figure><img src="${link(p.file)}" alt="${html(p.caption || title)}">${p.caption || p.year ? `<figcaption>${html([p.year, p.caption].filter(Boolean).join(' · '))}</figcaption>` : ''}${said('memory', m._id, `photo.${p.id}.caption`, `photo.${p.id}.year`)}</figure>`).join('')}</div>` : ''
     if (texts.length) files.push({ name: `${folder}/${t.text}`, data: Buffer.from(`\uFEFF${[title, ...(whenOf(s, m) ? [whenOf(s, m)] : []), long(m.recorded_at), ...together, ...media.flatMap((f) => [...(questionOf(s, m, f) ? [`\r\n${t.question}: ${questionOf(s, m, f)}`] : ['']), wordsOf(f)]), '', `(${t.guess})`].join('\r\n')}\r\n`) })
     const thoughts = thoughtsOf(s, m, insight)
     stories.push({
@@ -151,7 +156,7 @@ async function gather(s: Member) {
         transcripts: transcripts.filter((x) => x.media_id === f._id).map((x) => ({ kind: x.kind, version: x.version, engine: x.engine, created_at: x.created_at, segments: open(key, x._id, x.sealed) })),
       })),
     })
-    parts.push(`<article id="${m._id}"><h3>${html(title)}</h3><small>${html([whenOf(s, m), long(m.recorded_at)].filter(Boolean).join(' · '))}</small>${together.map((x) => `<p>${html(x)}</p>`).join('')}${m.description ? `<p>${html(m.description)}</p>` : ''}${storyPhotosHtml}${media.map((f) => `${questionOf(s, m, f) ? `<p class="q">${html(questionOf(s, m, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>`).join('')}</article>`)
+    parts.push(`<article id="${m._id}"><h3>${html(title)}</h3><small>${html([whenOf(s, m), long(m.recorded_at)].filter(Boolean).join(' · '))}</small>${said('memory', m._id, 'title', 'when')}${together.map((x) => `<p>${html(x)}</p>`).join('')}${m.description ? `<p>${html(m.description)}</p>` : ''}${said('memory', m._id, 'description')}${storyPhotosHtml}${media.map((f) => `${questionOf(s, m, f) ? `<p class="q">${html(questionOf(s, m, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>`).join('')}</article>`)
   }
 
   const spoken = (a: Ask) => (a.voice ? `${t.questions}/${day(a.created_at)} ${a._id.slice(-6)}.${extension(a.voice.mime)}` : null)
@@ -161,33 +166,59 @@ async function gather(s: Member) {
   const listed = (title: string, list: ReturnType<typeof showAsk>[]) => (list.length ? `<h2>${title}</h2><ul>${list.map((q) => `<li>${q.person ? `${html(q.person)}: ` : ''}<b>${html(q.text || t.byVoice)}</b>${q.file ? `<audio controls preload="none" src="${link(q.file)}"></audio>` : ''}</li>`).join('')}</ul>` : '')
 
   const collections = collected.map((c) => ({ id: c._id, title: c.title, description: c.description ?? '', open_to: c.people.map(nameOf), stories: c.memory_ids.filter((x) => memories.some((m) => m._id === x)) }))
-  const grouped = collections.length ? `<h2>${t.collections}</h2>${collections.map((c) => `<h3>${html(c.title)}</h3>${c.description ? `<p>${html(c.description)}</p>` : ''}<ul>${c.stories.map((x) => `<li><a href="#${x}">${html(memories.find((m) => m._id === x)!.title || t.untitled)}</a></li>`).join('')}</ul>`).join('')}` : ''
+  const grouped = collections.length ? `<h2>${t.collections}</h2>${collections.map((c) => `<h3>${html(c.title)}</h3>${said('collection', c.id, 'title')}${c.description ? `<p>${html(c.description)}</p>` : ''}<ul>${c.stories.map((x) => `<li><a href="#${x}">${html(memories.find((m) => m._id === x)!.title || t.untitled)}</a></li>`).join('')}</ul>`).join('')}` : ''
 
-  const relatives = tree.map(({ id, person_ids, ...r }) => ({ ...r, close: person_ids.map(nameOf).filter(Boolean).join(', ') || null }))
+  // Somebody close gives a face to their card only while they show it to this person.
+  const avatars = await avatarsOf(s, close.map((p) => p.id))
+  const faces = new Map<string, string>()
+  const face = async (card: string, person: string, photo: string | undefined) => {
+    const of = photo && (await s.db.abouts.findOne({ _id: person })), p = of && of.photos?.find((x) => x.id === photo)
+    if (!of || !p) return
+    try {
+      const pieces: Buffer[] = []
+      for await (const piece of getFile(s.storage, aboutKey(s, of), p.path, p.size)) pieces.push(piece)
+      faces.set(card, `data:${p.mime};base64,${Buffer.concat(pieces).toString('base64')}`)
+    } catch { /* The first letters of the name stand there instead. */ }
+  }
+  if (tree.length) {
+    await face(ME_ID, me, (self?.photos?.find((p) => p.main) ?? self?.photos?.[0])?.id)
+    for (const r of tree) { const person = r.person_ids.find((x) => avatars.has(x)); if (person) await face(r.id, person, avatars.get(person)) }
+  }
+  const byId = new Map(tree.map((r) => [r.id, r]))
+  const picture = tree.length ? `${t.about}/${t.tree}.svg` : null
+  if (picture) {
+    files.push({ name: picture, data: Buffer.from(treeSvg({
+      layout: computeTreeLayout(tree), title: `${t.tree} · ${user.display_name}`, footer: `Vestigia · ${long(s.now())}`,
+      nameOf: (id) => (id === ME_ID ? user.display_name : byId.get(id)?.name ?? ''), roleOf: (id) => { const r = byId.get(id); return r ? r.label || t.roles[r.role] : '' },
+      yearsOf: (id) => byId.get(id)?.years ?? '', photoOf: (id) => faces.get(id), noteOf: (id) => byId.get(id)?.note ?? '',
+    })) })
+  }
+  const relatives = tree.map(({ person_ids, ...r }) => ({ ...r, close: person_ids.map(nameOf).filter(Boolean).join(', ') || null }))
   const people = close.map((p) => ({ name: p.name, since: p.since, note: p.note }))
-  const line = (name: string, small: string[], note: string) => `<li><b>${html(name)}</b><br><small>${html(small.filter(Boolean).join(' · '))}</small>${note ? `<br>${html(note)}` : ''}</li>`
+  const line = (name: string, small: string[], note: string, voices = '') => `<li><b>${html(name)}</b><br><small>${html(small.filter(Boolean).join(' · '))}</small>${note ? `<br>${html(note)}` : ''}${voices}</li>`
   const greeted = greeting ? `<audio controls preload="none" src="${link(greeting.file)}"></audio>` : ''
-  const photoGallery = photos.length ? `<div class="photos">${photos.map((p) => `<figure><img src="${link(p.file)}" alt="${html(p.caption || user.display_name)}">${p.caption || p.year ? `<figcaption>${html([p.year, p.caption].filter(Boolean).join(' · '))}</figcaption>` : ''}</figure>`).join('')}</div>` : ''
-  const family = `${relatives.length ? `<h2>${t.tree}</h2><ul>${relatives.map((r) => line(r.name, [r.label || t.roles[r.role], r.years], r.note)).join('')}</ul>` : ''}${people.length ? `<h2>${t.people}</h2><ul>${people.map((p) => line(p.name, [`${t.since} ${long(p.since)}`], p.note)).join('')}</ul>` : ''}`
+  const photoGallery = photos.length ? `<div class="photos">${photos.map((p) => `<figure><img src="${link(p.file)}" alt="${html(p.caption || user.display_name)}">${p.caption || p.year ? `<figcaption>${html([p.year, p.caption].filter(Boolean).join(' · '))}</figcaption>` : ''}${said('self', me, `photo.${p.id}.caption`, `photo.${p.id}.year`)}</figure>`).join('')}</div>` : ''
+  const family = `${relatives.length ? `<h2>${t.tree}</h2><p class="tree"><a href="${link(picture!)}"><img src="${link(picture!)}" alt="${t.tree}"></a><small>${t.treePage}</small></p><ul>${relatives.map((r) => line(r.name, [r.label || t.roles[r.role], r.years], r.note, said('tree', me, `${r.id}.name`, `${r.id}.label`, `${r.id}.years`, `${r.id}.note`))).join('')}</ul>` : ''}${people.length ? `<h2>${t.people}</h2><ul>${people.map((p) => line(p.name, [`${t.since} ${long(p.since)}`], p.note)).join('')}</ul>` : ''}`
 
   // Voices that were never written down, or are to remain voices.
   const spokenNotes = notes.map((n) => {
     const about = n.kind === 'memory' ? memories.find((m) => m._id === n.of)?.title : n.kind === 'collection' ? collected.find((c) => c._id === n.of)?.title : n.kind === 'person' ? close.find((p) => n.of.includes(p.id))?.name : ''
-    const file = `${t.notes}/${day(n.created_at)} ${n._id.slice(-6)}.${extension(n.mime)}`
+    const file = noteFile(n)
     files.push({ name: file, size: n.size, open: () => getFile(s.storage, noteKey(s, n), notePath(n), n.size) })
-    return { kind: n.kind, about: about ?? '', file, mime: n.mime, size: n.size, duration_ms: n.duration_ms, sha256: n.sha256, text: noteText(s, n)?.after ?? '', recorded_at: n.created_at }
+    return { kind: n.kind, about: about ?? '', file, mime: n.mime, size: n.size, duration_ms: n.duration_ms, sha256: n.sha256, beside: n.home ? { what: n.home.at, id: n.home.at === 'memory' || n.home.at === 'collection' ? n.home.of : null, field: n.home.field } : null, text: noteText(s, n)?.after ?? '', recorded_at: n.created_at }
   })
-  const saidAloud = spokenNotes.length ? `<h2>${t.notes}</h2><ul>${spokenNotes.map((n) => `<li>${html(t.noteOf[n.kind])}${n.about ? `: <b>${html(n.about)}</b>` : ''}${n.text ? `<br>${html(n.text)}` : ''}<audio controls preload="none" src="${link(n.file)}"></audio></li>`).join('')}</ul>` : ''
+  const loose = spokenNotes.filter((n) => !n.beside)
+  const saidAloud = loose.length ? `<h2>${t.notes}</h2><ul>${loose.map((n) => `<li>${html(t.noteOf[n.kind])}${n.about ? `: <b>${html(n.about)}</b>` : ''}${n.text ? `<br>${html(n.text)}` : ''}<audio controls preload="none" src="${link(n.file)}"></audio></li>`).join('')}</ul>` : ''
 
   const wishes = await legacyOf(s, me)
   const json = {
     format: 'vestigia-archive', version: 1, made_at: s.now(), source: 'https://github.com/fishan/vestigia',
-    person: { display_name: user.display_name, name: user.name, email: user.email, language: user.language, speech_language: user.speech_language ?? user.language, joined_at: user.created_at, about, greeting, photos, tree: relatives },
+    person: { display_name: user.display_name, name: user.name, email: user.email, language: user.language, speech_language: user.speech_language ?? user.language, joined_at: user.created_at, about, greeting, photos, tree_picture: picture, tree: relatives },
     close_people: people,
     wishes: { ...wishes, keepers: wishes.keepers.map((k) => ({ name: k.name, contact: k.contact, answer: k.answer })) },
     stories, collections, spoken_notes: spokenNotes, conversations: circles.map((c) => ({ id: c._id, title: c.title, began_at: c.created_at, people: c.people.map((p) => nameOf(p.id)) })), questions, events: events.map((e) => ({ type: e.type, at: e.at, data: e.data })),
   }
-  const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length || greeted || photoGallery ? `<h2>${t.about}</h2>${photoGallery}${greeted}<ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}</li>`).join('')}</ul>` : ''}${family}${grouped}${saidAloud}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`
+  const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length || greeted || photoGallery ? `<h2>${t.about}</h2>${said('self', me, 'name', 'full')}${photoGallery}${greeted}<ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}${x.id ? said('self', me, `line.${x.id}.text`, `line.${x.id}.when`) : ''}</li>`).join('')}</ul>` : ''}${family}${grouped}${saidAloud}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`
   const first: Entry[] = [
     { name: t.readme, data: Buffer.from(`\uFEFF${t.lines.join('\r\n')}\r\n`) },
     { name: t.page, data: Buffer.from(page) },

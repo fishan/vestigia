@@ -685,7 +685,7 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
           <section className="page-block">
             <h2>{t.people.aboutPerson} · {person.name}</h2>
             {photos.length > 0 && (
-              <PhotoGallery t={t} photos={photos} urlOf={(pid) => `/api/v1/people/${person.id}/about/photos/${pid}`} readOnly />
+              <PhotoGallery t={t} photos={photos} urlOf={(pid) => `/api/v1/people/${person.id}/about/photos/${pid}`} beside={`self:${person.id}`} readOnly />
             )}
             {greeting && (
               <div className="greeting-box" style={{ marginTop: photos.length ? '0.9rem' : 0, marginBottom: about.length ? '0.9rem' : 0 }}>
@@ -693,14 +693,14 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
                 <Deck t={t} src={`/api/v1/people/${person.id}/about/greeting`} ms={greeting.duration_ms} />
               </div>
             )}
-            {about.length > 0 && <AboutLines t={t} items={about} />}
+            {about.length > 0 && <AboutLines t={t} items={about} beside={`self:${person.id}`} />}
           </section>
         )}
 
         {tree && tree.length > 0 && (
           <section className="page-block">
             <h2>{t.tree.title} · {person.name}</h2>
-            <FamilyTree t={t} readOnly items={tree} ownerName={person.name} ownerAvatar={personAvatar} />
+            <FamilyTree t={t} beside={`tree:${person.id}`} readOnly items={tree} ownerName={person.name} ownerAvatar={personAvatar} />
           </section>
         )}
 

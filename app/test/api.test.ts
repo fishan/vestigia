@@ -2635,6 +2635,99 @@ test('dictated words remember the field they were said for, and nothing but its 
   assert.equal(about.body.note.place, null)
 })
 
+test('a voice stays beside the text it was said for, and is heard by those who read the text', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('stranger@example.com', 'Чужой')
+  const { memory } = await tell(mary.cookie)
+  await share(mary, memory, peter)
+  const used = async () => (await db.users.findOne({ _id: mary.id }))!.used_bytes
+  const before = await used()
+  const photo = async (path: string) => {
+    const body = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('pretend-jpeg')])
+    const r = await fetch(`${base}${path}`, { method: 'POST', body: new Uint8Array(body), headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'image/jpeg', 'X-Part-SHA256': createHash('sha256').update(body).digest('hex') } })
+    return { id: ((await r.json()) as any).photo.id as string, size: body.length }
+  }
+  const [picture, portrait] = [await photo(`/memories/${memory}/photos`), await photo('/me/about/photos')]
+  const line = newId(clock)
+  await call('PUT', '/me/about', { shown: false, items: [{ kind: 'born', text: 'Елатьма', when: '', id: line }] }, mary.cookie)
+  await call('PUT', '/me/tree', { items: [{ id: 'r1', role: 'parent', name: 'Анна' }] }, mary.cookie)
+  const collection = (await call('POST', '/collections', { title: 'Внукам' }, mary.cookie)).body.id
+
+  const keep = async (to: object, words = 'Дом у Оки') => {
+    clock += 1000
+    const { id } = (await sayNote(mary, 'kind=dictate', Buffer.from(words))).body.note
+    await work(helpers({ said: [words] }))
+    return { id: id as string, r: await call('PUT', `/notes/${id}/keep`, to, mary.cookie) }
+  }
+  const places = [
+    { at: 'memory', of: memory, field: 'title' }, { at: 'memory', of: memory, field: 'when' }, { at: 'memory', of: memory, field: `photo.${picture.id}.caption` },
+    { at: 'self', field: 'full' }, { at: 'self', field: `line.${line}.text` }, { at: 'self', field: `photo.${portrait.id}.year` },
+    { at: 'tree', field: 'r1.note' }, { at: 'collection', of: collection, field: 'title' },
+  ]
+  const ids: string[] = []
+  for (const to of places) { const { id, r } = await keep(to); assert.equal(r.status, 200, JSON.stringify(to)); assert.equal(r.body.note.state, 'kept'); ids.push(id) }
+  // It is no longer among those that wait, and it takes up space like everything else that stays.
+  assert.deepEqual((await get(mary, '/notes?kind=dictate')).items, [])
+  const size = Buffer.from('Дом у Оки').length
+  assert.equal(await used(), before + picture.size + portrait.size + size * places.length)
+  // A second request after a lost answer changes nothing.
+  assert.equal((await call('PUT', `/notes/${ids[0]}/keep`, places[0], mary.cookie)).status, 200)
+  assert.equal(await used(), before + picture.size + portrait.size + size * places.length)
+
+  // Nothing can be hung on what is not there or belongs to somebody else.
+  const theirs = (await tell(peter.cookie)).memory
+  for (const to of [{ at: 'memory', of: theirs, field: 'title' }, { at: 'memory', of: memory, field: 'photo.1.caption' }, { at: 'self', field: `line.${newId(clock)}.text` }, { at: 'tree', field: 'r2.name' }, { at: 'tree', field: 'r1.person' }]) {
+    const { id, r } = await keep(to)
+    assert.equal(r.status, 404, JSON.stringify(to))
+    await call('DELETE', `/notes/${id}`, {}, mary.cookie)
+  }
+
+  const voices = async (who: Someone, query: string) => { const r = await call('GET', `/voices?${query}`, undefined, who.cookie); return r.status === 200 ? (r.body.items as { id: string; field: string }[]).map((x) => x.field) : r.status }
+  const hears = async (who: Someone) => Promise.all(ids.map(async (id) => (await fetch(`${base}/notes/${id}/voice`, { headers: { Cookie: who.cookie } })).status === 200))
+  const all = async (who: Someone) => Promise.all([`at=memory&of=${memory}`, `at=self&of=${mary.id}`, `at=tree&of=${mary.id}`, `at=collection&of=${collection}`].map((q) => voices(who, q)))
+  assert.deepEqual(await hears(mary), places.map(() => true))
+  // Those who hear the story see its name and photographs, but not the time and the description, so they do not hear them either.
+  assert.deepEqual(await all(peter), [['title', `photo.${picture.id}.caption`], 404, 404, 404])
+  assert.deepEqual(await hears(peter), [true, false, true, false, false, false, false, false])
+  // The page about oneself and the collection are opened. The full name is still for the person alone.
+  await call('PUT', '/me/about', { shown: true, items: [{ kind: 'born', text: 'Елатьма', when: '', id: line }] }, mary.cookie)
+  await call('PUT', `/collections/${collection}/people/${peter.id}`, {}, mary.cookie)
+  assert.deepEqual(await all(peter), [['title', `photo.${picture.id}.caption`], [`line.${line}.text`, `photo.${portrait.id}.year`], ['r1.note'], ['title']])
+  assert.deepEqual(await hears(peter), [true, false, true, false, true, true, true, true])
+  assert.deepEqual([await all(stranger), (await hears(stranger)).some(Boolean)], [[404, 404, 404, 404], false])
+  // The tree is closed to this person by name.
+  await call('DELETE', `/me/tree/sharing/${peter.id}`, {}, mary.cookie)
+  assert.deepEqual([await voices(peter, `at=tree&of=${mary.id}`), (await hears(peter))[6]], [404, false])
+
+  // Everything is in the archive, beside the text it belongs to.
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  const files = unzip(Buffer.from(await (await fetch(`${base}/me/export`, { headers: { Cookie: mary.cookie } })).arrayBuffer()))
+  const spoken = JSON.parse(files.get('archive.json')!.toString()).spoken_notes as { file: string; beside: { what: string; field: string } }[]
+  assert.deepEqual(spoken.map((n) => [n.beside.what, n.beside.field]), places.map((x) => [x.at, x.field]))
+  const page = files.get('OPEN ME.html')!.toString()
+  for (const n of spoken) assert.ok(files.has(n.file) && page.split(encodeURIComponent(n.file.split('/')[1]!)).length === 2, n.beside.field)
+  // The picture of the tree has the photograph of the person inside it and asks for nothing from elsewhere.
+  const tree = files.get('About me/Family tree.svg')!.toString()
+  assert.ok(tree.includes('data:image/jpeg;base64,/9j/') && tree.includes('Мария') && !/href="(?!data:)/.test(tree))
+
+  // Said anew: the old voice goes. Then the things themselves go, and their voices with them.
+  const anew = (await keep({ ...places[0], replace: true }, 'Наш дом')).id
+  assert.deepEqual([(await hears(mary))[0], await voices(mary, `at=memory&of=${memory}`)], [false, ['when', `photo.${picture.id}.caption`, 'title']])
+  assert.ok(anew)
+  await call('DELETE', `/memories/${memory}/photos/${picture.id}`, {}, mary.cookie)
+  await call('DELETE', `/me/about/photos/${portrait.id}`, {}, mary.cookie)
+  await call('PUT', '/me/about', { shown: true, items: [] }, mary.cookie)
+  await call('PUT', '/me/tree', { items: [] }, mary.cookie)
+  await call('DELETE', `/collections/${collection}`, {}, mary.cookie)
+  assert.deepEqual(await hears(mary), [false, true, false, true, false, false, false, false])
+  await removeErasedFiles(services)
+  assert.deepEqual([noteFiles(), await used()], [3, before + size * 2 + Buffer.from('Наш дом').length])
+  // No space: nothing is lost, the words wait as before.
+  await db.users.updateOne({ _id: mary.id }, { $set: { quota_bytes: 1 } })
+  assert.equal((await keep({ at: 'self', field: 'name' })).r.body.error.code, 'quota_exceeded')
+  assert.equal((await get(mary, '/notes?kind=dictate')).items.length, 1)
+})
+
 test('words that were not understood change nothing, and the voice stays until the person decides', async () => {
   const { mary, peter } = await family()
   const { memory } = await tell(mary.cookie)
@@ -3547,7 +3640,7 @@ test('the whole archive can be taken away at any time and needs no Vestigia', as
   assert.ok(names.every((n) => !/[\\:*?"<>|]/.test(n)) && voices[0] !== voices[1], names.join())
   assert.deepEqual([data.stories.length, data.person.about[0].text, data.questions.to_me.length], [2, 'Елатьма', 1])
   assert.deepEqual(data.collections, [{ id: grouped, title: 'Внукам', description: 'Всё о нашем саде', open_to: ['Пётр'], stories: [one.memory] }])
-  assert.deepEqual(data.person.tree, [{ role: 'parent', label: '', name: 'Анна <Иванова>', years: '1920', note: 'Пекла хлеб', close: null }, { role: 'sibling', label: 'Брат', name: 'Петя', years: '', note: '', close: 'Пётр' }])
+  assert.deepEqual(data.person.tree, [{ id: 'r1', role: 'parent', label: '', name: 'Анна <Иванова>', years: '1920', note: 'Пекла хлеб', close: null }, { id: 'r2', role: 'sibling', label: 'Брат', name: 'Петя', years: '', note: '', close: 'Пётр' }])
   assert.deepEqual(data.close_people.map((p: any) => [p.name, p.note]), [['Пётр', 'Любит рыбалку']])
   assert.deepEqual([one, two].map((o) => data.stories.find((x: any) => x.id === o.memory).participants), [['Дядя Коля'], []])
   assert.deepEqual([data.person.greeting.file, files.get(data.person.greeting.file)!.equals(hello), data.person.greeting.sha256], ['О себе/приветствие.webm', true, createHash('sha256').update(hello).digest('hex')])
@@ -3557,6 +3650,8 @@ test('the whole archive can be taken away at any time and needs no Vestigia', as
   const page = files.get('ОТКРОЙТЕ МЕНЯ.html')!.toString()
   assert.ok(page.includes('Самое первое, что я помню') && !page.includes('<b>&') && page.includes('&#60;b&#62;'))
   for (const x of ['Анна &#60;Иванова&#62;', 'Мама или папа · 1920', 'Любит рыбалку', 'Всё о нашем саде', 'В рассказе участвуют: Дядя Коля']) assert.ok(page.includes(x), x)
+  const tree = files.get(data.person.tree_picture)!.toString()
+  assert.ok(tree.startsWith('<svg') && tree.includes('Анна') && tree.includes('1920') && !tree.includes('<Иванова') && page.includes(data.person.tree_picture.split('/').map(encodeURIComponent).join('/')))
   for (const [, src] of page.matchAll(/src="([^"]+)"/g)) assert.ok(files.has(decodeURIComponent(src!)), src)
   assert.ok(!JSON.stringify(data).includes(gone.memory) && !JSON.stringify(data).includes(foreign.memory))
 

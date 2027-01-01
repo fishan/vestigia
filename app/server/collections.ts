@@ -124,7 +124,7 @@ export const collectionRoutes: Route[] = [
       await s.db.transaction(async (tx) => {
         const gone = await s.db.collections.findOneAndDelete({ _id: c._id }, { session: tx })
         if (!gone) return
-        await dropNotes(s, tx, { kind: 'collection', of: c._id })
+        await dropNotes(s, tx, { $or: [{ kind: 'collection', of: c._id }, { 'home.at': 'collection', 'home.of': c._id }] })
         for (const person of gone.people) await closeTo(s, tx, person, gone, gone.memory_ids)
         await untell(s, tx, { subject: c._id })
         if (gone.people.length) await log(s, tx, 'CollectionUnshared', gone)

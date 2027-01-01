@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Memory, type User } from './api.ts'
 import { day, nameOf } from './memories.tsx'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, saidForStory, settleDictated } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import { SpaceLeft } from './space.tsx'
 import { discardStory, placeStory, readStoryBlob, useStories } from './stories.ts'
@@ -80,9 +80,10 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
 
   const saveNew = () => run(async () => {
     if (!held) return
+    const said = saidForStory()
     settleDictated()
     const id = held.id
-    await placeStory(id, { title, description })
+    await placeStory(id, { title, description, said })
     setDraftId(null)
     setStep('idle')
     setPlaced({ id, mode: 'new' })
@@ -134,12 +135,12 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
               {t.tell.name}
               <input name="quick-title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} />
             </label>
-            <DictateButton t={t} place="quick.title" stays compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+            <DictateButton t={t} place="quick.title" home="memory:new:title" stays compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
             <label>
               {t.memories.aboutStory}
               <textarea name="quick-desc" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} />
             </label>
-            <DictateButton t={t} place="quick.description" stays able={user.features.understood} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m))} />
+            <DictateButton t={t} place="quick.description" home="memory:new:description" stays able={user.features.understood} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m))} />
             <Problem>{error}</Problem>
             <div className="big">
               <button type="submit" className="speak-go" disabled={busy}>{q.saveNew}</button>

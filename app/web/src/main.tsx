@@ -166,14 +166,14 @@ function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: L
 function Welcome({ t, user, onChange, onLeave }: { t: Text; user: User; onChange: (u: User) => void; onLeave: () => void }) {
   const [name, setName] = useState(user.name?.slice(0, 80) ?? '')
   const { busy, error, run } = useAction(t)
-  const save = () => run(async () => { settleDictated(); onChange((await api<{ user: User }>('PATCH', '/me', { version: user.version, display_name: name })).user) })
+  const save = () => run(async () => { const reply = await api<{ user: User }>('PATCH', '/me', { version: user.version, display_name: name }); settleDictated(); onChange(reply.user) })
   return (
     <section className="card">
       <h1>{t.welcome.title}</h1>
       <p>{t.welcome.lead}</p>
       <Form onSubmit={save}>
         <label>{t.profile.displayName}<input name="display_name" autoComplete="nickname" required maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <DictateButton t={t} place="name" compact hasText={Boolean(name.trim())} onText={(w, m) => setName((prev) => applyDictated(prev, w, m).slice(0, 80))} />
+        <DictateButton t={t} place="name" home="self::name" compact hasText={Boolean(name.trim())} onText={(w, m) => setName((prev) => applyDictated(prev, w, m).slice(0, 80))} />
         <Problem>{error}</Problem>
         <button className="main" disabled={busy}>{t.welcome.next}</button>
       </Form>

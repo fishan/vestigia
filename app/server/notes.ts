@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ClientSession, Filter } from 'mongodb'
 import { z } from 'zod'
+import { aboutOf, treeOf, treeOpenTo } from './about.ts'
 import type { Ears } from './ai/ears.ts'
 import { understands } from './ai/speech.ts'
 import { plan } from './assistant.ts'
@@ -9,7 +10,7 @@ import type { Note } from './db.ts'
 import { ApiError, isConfirmed, limit, type Core, type Member, type Route } from './http.ts'
 import { mustBeHere } from './farewell.ts'
 import { letterOf } from './legacy.ts'
-import { checkSent, onlySound, eraseNow, openMemory, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
+import { checkSent, onlySound, eraseNow, openMemory, openToHear, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose, bondNoteKey, pairOf } from './people.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -74,11 +75,81 @@ export const notUnderstood = (s: Core, noteId: string, tx?: ClientSession) => s.
 export const tellOfForgotten = (s: Core) => s.db.notes.updateMany({ state: 'waiting', asked_at: { $lt: new Date(s.now().getTime() - DAY) } }, { $set: { state: 'unclear' } })
 
 export async function dropNotes(s: Core, tx: ClientSession | undefined, which: Filter<Note>) {
-  const ids = (await s.db.notes.find(which, { session: tx, projection: { _id: 1 } }).toArray()).map((n) => n._id)
+  const gone = await s.db.notes.find(which, { session: tx, projection: { _id: 1, owner_id: 1, size: 1, home: 1 } }).toArray()
+  const ids = gone.map((n) => n._id)
   if (!ids.length) return
+  // Only those that stay for good take up the space of the person.
+  const size = gone.reduce((sum, n) => sum + (n.home ? n.size : 0), 0)
+  if (size) await s.db.users.updateOne({ _id: gone[0]!.owner_id }, { $inc: { used_bytes: -size } }, { session: tx })
   await s.db.notes.deleteMany({ _id: { $in: ids } }, { session: tx })
   await s.db.jobs.deleteMany({ memory_id: { $in: ids }, kind: 'dictate' }, { session: tx })
   await eraseNow(s, tx, ids.map((_id) => notePath({ _id })))
+}
+
+// ---- Voices that stay beside the text they were said for
+
+type Home = NonNullable<Note['home']>
+/** The voices of fields that are no more go with them. */
+export async function dropVoices(s: Core, tx: ClientSession, home: Pick<Home, 'at' | 'of'>, gone: (field: string) => boolean) {
+  const list = await s.db.notes.find({ 'home.at': home.at, 'home.of': home.of }, { session: tx, projection: { home: 1 } }).toArray()
+  const ids = list.filter((n) => gone(n.home!.field)).map((n) => n._id)
+  if (ids.length) await dropNotes(s, tx, { _id: { $in: ids } })
+}
+const PHOTO = /^photo\.[\w-]+\.(caption|year)$/
+/** Whose voices these are, and which of them may be heard: the same people who read the text, and only beside the text they read. */
+async function reach(s: Member, at: Home['at'], of: string): Promise<{ owner: string; open: (field: string) => boolean }> {
+  const me = s.auth.user._id
+  if (at === 'memory') {
+    const m = await openToHear(s, of)
+    return { owner: m.owner_id, open: (field) => m.owner_id === me || field === 'title' || PHOTO.test(field) }
+  }
+  if (at === 'collection') {
+    const c = await s.db.collections.findOne({ _id: of, $or: [{ owner_id: me }, { people: me }] })
+    if (!c || (c.owner_id !== me && !(await areClose(s, me, c.owner_id)))) throw missing()
+    return { owner: c.owner_id, open: () => true }
+  }
+  if (of === me) return { owner: me, open: () => true }
+  const about = (await areClose(s, me, of)) && (await s.db.abouts.findOne({ _id: of }))
+  if (!about || !(at === 'tree' ? treeOpenTo(about, me) : about.shown)) throw missing()
+  // The full name is for the person alone.
+  return { owner: of, open: (field) => field !== 'full' }
+}
+/** A voice stays only beside something that is there and belongs to the person. */
+async function mustExist(s: Member, { at, of, field }: Home) {
+  const me = s.auth.user._id
+  const [first, id] = field.split('.')
+  if (at === 'memory') {
+    const m = await openMemory(s, of)
+    if (['title', 'when', 'description'].includes(field) || (PHOTO.test(field) && m.photos?.some((p) => p.id === id))) return
+  } else if (at === 'collection') {
+    if (field === 'title' && (await s.db.collections.countDocuments({ _id: of, owner_id: me }))) return
+  } else if (at === 'tree') {
+    if (/^[\w-]+\.(name|years|label|note)$/.test(field) && (await treeOf(s, me)).some((r) => r.id === first)) return
+  } else {
+    if (field === 'name' || field === 'full') return
+    if (PHOTO.test(field) && (await s.db.abouts.countDocuments({ _id: me, 'photos.id': id }))) return
+    if (/^line\.[\w-]+\.(text|when)$/.test(field) && (await aboutOf(s, me)).some((x) => x.id === id)) return
+  }
+  throw missing()
+}
+const home = z.object({ at: z.enum(['memory', 'collection', 'self', 'tree']), of: z.uuid().optional() }).refine((x) => x.at === 'self' || x.at === 'tree' || x.of)
+/** Keeps a dictated line beside its text. `replace`: the text was said anew, so the voice of the old one goes. */
+async function settle(s: Member, n: Note) {
+  const me = s.auth.user._id
+  if (n.home) return n
+  const { replace, field, ...x } = home.and(z.object({ field: z.string().max(130), replace: z.boolean().default(false) })).parse(s.req.body)
+  const to: Home = { at: x.at, of: x.at === 'self' || x.at === 'tree' ? me : x.of!, field }
+  if (n.state !== 'written' && n.state !== 'unclear') throw new ApiError('invalid_request', 'The words are still being written down.')
+  await mustExist(s, to)
+  await s.db.transaction(async (tx) => {
+    if (replace) await dropNotes(s, tx, { 'home.at': to.at, 'home.of': to.of, 'home.field': field })
+    const { modifiedCount } = await s.db.notes.updateOne({ _id: n._id, home: { $exists: false } }, { $set: { state: 'kept', home: to }, $unset: { place: true } }, { session: tx })
+    if (!modifiedCount) return
+    const { matchedCount } = await s.db.users.updateOne({ _id: me, $expr: { $lte: [{ $add: ['$used_bytes', n.size] }, '$quota_bytes'] } }, { $inc: { used_bytes: n.size } }, { session: tx })
+    if (!matchedCount) throw new ApiError('quota_exceeded', 'There is no space left.')
+  })
+  await removeErasedFiles(s)
+  return { ...n, state: 'kept' as const, home: to, place: undefined }
 }
 
 const kind = z.enum(['memory', 'collection', 'person', 'legacy', 'dictate'])
@@ -119,7 +190,7 @@ export const noteRoutes: Route[] = [
       // Whoever a collection is open to reads what it is about, so they also hear it if the author left it as a voice.
       const listener = x.kind === 'collection' && (await s.db.collections.findOne({ _id: x.of!, people: me }))
       if (listener && !(await areClose(s, me, listener.owner_id))) throw missing()
-      const list = await s.db.notes.find(listener ? { kind: 'collection', of: listener._id, state: 'kept' } : { kind: x.kind, of: await placeOf(s, x), owner_id: me }).sort({ _id: 1 }).toArray()
+      const list = await s.db.notes.find(listener ? { kind: 'collection', of: listener._id, state: 'kept' } : { kind: x.kind, of: await placeOf(s, x), owner_id: me, home: { $exists: false } }).sort({ _id: 1 }).toArray()
       return { items: await Promise.all(list.map((n) => show(s, n))) }
     },
   },
@@ -139,7 +210,7 @@ export const noteRoutes: Route[] = [
       const sound = await readBody(s, MAX_SOUND)
       checkSent(s.req, sound)
       onlySound(sound)
-      if ((await s.db.notes.countDocuments({ owner_id: me })) >= MAX_NOTES) throw new ApiError('too_many_notes', 'There are too many spoken notes. Please look through them first.')
+      if ((await s.db.notes.countDocuments({ owner_id: me, home: { $exists: false } })) >= MAX_NOTES) throw new ApiError('too_many_notes', 'There are too many spoken notes. Please look through them first.')
       if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
       const language = s.auth.user.speech_language ?? s.auth.user.language
       const able = understands(s, language)
@@ -156,6 +227,17 @@ export const noteRoutes: Route[] = [
       return { note: await show(s, n) }
     },
   },
+  {
+    // Small voices beside titles, captions, lines about oneself, and cards of the family tree.
+    method: 'get', path: '/voices', who: 'member',
+    async run(s) {
+      const x = home.parse(s.req.query)
+      const of = x.of ?? s.auth.user._id
+      const { owner, open } = await reach(s, x.at, of)
+      const list = await s.db.notes.find({ owner_id: owner, 'home.at': x.at, 'home.of': of }).sort({ _id: 1 }).toArray()
+      return { items: list.filter((n) => open(n.home!.field)).map((n) => ({ id: n._id, field: n.home!.field, duration_ms: n.duration_ms })) }
+    },
+  },
   { method: 'get', path: '/notes/:id', who: 'member', run: async (s) => ({ note: await show(s, await own(s)) }) },
   {
     method: 'get', path: '/notes/:id/voice', who: 'member',
@@ -163,7 +245,7 @@ export const noteRoutes: Route[] = [
       const me = s.auth.user._id
       const n = await s.db.notes.findOne({ _id: z.uuid().parse(s.req.params.id) })
       const mayHear = n && (n.owner_id === me || (n.kind === 'collection' && n.state === 'kept' && (await areClose(s, me, n.owner_id)) && (await s.db.collections.countDocuments({ _id: n.of, people: me }))))
-      if (!n || !mayHear) throw missing()
+      if (!n || (!mayHear && !(n.home && (await reach(s, n.home.at, n.home.of)).open(n.home.field)))) throw missing()
       await sendRecording(s, noteKey(s, n), notePath(n), n)
     },
   },
@@ -172,7 +254,7 @@ export const noteRoutes: Route[] = [
     method: 'put', path: '/notes/:id/keep', who: 'member',
     async run(s) {
       const n = await own(s)
-      if (n.kind === 'dictate') throw new ApiError('invalid_request', 'A line has to be written.')
+      if (n.kind === 'dictate') return { note: await show(s, await settle(s, n)) }
       await s.db.jobs.deleteMany({ memory_id: n._id, kind: 'dictate' })
       await s.db.notes.updateOne({ _id: n._id }, { $set: { state: 'kept', sealed: null } })
       return { note: await show(s, { ...n, state: 'kept', sealed: null }) }
@@ -185,7 +267,7 @@ export const noteRoutes: Route[] = [
       const n = await own(s)
       const language = s.auth.user.speech_language ?? s.auth.user.language
       if (!understands(s, language)) throw new ApiError('language_unknown', 'The assistant does not know this language yet.')
-      if (n.state === 'written') throw new ApiError('invalid_request', 'It is written already.')
+      if (n.state === 'written' || n.home) throw new ApiError('invalid_request', 'It is written already.')
       await limit(s, 'dictate', s.auth.user._id, 120, DAY)
       // The text may have been written by hand meanwhile, so the words are added to it.
       const fresh = { state: 'waiting' as const, mode: 'append' as const, language, asked_at: s.now() }
