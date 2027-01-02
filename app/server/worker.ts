@@ -7,10 +7,12 @@ import { readConfig } from './config.ts'
 import { prepareOne, tryAgain } from './listening.ts'
 import { openDb } from './db.ts'
 import { mishap } from './mishap.ts'
+import { untie } from './recordings.ts'
 import { localStorage } from './storage.ts'
 
 const config = readConfig(process.env)
 const db = await openDb(config)
+await untie(db, config.masterKey)
 const services = { db, config, storage: localStorage(config.filesDir), now: () => new Date() }
 const { ffmpeg } = config.ai
 const mind = hasEars(config.ai) && hasMind(config.ai) ? localMind(config.ai) : null

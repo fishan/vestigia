@@ -11,6 +11,7 @@ import { addressOf, ApiError, countAttempt, limit, type Services } from './http.
 import { mishap } from './mishap.ts'
 import { putAsk } from './people.ts'
 import { storyText } from './reading.ts'
+import { withText } from './recordings.ts'
 
 /**
  * The door for a person's own AI: OAuth 2.1 with PKCE, and the Model Context Protocol over HTTP.
@@ -76,11 +77,11 @@ const CALLS: Record<string, (s: Services, who: Caller, input: unknown) => Promis
   async list_stories(s, who) {
     const stories = await visible(s, who)
     const [texts, asks] = await Promise.all([
-      s.db.transcripts.distinct('memory_id', { memory_id: { $in: stories.map((m) => m._id) } }),
+      withText(s, stories.map((m) => m._id)),
       s.db.asks.find({ from: who.agent._id }).sort({ _id: -1 }).limit(30).toArray(),
     ])
     const open = (memoryId: string | null) => stories.find((m) => m._id === memoryId)
-    const lines = stories.map((m) => `- ${m.title || '(no title yet)'} | recorded ${day(m.recorded_at)} | ${texts.includes(m._id) ? 'has text' : 'only a recording, no text yet'} | story_id ${m._id}`)
+    const lines = stories.map((m) => `- ${m.title || '(no title yet)'} | recorded ${day(m.recorded_at)} | ${texts.has(m._id) ? 'has text' : 'only a recording, no text yet'} | story_id ${m._id}`)
     // Whether an answer has been recorded but not opened stays the business of the person.
     const waiting = asks.filter((a) => !open(a.answer)).length
     const answered = asks.flatMap((a) => open(a.answer) ?? [])

@@ -7,11 +7,13 @@ import { tidyUp } from './memories.ts'
 import { mishap } from './mishap.ts'
 import { createProviders } from './providers.ts'
 import { createPush } from './push.ts'
+import { untie } from './recordings.ts'
 import { localStorage } from './storage.ts'
 import { counted } from './tally.ts'
 
 const config = readConfig(process.env)
 const db = await openDb(config)
+await untie(db, config.masterKey)
 const services = counted({ db, config, mailer: chooseMailer(config), providers: createProviders(config), push: createPush(config.secret), storage: localStorage(config.filesDir), now: () => new Date() })
 const server = createApp(services).listen({ port: config.port, host: config.host }, () => {
   console.log(`Vestigia server is listening on port ${config.port}`)

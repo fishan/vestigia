@@ -409,7 +409,8 @@ async function removeAccount(s: Member) {
     // The keys go with the memories, so the files cannot be read from this moment on.
     const memories = await s.db.memories.find({ owner_id: id }, { session: tx }).toArray()
     const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
-    const paths = [...memories.map((m) => `memories/${m._id}`), ...uploads.map((u) => `uploads/${u._id}`)]
+    const media = await s.db.media.find({ owner_id: id, folder: { $exists: false } }, { session: tx, projection: { _id: 1 } }).toArray()
+    const paths = [...new Set([...memories.map((m) => `memories/${m._id}`), ...media.map((f) => `voices/${f._id}`), ...uploads.flatMap((u) => [`uploads/${u._id}`, `voices/${u._id}`])])]
     await dropNotes(s, tx, { owner_id: id })
     if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
     for (const c of [s.db.memories, s.db.media, s.db.uploads, s.db.transcripts, s.db.insights, s.db.jobs, s.db.topics, s.db.hearings, s.db.collections] as { deleteMany: Services['db']['memories']['deleteMany'] }[]) await c.deleteMany({ owner_id: id }, { session: tx })

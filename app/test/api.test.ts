@@ -50,8 +50,9 @@ import { newsRoutes } from '../server/news.ts'
 import { createProviders } from '../server/providers.ts'
 import { createPush, isPushAddress } from '../server/push.ts'
 import { routes as accountRoutes } from '../server/routes.ts'
+import { listeningPath, mediaKey, originalPath, untie } from '../server/recordings.ts'
 import { localStorage } from '../server/storage.ts'
-import { seal } from '../server/vault.ts'
+import { getFile, open as unseal, openKey, putFile, seal } from '../server/vault.ts'
 import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
@@ -2397,6 +2398,94 @@ test('a question asked with the voice is heard by the two, and stands beside the
   assert.ok(!allFiles().some((f) => f.includes(first.id)))
 })
 
+test('recordings from before 2027 look and sound the same after they are untied from their story', async () => {
+  const { mary, peter } = await family()
+  const { memory, upload } = await tell(mary.cookie)
+  await share(mary, memory, peter)
+  await allow(mary.cookie, memory)
+  await ask(peter, mary, 'Кто построил дом?', memory)
+  const { upload: second } = await answer(mary, (await get(mary, '/asks')).to_me[0].id, memory)
+  await work()
+  const key = openKey(services.config.masterKey, memory, (await db.memories.findOne({ _id: memory }))!.wrapped_key)
+  const bytes = async (path: string, k: Buffer, size: number) => { const all: Buffer[] = []; for await (const x of getFile(services.storage, k, path, size)) all.push(x); return Buffer.concat(all) }
+  const again = (data: Buffer) => (async function* () { yield data })()
+  for (const f of await db.media.find().toArray()) {
+    const copy = { version: 1, mime: 'audio/mpeg', size: 300, duration_ms: 900, pauses: [] as [number, number][] }
+    await putFile(services.storage, mediaKey(services, f), listeningPath(f), again(randomBytes(300)))
+    await db.media.updateOne({ _id: f._id }, { $set: { listening: copy } })
+  }
+  const look = async () => JSON.stringify([
+    await get(mary, `/memories/${memory}`), await get(peter, `/memories/${memory}`), await assistant(mary.cookie, memory), (await call('POST', '/memories/search', { text: 'построил' }, mary.cookie)).body,
+    ...(await Promise.all([upload, second].flatMap((u) => ['', '/listening'].map(async (x) => Buffer.from(await (await fetch(`${base}/memories/${memory}/media/${u}${x}`, { headers: { Cookie: peter.cookie } })).arrayBuffer()).toString('base64'))))),
+  ])
+  const before = await look()
+
+  // Everything is put back as the older versions kept it.
+  for (const f of await db.media.find().toArray()) {
+    const own = mediaKey(services, f)
+    const home = { _id: f._id, folder: `memories/${memory}` }
+    await putFile(services.storage, key, originalPath(home), again(await bytes(originalPath(f), own, f.size)))
+    await putFile(services.storage, key, listeningPath(home), again(await bytes(listeningPath(f), own, 300)))
+    await services.storage.remove(`voices/${f._id}`)
+    for (const t of await db.transcripts.find({ media_id: f._id }).toArray()) await db.transcripts.updateOne({ _id: t._id }, { $set: { memory_id: memory, sealed: seal(key, t._id, unseal(own, t._id, t.sealed)) } } as never)
+    await db.media.updateOne({ _id: f._id }, { $set: { memory_id: memory, part: f.stories[0]!.part, ...(f.question_sealed ? { question_sealed: seal(key, f._id, unseal(own, f._id, f.question_sealed)) } : {}) }, $unset: { stories: true, wrapped_key: true } } as never)
+  }
+  assert.deepEqual([await untie(db, services.config.masterKey), await untie(db, services.config.masterKey)], [2, 0])
+  assert.equal(await look(), before)
+  await call('DELETE', `/memories/${memory}`, undefined, mary.cookie)
+  clock += 15 * 24 * 3_600_000
+  await tidyUp(services)
+  assert.deepEqual([allFiles().length, await db.media.countDocuments(), await db.transcripts.countDocuments()], [0, 0, 0])
+})
+
+test('a recording may be in two stories, and stays until the last of them is erased', async () => {
+  const { mary, peter } = await family()
+  const first = await tell(mary.cookie)
+  await share(mary, first.memory, peter)
+  await allow(mary.cookie, first.memory)
+  const sound = randomBytes(50_000)
+  await askAloud(peter, mary, sound, first.memory)
+  await work(helpers({ said: ['Как дед чинил лодку?'] }))
+  const [{ id: question }] = (await get(mary, '/asks')).to_me
+  const { upload } = await answer(mary, question, first.memory)
+  await work(helpers({ said: ['Он смолил её на берегу.'] }))
+  const second = await tell(mary.cookie)
+  const before = await usedBytes(mary.cookie)
+  // The answer is also where the second story goes on.
+  await db.media.updateOne({ _id: upload }, { $push: { stories: { id: second.memory, part: 2 } } })
+
+  const seen = async (who: Someone, memory: string) => (await get(who, `/memories/${memory}`)).memory
+  assert.deepEqual([(await seen(mary, first.memory)).media.map((m: any) => m.id), (await seen(mary, second.memory)).media.map((m: any) => m.id)], [[first.upload, upload], [second.upload, upload]])
+  assert.match((await seen(mary, second.memory)).media[1].question, /Как дед чинил лодку/)
+  for (const memory of [first.memory, second.memory]) assert.equal((await listen(mary.cookie, { memory, upload })).bytes.toString(), 'He was kind')
+  assert.deepEqual([(await listen(peter.cookie, { memory: first.memory, upload })).status, (await listen(peter.cookie, { memory: second.memory, upload })).status], [200, 404], 'each story is opened by itself')
+  const fix = (memory: string, version: number, text: string) => call('PUT', `/memories/${memory}/transcript`, { media_id: upload, version, texts: [text] }, mary.cookie)
+  assert.equal((await fix(second.memory, 1, 'Он смолил лодку на берегу.')).status, 200)
+  const wordsIn = async (memory: string) => (await assistant(mary.cookie, memory)).transcript.find((t: any) => t.media_id === upload).segments[0].text
+  assert.deepEqual([await wordsIn(first.memory), await wordsIn(second.memory)], ['Он смолил лодку на берегу.', 'Он смолил лодку на берегу.'], 'there is one text, as there is one voice')
+  clock += 1000
+  const { id: note } = (await sayNote(mary, 'kind=dictate', Buffer.from('fix'))).body.note
+  await work(helpers({ said: ['Слова'] }))
+  assert.equal((await call('PUT', `/notes/${note}/keep`, { at: 'memory', of: first.memory, field: `words.${upload}.0` }, mary.cookie)).status, 200)
+
+  const spoken = await usedBytes(mary.cookie)
+  const erase = async (memory: string) => { await call('DELETE', `/memories/${memory}`, undefined, mary.cookie); clock += 15 * 24 * 3_600_000; await tidyUp(services) }
+  await erase(first.memory)
+  assert.equal(await usedBytes(mary.cookie), spoken - first.whole.length, 'only what was nowhere else is gone')
+  assert.ok(spoken > before)
+  const left = await signIn('mary@example.com')
+  mary.cookie = left.cookie
+  assert.equal((await listen(mary.cookie, { memory: second.memory, upload })).bytes.toString(), 'He was kind')
+  const media = (await seen(mary, second.memory)).media[1]
+  assert.deepEqual([media.question_voice, (await hearAsk(mary, question)).bytes.equals(sound), await wordsIn(second.memory)], [question, true, 'Он смолил лодку на берегу.'])
+  assert.deepEqual((await db.notes.findOne({ _id: note }))!.home, { at: 'memory', of: second.memory, field: `words.${upload}.0` })
+
+  await erase(second.memory)
+  assert.deepEqual([await db.media.countDocuments(), await db.transcripts.countDocuments(), await db.notes.countDocuments(), await db.asks.countDocuments(), allFiles().length], [0, 0, 0, 0, 0])
+  mary.cookie = (await signIn('mary@example.com')).cookie
+  assert.equal(await usedBytes(mary.cookie), 0)
+})
+
 test('every question has a page of its own, and the answer is there only for those who may hear it', async () => {
   const { mary, peter } = await family()
   const stranger = await named('x@example.com', 'Чужой')
@@ -3750,7 +3839,7 @@ test('the whole archive can be taken away at any time and needs no Vestigia', as
   assert.ok(!JSON.stringify(data).includes(gone.memory) && !JSON.stringify(data).includes(foreign.memory))
 
   // One damaged recording does not keep the others.
-  const [broken] = allFiles().filter((f) => f.includes(two.memory))
+  const [broken] = allFiles().filter((f) => f.includes(two.upload))
   writeFileSync(broken!, readFileSync(broken!).fill(0, 100, 200))
   const again = (await take()).files
   assert.ok(again.get(voices[0]!)!.equals(one.whole) && !again.has(voices[1]!) && again.get('НЕ УДАЛОСЬ ПРОЧИТАТЬ.txt')!.toString().includes(voices[1]!))

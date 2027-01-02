@@ -98,7 +98,7 @@ async function statistics(s: Member) {
   const { db } = s
   const seen = (days: number) => db.sessions.distinct('user_id', { expires_at: { $gt: new Date(s.now().getTime() + SESSION_MS - days * DAY) } }).then((x) => x.length)
   const grown = (days: number) => db.media.aggregate<{ bytes: number }>([{ $match: { created_at: { $gt: ago(s, days * DAY) } } }, { $group: { _id: null, bytes: { $sum: '$size' } } }]).toArray().then((x) => x[0]?.bytes ?? 0)
-  const sound = [{ $lookup: { from: 'media_files', localField: '_id', foreignField: 'memory_id', pipeline: [{ $project: { duration_ms: 1, size: 1 } }], as: 'media' } }, { $set: { ms: { $sum: '$media.duration_ms' }, bytes: { $sum: '$media.size' } } }]
+  const sound = [{ $lookup: { from: 'media_files', localField: '_id', foreignField: 'stories.id', pipeline: [{ $project: { duration_ms: 1, size: 1 } }], as: 'media' } }, { $set: { ms: { $sum: '$media.duration_ms' }, bytes: { $sum: '$media.size' } } }]
   const [people, new7, new30, active7, active30, removed, withEmail, providers, onlyCard, terms, used, languages, bytes7, bytes30, bonds, asked, answered, circles, keepers, exports, corpus] = await Promise.all([
     db.users.countDocuments(), db.users.countDocuments({ created_at: { $gt: ago(s, 7 * DAY) } }), db.users.countDocuments({ created_at: { $gt: ago(s, 30 * DAY) } }), seen(7), seen(30),
     db.counters.findOne({ _id: 'accounts-removed' }), db.users.countDocuments({ email: { $type: 'string' } }),

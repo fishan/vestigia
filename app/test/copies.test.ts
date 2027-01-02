@@ -15,8 +15,9 @@ import { newId } from '../server/crypto.ts'
 import { openDb, type Db } from '../server/db.ts'
 import type { Services } from '../server/http.ts'
 import { eraseMemory, removeErasedFiles } from '../server/memories.ts'
+import { untie } from '../server/recordings.ts'
 import { localStorage } from '../server/storage.ts'
-import { newKey, openKey, plainSize, putFile, seal } from '../server/vault.ts'
+import { newKey, open, openKey, plainSize, putFile, seal } from '../server/vault.ts'
 import { startMongo } from '../scripts/mongo.ts'
 
 /** A storage with the manners of S3: it checks hashes, gives lists in pages, and answers with XML. */
@@ -84,14 +85,16 @@ beforeEach(async () => {
 
 const DAY = 24 * 3_600_000
 async function* once(data: Buffer) { yield data }
-async function story(size = 200_000) {
+async function story(size = 200_000, old = false) {
   const _id = newId(clock), at = new Date(clock), sound = randomBytes(size)
   const wrapped_key = newKey(config.masterKey, _id)
+  // As it was before 2027: the recording lies in the folder of its story and is locked with its key.
   const media = newId(clock), path = `memories/${_id}/original/${media}`
   const file = await putFile(s.storage, openKey(config.masterKey, _id, wrapped_key), path, once(sound))
   await db.memories.insertOne({ _id, owner_id: 'mary', client_id: randomUUID(), status: 'saved', title: 'Сад', description: '', language: 'ru', access: { level: 'private' }, wrapped_key, version: 1, recorded_at: at, created_at: at, updated_at: at, deleted_at: null })
-  await db.media.insertOne({ _id: media, memory_id: _id, owner_id: 'mary', role: 'original', part: 1, kind: 'audio', mime: 'audio/webm', ...file, duration_ms: 1000, derived_from: null, copies: [{ provider: 'local', path, checked_at: at, ok: true }], storage_version: 1, created_at: at })
-  return { _id, media, path, sound }
+  await db.media.insertOne({ _id: media, memory_id: _id, owner_id: 'mary', role: 'original', part: 1, kind: 'audio', mime: 'audio/webm', ...file, duration_ms: 1000, derived_from: null, copies: [{ provider: 'local', path, checked_at: at, ok: true }], storage_version: 1, created_at: at } as never)
+  if (!old) await untie(db, config.masterKey)
+  return { _id, media, path, sound, key: openKey(config.masterKey, _id, wrapped_key) }
 }
 async function question() {
   const _id = newId(clock), sound = randomBytes(5000), wrapped_key = newKey(config.masterKey, _id), key = openKey(config.masterKey, _id, wrapped_key)
@@ -176,6 +179,29 @@ test('one missing recording does not keep the others', async () => {
   rmSync(here(one.path))
   assert.equal(await sendNew(s), 1)
   assert.deepEqual([...kept.keys()], [two.path])
+})
+
+test('a copy from the time when a recording belonged to one story comes back too, with its photographs', async () => {
+  const one = await story(200_000, true)
+  const photo = `memories/${one._id}/photos/p1`, picture = randomBytes(900)
+  const file = await putFile(s.storage, one.key, photo, once(picture))
+  await db.memories.updateOne({ _id: one._id }, { $set: { photos: [{ id: 'p1', path: photo, mime: 'image/png', ...file, created_at: new Date(clock) } as never] } })
+  const text = newId(clock)
+  await db.transcripts.insertOne({ _id: text, memory_id: one._id, owner_id: 'mary', media_id: one.media, kind: 'machine', language: 'ru', engine: null, sealed: seal(one.key, text, [{ start_ms: 0, end_ms: 900, text: 'Сад у реки' }]), version: 1, created_at: new Date(clock) } as never)
+  await db.users.insertOne({ _id: 'mary', display_name: 'Мария', used_bytes: 0, version: 1, created_at: new Date(clock) } as never)
+  await Promise.all([one.path, photo].map(async (path) => s.cloud.send(path, await s.storage.file(path))))
+  await copyDatabase(s)
+  const other = await openDb({ mongoUrl: mongo.url, mongoDb: 'older' })
+  const back = await bringBack({ ...s, db: other, storage: localStorage(join(folder, 'older')) })
+  assert.deepEqual([back.whole, back.lost], [2, []])
+  const media = (await other.media.findOne())!
+  assert.deepEqual([media.stories, media.folder, 'memory_id' in media, 'part' in media], [[{ id: one._id, part: 1 }], `memories/${one._id}`, false, false])
+  const words = (await other.transcripts.findOne())!
+  assert.equal('memory_id' in words, false)
+  assert.deepEqual(open(openKey(config.masterKey, media._id, media.wrapped_key), text, words.sealed), [{ start_ms: 0, end_ms: 900, text: 'Сад у реки' }])
+  assert.equal(await untie(other, config.masterKey), 0, 'once is enough')
+  await db.transcripts.deleteMany({})
+  await other.close()
 })
 
 test('everything comes back into an empty place from the cloud and the master key', async () => {

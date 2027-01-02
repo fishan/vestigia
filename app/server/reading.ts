@@ -5,7 +5,7 @@ import { newId, newToken, sha256 } from './crypto.ts'
 import type { Language, Memory, Reading } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, countAttempt, limit, type Core, type Member, type Route, type Services } from './http.ts'
-import { questionOf } from './memories.ts'
+import { lineOf, questionOf, withText } from './recordings.ts'
 
 /**
  * The text of chosen stories for a chat that cannot connect to anything: by a secret link that the chat opens itself,
@@ -21,12 +21,12 @@ export type StoryText = { text: string; facts: string[]; machine: boolean }
 /** What was said in a story, with the questions it answers, and what the author has confirmed. Null while there is no text. */
 export async function storyText(s: Core, memory: Memory, asked: string): Promise<StoryText | null> {
   const [parts, media, insight] = await Promise.all([
-    heard(s, memory), s.db.media.find({ memory_id: memory._id }).sort({ part: 1, _id: 1 }).toArray(), s.db.insights.findOne({ _id: memory._id }),
+    heard(s, memory), lineOf(s, memory._id), s.db.insights.findOne({ _id: memory._id }),
   ])
   if (!parts.length) return null
   return {
     text: parts.map((p) => {
-      const question = questionOf(s, memory, media.find((m) => m._id === p.media_id)!)
+      const question = questionOf(s, media.find((m) => m._id === p.media_id)!)
       return `${question ? `[${asked}: ${question}]\n` : ''}${p.segments.map((x) => x.text).join(' ')}`
     }).join('\n\n'),
     facts: thoughtsOf(s, memory, insight).facts.filter((f) => f.confirmed_by_author).map((f) => `${f.value}${f.note ? ` (${f.note})` : ''}`),
@@ -96,7 +96,7 @@ async function stateOf(s: Member) {
     s.db.memories.find({ owner_id: me, status: 'saved' }, { projection: { title: 1, recorded_at: 1 } }).sort({ _id: -1 }).limit(1000).toArray(),
     s.db.readings.find({ user_id: me, expires_at: { $gt: s.now() } }).sort({ _id: -1 }).toArray(),
   ])
-  const told = new Set(await s.db.transcripts.distinct('memory_id', { memory_id: { $in: stories.map((m) => m._id) } }))
+  const told = await withText(s, stories.map((m) => m._id))
   return {
     stories: stories.map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, text: told.has(m._id) })),
     links: links.map((l) => ({ id: l._id, stories: l.memories.length, expires_at: l.expires_at, opened: l.opened, last_at: l.last_at })),

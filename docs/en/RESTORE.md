@@ -101,6 +101,10 @@ Do not close this window and do not let the computer sleep: the archive works wh
 - Open one old story and one of the latest, and listen to both.
 - Record a short new story. Within five minutes it goes to the cloud.
 
+### If a new version has damaged the database
+
+When a new version changes the order of things in the database, `npm run live` first copies the database as it was into `app/.data/live/mongo-before` and keeps it for a month. To go back: stop the program, rename `mongo` to something else, rename `mongo-before` to `mongo`, delete the file `layout`, and start the version of the program you had before. Stories recorded since then stay only in the folder you have renamed, so do not delete it.
+
 ## What changes for people
 
 - Everyone has to sign in again. Email, Google, the card, and the other ways to sign in stay the same.

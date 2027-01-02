@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import type { Request } from 'express'
 import { MongoServerError, type ClientSession } from 'mongodb'
 import { z } from 'zod'
-import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, plan, textsOf, withdrawDonations, type Opening } from './assistant.ts'
+import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, textsOf, withdrawDonations, type Opening } from './assistant.ts'
 import { circleFor, circlesOf, enterCircle, together } from './circles.ts'
 import { newId, sha256 } from './crypto.ts'
 import { SPEECH, understands } from './ai/speech.ts'
@@ -16,6 +16,7 @@ import { mishap } from './mishap.ts'
 import { knock, tell, untell } from './news.ts'
 import { dropNotes, dropVoices, tellOfForgotten } from './notes.ts'
 import { answerAsk, areClose, dropAnswered } from './people.ts'
+import { lineOf, linesOf, listeningPath, mediaKey, originalPath, partIn, pathsOf, questionOf } from './recordings.ts'
 import { themesInput, themesOf } from './themes.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -66,8 +67,6 @@ export const hasPictures = (head: Buffer) => { const text = head.toString('latin
 export function onlySound(body: Buffer) {
   if (hasPictures(body)) throw new ApiError('video_off', 'Only sound is recorded here for now.')
 }
-export const originalPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/original/${m._id}`
-export const listeningPath = (m: { _id: string; memory_id: string }) => `memories/${m.memory_id}/listening/${m._id}`
 export const partPath = (u: Pick<Upload, '_id'>, n: number, hash: string) => `uploads/${u._id}/${n}-${hash}`
 const uniqueViolation = (error: unknown) => error instanceof MongoServerError && error.code === 11000
 
@@ -102,9 +101,9 @@ export const participantsOf = (s: Core, m: Memory): Participant[] =>
 /** What a listener sees. Descriptions and facts stay with the owner. */
 export async function showShared(s: Member, list: Memory[]) {
   const owners = await s.db.users.find({ _id: { $in: list.map((m) => m.owner_id) } }, { projection: { display_name: 1 } }).toArray()
-  const media = await s.db.media.find({ memory_id: { $in: list.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
+  const lines = await linesOf(s, list.map((m) => m._id))
   return list.map((m) => {
-    const owned = media.filter((f) => f.memory_id === m._id)
+    const owned = lines.get(m._id)!
     const { id: memoryId, title, recorded_at, language, media: files, photos, status, version, participants } = show(s, m, owned)
     const masked = files.map((f, i) => (owned[i]!.question_voice?.from === s.auth.user._id ? f : { ...f, question_voice: null }))
     const access = m.access.people?.find((p) => p.id === s.auth.user._id)
@@ -117,9 +116,6 @@ export async function showShared(s: Member, list: Memory[]) {
     }
   })
 }
-
-/** Which question a recording answers. */
-export const questionOf = (s: Core, m: Memory, f: MediaFile) => (f.question_sealed ? open(keyOf(s, m), f._id, f.question_sealed) as string : null)
 
 /** Who asked it: the name stands before the question. The assistant has no name. */
 const askedBy = (f: MediaFile, question: string | null) => {
@@ -151,9 +147,9 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   deleted_at: m.deleted_at,
   erased_after: m.deleted_at && new Date(m.deleted_at.getTime() + RESTORE_MS),
   photos: memoryPhotosOf(s, m),
-  media: media.map((f) => ({ question_by: askedBy(f, questionOf(s, m, f)), id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f), question_voice: f.question_voice?.ask ?? null, listening: listeningOf(f) })),
+  media: media.map((f) => ({ question_by: askedBy(f, questionOf(s, f)), id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, f), question_voice: f.question_voice?.ask ?? null, listening: listeningOf(f) })),
 })
-const showOne = async (s: Services, m: Memory) => show(s, m, await s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray())
+const showOne = async (s: Services, m: Memory) => show(s, m, await lineOf(s, m._id))
 
 export const keyOf = (s: Core, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
 /** The file goes with the next cleaning, and from the second copy after it. */
@@ -254,18 +250,20 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
       throw new ApiError('parts_missing', 'Not all parts have arrived yet.')
     }
     const memory = (await s.db.memories.findOne({ _id: upload.memory_id }))!
+    // While they were arriving, the parts belonged to the story. The recording is its own.
     const secret = keyOf(s, memory)
     const media: MediaFile = {
-      _id: upload._id, client_id: upload.client_id, question_sealed: null, memory_id: memory._id, owner_id: upload.owner_id, role: 'original', part: 1, kind: upload.kind, mime: upload.mime,
+      _id: upload._id, client_id: upload.client_id, question_sealed: null, stories: [], wrapped_key: newKey(s.config.masterKey, upload._id), owner_id: upload.owner_id, role: 'original', kind: upload.kind, mime: upload.mime,
       size: 0, duration_ms: expected?.duration_ms ?? null, sha256: '', derived_from: null, copies: [], storage_version: 1, created_at: now,
     }
+    const own = mediaKey(s, media)
     const path = originalPath(media)
     async function* pieces() {
       for (const p of whole) yield* getFile(s.storage, secret, partPath(upload!, p.n, p.sha256), p.size)
     }
-    Object.assign(media, await putFile(s.storage, secret, path, pieces()))
+    Object.assign(media, await putFile(s.storage, own, path, pieces()))
     const check = createHash('sha256')
-    for await (const piece of getFile(s.storage, secret, path, media.size)) check.update(piece)
+    for await (const piece of getFile(s.storage, own, path, media.size)) check.update(piece)
     if (check.digest('hex') !== media.sha256) throw new Error('The stored original differs from what was received')
     media.copies = [{ provider: s.storage.name, path, checked_at: s.now(), ok: true }]
 
@@ -273,16 +271,17 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
     const saved = await s.db.transaction(async (tx) => {
       const { deletedCount } = await s.db.uploads.deleteOne({ _id: uploadId, closing_at: now }, { session: tx })
       if (!deletedCount) throw new Error('Another process is finishing this recording')
-      const others = await s.db.media.countDocuments({ memory_id: memory._id }, { session: tx })
-      media.part = others + 1
-      const own = upload.question_id ? await answerQuestion(s, tx, memory, upload.question_id) : null
-      const ask = upload.question_id && !own ? await answerAsk(s, tx, memory, upload.question_id) : null
-      const question = own ?? ask?.text
-      if (question) media.question_sealed = seal(secret, media._id, question)
+      const line = await lineOf(s, memory._id, tx)
+      const others = line.length
+      media.stories = [{ id: memory._id, part: Math.max(0, ...line.map((f) => partIn(f, memory._id))) + 1 }]
+      const asked = upload.question_id ? await answerQuestion(s, tx, memory, upload.question_id) : null
+      const ask = upload.question_id && !asked ? await answerAsk(s, tx, memory, upload.question_id) : null
+      const question = asked ?? ask?.text
+      if (question) media.question_sealed = seal(own, media._id, question)
       if (ask) media.ask = upload.question_id!
       if (ask?.voice) media.question_voice = ask.voice
       const talk = upload.talk ? (open(secret, `talk:${upload._id}`, upload.talk) as Opening) : null
-      if (!question && talk?.opening) media.question_sealed = seal(secret, media._id, talk.opening)
+      if (!question && talk?.opening) media.question_sealed = seal(own, media._id, talk.opening)
       await s.db.media.insertOne(media, { session: tx })
       if (talk) await beginTalk(s, tx, memory)
       await afterRecording(s, tx, memory, media)
@@ -300,7 +299,7 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
   } catch (error) {
     await reopen()
     // The memory was erased meanwhile; what has just been written must not stay behind.
-    if (!(await s.db.memories.countDocuments({ _id: upload.memory_id }))) await s.storage.remove(`memories/${upload.memory_id}`)
+    if (!(await s.db.memories.countDocuments({ _id: upload.memory_id }))) await s.storage.remove(`voices/${uploadId}`)
     throw error
   }
 }
@@ -308,14 +307,17 @@ export async function finishUpload(s: Services, uploadId: string, expected?: { p
 /** Destroys the key first: from that moment the files cannot be read, even if removing them fails. */
 export async function eraseMemory(s: Services, memory: Memory) {
   await s.db.transaction(async (tx) => {
-    const files = await s.db.media.find({ memory_id: memory._id }, { session: tx }).toArray()
+    const line = await lineOf(s, memory._id, tx)
+    // What is in another story too stays there.
+    const [files, shared] = [line.filter((f) => f.stories.length === 1), line.filter((f) => f.stories.length > 1)]
     const uploads = await s.db.uploads.find({ memory_id: memory._id }, { session: tx }).toArray()
     const size = [...files, ...uploads.flatMap((u) => u.parts), ...(memory.photos ?? [])].reduce((sum, f) => sum + f.size, 0)
     const { deletedCount } = await s.db.memories.deleteOne({ _id: memory._id }, { session: tx })
     if (!deletedCount) return
-    await s.db.media.deleteMany({ memory_id: memory._id }, { session: tx })
+    await s.db.media.deleteMany({ _id: { $in: files.map((f) => f._id) } }, { session: tx })
+    await s.db.transcripts.deleteMany({ media_id: { $in: files.map((f) => f._id) } }, { session: tx })
+    for (const f of shared) await letGo(s, tx, f, memory._id)
     await s.db.uploads.deleteMany({ memory_id: memory._id }, { session: tx })
-    await s.db.transcripts.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.hearings.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.consents.deleteMany({ memory_id: memory._id }, { session: tx })
     await s.db.jobs.deleteMany({ memory_id: memory._id }, { session: tx })
@@ -325,10 +327,23 @@ export async function eraseMemory(s: Services, memory: Memory) {
     await s.db.asks.updateMany({ about: memory._id }, { $set: { about: null } }, { session: tx })
     await s.db.users.updateOne({ _id: memory.owner_id }, { $inc: { used_bytes: -size } }, { session: tx })
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
-    for (const u of uploads) await s.db.erasures.insertOne({ _id: `uploads/${u._id}` }, { session: tx })
-    await s.db.erasures.insertOne({ _id: `memories/${memory._id}` }, { session: tx })
+    const folder = `memories/${memory._id}`
+    await eraseNow(s, tx, [
+      ...uploads.flatMap((u) => [`uploads/${u._id}`, `voices/${u._id}`]), ...files.filter((f) => f.folder !== folder).flatMap(pathsOf),
+      // Everything that was made for this story lies here, unless another story still needs a recording from it.
+      ...(shared.some((f) => f.folder === folder) ? [`${folder}/photos`, ...files.filter((f) => f.folder === folder).flatMap(pathsOf)] : [folder]),
+    ])
     await dropNotes(s, tx, { $or: [{ kind: 'memory', of: memory._id }, { 'home.at': 'memory', 'home.of': memory._id }] })
   })
+}
+
+/** A recording leaves a story that is being erased. What belongs to the recording goes on with it: the question it answers and the voice of the corrections. */
+async function letGo(s: Services, tx: ClientSession, f: MediaFile, memoryId: string) {
+  const next = f.stories.find((x) => x.id !== memoryId)!.id
+  await s.db.media.updateOne({ _id: f._id }, { $pull: { stories: { id: memoryId } } }, { session: tx })
+  const ask = f.ask ?? f.question_voice?.ask
+  if (ask) await s.db.asks.updateOne({ _id: ask, answer: memoryId }, { $set: { answer: next } }, { session: tx })
+  await s.db.notes.updateMany({ 'home.at': 'memory', 'home.of': memoryId, 'home.field': { $regex: `^words\\.${f._id}\\.` } }, { $set: { 'home.of': next } }, { session: tx })
 }
 
 /** An answer of which nothing usable has arrived. The memory itself stays. */
@@ -343,7 +358,7 @@ async function dropUpload(s: Services, upload: Upload) {
 }
 
 /** What server/copies.ts sends to the second place. */
-const COPIED = /^(memories|asks|about_greeting|about_photos|notes)\//
+const COPIED = /^(memories|voices|asks|about_greeting|about_photos|notes)\//
 
 /** Removes files that no longer have a key. The list is kept until each one is really gone. */
 export async function removeErasedFiles(s: Services) {
@@ -389,7 +404,7 @@ async function changeStatus(s: Member, memory: Memory, to: 'saved' | 'deleted') 
       { returnDocument: 'after', session: tx },
     )
     if (m) await countDropped(s, tx, m, to === 'deleted' ? at : memory.deleted_at ?? at, to === 'saved')
-    if (m && to === 'saved') await s.db.media.updateMany({ memory_id: m._id, listening_error: 'DELETED' }, { $unset: { listening_tries: true, listening_error: true } }, { session: tx })
+    if (m && to === 'saved') await s.db.media.updateMany({ 'stories.id': m._id, listening_error: 'DELETED' }, { $unset: { listening_tries: true, listening_error: true } }, { session: tx })
     if (m) await record(s.db, tx, { chain: userChain(userId), type: to === 'deleted' ? 'MemoryDeleted' : 'MemoryRestored', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, at })
     return m
   })
@@ -440,8 +455,8 @@ export const memoryRoutes: Route[] = [
         .sort({ _id: -1 }).limit(q.limit + 1).toArray()
       const items = list.slice(0, q.limit)
       if (q.shared) return { items: await showShared(s, items), next_cursor: list.length > q.limit ? items.at(-1)!._id : null }
-      const media = await s.db.media.find({ memory_id: { $in: items.map((m) => m._id) } }).sort({ part: 1, _id: 1 }).toArray()
-      return { items: items.map((m) => show(s, m, media.filter((f) => f.memory_id === m._id))), next_cursor: list.length > q.limit ? items.at(-1)!._id : null }
+      const lines = await linesOf(s, items.map((m) => m._id))
+      return { items: items.map((m) => show(s, m, lines.get(m._id)!)), next_cursor: list.length > q.limit ? items.at(-1)!._id : null }
     },
   },
   {
@@ -515,7 +530,7 @@ export const memoryRoutes: Route[] = [
         talk: z.strictObject({ opening: z.string().trim().min(3).max(2000).nullable(), title }).nullable().default(null),
       }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id, ['draft', 'saved'])
-      const known = await s.db.media.findOne({ memory_id: memory._id, client_id })
+      const known = await s.db.media.findOne({ 'stories.id': memory._id, client_id })
       if (known) return { id: known._id, received: [], done: true, max_part: MAX_PART }
       const at = s.now()
       const upload: Upload = { _id: newId(at.getTime()), client_id, question_id, memory_id: memory._id, owner_id: memory.owner_id, ...media, parts: [], closing_at: null, created_at: at, updated_at: at }
@@ -592,7 +607,7 @@ export const memoryRoutes: Route[] = [
       if (upload) {
         if (body.duration_ms !== null && body.duration_ms < MIN_STORY_MS) {
           const memory = await s.db.memories.findOne({ _id: upload.memory_id })
-          if (memory && memory.status === 'draft' && (await s.db.media.countDocuments({ memory_id: memory._id })) === 0) {
+          if (memory && memory.status === 'draft' && (await s.db.media.countDocuments({ 'stories.id': memory._id })) === 0) {
             await eraseMemory(s, memory)
           } else {
             await dropUpload(s, upload)
@@ -605,7 +620,7 @@ export const memoryRoutes: Route[] = [
       }
       // Finished already, and the answer was lost, or it is being finished right now.
       const done = await s.db.media.findOne({ _id: String(s.req.params.id), owner_id: s.auth.user._id })
-      if (done) return { memory: await showOne(s, await openMemory(s, done.memory_id, ['saved', 'deleted'])) }
+      if (done) return { memory: await showOne(s, await openMemory(s, done.stories[0]?.id, ['saved', 'deleted'])) }
       if (upload) throw new ApiError('parts_missing', 'The recording is being put together. Please ask again in a moment.')
       throw missing()
     },
@@ -647,10 +662,10 @@ export const memoryRoutes: Route[] = [
     method: 'get', path: '/memories/:id/media/:media', who: 'member',
     async run(s) {
       const memory = await openToHear(s, s.req.params.id)
-      const file = await s.db.media.findOne({ _id: String(s.req.params.media), memory_id: memory._id })
+      const file = await s.db.media.findOne({ _id: String(s.req.params.media), 'stories.id': memory._id })
       if (!file) throw missing()
       const name = `vestigia-${memory.recorded_at.toISOString().slice(0, 10)}-${sha256(file._id).slice(0, 6)}.${EXTENSIONS[file.mime.split('/')[1]!]}`
-      await sendRecording(s, keyOf(s, memory), originalPath(file), file, s.req.query.download === undefined ? undefined : name)
+      await sendRecording(s, mediaKey(s, file), originalPath(file), file, s.req.query.download === undefined ? undefined : name)
     },
   },
   {
@@ -658,9 +673,9 @@ export const memoryRoutes: Route[] = [
     method: 'get', path: '/memories/:id/media/:media/listening', who: 'member',
     async run(s) {
       const memory = await openToHear(s, s.req.params.id)
-      const file = await s.db.media.findOne({ _id: String(s.req.params.media), memory_id: memory._id })
+      const file = await s.db.media.findOne({ _id: String(s.req.params.media), 'stories.id': memory._id })
       if (!file?.listening) throw missing()
-      await sendRecording(s, keyOf(s, memory), listeningPath(file), file.listening)
+      await sendRecording(s, mediaKey(s, file), listeningPath(file), file.listening)
     },
   },
   {

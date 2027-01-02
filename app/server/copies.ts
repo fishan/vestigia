@@ -7,8 +7,9 @@ import { aboutKey, greetingPath } from './about.ts'
 import type { About, Ask, Db, MediaFile, Note } from './db.ts'
 import { mishap } from './mishap.ts'
 import { noteKey, notePath } from './notes.ts'
-import { keyOf, originalPath } from './memories.ts'
+import { keyOf } from './memories.ts'
 import { askKey, askPath } from './people.ts'
+import { mediaKey, originalPath, untie } from './recordings.ts'
 import type { LocalStorage, Storage } from './storage.ts'
 import { getFile, plainSize, putFile } from './vault.ts'
 import type { Config } from './config.ts'
@@ -46,11 +47,11 @@ async function* linesOf(source: AsyncIterable<Buffer>) {
 /** A recording that is kept as a file: an answer, a story, a question asked with the voice, or a greeting. */
 type Kept = { path: string; key: Buffer; size: number; sha256: string; mark(provider: string, ok: boolean): Promise<boolean> }
 
-async function ofMedia(s: Pick<Copying, 'db' | 'config' | 'now'>, f: MediaFile): Promise<Kept | null> {
-  const memory = await s.db.memories.findOne({ _id: f.memory_id })
-  if (!memory) return null
+function ofMedia(s: Pick<Copying, 'db' | 'config' | 'now'>, f: MediaFile): Kept | null {
+  // Its story was erased before recordings had keys of their own.
+  if (!f.wrapped_key) return null
   return {
-    path: originalPath(f), key: keyOf(s as never, memory), size: f.size, sha256: f.sha256,
+    path: originalPath(f), key: mediaKey(s, f), size: f.size, sha256: f.sha256,
     async mark(provider, ok) {
       const at = s.now()
       const { matchedCount } = await s.db.media.updateOne({ _id: f._id, 'copies.provider': provider }, { $set: { 'copies.$.checked_at': at, 'copies.$.ok': ok } })
@@ -117,7 +118,7 @@ export async function sendNew(s: Copying) {
     await s.db.erasures.deleteOne({ _id: path })
   }
   const waiting = [
-    ...(await s.db.media.find({ 'copies.provider': { $ne: 'cloud' } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((f) => () => ofMedia(s, f)),
+    ...(await s.db.media.find({ 'copies.provider': { $ne: 'cloud' } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((f) => async () => ofMedia(s, f)),
     ...(await s.db.memories.find({ photos: { $elemMatch: { 'copies.cloud': { $exists: false } } } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).flatMap((m) => (m.photos ?? []).filter((p) => !p.copies?.cloud).map((p) => async () => ofMemoryPhoto(s, m, p))),
     ...(await s.db.asks.find({ voice: { $exists: true }, 'voice.copies.cloud': { $exists: false } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((a) => async () => ofAsk(s, a)),
     ...(await s.db.abouts.find({ ...GREETED, 'greeting.copies.cloud': { $exists: false } }).sort({ _id: 1 }).limit(AT_ONCE).toArray()).map((a) => async () => ofGreeting(s, a)),
@@ -197,7 +198,7 @@ export async function checkOld(s: Copying) {
   let healed = 0
   const memPhotos = memPhotoDocs.flatMap((m) => (m.photos ?? []).filter((p) => p.copies?.cloud && p.copies.cloud.checked_at < before).map((p) => ofMemoryPhoto(s, m, p)))
   const aboutPhotos = photoDocs.flatMap((a) => (a.photos ?? []).filter((p) => p.copies?.cloud && p.copies.cloud.checked_at < before).map((p) => ofAboutPhoto(s, a, p)))
-  for (const f of [...await Promise.all(media.map((m) => ofMedia(s, m))), ...memPhotos, ...asks.map((a) => ofAsk(s, a)), ...greetings.map((a) => ofGreeting(s, a)), ...aboutPhotos, ...notes.map((n) => ofNote(s, n))]) {
+  for (const f of [...media.map((m) => ofMedia(s, m)), ...memPhotos, ...asks.map((a) => ofAsk(s, a)), ...greetings.map((a) => ofGreeting(s, a)), ...aboutPhotos, ...notes.map((n) => ofNote(s, n))]) {
     if (!f) continue
     const here = await isWhole(s.storage, f).catch(() => false)
     // A line that is down says nothing about the copy.
@@ -232,6 +233,8 @@ export async function bringBack(s: Copying, chosen?: string) {
     if (list.length >= 500) await s.db.fill(name, list.splice(0))
   }
   for (const [name, list] of waiting) if (list.length) await s.db.fill(name, list)
+  // A copy may be older than the day when recordings got keys of their own.
+  await untie(s.db, s.config.masterKey)
   // Copies for listening are not kept there and are made anew.
   await s.db.media.updateMany({}, { $unset: { listening: true, listening_tries: true, listening_error: true } })
   const lost: string[] = []
@@ -248,9 +251,11 @@ export async function bringBack(s: Copying, chosen?: string) {
       lost.push(f.path)
     }
   }
-  for await (const m of s.db.media.find()) { const f = await ofMedia(s, m); if (f) await one(f) }
+  for await (const m of s.db.media.find()) { const f = ofMedia(s, m); if (f) await one(f) }
   for await (const a of s.db.asks.find({ voice: { $exists: true } })) await one(ofAsk(s, a))
+  for await (const m of s.db.memories.find({ 'photos.0': { $exists: true } })) for (const p of m.photos ?? []) await one(ofMemoryPhoto(s, m, p))
   for await (const a of s.db.abouts.find(GREETED)) await one(ofGreeting(s, a))
+  for await (const a of s.db.abouts.find({ 'photos.0': { $exists: true } })) for (const p of a.photos ?? []) await one(ofAboutPhoto(s, a, p))
   for await (const n of s.db.notes.find()) await one(ofNote(s, n))
   return { from: new Date(timeOf(copy.path)), whole, lost, people: await s.db.users.countDocuments(), stories: await s.db.memories.countDocuments() }
 }

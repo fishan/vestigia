@@ -15,7 +15,8 @@ import { englishName, speechHere, understands, wordsOf, type Speech } from './ai
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { askKey, askPath, LEADS_AWAY } from './people.ts'
 import { dropVoices, hearNote, notUnderstood } from './notes.ts'
-import { keyOf, openMemory, originalPath, participantsOf, partPath, questionOf } from './memories.ts'
+import { keyOf, openMemory, participantsOf, partPath } from './memories.ts'
+import { lineOf, mediaKey, originalPath, questionOf } from './recordings.ts'
 import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
 const MINUTE = 60_000
@@ -156,10 +157,8 @@ async function hearAsk(s: Core, ears: Ears, askId: string) {
   await s.db.transaction(async (tx) => {
     const now = await s.db.asks.findOneAndUpdate({ _id: ask._id }, { $set: { sealed: seal(key, 'ask', words) } }, { returnDocument: 'after', session: tx })
     // The answer may have come sooner than the words of the question.
-    const memory = now?.answer && (await s.db.memories.findOne({ _id: now.answer }, { session: tx }))
-    if (!memory) return
-    const media = await s.db.media.findOne({ memory_id: memory._id, 'question_voice.ask': ask._id }, { session: tx })
-    if (media) await s.db.media.updateOne({ _id: media._id }, { $set: { question_sealed: seal(keyOf(s, memory), media._id, `${from.display_name}: ${words}`) } }, { session: tx })
+    const media = now?.answer && (await s.db.media.findOne({ 'stories.id': now.answer, 'question_voice.ask': ask._id }, { session: tx }))
+    if (media) await s.db.media.updateOne({ _id: media._id }, { $set: { question_sealed: seal(mediaKey(s, media), media._id, `${from.display_name}: ${words}`) } }, { session: tx })
   })
 }
 
@@ -211,8 +210,8 @@ async function readWhile(s: Core, mind: Mind, job: Job) {
 
 /** The conversation so far, as the text model reads it. */
 async function toldIn(s: Core, memory: Memory, story?: Heard[]) {
-  const [parts, media] = [story ?? (await heard(s, memory)), await s.db.media.find({ memory_id: memory._id }).toArray()]
-  return parts.map((p) => ({ media_id: p.media_id, question: questionOf(s, memory, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
+  const [parts, media] = [story ?? (await heard(s, memory)), await lineOf(s, memory._id)]
+  return parts.map((p) => ({ media_id: p.media_id, question: questionOf(s, media.find((m) => m._id === p.media_id)!), text: p.segments.map((x) => x.text).join(' ') }))
 }
 
 /** Of what was said long ago the model reads only its own notes. */
@@ -240,7 +239,7 @@ async function takeNote(s: Core, mind: Mind, memoryId: string) {
     const current = await s.db.memories.findOne({ _id: memory._id, status: 'saved' }, { session: tx })
     const now = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
     // Words corrected in the meantime must not live on in the notes.
-    const corrected = await s.db.transcripts.countDocuments({ memory_id: memory._id, kind: 'corrected', created_at: { $gte: began } }, { session: tx })
+    const corrected = await s.db.transcripts.countDocuments({ media_id: { $in: all.map((x) => x.media_id) }, kind: 'corrected', created_at: { $gte: began } }, { session: tx })
     if (!current || !now.talk || corrected || !(await agreed(s, memory._id, 'ai_structuring', tx))) return false
     await keepThoughts(s, tx, memory, { ...now, notes })
     return true
@@ -252,9 +251,9 @@ async function takeNote(s: Core, mind: Mind, memoryId: string) {
 }
 
 async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
-  const media = await s.db.media.findOne({ _id: mediaId, memory_id: memory._id })
+  const media = await s.db.media.findOne({ _id: mediaId, 'stories.id': memory._id })
   if (!media) return
-  const key = keyOf(s, memory)
+  const key = mediaKey(s, media)
   // What the author has corrected is never written over; what a machine heard in another language is.
   const known = await s.db.transcripts.find({ media_id: media._id }).sort({ version: -1 }).toArray()
   const done = known.some((x) => x.kind === 'corrected' || x.language === memory.language)
@@ -268,7 +267,7 @@ async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
     if (segments && (!known.length || segments.some((x) => x.text.trim()))) {
       const _id = newId(s.now().getTime())
       await s.db.transcripts.insertOne({
-        _id, memory_id: memory._id, owner_id: memory.owner_id, media_id: media._id, kind: 'machine', language: memory.language,
+        _id, owner_id: memory.owner_id, media_id: media._id, kind: 'machine', language: memory.language,
         engine: ears.of(memory.language), sealed: seal(key, _id, segments), version: (known[0]?.version ?? 0) + 1, created_at: s.now(),
       }, { session: tx })
       await s.db.hearings.deleteOne({ _id: media._id }, { session: tx })
@@ -281,14 +280,11 @@ async function listen(s: Core, ears: Ears, memory: Memory, mediaId: string) {
 type Heard = { media_id: string; transcript_id: string; version: number; kind: Transcript['kind']; segments: Segment[] }
 /** What was said, in order: the corrected text where there is one, otherwise what the machine heard. */
 export async function heard(s: Core, memory: Memory): Promise<Heard[]> {
-  const key = keyOf(s, memory)
-  const [media, all] = await Promise.all([
-    s.db.media.find({ memory_id: memory._id }).sort({ part: 1, _id: 1 }).toArray(),
-    s.db.transcripts.find({ memory_id: memory._id }).sort({ version: -1 }).toArray(),
-  ])
+  const media = await lineOf(s, memory._id)
+  const all = await s.db.transcripts.find({ media_id: { $in: media.map((m) => m._id) } }).sort({ version: -1 }).toArray()
   return media.flatMap((m) => {
     const t = all.find((x) => x.media_id === m._id)
-    return t ? [{ media_id: m._id, transcript_id: t._id, version: t.version, kind: t.kind, segments: open(key, t._id, t.sealed) as Segment[] }] : []
+    return t ? [{ media_id: m._id, transcript_id: t._id, version: t.version, kind: t.kind, segments: open(mediaKey(s, m), t._id, t.sealed) as Segment[] }] : []
   })
 }
 
@@ -401,7 +397,7 @@ async function think(s: Core, mind: Mind | null, memory: Memory) {
   if (before.talk) {
     // Names and places wait until the conversation is over: now the person is waiting for the next question.
     if (before.question) return
-    const mediaIds = await s.db.media.distinct('_id', { memory_id: memory._id })
+    const mediaIds = await s.db.media.distinct('_id', { 'stories.id': memory._id })
     const missing = mediaIds.filter((id) => !story.some((p) => p.media_id === id))
     if (missing.length) {
       for (const id of missing) await plan(s, undefined, memory, 'listen', id, true)
@@ -477,7 +473,7 @@ async function toldBefore(s: Core, userId: string) {
 async function stateOf(s: Member, memory: Memory) {
   const [allowed, insight, jobs, parts, media] = await Promise.all([
     agreed(s, memory._id, 'ai_transcription'), s.db.insights.findOne({ _id: memory._id }), s.db.jobs.find({ memory_id: memory._id, kind: { $in: ['listen', 'think'] } }).toArray(), heard(s, memory),
-    s.db.media.countDocuments({ memory_id: memory._id }),
+    s.db.media.countDocuments({ 'stories.id': memory._id }),
   ])
   const thoughts = thoughtsOf(s, memory, insight)
   const active = jobs.filter((j) => j.attempts < MAX_ATTEMPTS || j.locked_until)
@@ -553,7 +549,7 @@ export const assistantRoutes: Route[] = [
       if (body.on && !understands(s, memory.language)) throw new ApiError('not_found', 'The assistant is not available here.')
       await s.db.transaction(async (tx) => {
         if (body.on && !(await agreed(s, memory._id, 'ai_structuring', tx))) await setConsent(s, tx, memory, true)
-        const media = await s.db.media.find({ memory_id: memory._id }, { session: tx }).sort({ part: 1, _id: 1 }).toArray()
+        const media = await lineOf(s, memory._id, tx)
         const thoughts = thoughtsOf(s, memory, await s.db.insights.findOne({ _id: memory._id }, { session: tx }))
         if (!body.on) {
           if (!thoughts.talk) return
@@ -567,7 +563,7 @@ export const assistantRoutes: Route[] = [
         // A question left from before the conversation, or an old canned question, is replaced by a fresh contextual one.
         const question = thoughts.talk && thoughts.question && !isCannedQuestion(memory.language, thoughts.question.text) ? thoughts.question : null
         await keepThoughts(s, tx, memory, { ...thoughts, question, skipped: [], talk: true })
-        const heardAlready = await s.db.transcripts.distinct('media_id', { memory_id: memory._id }, { session: tx })
+        const heardAlready = await s.db.transcripts.distinct('media_id', { media_id: { $in: media.map((m) => m._id) } }, { session: tx })
         const left = media.filter((m) => !heardAlready.includes(m._id))
         for (const m of left) await plan(s, tx, memory, 'listen', m._id, true)
         if (!left.length && !question) await plan(s, tx, memory, 'think', null, true)
@@ -598,10 +594,10 @@ export const assistantRoutes: Route[] = [
           const thoughts = thoughtsOf(s, now, insight)
           await keepThoughts(s, tx, now, { ...thoughts, title: '', facts: thoughts.facts.filter((f) => f.confirmed_by_author), question: null, skipped: [], talk: false, notes: undefined })
         }
-        const media = await s.db.media.find({ memory_id: now._id }, { session: tx }).toArray()
-        const corrected = await s.db.transcripts.distinct('media_id', { memory_id: now._id, kind: 'corrected' }, { session: tx })
+        const media = await lineOf(s, now._id, tx)
+        const corrected = await s.db.transcripts.distinct('media_id', { media_id: { $in: media.map((m) => m._id) }, kind: 'corrected' }, { session: tx })
         // Nobody here knows this language, so what a machine wrote down was not understood either. The voice is untouched.
-        if (!understands(s, language)) await s.db.transcripts.deleteMany({ memory_id: now._id, kind: 'machine', media_id: { $nin: corrected } }, { session: tx })
+        if (!understands(s, language)) await s.db.transcripts.deleteMany({ kind: 'machine', media_id: { $in: media.map((m) => m._id).filter((m) => !corrected.includes(m)) } }, { session: tx })
         else if (await agreed(s, now._id, 'ai_transcription', tx)) for (const m of media) if (!corrected.includes(m._id)) await plan(s, tx, now, 'listen', m._id, true)
         await record(s.db, tx, { chain: userChain(now.owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: now.owner_id }, subject: { kind: 'memory', id: now._id }, data: { fields: ['language'] }, at: s.now() })
       })
@@ -625,8 +621,8 @@ export const assistantRoutes: Route[] = [
           await forgetNotes(s, tx, memory)
           return
         }
-        const heardAlready = await s.db.transcripts.distinct('media_id', { memory_id: memory._id }, { session: tx })
-        const media = await s.db.media.find({ memory_id: memory._id }, { session: tx }).toArray()
+        const media = await lineOf(s, memory._id, tx)
+        const heardAlready = await s.db.transcripts.distinct('media_id', { media_id: { $in: media.map((m) => m._id) } }, { session: tx })
         const left = media.filter((m) => !heardAlready.includes(m._id))
         for (const m of left) await plan(s, tx, memory, 'listen', m._id)
         if (!left.length) await plan(s, tx, memory, 'think', null)
@@ -696,13 +692,14 @@ export const assistantRoutes: Route[] = [
       const body = z.object({ media_id: z.uuid(), version: z.number().int(), texts: z.array(z.string().trim().max(5000)).max(10_000) }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
       const current = (await heard(s, memory)).find((p) => p.media_id === body.media_id)
-      if (!current) throw new ApiError('not_found', 'Not found.')
+      const media = current && (await s.db.media.findOne({ _id: current.media_id }))
+      if (!current || !media) throw new ApiError('not_found', 'Not found.')
       if (current.segments.length !== body.texts.length) throw new ApiError('invalid_request', 'The text has a different number of passages.')
       if (current.version !== body.version) throw new ApiError('version_conflict', 'The text was changed on another device. Please reload it.')
       const _id = newId(s.now().getTime())
       const segments = current.segments.map((x, i) => ({ ...x, text: body.texts[i]! }))
       await s.db.transaction(async (tx) => {
-        await s.db.transcripts.insertOne({ _id, memory_id: memory._id, owner_id: memory.owner_id, media_id: body.media_id, kind: 'corrected', language: memory.language, engine: null, sealed: seal(keyOf(s, memory), _id, segments), version: current.version + 1, created_at: s.now() }, { session: tx })
+        await s.db.transcripts.insertOne({ _id, owner_id: memory.owner_id, media_id: body.media_id, kind: 'corrected', language: memory.language, engine: null, sealed: seal(mediaKey(s, media), _id, segments), version: current.version + 1, created_at: s.now() }, { session: tx })
         await forgetNotes(s, tx, memory, body.media_id)
         await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'TranscriptCorrected', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
       }).catch((error: { code?: number }) => { throw error.code === 11000 ? new ApiError('version_conflict', 'The text was changed on another device. Please reload it.') : error })

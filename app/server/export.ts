@@ -8,7 +8,8 @@ import type { Ask, Language, MediaFile, Note } from './db.ts'
 import { record, userChain } from './events.ts'
 import { legacyOf } from './legacy.ts'
 import { limit, type Member, type Route } from './http.ts'
-import { EXTENSIONS, keyOf, memoryPhotosOf, originalPath, participantsOf, questionOf, whenOf } from './memories.ts'
+import { EXTENSIONS, keyOf, memoryPhotosOf, participantsOf, whenOf } from './memories.ts'
+import { lineOf, mediaKey, originalPath, partIn, questionOf } from './recordings.ts'
 import { mishap } from './mishap.ts'
 import { themesOf } from './themes.ts'
 import { askKey, askPath, askWords, peopleOf } from './people.ts'
@@ -122,9 +123,9 @@ async function gather(s: Member) {
   const parts: string[] = []
   for (const m of memories) {
     const key = keyOf(s, m)
-    const [media, transcripts, insight, texts, donations] = await Promise.all([
-      s.db.media.find({ memory_id: m._id }).sort({ part: 1, _id: 1 }).toArray(),
-      s.db.transcripts.find({ memory_id: m._id }).sort({ version: 1 }).toArray(),
+    const media = await lineOf(s, m._id)
+    const [transcripts, insight, texts, donations] = await Promise.all([
+      s.db.transcripts.find({ media_id: { $in: media.map((f) => f._id) } }).sort({ version: 1 }).toArray(),
       s.db.insights.findOne({ _id: m._id }), heard(s, m), donationsOf(s, m),
     ])
     const title = m.title || t.untitled
@@ -136,9 +137,9 @@ async function gather(s: Member) {
     let folder = base
     for (let n = 2; taken.has(folder.toLowerCase()); n++) folder = `${base} (${n})`
     taken.add(folder.toLowerCase())
-    const path = (f: MediaFile) => `${folder}/${t.voice}-${f.part}.${extension(f.mime)}`
+    const path = (f: MediaFile) => `${folder}/${t.voice}-${partIn(f, m._id)}.${extension(f.mime)}`
     const wordsOf = (f: MediaFile) => texts.find((x) => x.media_id === f._id)?.segments.map((x) => x.text).join(' ') ?? ''
-    files.push(...media.map((f) => ({ name: path(f), size: f.size, open: () => getFile(s.storage, key, originalPath(f), f.size) })))
+    files.push(...media.map((f) => ({ name: path(f), size: f.size, open: () => getFile(s.storage, mediaKey(s, f), originalPath(f), f.size) })))
     const storyPhotoViews = memoryPhotosOf(s, m)
     const storyPhotos = (m.photos ?? []).map((p, idx) => {
       const view = storyPhotoViews.find((x) => x.id === p.id)
@@ -147,17 +148,17 @@ async function gather(s: Member) {
       return { id: p.id, file, mime: p.mime, size: p.size, sha256: p.sha256, caption: view?.caption ?? '', year: view?.year ?? '', created_at: p.created_at }
     })
     const storyPhotosHtml = storyPhotos.length ? `<div class="photos">${storyPhotos.map((p) => `<figure><img src="${link(p.file)}" alt="${html(p.caption || title)}">${p.caption || p.year ? `<figcaption>${html([p.year, p.caption].filter(Boolean).join(' · '))}</figcaption>` : ''}${said('memory', m._id, `photo.${p.id}.caption`, `photo.${p.id}.year`)}</figure>`).join('')}</div>` : ''
-    if (texts.length) files.push({ name: `${folder}/${t.text}`, data: Buffer.from(`\uFEFF${[title, ...(whenOf(s, m) ? [whenOf(s, m)] : []), long(m.recorded_at), ...together, ...media.flatMap((f) => [...(questionOf(s, m, f) ? [`\r\n${t.question}: ${questionOf(s, m, f)}`] : ['']), wordsOf(f)]), '', `(${t.guess})`].join('\r\n')}\r\n`) })
+    if (texts.length) files.push({ name: `${folder}/${t.text}`, data: Buffer.from(`\uFEFF${[title, ...(whenOf(s, m) ? [whenOf(s, m)] : []), long(m.recorded_at), ...together, ...media.flatMap((f) => [...(questionOf(s, f) ? [`\r\n${t.question}: ${questionOf(s, f)}`] : ['']), wordsOf(f)]), '', `(${t.guess})`].join('\r\n')}\r\n`) })
     const thoughts = thoughtsOf(s, m, insight)
     stories.push({
       id: m._id, title: m.title, when: whenOf(s, m), description: m.description, participants, themes, conversation: circle?._id ?? null, language: m.language, recorded_at: m.recorded_at, created_at: m.created_at,
       open_to: m.access.people?.map((p) => ({ name: nameOf(p.id), heard_at: p.heard_at })) ?? [], donated: donations, facts: thoughts.facts, photos: storyPhotos,
       recordings: media.map((f) => ({
-        file: path(f), mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, m, f),
-        transcripts: transcripts.filter((x) => x.media_id === f._id).map((x) => ({ kind: x.kind, version: x.version, engine: x.engine, created_at: x.created_at, segments: open(key, x._id, x.sealed) })),
+        file: path(f), mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, f),
+        transcripts: transcripts.filter((x) => x.media_id === f._id).map((x) => ({ kind: x.kind, version: x.version, engine: x.engine, created_at: x.created_at, segments: open(mediaKey(s, f), x._id, x.sealed) })),
       })),
     })
-    parts.push(`<article id="${m._id}"><h3>${html(title)}</h3><small>${html([whenOf(s, m), long(m.recorded_at)].filter(Boolean).join(' · '))}</small>${said('memory', m._id, 'title', 'when')}${together.map((x) => `<p>${html(x)}</p>`).join('')}${said('memory', m._id, 'participant', 'theme', 'fact.*')}${m.description ? `<p>${html(m.description)}</p>` : ''}${said('memory', m._id, 'description')}${storyPhotosHtml}${media.map((f) => `${questionOf(s, m, f) ? `<p class="q">${html(questionOf(s, m, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>${said('memory', m._id, `words.${f._id}.*`)}`).join('')}</article>`)
+    parts.push(`<article id="${m._id}"><h3>${html(title)}</h3><small>${html([whenOf(s, m), long(m.recorded_at)].filter(Boolean).join(' · '))}</small>${said('memory', m._id, 'title', 'when')}${together.map((x) => `<p>${html(x)}</p>`).join('')}${said('memory', m._id, 'participant', 'theme', 'fact.*')}${m.description ? `<p>${html(m.description)}</p>` : ''}${said('memory', m._id, 'description')}${storyPhotosHtml}${media.map((f) => `${questionOf(s, f) ? `<p class="q">${html(questionOf(s, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>${said('memory', m._id, `words.${f._id}.*`)}`).join('')}</article>`)
   }
 
   const spoken = (a: Ask) => (a.voice ? `${t.questions}/${day(a.created_at)} ${a._id.slice(-6)}.${extension(a.voice.mime)}` : null)

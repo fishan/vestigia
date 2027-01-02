@@ -1,16 +1,16 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
 import type { Storage } from './storage.ts'
 
-// Every memory has its own key. The key is stored encrypted with the master key, and destroying it destroys the memory.
+// Every story and every recording has its own key. The key is stored encrypted with the master key, and destroying it destroys what it opens.
 // A file is a random salt followed by frames. Each frame is encrypted and checked separately, so playback can start anywhere.
 const FRAME = 64 * 1024
 const SALT = 16
 const TAG = 16
 
-export function newKey(master: Buffer, memoryId: string) {
-  const key = randomBytes(32)
+export const newKey = (master: Buffer, id: string) => wrapKey(master, id, randomBytes(32))
+export function wrapKey(master: Buffer, id: string, key: Buffer) {
   const iv = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', master, iv).setAAD(Buffer.from(memoryId))
+  const cipher = createCipheriv('aes-256-gcm', master, iv).setAAD(Buffer.from(id))
   return Buffer.concat([iv, cipher.update(key), cipher.final(), cipher.getAuthTag()]).toString('base64')
 }
 
@@ -20,7 +20,7 @@ export function openKey(master: Buffer, memoryId: string, wrapped: string) {
   return Buffer.concat([decipher.update(all.subarray(12, -TAG)), decipher.final()])
 }
 
-/** Encrypts a small piece of data, such as a transcript, with the key of its memory. `purpose` ties it to its place. */
+/** Encrypts a small piece of data, such as a transcript, with the key of what it belongs to. `purpose` ties it to its place. */
 export function seal(key: Buffer, purpose: string, value: unknown) {
   const iv = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', Buffer.from(hkdfSync('sha256', key, '', 'sealed', 32)), iv).setAAD(Buffer.from(purpose))

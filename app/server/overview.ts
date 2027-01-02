@@ -14,7 +14,7 @@ export const overviewRoutes: Route[] = [
       const ids = stories.map((m) => m._id)
       const lasting = async (match: object) => ((await s.db.media.aggregate<{ ms: number }>([{ $match: match }, { $group: { _id: null, ms: { $sum: { $ifNull: ['$duration_ms', 0] } } } }]).toArray())[0]?.ms ?? 0)
       const [voice_ms, insights, people, close_people, questions_total, questions_answered] = await Promise.all([
-        lasting({ owner_id: me, memory_id: { $in: ids } }),
+        lasting({ owner_id: me, 'stories.id': { $in: ids } }),
         s.db.insights.find({ owner_id: me, _id: { $in: ids } }).sort({ updated_at: -1 }).toArray(),
         s.db.users.countDocuments({ display_name: { $ne: '' } }),
         s.db.bonds.countDocuments({ users: me }),

@@ -2,7 +2,7 @@
 // Cloudflare Tunnel leads the public address here. The computer opens no ports, and its own address stays unknown.
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
@@ -90,6 +90,28 @@ writeFileSync(settings, [
 
 // ---- The application
 
+/**
+ * When the order of things in the database changes, the database as it was is kept beside it for a month: to go back, stop everything
+ * and put the folder in the place of "mongo". Nothing runs at this moment, so the copy is whole.
+ */
+const LAYOUT = '2'
+const layout = join(live, 'layout')
+const older = join(live, 'mongo-before')
+if (existsSync(join(live, 'mongo')) && (!existsSync(layout) || readFileSync(layout, 'utf8') !== LAYOUT)) {
+  console.log('The database is copied before its order is changed')
+  const draft = `${older}.part`
+  rmSync(draft, { recursive: true, force: true })
+  try {
+    cpSync(join(live, 'mongo'), draft, { recursive: true })
+  } catch (error) {
+    stopWith(`The database could not be copied, so nothing was changed. Is another "npm run live" still running?\n${(error as Error).message}`)
+  }
+  rmSync(older, { recursive: true, force: true })
+  renameSync(draft, older)
+}
+// What people have erased must not live on in an old copy.
+if (existsSync(older) && Date.now() - statSync(older).birthtimeMs > 30 * 24 * 3_600_000) rmSync(older, { recursive: true, force: true })
+
 console.log('Preparing the pages')
 await build({ root: join(root, 'web'), logLevel: 'error', build: { outDir: join(live, 'web') } })
 const mongo = await startMongo(join(live, 'mongo'), 27019)
@@ -145,6 +167,7 @@ if (!(await until(`http://127.0.0.1:${PORT}`, 60))) {
   console.error('The server did not start.')
   await stop(1)
 }
+writeFileSync(layout, LAYOUT)
 keep('The assistant', process.execPath, ['server/worker.ts'], env)
 // Only this program gets the keys of the cloud.
 if (cloud) keep('The second copy', process.execPath, ['server/copier.ts'], { ...env, ...cloud })

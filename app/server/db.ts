@@ -94,16 +94,19 @@ export type MediaFile = {
   _id: string
   /** Made on the device, so that a repeated request does not add the same recording twice. */
   client_id?: string
-  /** The question that this recording answers, from the assistant or from someone close, encrypted with the key of the memory. */
+  /** The question that this recording answers, from the assistant or from someone close, encrypted with the key of the recording. */
   question_sealed?: string | null
   /** Which question of someone close it answers. */
   ask?: string
   /** If the question was asked with the voice: which one, and who asked it. */
   question_voice?: { ask: string; from: string } | undefined
-  memory_id: string
+  /** The stories it is in, and its place in each of them. None of them owns it; see recordings.ts. */
+  stories: { id: string; part: number }[]
+  wrapped_key: string
+  /** Recordings made before 2027 lie in the folder of a story. */
+  folder?: string
   owner_id: string
   role: 'original'
-  part: number
   kind: 'audio' | 'video'
   mime: string
   size: number
@@ -120,11 +123,10 @@ export type MediaFile = {
   storage_version: number
   created_at: Date
 }
-/** What was heard. `sealed` holds Segment[], encrypted with the key of the memory. */
+/** What was heard. `sealed` holds Segment[], encrypted with the key of the recording. */
 export type Segment = { start_ms: number; end_ms: number; text: string }
 export type Transcript = {
   _id: string
-  memory_id: string
   owner_id: string
   media_id: string
   kind: 'machine' | 'corrected'
@@ -526,6 +528,8 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
   }
   // Before answers to questions there was only one recording in a memory.
   await db.uploads.dropIndex('memory_id_1').catch(() => {})
+  // A recording used to belong to one story, and its text too.
+  await Promise.all([db.media, db.transcripts].map((c) => (c as unknown as Collection).dropIndex('memory_id_1').catch(() => {})))
   // A code used to belong to a mailbox; now it belongs to the browser that asked for it.
   await db.codes.dropIndex('email_1').catch(() => {})
   await Promise.all([
@@ -537,11 +541,10 @@ export async function openDb(config: Pick<Config, 'mongoUrl' | 'mongoDb'>): Prom
     db.memories.createIndex({ owner_id: 1, client_id: 1 }, { unique: true }),
     db.memories.createIndex({ owner_id: 1, status: 1, _id: -1 }),
     db.memories.createIndex({ status: 1, deleted_at: 1 }),
-    db.media.createIndex({ memory_id: 1 }),
+    db.media.createIndex({ 'stories.id': 1 }),
     db.media.createIndex({ 'listening.version': 1 }),
     db.uploads.createIndex({ memory_id: 1, client_id: 1 }, { unique: true }),
     db.transcripts.createIndex({ media_id: 1, version: 1 }, { unique: true }),
-    db.transcripts.createIndex({ memory_id: 1 }),
     db.consents.createIndex({ memory_id: 1, purpose: 1, _id: -1 }),
     db.jobs.createIndex({ memory_id: 1, kind: 1, media_id: 1 }, { unique: true }),
     db.jobs.createIndex({ run_at: 1 }),

@@ -234,14 +234,15 @@ interface Mention    { _id: Id; memory_id: Id; person_id: Id; linked_user_id: Id
 ```ts
 interface MediaFile {
   _id: Id
-  memory_id: Id
+  stories: { id: Id; part: number }[]   // рассказы, в которых стоит запись, и её место в каждом; ни один из них ею не владеет
+  wrapped_key: string           // собственный ключ, зашифрованный главным
+  folder?: string               // только у записей, сделанных до 2027 года: они лежат в папке рассказа
   owner_id: Id
   client_id: string             // made on the device: one recording is added once
   question_sealed: string | null // the question this recording answers
   ask?: Id                      // на какой вопрос близкого человека отвечает запись
   question_voice?: { ask: Id; from: Id }   // вопрос был задан голосом, и двое могут его послушать
   role: 'original'
-  part: number                  // a story can be recorded in several parts
   kind: 'audio' | 'video'
   mime: string
   size: number
@@ -279,7 +280,6 @@ interface Erasure { _id: string; here?: boolean }  // файл, ключ кот�
 
 interface Transcript {
   _id: Id
-  memory_id: Id
   owner_id: Id
   media_id: Id
   kind: 'machine' | 'corrected'
@@ -313,7 +313,7 @@ interface Job {                 // work for the assistant; holds no content
 }
 ```
 
-`sealed` зашифровано ключом воспоминания, поэтому тексты и сведения становятся нечитаемыми вместе с записью. Исправление создаёт новую версию расшифровки, машинная остаётся.
+`sealed` расшифровки зашифровано ключом её записи, а `sealed` сведений ключом рассказа, поэтому они становятся нечитаемыми вместе с ними. Запись может стоять в нескольких рассказах: голос и текст хранятся один раз и стираются вместе с последним из них. Исправление создаёт новую версию расшифровки, машинная остаётся.
 
 ## Согласия
 
@@ -479,7 +479,7 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 | `memories` | `owner_id, client_id` | одна запись — одно воспоминание |
 | `uploads` | `memory_id` | уникальный |
 | `memories` | `owner_id, status, recorded_at` | личный архив |
-| `media_files` | `memory_id, role, part` | уникальный |
+| `media_files` | `stories.id` | |
 | `consents` | `memory_id, purpose, created_at` | действует последняя запись |
 | `supports` | `initiative_id, user_id` | уникальный |
 | `votes` | `initiative_id, participant_id, revision` | уникальный |

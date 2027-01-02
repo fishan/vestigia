@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { heard } from './assistant.ts'
 import type { Memory } from './db.ts'
 import { limit, type Member, type Route } from './http.ts'
-import { participantsOf, questionOf, whenOf } from './memories.ts'
+import { participantsOf, whenOf } from './memories.ts'
+import { linesOf, questionOf } from './recordings.ts'
 import { countThemes, themesOf } from './themes.ts'
 
 /**
@@ -42,14 +43,13 @@ async function shelf(s: Member) {
   if (q.text) await limit(s, 'search', me, 600, 3_600_000)
   const all = await s.db.memories.find({ owner_id: me, status: 'saved', ...(q.only ? { _id: q.only } : {}) }).sort({ _id: -1 }).limit(MAX_STORIES).toArray()
   const ids = all.map((m) => m._id)
-  const [media, collections, asks] = await Promise.all([
-    s.db.media.find({ memory_id: { $in: ids } }).sort({ part: 1, _id: 1 }).toArray(),
+  const [files, collections, asks] = await Promise.all([
+    linesOf(s, ids),
     s.db.collections.find({ owner_id: me }).sort({ _id: 1 }).toArray(),
     // Questions about these stories that still wait for the author.
     s.db.asks.find({ to: me, about: { $in: ids }, answer: null }, { projection: { about: 1 } }).toArray(),
   ])
   const group = <T,>(list: T[], key: (x: T) => string) => { const by = new Map<string, T[]>(); for (const x of list) by.set(key(x), [...(by.get(key(x)) ?? []), x]); return by }
-  const files = group(media, (f) => f.memory_id)
   const waiting = group(asks, (a) => a.about!)
   const kept = group(collections.flatMap((c) => c.memory_ids.map((memory) => ({ memory, id: c._id, title: c.title }))), (c) => c.memory)
   const themes = new Map(all.map((m) => [m._id, themesOf(s, m)]))
@@ -71,7 +71,7 @@ async function shelf(s: Member) {
   if (words.length) {
     list = []
     for (const m of all) {
-      const written = [m.title, m.description, whenOf(s, m), ...participantsOf(s, m).map((p) => p.name), ...themes.get(m._id)!, ...(kept.get(m._id) ?? []).map((c) => c.title), ...(files.get(m._id) ?? []).map((f) => questionOf(s, m, f) ?? '')].join(' \n ')
+      const written = [m.title, m.description, whenOf(s, m), ...participantsOf(s, m).map((p) => p.name), ...themes.get(m._id)!, ...(kept.get(m._id) ?? []).map((c) => c.title), ...(files.get(m._id) ?? []).map((f) => questionOf(s, f) ?? '')].join(' \n ')
       const missing = words.filter((w) => !plain(written).includes(w))
       const said = missing.length || !words.some((w) => plain(m.title).includes(w)) ? (await heard(s, m)).map((h) => h.segments.map((x) => x.text).join(' ')).join(' ') : ''
       if (missing.length && !missing.every((w) => plain(said).includes(w))) continue

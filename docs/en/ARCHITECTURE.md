@@ -37,9 +37,9 @@ The application works through an interface and does not know which provider is b
 StorageProvider: upload  download  delete  exists  checksum
 Implementations: LocalStorage, S3Storage, ArchiveStorage
 
-/memories/{memory_id}/original/
-/memories/{memory_id}/processed/
-/memories/{memory_id}/transcript/
+/voices/{recording_id}/original
+/voices/{recording_id}/listening
+/memories/{memory_id}/photos/
 ```
 
 ## AI module

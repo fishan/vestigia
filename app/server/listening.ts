@@ -4,8 +4,8 @@ import type { Readable, Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { MediaFile } from './db.ts'
 import type { Core } from './http.ts'
-import { keyOf, listeningPath, originalPath } from './memories.ts'
 import { mishap } from './mishap.ts'
+import { listeningPath, mediaKey, originalPath } from './recordings.ts'
 import { codeOf, MAX_TRIES } from './tally.ts'
 import { noLonger, ONLY_RECORDINGS } from './ai/sound.ts'
 import { getFile, putFile } from './vault.ts'
@@ -124,21 +124,20 @@ export async function prepareOne(s: Core, ffmpeg: string): Promise<boolean> {
     { sort: { _id: -1 }, returnDocument: 'after' },
   )
   if (!media) return false
-  const memory = await s.db.memories.findOne({ _id: media.memory_id })
-  if (!memory || memory.status === 'deleted') {
+  if (!media.wrapped_key || !(await s.db.memories.countDocuments({ _id: { $in: media.stories.map((x) => x.id) }, status: { $ne: 'deleted' } }))) {
     await s.db.media.updateOne({ _id: media._id }, { $set: { listening_tries: MAX_TRIES, listening_error: 'DELETED' } })
     return true
   }
   const path = listeningPath(media)
-  const work = convert(ffmpeg, getFile(s.storage, keyOf(s, memory), originalPath(media), media.size), media.size)
+  const work = convert(ffmpeg, getFile(s.storage, mediaKey(s, media), originalPath(media), media.size), media.size)
   try {
-    const { size } = await putFile(s.storage, keyOf(s, memory), path, work.sound)
+    const { size } = await putFile(s.storage, mediaKey(s, media), path, work.sound)
     if (!size) throw Object.assign(new Error('There is no sound in the recording'), { code: 'NO_SOUND' })
     const duration_ms = Math.round((size / BYTES_PER_SECOND) * 1000)
     const listening: MediaFile['listening'] = { ...LISTENING, size, duration_ms, pauses: longPauses(await work.levels) }
     const { matchedCount } = await s.db.media.updateOne({ _id: media._id }, { $set: { listening }, $unset: { listening_tries: true, listening_error: true } })
     // The story was erased while its copy was being made.
-    if (!matchedCount) await s.storage.remove(`memories/${media.memory_id}`)
+    if (!matchedCount) await s.storage.remove(path)
   } catch (error) {
     work.stop()
     await s.db.media.updateOne({ _id: media._id }, { $set: { listening_error: codeOf(error) } })

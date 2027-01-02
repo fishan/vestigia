@@ -2,6 +2,7 @@ import { aboutOf } from './about.ts'
 import { thoughtsOf } from './assistant.ts'
 import type { Route } from './http.ts'
 import { participantsOf, whenOf } from './memories.ts'
+import { linesOf } from './recordings.ts'
 
 type Years = { from: number; to: number }
 const END = '(?![\\p{L}\\d])'
@@ -44,11 +45,7 @@ export const lifeRoutes: Route[] = [
       const [memories, about, insights] = await Promise.all([
         s.db.memories.find({ owner_id: me, status: 'saved' }).sort({ _id: 1 }).limit(2000).toArray(), aboutOf(s, me), s.db.insights.find({ owner_id: me }).toArray(),
       ])
-      const media = memories.length
-        ? await s.db.media.find({ memory_id: { $in: memories.map((m) => m._id) } }, { projection: { memory_id: 1, duration_ms: 1 } }).toArray()
-        : []
-      const durationOf = new Map<string, number>()
-      for (const f of media) durationOf.set(f.memory_id, (durationOf.get(f.memory_id) ?? 0) + (f.duration_ms ?? 0))
+      const durationOf = new Map([...(await linesOf(s, memories.map((m) => m._id)))].map(([id, line]) => [id, line.reduce((sum, f) => sum + (f.duration_ms ?? 0), 0)]))
       const birth = about.find((x) => x.kind === 'born')
       const born = (birth && yearsOf(`${birth.when} ${birth.text}`, null, now)?.from) ?? null
       const stories = memories.map((m) => {

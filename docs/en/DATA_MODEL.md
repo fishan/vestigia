@@ -234,14 +234,15 @@ Titles and descriptions of stories and collections are plain text in the databas
 ```ts
 interface MediaFile {
   _id: Id
-  memory_id: Id
+  stories: { id: Id; part: number }[]   // the stories this recording is in, with its place in each; none of them owns it
+  wrapped_key: string           // its own key, encrypted with the master key
+  folder?: string               // only for recordings made before 2027: they lie in the folder of a story
   owner_id: Id
   client_id: string             // made on the device: one recording is added once
   question_sealed: string | null // the question this recording answers
   ask?: Id                      // which question of someone close this recording answers
   question_voice?: { ask: Id; from: Id }   // the question was asked with the voice and can be heard by the two
   role: 'original'
-  part: number                  // a story can be recorded in several parts
   kind: 'audio' | 'video'
   mime: string
   size: number
@@ -279,7 +280,6 @@ interface Erasure { _id: string; here?: boolean }  // a file whose key is destro
 
 interface Transcript {
   _id: Id
-  memory_id: Id
   owner_id: Id
   media_id: Id
   kind: 'machine' | 'corrected'
@@ -313,7 +313,7 @@ interface Job {                 // work for the assistant; holds no content
 }
 ```
 
-`sealed` is encrypted with the key of the memory, so texts and facts become unreadable together with the recording. A correction creates a new transcript version; the machine version remains.
+`sealed` of a transcript is encrypted with the key of its recording, and `sealed` of facts with the key of the story, so they become unreadable together with them. A recording may be in several stories: its voice and text are kept once and erased together with the last of them. A correction creates a new transcript version; the machine version remains.
 
 ## Consents
 
@@ -479,7 +479,7 @@ interface FundingEntry { _id: Id; kind: 'income' | 'expense'; category: string; 
 | `memories` | `owner_id, client_id` | one recording is one memory |
 | `uploads` | `memory_id` | unique |
 | `memories` | `owner_id, status, recorded_at` | personal archive |
-| `media_files` | `memory_id, role, part` | unique |
+| `media_files` | `stories.id` | |
 | `consents` | `memory_id, purpose, created_at` | the latest record applies |
 | `supports` | `initiative_id, user_id` | unique |
 | `votes` | `initiative_id, participant_id, revision` | unique |

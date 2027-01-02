@@ -5,6 +5,7 @@ import { readConfig } from './config.ts'
 import { AT_ONCE, checkOld, copyDatabase, sendNew, thinOut } from './copies.ts'
 import { openDb } from './db.ts'
 import { mishap } from './mishap.ts'
+import { untie } from './recordings.ts'
 import { localStorage } from './storage.ts'
 
 const config = readConfig(process.env)
@@ -13,6 +14,7 @@ if (!config.cloud) {
   process.exit(0)
 }
 const db = await openDb(config)
+await untie(db, config.masterKey)
 const s = { db, config, storage: localStorage(config.filesDir), cloud: createCloud(config.cloud), now: () => new Date() }
 
 let working = true

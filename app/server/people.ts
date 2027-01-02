@@ -10,7 +10,8 @@ import { addressOf, ApiError, limit, type Core, type Guest, type Member, type Ro
 import { plan, textsOf } from './assistant.ts'
 import { dropNotes } from './notes.ts'
 import { understands } from './ai/speech.ts'
-import { checkSent, onlySound, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
+import { checkSent, onlySound, listeningOf, openMemory, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
+import { lineOf, questionOf } from './recordings.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveKeeping } from './legacy.ts'
 import { spokenIds, takeSpoken, unsend, type Sent } from './sent.ts'
@@ -67,7 +68,7 @@ export async function dropAsks(s: Core, tx: ClientSession | undefined, which: Fi
   if (spoken.length) {
     await s.db.erasures.bulkWrite(spoken.map((a) => ({ updateOne: { filter: { _id: `asks/${a}` }, update: { $set: { _id: `asks/${a}` } }, upsert: true } })), { session: tx })
     await s.db.jobs.deleteMany({ memory_id: { $in: spoken }, kind: 'ask' }, { session: tx })
-    await s.db.media.updateMany({ memory_id: { $in: list.flatMap((a) => a.answer ?? []) }, 'question_voice.ask': { $in: spoken } }, { $unset: { question_voice: true } }, { session: tx })
+    await s.db.media.updateMany({ 'stories.id': { $in: list.flatMap((a) => a.answer ?? []) }, 'question_voice.ask': { $in: spoken } }, { $unset: { question_voice: true } }, { session: tx })
   }
   return (await s.db.asks.deleteMany({ _id: { $in: list.map((a) => a._id) } }, { session: tx })).deletedCount
 }
@@ -166,10 +167,10 @@ async function oneAsk(s: Member) {
   const person = mine ? ask.to : ask.from
   if (nameOf(person) === undefined) throw missing()
   const story = opened(ask.answer)
-  const files = story ? await s.db.media.find({ memory_id: story._id }).sort({ part: 1 }).toArray() : []
+  const files = story ? await lineOf(s, story._id) : []
   const words = askWords(s, ask)
   // Older answers remember only the words of the question.
-  const file = files.find((f) => f.ask === ask._id) ?? files.find((f) => f.question_voice?.ask === ask._id) ?? files.find((f) => words && questionOf(s, story!, f)?.endsWith(words))
+  const file = files.find((f) => f.ask === ask._id) ?? files.find((f) => f.question_voice?.ask === ask._id) ?? files.find((f) => words && questionOf(s, f)?.endsWith(words))
   return {
     ...view(ask, person), mine, answer: seen(ask.answer),
     // The one who asked learns only about an answer that has been opened to them.

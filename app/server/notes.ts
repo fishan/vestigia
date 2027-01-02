@@ -136,7 +136,7 @@ async function mustExist(s: Member, { at, of, field }: Home, text: string) {
     const m = await openMemory(s, of)
     if (['title', 'when', 'description'].includes(field) || (PHOTO.test(field) && m.photos?.some((p) => p.id === id))) return
     if ((field === 'theme' && themesOf(s, m).includes(text)) || (field === 'participant' && participantsOf(s, m).some((p) => p.name === text))) return
-    if (PASSAGE.test(field) && (await s.db.media.countDocuments({ _id: id, memory_id: m._id }))) return
+    if (PASSAGE.test(field) && (await s.db.media.countDocuments({ _id: id, 'stories.id': m._id }))) return
     if (/^fact\.[\w-]+\.(value|relation)$/.test(field) && thoughtsOf(s, m, await s.db.insights.findOne({ _id: m._id })).facts.some((f) => f.id === id)) return
   } else if (at === 'circle') {
     if (field === 'title' && (await s.db.circles.countDocuments({ _id: of, owner_id: me }))) return
