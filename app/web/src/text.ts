@@ -61,9 +61,9 @@ const en = {
   },
   listening: { player: 'Recording player', play: 'Play', pause: 'Pause', stop: 'Stop', playing: 'Playing', paused: 'Paused', ready: 'Ready', position: 'Position in the recording', back: '10 seconds back', forward: '10 seconds forward', seconds: 'seconds', sec: 'sec', skip: 'Skip long pauses', from: 'Listen from' },
   branches: {
-    begin: 'Begin a separate story from here', under: { branch: 'A story begins here:', root: 'This conversation is from the story', common: 'This conversation is also in the story' },
+    begin: 'Begin a separate story', under: { branch: 'A story begins here:', root: 'This conversation is from the story', common: 'This conversation is also in the story' },
     title: 'Linked stories', kinds: { branch: 'It has grown out of this story', root: 'This story has grown out of it', common: 'They share a conversation' },
-    newTitle: 'A new story', created: 'The new story has been created. It begins with this conversation, which also stays where it was.', sameEars: 'It can be heard by the same people as the story it has grown out of. You can change this on its page.',
+    newTitle: 'A new story', newLead: 'It will begin with a conversation from the story', newHow: 'The story will appear when you record something or give it a name. If you have changed your mind, simply go back: nothing will be left.', tell: 'Tell this story', tellLead: 'Press the green button and speak. In the old story everything stays as it was.', sameEars: 'The new story will be heard by the same people as the old one. You can change this on its page.',
     goOn: 'Listen to what has grown out of this story:', stays: 'What they share will stay in the stories',
   },
   playAll: { title: 'The whole story in a row', play: 'Listen to everything', again: 'Listen once more', lead: 'The story, the questions, and the answers will follow one another by themselves.', lasts: 'It lasts', done: 'You have listened to everything.', part: 'Part', of: 'of', next: 'Next', back: 'Previous', stop: 'Finish', kinds: { story: 'The story', addition: 'An addition', question: 'A question', answer: 'The answer' } },
@@ -578,9 +578,9 @@ const ru: Text = {
   },
   listening: { player: 'Плеер записи', play: 'Слушать', pause: 'Пауза', stop: 'Стоп', playing: 'Звучит', paused: 'На паузе', ready: 'Готово', position: 'Место в записи', back: 'На 10 секунд назад', forward: 'На 10 секунд вперёд', seconds: 'секунд', sec: 'с', skip: 'Пропускать долгие паузы', from: 'Слушать с' },
   branches: {
-    begin: 'Начать отсюда отдельный рассказ', under: { branch: 'Отсюда начинается рассказ', root: 'Этот разговор из рассказа', common: 'Этот разговор есть и в рассказе' },
+    begin: 'Начать отдельный рассказ', under: { branch: 'Отсюда начинается рассказ', root: 'Этот разговор из рассказа', common: 'Этот разговор есть и в рассказе' },
     title: 'Связанные рассказы', kinds: { branch: 'Вырос из этого рассказа', root: 'Из него вырос этот рассказ', common: 'У них есть общий разговор' },
-    newTitle: 'Новый рассказ', created: 'Новый рассказ создан. Он начинается с этого разговора, а в прежнем рассказе всё осталось на месте.', sameEars: 'Он открыт тем же людям, что и рассказ, из которого вырос. Изменить это можно на его странице.',
+    newTitle: 'Новый рассказ', newLead: 'Он начнётся с разговора из рассказа', newHow: 'Рассказ появится, когда вы что-нибудь запишете или дадите ему название. Если передумали, просто вернитесь назад: ничего лишнего не останется.', tell: 'Расскажите эту историю', tellLead: 'Нажмите зелёную кнопку и говорите. В прежнем рассказе всё останется на месте.', sameEars: 'Новый рассказ услышат те же люди, что и прежний. Изменить это можно на его странице.',
     goOn: 'Послушайте, что выросло из этого рассказа:', stays: 'Общие разговоры останутся в рассказах',
   },
   playAll: { title: 'Весь рассказ подряд', play: 'Прослушать всё', again: 'Послушать ещё раз', lead: 'Рассказ, вопросы и ответы прозвучат друг за другом сами.', lasts: 'Это займёт', done: 'Вы прослушали всё.', part: 'Часть', of: 'из', next: 'Дальше', back: 'Назад', stop: 'Закончить', kinds: { story: 'Рассказ', addition: 'Дополнение', question: 'Вопрос', answer: 'Ответ' } },

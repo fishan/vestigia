@@ -137,6 +137,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2027-01-02 | The assistant works only in a conversation with it. In a story itself it asks nothing and is not called: there a program only turns the voice into text, if the person has allowed it |
 | 2027-01-02 | A story is created the moment “Create a new story” is pressed. Its title and description are saved by themselves as they are written or dictated, so nothing is lost when the person leaves the page |
 | 2027-01-02 | A story is a line of small conversations: a question, the voice that answers it, and its text. Such a conversation is not tied to one story: it has its own key, may be in several stories at once, none of which is the main one, and is erased only with the last of them. Nothing is copied. Linked stories and branches are built on this |
+| 2027-01-02 | “Begin a separate story” only opens a page. The story is made by the first thing the person does there: a recording, a title, or a description. A press by chance leaves nothing behind |
 
 ## The name
 

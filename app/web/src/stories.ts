@@ -287,8 +287,8 @@ export async function readStoryBlob(id: string, parts: number, mime: string) {
   return chunks.length ? new Blob(chunks, { type: mime }) : null
 }
 
-/** A story that has come from the archive and not from this device, so that it can be named in the same way. */
-export const storyIsThere = (memory: Memory) => show({ arrived: { ...state.arrived, [memory.id]: memory } })
+/** A story that was made without a recording of its own, so that it can be named in the same way. */
+export const storyIsThere = (memory: Memory, id: string) => show({ arrived: { ...state.arrived, [id]: memory } })
 
 let naming: Promise<unknown> = Promise.resolve()
 /** Works both before and after the story has reached the archive. One after another: two at once would be a conflict. */

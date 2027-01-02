@@ -105,11 +105,13 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
 /**
  * The name and the description of a story that is already there. What is typed or dictated is saved by itself, also when the person
  * simply goes away, so the button only says that they are ready. `save` is for those who lead the person on before that.
+ * `first` makes the story when there is something to save for the first time; before that the button has nothing to save.
  */
-export function NameStory({ t, id, title: first = '', description: more = '', button, save, onDone }: { t: Text; id: string; title?: string; description?: string; button: string; save?: React.RefObject<(() => Promise<unknown>) | null>; onDone: () => void }) {
+export function NameStory({ t, id, title: first = '', description: more = '', button, save, first: make, onDone }: { t: Text; id: string; title?: string; description?: string; button: string; save?: React.RefObject<(() => Promise<unknown>) | null>; first?: () => Promise<unknown>; onDone: () => void }) {
   const [title, setTitle] = useState(first)
   const [description, setDescription] = useState(more)
   const { busy, error, run } = useAction(t)
+  const name: typeof nameStory = async (...x) => { await make?.(); return nameStory(...x) }
   const now = useRef({ title, description })
   now.current = { title: title.trim(), description: description.trim() }
   // What was written before the recording has gone with it.
@@ -120,7 +122,7 @@ export function NameStory({ t, id, title: first = '', description: more = '', bu
     const fresh = { title: title === before.title ? '' : title, description: description === before.description ? '' : description }
     if (!fresh.title && !fresh.description && !said.length) return
     kept.current = { title, description }
-    try { await nameStory(id, fresh.title, fresh.description, said) } catch (e) { kept.current = before; throw e }
+    try { await name(id, fresh.title, fresh.description, said) } catch (e) { kept.current = before; throw e }
   }
   const finish = () => { const said = saidForStory(); settleDictated(); return keep(said) }
   const last = useRef(finish)
@@ -136,13 +138,13 @@ export function NameStory({ t, id, title: first = '', description: more = '', bu
   return (
     <Form onSubmit={() => run(async () => { await finish(); onDone() })}>
       <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
-      <DictateButton t={t} place="title" home="memory:new:title" accept={(w, said) => nameStory(id, (w ?? now.current.title).slice(0, 200), '', said)} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+      <DictateButton t={t} place="title" home="memory:new:title" accept={(w, said) => name(id, (w ?? now.current.title).slice(0, 200), '', said)} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
       <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
-      <DictateButton t={t} place="description" home="memory:new:description" accept={(w, said) => nameStory(id, '', (w ?? now.current.description).slice(0, 5000), said)} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
+      <DictateButton t={t} place="description" home="memory:new:description" accept={(w, said) => name(id, '', (w ?? now.current.description).slice(0, 5000), said)} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
       <p className="hint after" style={{ marginBottom: '1rem' }}>{t.tell.nameHint}</p>
       <Problem>{error}</Problem>
       <div className="big">
-        <button className="main" disabled={busy}>{button}</button>
+        <button className="main" disabled={busy || Boolean(make && !title.trim() && !description.trim())}>{button}</button>
       </div>
     </Form>
   )

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
 import { AssistantFacts, IntoWords, useAssistant, WrittenDown } from './assistant.tsx'
-import { Forks, GoOnListening, NewBranch, Related, StaysIn } from './branches.tsx'
+import { BeginBranch, Forks, GoOnListening, NewBranch, Related, StaysIn } from './branches.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { InCollections } from './life.tsx'
 import { ThemeLinks, Themes } from './themes.tsx'
@@ -182,9 +182,10 @@ function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKn
         file={f}
         words={own ? textOf(f.id) : f.words}
         onKnown={onKnown}
+        beside={own && <BeginBranch t={t} memory={memory} media={f.id} />}
         fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }}
       />
-      <Forks t={t} memory={memory} media={f} first={i === 0} own={Boolean(own)} />
+      <Forks t={t} media={f} first={i === 0} />
     </>
     const wrapClass = i === 0 ? 'entry-wrap first' : 'entry-wrap'
     const speaker = f.question ? inferSpeaker(f.question, f.question_by) : null
@@ -472,7 +473,7 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
   )
 }
 
-export function MemoryPage({ t, user, language, id, fresh, video, able, onLeave }: { t: Text; user: User; language: Language; id: string; /** It has just been begun from a conversation of another story. */ fresh: boolean; video: boolean; able: boolean; onLeave: () => void }) {
+export function MemoryPage({ t, user, language, id, from, video, able, onLeave }: { t: Text; user: User; language: Language; id: string; /** The conversation from which the person wants to begin another story. */ from: string; video: boolean; able: boolean; onLeave: () => void }) {
   const [memory, setMemory] = useState<Memory | null>(null)
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState('')
@@ -495,7 +496,8 @@ export function MemoryPage({ t, user, language, id, fresh, video, able, onLeave 
   if (!memory || !file) return <section className="card"><Problem>{error}</Problem>{back}</section>
 
   if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
-  if (fresh) return <NewBranch t={t} memory={memory} />
+  const begins = memory.media.find((f) => f.id === from)
+  if (begins) return <NewBranch t={t} user={user} memory={memory} media={begins} />
 
   const save = () => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title, when, description })).memory); settleDictated(); setSaved(true) })
   const beside = `memory:${id}`

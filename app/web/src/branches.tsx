@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react'
-import { api, type Also, type Memory } from './api.ts'
+import { useRef, useState } from 'react'
+import { api, type Also, type Memory, type User } from './api.ts'
 import { Help } from './help.tsx'
 import { day, nameOf } from './memories.tsx'
 import { Problem, useAction } from './parts.tsx'
-import { storyIsThere, useStories } from './stories.ts'
-import { NameStory } from './tell.tsx'
+import { placeStory, storyIsThere } from './stories.ts'
+import { Live, NameStory, useVoice } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { replacePage } from './way.ts'
 
@@ -15,27 +15,15 @@ import { replacePage } from './way.ts'
 type Kind = 'branch' | 'root' | 'common'
 const kindOf = (x: Also, first: boolean): Kind => (x.starts ? 'branch' : first ? 'root' : 'common')
 
-/** Under one recording: where else it is, and for the author a way to begin a story from it. */
-export function Forks({ t, memory, media, first, own }: { t: Text; memory: Memory; media: Memory['media'][number]; first: boolean; own: boolean }) {
-  const { busy, error, run } = useAction(t)
-  // The same request after a lost answer does not make a second story.
-  const key = useRef(crypto.randomUUID())
-  const b = t.branches
-  const begin = () => run(async () => {
-    const { memory: made } = await api<{ memory: Memory }>('POST', `/memories/${memory.id}/branches`, { client_id: key.current, media: media.id })
-    storyIsThere(made)
-    location.hash = `#/memory/${made.id}/new`
-  })
-  const may = own && memory.media.length > 1
-  if (!may && !media.also?.length) return null
-  return (
-    <div className="forks">
-      {media.also?.map((x) => <p key={x.id}>{b.under[kindOf(x, first)]} <a href={`#/memory/${x.id}`}>«{nameOf(t, x)}»</a></p>)}
-      {may && <button type="button" className="quiet" disabled={busy} onClick={begin}>{b.begin}</button>}
-      <Problem>{error}</Problem>
-    </div>
-  )
+/** Under one recording: where else it is. */
+export function Forks({ t, media, first }: { t: Text; media: Memory['media'][number]; first: boolean }) {
+  if (!media.also?.length) return null
+  return <div className="forks">{media.also.map((x) => <p key={x.id}>{t.branches.under[kindOf(x, first)]} <a href={`#/memory/${x.id}`}>«{nameOf(t, x)}»</a></p>)}</div>
 }
+
+/** For the author, beside the button with the words. It only opens a page: a story is made by what the person does there. */
+export const BeginBranch = ({ t, memory, media }: { t: Text; memory: Memory; media: string }) =>
+  memory.media.length > 1 && <a className="speak-go button" href={`#/memory/${memory.id}/${media}`}>{t.branches.begin}</a>
 
 const relatedTo = (memory: Memory) => {
   const all = new Map<string, Also & { kind: Kind }>()
@@ -68,21 +56,58 @@ export function StaysIn({ t, memory }: { t: Text; memory: Memory }) {
   return list.length > 0 && <p>{t.branches.stays} {list.map((x) => `«${nameOf(t, x)}»`).join(', ')}.</p>
 }
 
-/** The first page of a story that has just been begun from a conversation: it is there already, and only its name is missing. */
-export function NewBranch({ t, memory }: { t: Text; memory: Memory }) {
-  const ready = Boolean(useStories().arrived[memory.id])
-  useEffect(() => { if (!ready) storyIsThere(memory) }, [ready, memory.id])
-  const people = memory.access?.people ?? 0
+/**
+ * The beginning of a story that grows out of a conversation. Whoever has come here by chance goes back and leaves nothing behind:
+ * the story is made by the first thing the person does for it, a recording or a word of its name.
+ */
+export function NewBranch({ t, user, memory, media }: { t: Text; user: User; memory: Memory; media: Memory['media'][number] }) {
+  const b = t.branches
+  // The same request after a lost answer does not make a second story.
+  const key = useRef(crypto.randomUUID())
+  const making = useRef<Promise<Memory> | null>(null)
+  const make = () => making.current ??= api<{ memory: Memory }>('POST', `/memories/${memory.id}/branches`, { client_id: key.current, media: media.id })
+    .then((r) => { storyIsThere(r.memory, key.current); return r.memory }, (e) => { making.current = null; throw e })
+  const naming = useRef<(() => Promise<unknown>) | null>(null)
+  const [said, setSaid] = useState<string | null>(null)
+  const { busy, error, run } = useAction(t)
+  const open = async () => replacePage(`#/memory/${(await make()).id}`)
+  const place = (id: string) => run(async () => {
+    setSaid(id)
+    await placeStory(id, { memory: (await make()).id })
+    await naming.current?.()
+    await open()
+  })
+  // Until it has its place, the recording waits on this device and is offered on the first page too.
+  const { recording, paused, problem, start, stop, pause, ...voice } = useVoice(t, user, 'audio', place)
   return (
     <section className="card wide">
       <Help t={t} topic="memory" showBack />
-      <h1>{t.branches.newTitle}</h1>
-      <p className="good" role="status">{t.branches.created}</p>
-      <section className="page-block pastel pastel-cream">
-        <p>{t.quick.newLead}</p>
-        {ready && <NameStory t={t} id={memory.id} title={memory.title} description={memory.description ?? ''} button={t.quick.saveNew} onDone={() => replacePage(`#/memory/${memory.id}`)} />}
+      <h1>{b.newTitle}</h1>
+      <p>{b.newLead} <b>«{nameOf(t, memory)}»</b>.</p>
+      {media.question && <p className="question">{media.question}</p>}
+      <p>{b.newHow}</p>
+      <section className="page-block pastel pastel-mint begin-branch">
+        <h2>{recording ? t.quick.recordingTitle : b.tell}</h2>
+        {recording ? (
+          <>
+            <Live t={t} recording={recording} paused={paused} kind="audio" />
+            <div className="big">
+              <button type="button" className="main" disabled={voice.busy} onClick={stop}>{t.quick.stop}</button>
+              <button type="button" className="quiet" onClick={pause}>{paused ? t.tell.resume : t.tell.pause}</button>
+            </div>
+          </>
+        ) : said ? (
+          <><p role="status">{t.tell.sending}</p>{error && <div className="big"><button type="button" className="main" disabled={busy} onClick={() => place(said)}>{t.quick.saveNew}</button></div>}</>
+        ) : (
+          <><p>{b.tellLead}</p><div className="big"><button type="button" className="speak-go" disabled={voice.busy} onClick={() => start({ question: null, hold: true })}>{t.quick.start}</button></div></>
+        )}
+        <Problem>{problem || voice.error || error}</Problem>
       </section>
-      {people > 0 && <p>{t.branches.sameEars} {t.people.openTo}: {people}.</p>}
+      {/* What has been typed stays here while the person speaks. */}
+      <section className="page-block pastel pastel-cream" style={recording || said ? { display: 'none' } : undefined}>
+        <NameStory t={t} id={key.current} first={make} save={naming} button={t.quick.saveNew} onDone={() => { void open() }} />
+      </section>
+      {Boolean(memory.access?.people) && <p>{b.sameEars}</p>}
     </section>
   )
 }

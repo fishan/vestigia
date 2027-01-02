@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { api, type Assistant, type Words } from './api.ts'
 import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
@@ -12,7 +12,7 @@ type Fix = { version: number; onChange: (s: Assistant) => void }
  * A recording with its text underneath, for those who find it easier to read than to listen. A text can be very long,
  * so it waits behind a large button. Only the author gets `fix`. `onKnown`: the person has begun to listen or to read.
  */
-export function Recorded({ t, memory, file, words, onKnown, fix }: { t: Text; memory: string; file: Recording; words?: Words | null; onKnown?: () => void; fix?: Fix }) {
+export function Recorded({ t, memory, file, words, onKnown, fix, beside }: { t: Text; memory: string; file: Recording; words?: Words | null; onKnown?: () => void; fix?: Fix; /** Another button in the same row. */ beside?: ReactNode }) {
   const [at, setAt] = useState<{ ms: number } | null>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<{ version: number; texts: string[] } | null>(null)
@@ -30,15 +30,19 @@ export function Recorded({ t, memory, file, words, onKnown, fix }: { t: Text; me
     fix!.onChange(next)
     setDraft(null)
   })
+  const readable = Boolean(words && (said.length > 0 || (fix && words.segments.length > 0)))
   return (
     <>
       {/* After a tap on a moment the player stays in sight. */}
       <div className={at ? 'beside' : undefined}><Player t={t} memory={memory} file={file} onPlay={onKnown} at={at} /></div>
       {words && !said.length && !fix && <p>{t.assistant.noWords}</p>}
-      {words && (said.length > 0 || (fix && words.segments.length > 0)) && (
+      {(readable || beside) && (
         <div className="words">
-          <div className="big" ref={top}><button type="button" className="quiet" aria-expanded={open} onClick={flip}>{open ? t.assistant.hideWords : t.assistant.readWords}</button></div>
-          {open && (
+          <div className="side-by-side" ref={top}>
+            {readable && <button type="button" className="quiet" aria-expanded={open} onClick={flip}>{open ? t.assistant.hideWords : t.assistant.readWords}</button>}
+            {beside}
+          </div>
+          {open && words && (
             <div className="transcript">
               {!words.corrected && <p className="hint after">{t.assistant.wordsHint}</p>}
               {draft ? (

@@ -69,7 +69,7 @@ export const helpEn: Help = {
       ['Story details', 'Under “Story details” you can change the title, year, description, themes, language, collections, and mark “Who else spoke in this story”. Under “Photographs for this story” you can attach up to 5 photographs with captions and years.'],
       ['Continue', 'At the top, under “Continue this story”, you can add another voice part or press “Remember with the assistant”. The assistant works only in that conversation and never in the story itself.'],
       ['Edit quickly', 'The pencil beside the title leads down to “Story details”. The button under the date shows who can listen and leads to “Who may listen”.'],
-      ['A story out of a story', 'If an answer or an addition has become a story of its own, press “Begin a separate story from here” under it. The conversation stays where it is and also begins the new story, which then goes its own way. Nothing is copied, and under “Linked stories” you can go from one to the other.'],
+      ['A story out of a story', 'If an answer or an addition has become a story of its own, press “Begin a separate story” under it and record something or give it a name: only then does the story appear. The conversation stays where it is and also begins the new story, which then goes its own way. Nothing is copied, and under “Linked stories” you can go from one to the other.'],
       ['Delete', 'A deleted story can be restored for two weeks. A conversation that is also in another story stays there.'],
     ],
     heard: [
@@ -240,7 +240,7 @@ export const helpRu: Help = {
       ['Детали рассказа', 'В блоке «Детали рассказа» меняются название, годы, описание, темы, язык, коллекции и отметка «Кто ещё участвовал в рассказе». В блоке «Фотографии к рассказу» можно приложить до 5 снимков с подписью и годом.'],
       ['Продолжить', 'Вверху, в блоке «Продолжить», можно дополнить рассказ или нажать «Вспомнить с помощником». Помощник работает только в этой беседе, в самом рассказе его нет.'],
       ['Быстро поправить', 'Карандаш рядом с названием ведёт вниз, к деталям рассказа. Кнопка под датой показывает, кому рассказ открыт, и ведёт к разделу «Кто может слушать».'],
-      ['Рассказ из рассказа', 'Если ответ или дополнение превратились в целую историю, нажмите под ними «Начать отсюда отдельный рассказ». Разговор останется на месте и станет началом нового рассказа, а дальше у того своя жизнь. Ничего не копируется, а в блоке «Связанные рассказы» можно перейти из одного в другой.'],
+      ['Рассказ из рассказа', 'Если ответ или дополнение превратились в целую историю, нажмите под ними «Начать отдельный рассказ» и что-нибудь запишите или дайте ему название: только тогда рассказ появится. Разговор останется на месте и станет началом нового рассказа, а дальше у того своя жизнь. Ничего не копируется, а в блоке «Связанные рассказы» можно перейти из одного в другой.'],
       ['Удалить', 'Удалённый рассказ можно вернуть в течение двух недель. Разговор, который есть и в другом рассказе, там и останется.'],
     ],
     heard: [
