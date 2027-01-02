@@ -478,9 +478,11 @@ export const memoryRoutes: Route[] = [
         if (!m) throw new ApiError('version_conflict', 'This memory was changed on another device. Please reload it.')
         const fields = [...Object.keys(rest), ...(when === undefined ? [] : ['when']), ...(participants === undefined ? [] : ['participants']), ...(themes === undefined ? [] : ['themes'])].sort()
         if (participants?.length) await withdrawDonations(s, tx, m)
+        if (themes || participants) await dropVoices(s, tx, { at: 'memory', of: m._id }, (field, text) => (field === 'theme' && Boolean(themes) && !themes!.includes(text)) || (field === 'participant' && Boolean(participants) && !participants!.some((p) => p.name === text)))
         await record(s.db, tx, { chain: userChain(userId), type: 'MemoryUpdated', actor: { kind: 'user', id: userId }, subject: { kind: 'memory', id: m._id }, data: { fields }, at: s.now() })
         return m
       })
+      if (themes || participants) await removeErasedFiles(s)
       return { memory: await showOne(s, updated) }
     },
   },

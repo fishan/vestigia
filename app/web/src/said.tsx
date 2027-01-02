@@ -6,9 +6,9 @@ import { PLAY_EVENT } from './voice.tsx'
 
 /**
  * Small voices beside the texts they were said for. `beside` names what the texts belong to: `memory:<id>`, `collection:<id>`,
- * `self:<person>` for a page about oneself, and `tree:<person>` for a family tree; `self:` and `tree:` alone are one's own.
+ * `circle:<id>`, `self:<person>` for a page about oneself, and `tree:<person>` for a family tree; `self:`, `tree:`, and `legacy:` alone are one's own.
  */
-type Said = { id: string; field: string; duration_ms: number }
+type Said = { id: string; field: string; /** For a theme, a participant, or a keeper: which one. */ text?: string; duration_ms: number }
 const known = new Map<string, Said[]>()
 const asked = new Map<string, number>()
 let turn = 0
@@ -27,10 +27,10 @@ export async function loadSaid(beside: string) {
 /** Somebody else may sign in on this device. */
 export const forgetSaid = () => { known.clear(); asked.clear(); changed() }
 
-function useSaid(beside: string | undefined, field: string) {
+function useSaid(beside: string | undefined, field: string, text?: string) {
   useSyncExternalStore(watch, () => turn)
   useEffect(() => { if (beside && Date.now() - (asked.get(beside) ?? 0) > 3000) void loadSaid(beside) }, [beside])
-  return beside ? (known.get(beside) ?? []).filter((x) => x.field === field) : []
+  return beside ? (known.get(beside) ?? []).filter((x) => x.field === field && x.text === text) : []
 }
 
 function Small({ t, said }: { t: Text; said: Said }) {
@@ -58,14 +58,14 @@ function Small({ t, said }: { t: Text; said: Said }) {
 }
 
 /** Beside a text that is read. */
-export function SaidBy({ t, beside, field }: { t: Text; beside: string | undefined; field: string }) {
-  const list = useSaid(beside, field)
+export function SaidBy({ t, beside, field, text }: { t: Text; beside: string | undefined; field: string; text?: string }) {
+  const list = useSaid(beside, field, text)
   return list.length ? <span className="said-by">{list.map((x) => <Small key={x.id} t={t} said={x} />)}</span> : null
 }
 
 /** Beside a field that is being written: here the voice can also be taken away. */
-export function SaidHere({ t, beside, field }: { t: Text; beside: string; field: string }) {
-  const list = useSaid(beside, field)
+export function SaidHere({ t, beside, field, text }: { t: Text; beside: string; field: string; text?: string }) {
+  const list = useSaid(beside, field, text)
   const [leaving, setLeaving] = useState('')
   const { busy, error, run } = useAction(t)
   if (!list.length) return null

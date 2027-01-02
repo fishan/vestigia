@@ -13,6 +13,7 @@ import { understands } from './ai/speech.ts'
 import { checkSent, onlySound, listeningOf, openMemory, questionOf, readBody, removeErasedFiles, sendRecording, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
 import { leaveKeeping } from './legacy.ts'
+import { spokenIds, takeSpoken, unsend, type Sent } from './sent.ts'
 import { newKey, open, openKey, putFile, seal } from './vault.ts'
 
 /**
@@ -107,12 +108,20 @@ export async function putSpokenAsk(s: Member, ask: Pick<Ask, 'to' | 'about' | 'c
   return _id
 }
 
-export async function putAsk(s: Core, ask: Pick<Ask, 'from' | 'to' | 'about' | 'circle'> & { text: string }) {
+/** A question in words. If it was dictated, the voice goes with it: see sent.ts. */
+export async function putAsk(s: Core, ask: Pick<Ask, 'from' | 'to' | 'about' | 'circle'> & { text: string }, spoken: Sent | null = null) {
   const { text, ...rest } = ask
   if (LEADS_AWAY.test(text)) throw new ApiError('no_contacts', 'Links, addresses, and long numbers cannot be sent in a question.')
   const _id = newId(s.now().getTime())
   const wrapped_key = newKey(s.config.masterKey, _id)
-  await s.db.asks.insertOne({ _id, ...rest, answer: null, wrapped_key, sealed: seal(openKey(s.config.masterKey, _id, wrapped_key), 'ask', text), created_at: s.now() })
+  const key = openKey(s.config.masterKey, _id, wrapped_key)
+  const doc: Ask = { _id, ...rest, answer: null, wrapped_key, sealed: seal(key, 'ask', text), created_at: s.now() }
+  if (!spoken) { await s.db.asks.insertOne(doc); return _id }
+  const { sound, mime, duration_ms, gone } = spoken
+  const file = await putFile(s.storage, key, askPath({ _id }), (async function* () { yield sound })())
+  try {
+    await s.db.transaction(async (tx) => { await s.db.asks.insertOne({ ...doc, voice: { mime, duration_ms, ...file } }, { session: tx }); await gone(tx) })
+  } catch (error) { await unsend(s, askPath({ _id })); throw error }
   return _id
 }
 
@@ -518,9 +527,11 @@ export const peopleRoutes: Route[] = [
   {
     method: 'post', path: '/asks', who: 'member',
     async run(s) {
-      const body = whom.extend({ text: z.string().trim().min(3).max(2000) }).parse(s.req.body)
+      const { notes, ...body } = whom.extend({ text: z.string().trim().min(3).max(2000), notes: spokenIds }).parse(s.req.body)
       await mayAsk(s, body)
-      return asked(s, body.to, await putAsk(s, { from: s.auth.user._id, ...body }))
+      const _id = await putAsk(s, { from: s.auth.user._id, ...body }, await takeSpoken(s, notes))
+      await removeErasedFiles(s)
+      return asked(s, body.to, _id)
     },
   },
   {

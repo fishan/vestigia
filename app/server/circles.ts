@@ -8,7 +8,9 @@ import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { understands } from './ai/speech.ts'
 import { removeErasedFiles, showShared, TYPES } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
+import { dropNotes } from './notes.ts'
 import { areClose, askWords, dropAsks, LEADS_AWAY, pairOf, putAsk, putSpokenAsk } from './people.ts'
+import { spokenIds, takeSpoken } from './sent.ts'
 
 /**
  * A family conversation: one subject, and everyone adds their own voice when it suits them.
@@ -101,6 +103,7 @@ export async function leaveCircle(s: Core, tx: ClientSession, circleId: string, 
   for (const other of others) await closeStories(s, tx, other, circleId, [person])
   await s.db.memories.updateMany({ owner_id: person, circle: circleId }, { $unset: { circle: true } }, { session: tx })
   await dropAsks(s, tx, { circle: circleId, $or: [{ from: person }, { to: person }] })
+  await dropNotes(s, tx, { owner_id: person, 'home.at': 'circle', 'home.of': circleId })
   await untell(s, tx, { subject: circleId, to: person })
   await untell(s, tx, { subject: circleId, from: person })
   if (!others.length) await s.db.circles.deleteOne({ _id: circleId }, { session: tx })
@@ -302,9 +305,10 @@ export const circleRoutes: Route[] = [
   {
     method: 'post', path: '/circles/:id/asks', who: 'member',
     async run(s) {
-      const body = z.strictObject({ to: id, text: z.string().trim().min(3).max(2000) }).parse(s.req.body)
+      const body = z.strictObject({ to: id, text: z.string().trim().min(3).max(2000), notes: spokenIds }).parse(s.req.body)
       const c = await mayAsk(s, body.to)
-      await putAsk(s, { from: s.auth.user._id, to: body.to, about: null, text: body.text, circle: c._id })
+      await putAsk(s, { from: s.auth.user._id, to: body.to, about: null, text: body.text, circle: c._id }, await takeSpoken(s, body.notes))
+      await removeErasedFiles(s)
       return asked(s, c, body.to)
     },
   },

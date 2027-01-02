@@ -5,7 +5,8 @@ import { OnTheWay } from './memories.tsx'
 import { InstallOffer } from './install.tsx'
 import { Keeping } from './legacy.tsx'
 import { KnockOffer, NewsList, type Knocking, type NewsItem } from './news.tsx'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { SendVoice } from './feedback.tsx'
+import { applyDictated, DictateButton, sendSpoken } from './notes.tsx'
 import { AskedYou, FriendRequests, useFresh } from './people.tsx'
 import { Form, Problem, useAction, voiceTime } from './parts.tsx'
 import { QuickRecord } from './quick.tsx'
@@ -69,11 +70,12 @@ export function ArchiveStats({ t }: { t: Text }) {
 function WriteToUs({ t, able }: { t: Text; able: boolean }) {
   const [text, setText] = useState('')
   const [sent, setSent] = useState(false)
+  const [voice, setVoice] = useState(true)
   const { busy, error, run } = useAction(t)
   const send = () => run(async () => {
     const device = window.matchMedia('(max-width: 48rem)').matches ? 'phone' : 'desktop'
-    await api('POST', '/contact', { text: text.trim(), device })
-    settleDictated()
+    await sendSpoken('contact', (notes) => api('POST', '/contact', { text: text.trim(), device, notes }), voice)
+    setVoice(true)
     setText('')
     setSent(true)
   })
@@ -95,7 +97,8 @@ function WriteToUs({ t, able }: { t: Text; able: boolean }) {
               {t.home.writeLabel}
               <textarea name="contact" required minLength={5} maxLength={2000} rows={3} value={text} placeholder={t.home.writePlaceholder} onChange={(e) => setText(e.target.value)} />
             </label>
-            <DictateButton t={t} place="#/|message" able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+            <DictateButton t={t} place="#/|message" home="send:contact:text" able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+            <SendVoice t={t} form="contact" on={voice} onChange={setVoice} />
             <Problem>{error}</Problem>
             <div className="big">
               <button type="submit" className="main" disabled={busy || text.trim().length < 5}>{t.home.writeSend}</button>

@@ -2728,6 +2728,119 @@ test('a voice stays beside the text it was said for, and is heard by those who r
   assert.equal((await get(mary, '/notes?kind=dictate')).items.length, 1)
 })
 
+test('the voice also stays beside themes, participants, details, corrected passages, conversations, and keepers', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('stranger@example.com', 'Чужой')
+  const story = await tell(mary.cookie)
+  const { memory, upload } = story
+  await share(mary, memory, peter)
+  const { version } = (await get(mary, `/memories/${memory}`)).memory
+  const person = (name: string) => ({ name, person_id: null, relative_id: null })
+  await call('PATCH', `/memories/${memory}`, { version, themes: ['Война', 'Сад'], participants: [person('Тётя Зина')] }, mary.cookie)
+  const fact = (await call('POST', `/memories/${memory}/confirm`, { facts: [{ kind: 'person', value: 'Анна', note: 'бабушка' }] }, mary.cookie)).body.facts[0].id as string
+  const circle = (await call('POST', '/circles', { title: 'Лето на даче', people: [peter.id] }, mary.cookie)).body.id as string
+  await db.sessions.updateMany({}, { $set: { confirmed_at: new Date(clock) } })
+  const wishes = { mode: 'archive_all', collections: [], letter: '', donations: false, keepers: [{ name: 'Ольга Белова', contact: 'дом 5' }] }
+  assert.equal((await call('PUT', '/me/legacy', wishes, mary.cookie)).status, 200)
+
+  const keep = async (to: object, words = 'Слова') => {
+    clock += 1000
+    const { id } = (await sayNote(mary, 'kind=dictate', Buffer.from(words))).body.note
+    await work(helpers({ said: [words] }))
+    return { id: id as string, status: (await call('PUT', `/notes/${id}/keep`, to, mary.cookie)).status }
+  }
+  const places = [
+    { at: 'memory', of: memory, field: 'theme', text: 'Сад' }, { at: 'memory', of: memory, field: 'participant', text: 'Тётя Зина' }, { at: 'memory', of: memory, field: `fact.${fact}.relation` },
+    { at: 'memory', of: memory, field: `words.${upload}.0` }, { at: 'circle', of: circle, field: 'title' }, { at: 'legacy', field: 'keeper', text: 'Ольга Белова' }, { at: 'legacy', field: 'contact', text: 'дом 5' },
+  ]
+  const ids: string[] = []
+  for (const to of places) { const r = await keep(to); assert.equal(r.status, 200, JSON.stringify(to)); ids.push(r.id) }
+  for (const to of [{ at: 'memory', of: memory, field: 'theme', text: 'Школа' }, { at: 'memory', of: memory, field: `fact.${randomUUID()}.value` }, { at: 'memory', of: memory, field: `words.${randomUUID()}.0` }, { at: 'legacy', field: 'keeper', text: '' }, { at: 'circle', of: randomUUID(), field: 'title' }]) {
+    const r = await keep(to)
+    assert.equal(r.status, 404, JSON.stringify(to))
+    await call('DELETE', `/notes/${r.id}`, {}, mary.cookie)
+  }
+  const voices = async (who: Someone, query: string) => { const r = await call('GET', `/voices?${query}`, undefined, who.cookie); return r.status === 200 ? (r.body.items as { field: string; text?: string }[]).map((x) => [x.field, ...(x.text === undefined ? [] : [x.text])].join('=')) : r.status }
+  const hears = async (who: Someone) => Promise.all(ids.map(async (id) => (await fetch(`${base}/notes/${id}/voice`, { headers: { Cookie: who.cookie } })).status === 200))
+  assert.deepEqual([await voices(mary, `at=memory&of=${memory}`), await voices(mary, 'at=legacy')], [['theme=Сад', 'participant=Тётя Зина', `fact.${fact}.relation`, `words.${upload}.0`], ['keeper=Ольга Белова', 'contact=дом 5']])
+  // Close people hear what they also read: who takes part, and the text of the recording. Themes, details, and keepers are for the author alone.
+  assert.deepEqual([await hears(mary), await hears(peter), await hears(stranger)], [places.map(() => true), [false, true, false, true, true, false, false], places.map(() => false)])
+  assert.deepEqual([await voices(peter, `at=memory&of=${memory}`), await voices(peter, `at=legacy&of=${mary.id}`), await voices(stranger, `at=circle&of=${circle}`)], [['participant=Тётя Зина', `words.${upload}.0`], 404, 404])
+
+  // Everything that stayed can be heard in the archive.
+  const files = unzip(Buffer.from(await (await fetch(`${base}/me/export`, { headers: { Cookie: mary.cookie } })).arrayBuffer()))
+  const page = files.get('OPEN ME.html')!.toString()
+  const spoken = JSON.parse(files.get('archive.json')!.toString()).spoken_notes as { file: string; beside: { field: string } }[]
+  assert.equal(spoken.length, places.length)
+  for (const n of spoken) assert.ok(files.has(n.file) && page.split(encodeURIComponent(n.file.split('/')[1]!)).length === 2, n.beside.field)
+
+  // What the voice belonged to is gone, and only then the voice goes too.
+  const now = (await get(mary, `/memories/${memory}`)).memory.version
+  await call('PATCH', `/memories/${memory}`, { version: now, themes: ['Война'] }, mary.cookie)
+  assert.deepEqual(await hears(mary), [false, true, true, true, true, true, true])
+  await call('PATCH', `/memories/${memory}`, { version: now + 1, participants: [] }, mary.cookie)
+  await call('POST', `/memories/${memory}/confirm`, { facts: [] }, mary.cookie)
+  await call('PUT', '/me/legacy', { ...wishes, keepers: [{ name: 'Ольга Белова', contact: 'дом 7' }] }, mary.cookie)
+  await call('DELETE', `/circles/${circle}/people/${mary.id}`, {}, mary.cookie)
+  assert.deepEqual(await hears(mary), [false, false, false, true, false, true, false])
+  assert.equal(noteFiles(), 2)
+})
+
+test('a question that was dictated goes with its voice, and several pieces become one', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('stranger@example.com', 'Чужой')
+  const dictated = async (who: Someone, sound: Buffer<ArrayBuffer>) => { clock += 1000; const { id } = (await sayNote(who, 'kind=dictate', sound)).body.note; await work(helpers({ said: ['Каким был дед?'] })); return id as string }
+  const voice = async (who: Someone, id: string) => { const r = await fetch(`${base}/asks/${id}/voice`, { headers: { Cookie: who.cookie } }); return { status: r.status, mime: r.headers.get('content-type'), bytes: Buffer.from(await r.arrayBuffer()) } }
+
+  const one = Buffer.from('Каким был дед')
+  const note = await dictated(mary, one)
+  // Nobody can send the words of somebody else.
+  assert.equal((await call('POST', '/asks', { to: mary.id, text: 'Чужой голос?', notes: [note] }, peter.cookie)).status, 200)
+  assert.equal((await get(mary, '/asks')).to_me[0].voice, null)
+  assert.equal((await call('POST', '/asks', { to: peter.id, text: 'Каким был дедушка?', notes: [note] }, mary.cookie)).status, 200)
+  const first = (await get(peter, '/asks')).to_me[0]
+  assert.deepEqual([first.text, first.voice], ['Каким был дедушка?', { duration_ms: 4200 }])
+  const heard = await voice(peter, first.id)
+  assert.ok(heard.status === 200 && heard.bytes.equals(one))
+  assert.deepEqual([(await voice(stranger, first.id)).status, noteFiles(), (await get(mary, '/notes?kind=dictate')).items.length], [404, 0, 0])
+  // The text of the person is not written over by the assistant.
+  await work(helpers({ said: ['Совсем другое'] }))
+  assert.equal((await get(peter, '/asks')).to_me[0].text, 'Каким был дедушка?')
+
+  const circle = (await call('POST', '/circles', { title: 'Лето на даче', people: [peter.id] }, mary.cookie)).body.id as string
+  const pieces = [await dictated(mary, Buffer.from(recorded('sine=300:d=2'))), await dictated(mary, Buffer.from(recorded('sine=500:d=3')))]
+  const shown = (await call('POST', `/circles/${circle}/asks`, { to: peter.id, text: 'Кто сажал яблони? И когда?', notes: pieces }, mary.cookie)).body.items[0]
+  const whole = await voice(peter, shown.id)
+  assert.equal(whole.mime, 'audio/mpeg')
+  // 64 kilobits a second: five seconds of sound are forty thousand bytes.
+  assert.ok(Math.abs(whole.bytes.length - 40_000) < 2500, String(whole.bytes.length))
+  // Nothing is left of the pieces, and with the question goes its voice.
+  for (const id of [first.id, shown.id]) await call('DELETE', `/asks/${id}`, {}, peter.cookie)
+  assert.deepEqual(allFiles(), [])
+})
+
+test('a dictated message to the developer comes with its voice and without a name, and both are erased together', async () => {
+  const admin = await named('boss@example.com', 'Админ')
+  await db.users.updateOne({ _id: admin.id }, { $set: { role: 'admin' } })
+  const mary = await named('mary@example.com', 'Мария')
+  const { id } = (await sayNote(mary, 'kind=dictate', Buffer.from('Кнопка мелкая'))).body.note
+  await work(helpers({ said: ['Кнопка мелкая'] }))
+  assert.equal((await call('POST', '/contact', { text: 'Кнопка мелкая', device: 'phone', notes: [id] }, mary.cookie)).status, 200)
+  clock += 1000
+  await call('POST', '/contact', { text: 'Только словами', device: 'phone' }, mary.cookie)
+  const stored = await db.feedbacks.find().sort({ _id: 1 }).toArray()
+  assert.ok(!JSON.stringify(stored).includes(mary.id) && !JSON.stringify(stored).includes(id))
+  assert.deepEqual([noteFiles(), allFiles().length, allFiles().some((f) => readFileSync(f).includes('Кнопка'))], [0, 1, false])
+
+  const voice = async (who: Someone) => { const r = await fetch(`${base}/admin/feedback/${stored[0]!._id}/voice`, { headers: { Cookie: who.cookie } }); return [r.status, r.status === 200 ? await r.text() : ''] }
+  assert.deepEqual([(await voice(mary))[0], (await voice(admin))[0]], [403, 403])
+  await call('POST', '/admin/enter', {}, admin.cookie)
+  assert.deepEqual((await get(admin, '/admin/feedback')).feedback.map((f: any) => [f.text, f.voice]), [['Только словами', null], ['Кнопка мелкая', { duration_ms: 4200 }]])
+  assert.deepEqual(await voice(admin), [200, 'Кнопка мелкая'])
+  await call('DELETE', `/admin/feedback/${stored[0]!._id}`, {}, admin.cookie)
+  assert.deepEqual([(await voice(admin))[0], allFiles()], [404, []])
+})
+
 test('words that were not understood change nothing, and the voice stays until the person decides', async () => {
   const { mary, peter } = await family()
   const { memory } = await tell(mary.cookie)
@@ -4238,7 +4351,7 @@ test('the words for the keeper can be spoken, but only by the owner who has just
   assert.deepEqual([(await get(peter, '/me/legacy')).letter, (await get(peter, '/me/legacy')).mode], ['Всё сохранить.', null])
 })
 
-test('closed-beta testers send blind text-only feedback, vote on published proposals, and read in-app developer notices', async () => {
+test('closed-beta testers send blind feedback, vote on published proposals, and read in-app developer notices', async () => {
   const admin = await named('boss@example.com', 'Админ')
   await db.users.updateOne({ _id: admin.id }, { $set: { role: 'admin' } })
   const mary = await named('mary@example.com', 'Мария')

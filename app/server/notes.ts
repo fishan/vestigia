@@ -4,14 +4,15 @@ import { z } from 'zod'
 import { aboutOf, treeOf, treeOpenTo } from './about.ts'
 import type { Ears } from './ai/ears.ts'
 import { understands } from './ai/speech.ts'
-import { plan } from './assistant.ts'
+import { plan, thoughtsOf } from './assistant.ts'
 import { newId } from './crypto.ts'
 import type { Note } from './db.ts'
 import { ApiError, isConfirmed, limit, type Core, type Member, type Route } from './http.ts'
 import { mustBeHere } from './farewell.ts'
-import { letterOf } from './legacy.ts'
-import { checkSent, onlySound, eraseNow, openMemory, openToHear, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
+import { legacyOf, letterOf } from './legacy.ts'
+import { checkSent, onlySound, eraseNow, openMemory, openToHear, participantsOf, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose, bondNoteKey, pairOf } from './people.ts'
+import { themesOf } from './themes.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
 /**
@@ -89,38 +90,59 @@ export async function dropNotes(s: Core, tx: ClientSession | undefined, which: F
 // ---- Voices that stay beside the text they were said for
 
 type Home = NonNullable<Note['home']>
-/** The voices of fields that are no more go with them. */
-export async function dropVoices(s: Core, tx: ClientSession, home: Pick<Home, 'at' | 'of'>, gone: (field: string) => boolean) {
-  const list = await s.db.notes.find({ 'home.at': home.at, 'home.of': home.of }, { session: tx, projection: { home: 1 } }).toArray()
-  const ids = list.filter((n) => gone(n.home!.field)).map((n) => n._id)
+/** These are words in a list and have no ids of their own, so the voice knows them by the words. */
+const WORDED = ['theme', 'participant', 'keeper', 'contact']
+const wordsOf = (s: Core, n: Note) => (WORDED.includes(n.home!.field) ? noteText(s, n)?.after ?? '' : '')
+/** The voices of fields that are no more go with them. `text` is given for themes, participants, and keepers. */
+export async function dropVoices(s: Core, tx: ClientSession, home: Pick<Home, 'at' | 'of'>, gone: (field: string, text: string) => boolean) {
+  const list = await s.db.notes.find({ 'home.at': home.at, 'home.of': home.of }, { session: tx }).toArray()
+  const ids = list.filter((n) => gone(n.home!.field, wordsOf(s, n))).map((n) => n._id)
   if (ids.length) await dropNotes(s, tx, { _id: { $in: ids } })
 }
 const PHOTO = /^photo\.[\w-]+\.(caption|year)$/
+/** A passage of the text of a recording that the author has corrected: `words.<recording>.<number>`. */
+const PASSAGE = /^words\.[\w-]+\.\d{1,5}$/
 /** Whose voices these are, and which of them may be heard: the same people who read the text, and only beside the text they read. */
 async function reach(s: Member, at: Home['at'], of: string): Promise<{ owner: string; open: (field: string) => boolean }> {
   const me = s.auth.user._id
   if (at === 'memory') {
     const m = await openToHear(s, of)
-    return { owner: m.owner_id, open: (field) => m.owner_id === me || field === 'title' || PHOTO.test(field) }
+    return { owner: m.owner_id, open: (field) => m.owner_id === me || field === 'title' || field === 'participant' || PHOTO.test(field) || PASSAGE.test(field) }
   }
   if (at === 'collection') {
     const c = await s.db.collections.findOne({ _id: of, $or: [{ owner_id: me }, { people: me }] })
     if (!c || (c.owner_id !== me && !(await areClose(s, me, c.owner_id)))) throw missing()
     return { owner: c.owner_id, open: () => true }
   }
+  if (at === 'circle') {
+    // Whoever named the conversation is heard by everyone in it.
+    const c = await s.db.circles.findOne({ _id: of, 'people.id': me })
+    if (!c) throw missing()
+    return { owner: c.owner_id, open: () => true }
+  }
   if (of === me) return { owner: me, open: () => true }
+  // Whom a person trusts with the archive is nobody else's business.
+  if (at === 'legacy') throw missing()
   const about = (await areClose(s, me, of)) && (await s.db.abouts.findOne({ _id: of }))
   if (!about || !(at === 'tree' ? treeOpenTo(about, me) : about.shown)) throw missing()
   // The full name is for the person alone.
   return { owner: of, open: (field) => field !== 'full' }
 }
 /** A voice stays only beside something that is there and belongs to the person. */
-async function mustExist(s: Member, { at, of, field }: Home) {
+async function mustExist(s: Member, { at, of, field }: Home, text: string) {
   const me = s.auth.user._id
   const [first, id] = field.split('.')
   if (at === 'memory') {
     const m = await openMemory(s, of)
     if (['title', 'when', 'description'].includes(field) || (PHOTO.test(field) && m.photos?.some((p) => p.id === id))) return
+    if ((field === 'theme' && themesOf(s, m).includes(text)) || (field === 'participant' && participantsOf(s, m).some((p) => p.name === text))) return
+    if (PASSAGE.test(field) && (await s.db.media.countDocuments({ _id: id, memory_id: m._id }))) return
+    if (/^fact\.[\w-]+\.(value|relation)$/.test(field) && thoughtsOf(s, m, await s.db.insights.findOne({ _id: m._id })).facts.some((f) => f.id === id)) return
+  } else if (at === 'circle') {
+    if (field === 'title' && (await s.db.circles.countDocuments({ _id: of, owner_id: me }))) return
+  } else if (at === 'legacy') {
+    const outside = (await legacyOf(s, me)).keepers.filter((k) => !k.person)
+    if (text && ((field === 'keeper' && outside.some((k) => k.name === text)) || (field === 'contact' && outside.some((k) => k.contact === text)))) return
   } else if (at === 'collection') {
     if (field === 'title' && (await s.db.collections.countDocuments({ _id: of, owner_id: me }))) return
   } else if (at === 'tree') {
@@ -132,18 +154,20 @@ async function mustExist(s: Member, { at, of, field }: Home) {
   }
   throw missing()
 }
-const home = z.object({ at: z.enum(['memory', 'collection', 'self', 'tree']), of: z.uuid().optional() }).refine((x) => x.at === 'self' || x.at === 'tree' || x.of)
+const OWN = ['self', 'tree', 'legacy']
+const home = z.object({ at: z.enum(['memory', 'collection', 'self', 'tree', 'circle', 'legacy']), of: z.uuid().optional() }).refine((x) => OWN.includes(x.at) || x.of)
 /** Keeps a dictated line beside its text. `replace`: the text was said anew, so the voice of the old one goes. */
 async function settle(s: Member, n: Note) {
   const me = s.auth.user._id
   if (n.home) return n
-  const { replace, field, ...x } = home.and(z.object({ field: z.string().max(130), replace: z.boolean().default(false) })).parse(s.req.body)
-  const to: Home = { at: x.at, of: x.at === 'self' || x.at === 'tree' ? me : x.of!, field }
+  const { replace, field, text, ...x } = home.and(z.object({ field: z.string().max(130), /** For a theme, a participant, or a keeper: which one. */ text: z.string().max(200).default(''), replace: z.boolean().default(false) })).parse(s.req.body)
+  const to: Home = { at: x.at, of: OWN.includes(x.at) ? me : x.of!, field }
   if (n.state !== 'written' && n.state !== 'unclear') throw new ApiError('invalid_request', 'The words are still being written down.')
-  await mustExist(s, to)
+  await mustExist(s, to, text)
+  const sealed = WORDED.includes(field) ? { sealed: seal(noteKey(s, n), 'text', { before: '', after: text }) } : {}
   await s.db.transaction(async (tx) => {
-    if (replace) await dropNotes(s, tx, { 'home.at': to.at, 'home.of': to.of, 'home.field': field })
-    const { modifiedCount } = await s.db.notes.updateOne({ _id: n._id, home: { $exists: false } }, { $set: { state: 'kept', home: to }, $unset: { place: true } }, { session: tx })
+    if (replace && !WORDED.includes(field)) await dropNotes(s, tx, { 'home.at': to.at, 'home.of': to.of, 'home.field': field })
+    const { modifiedCount } = await s.db.notes.updateOne({ _id: n._id, home: { $exists: false } }, { $set: { state: 'kept', home: to, ...sealed }, $unset: { place: true } }, { session: tx })
     if (!modifiedCount) return
     const { matchedCount } = await s.db.users.updateOne({ _id: me, $expr: { $lte: [{ $add: ['$used_bytes', n.size] }, '$quota_bytes'] } }, { $inc: { used_bytes: n.size } }, { session: tx })
     if (!matchedCount) throw new ApiError('quota_exceeded', 'There is no space left.')
@@ -172,7 +196,7 @@ async function show(s: Member, n: Note) {
   const text = n.state === 'written' ? noteText(s, n) : null
   // The way back is there only while the text is still as the assistant wrote it.
   const back = Boolean(text && n.kind !== 'dictate' && text.before && n.mode === 'replace' && (await textOf(s, undefined, n))?.text === text.after)
-  return { id: n._id, kind: n.kind, state: n.state, duration_ms: n.duration_ms, created_at: n.created_at, text: text?.after ?? '', back, place: n.place ?? null }
+  return { id: n._id, kind: n.kind, state: n.state, duration_ms: n.duration_ms, created_at: n.created_at, text: text?.after ?? '', /** A voice that stays and whose words are already in the text. */ done: n.state === 'kept' && Boolean(n.sealed), back, place: n.place ?? null }
 }
 async function own(s: Member) {
   const parsed = z.uuid().safeParse(s.req.params.id)
@@ -235,7 +259,7 @@ export const noteRoutes: Route[] = [
       const of = x.of ?? s.auth.user._id
       const { owner, open } = await reach(s, x.at, of)
       const list = await s.db.notes.find({ owner_id: owner, 'home.at': x.at, 'home.of': of }).sort({ _id: 1 }).toArray()
-      return { items: list.filter((n) => open(n.home!.field)).map((n) => ({ id: n._id, field: n.home!.field, duration_ms: n.duration_ms })) }
+      return { items: list.filter((n) => open(n.home!.field)).map((n) => ({ id: n._id, field: n.home!.field, ...(WORDED.includes(n.home!.field) ? { text: wordsOf(s, n) } : {}), duration_ms: n.duration_ms })) }
     },
   },
   { method: 'get', path: '/notes/:id', who: 'member', run: async (s) => ({ note: await show(s, await own(s)) }) },
@@ -256,8 +280,10 @@ export const noteRoutes: Route[] = [
       const n = await own(s)
       if (n.kind === 'dictate') return { note: await show(s, await settle(s, n)) }
       await s.db.jobs.deleteMany({ memory_id: n._id, kind: 'dictate' })
-      await s.db.notes.updateOne({ _id: n._id }, { $set: { state: 'kept', sealed: null } })
-      return { note: await show(s, { ...n, state: 'kept', sealed: null }) }
+      // The words are in the text already, so nobody has to write them down once more.
+      const kept = { state: 'kept' as const, sealed: n.state === 'written' || (n.state === 'kept' && n.sealed) ? seal(noteKey(s, n), 'text', { before: '', after: '' }) : null }
+      await s.db.notes.updateOne({ _id: n._id }, { $set: kept })
+      return { note: await show(s, { ...n, ...kept }) }
     },
   },
   {
@@ -267,7 +293,7 @@ export const noteRoutes: Route[] = [
       const n = await own(s)
       const language = s.auth.user.speech_language ?? s.auth.user.language
       if (!understands(s, language)) throw new ApiError('language_unknown', 'The assistant does not know this language yet.')
-      if (n.state === 'written' || n.home) throw new ApiError('invalid_request', 'It is written already.')
+      if (n.state === 'written' || n.sealed || n.home) throw new ApiError('invalid_request', 'It is written already.')
       await limit(s, 'dictate', s.auth.user._id, 120, DAY)
       // The text may have been written by hand meanwhile, so the words are added to it.
       const fresh = { state: 'waiting' as const, mode: 'append' as const, language, asked_at: s.now() }

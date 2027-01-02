@@ -115,8 +115,9 @@ async function gather(s: Member) {
     return { id: p.id, file, mime: p.mime, size: p.size, sha256: p.sha256, main: p.main, caption: view?.caption ?? '', year: view?.year ?? '', created_at: p.created_at }
   })
   const noteFile = (n: Note) => `${t.notes}/${day(n.created_at)} ${n._id.slice(-6)}.${extension(n.mime)}`
-  /** The voices that stay beside a text are heard beside it. */
-  const said = (at: NonNullable<Note['home']>['at'], of: string, ...fields: string[]) => notes.filter((n) => n.home?.at === at && n.home.of === of && fields.includes(n.home.field)).map((n) => `<audio controls preload="none" src="${link(noteFile(n))}"></audio>`).join('')
+  /** The voices that stay beside a text are heard beside it. What has found no place on the page is listed at the end of it. `fact.*` means all that begin so. */
+  const placed = new Set<string>()
+  const said = (at: NonNullable<Note['home']>['at'], of: string, ...fields: string[]) => notes.filter((n) => n.home?.at === at && n.home.of === of && fields.some((f) => (f.endsWith('*') ? n.home!.field.startsWith(f.slice(0, -1)) : f === n.home!.field))).map((n) => `${placed.add(n._id) && ''}<audio controls preload="none" src="${link(noteFile(n))}"></audio>`).join('')
   const stories = []
   const parts: string[] = []
   for (const m of memories) {
@@ -156,7 +157,7 @@ async function gather(s: Member) {
         transcripts: transcripts.filter((x) => x.media_id === f._id).map((x) => ({ kind: x.kind, version: x.version, engine: x.engine, created_at: x.created_at, segments: open(key, x._id, x.sealed) })),
       })),
     })
-    parts.push(`<article id="${m._id}"><h3>${html(title)}</h3><small>${html([whenOf(s, m), long(m.recorded_at)].filter(Boolean).join(' · '))}</small>${said('memory', m._id, 'title', 'when')}${together.map((x) => `<p>${html(x)}</p>`).join('')}${m.description ? `<p>${html(m.description)}</p>` : ''}${said('memory', m._id, 'description')}${storyPhotosHtml}${media.map((f) => `${questionOf(s, m, f) ? `<p class="q">${html(questionOf(s, m, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>`).join('')}</article>`)
+    parts.push(`<article id="${m._id}"><h3>${html(title)}</h3><small>${html([whenOf(s, m), long(m.recorded_at)].filter(Boolean).join(' · '))}</small>${said('memory', m._id, 'title', 'when')}${together.map((x) => `<p>${html(x)}</p>`).join('')}${said('memory', m._id, 'participant', 'theme', 'fact.*')}${m.description ? `<p>${html(m.description)}</p>` : ''}${said('memory', m._id, 'description')}${storyPhotosHtml}${media.map((f) => `${questionOf(s, m, f) ? `<p class="q">${html(questionOf(s, m, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>${said('memory', m._id, `words.${f._id}.*`)}`).join('')}</article>`)
   }
 
   const spoken = (a: Ask) => (a.voice ? `${t.questions}/${day(a.created_at)} ${a._id.slice(-6)}.${extension(a.voice.mime)}` : null)
@@ -205,10 +206,9 @@ async function gather(s: Member) {
     const about = n.kind === 'memory' ? memories.find((m) => m._id === n.of)?.title : n.kind === 'collection' ? collected.find((c) => c._id === n.of)?.title : n.kind === 'person' ? close.find((p) => n.of.includes(p.id))?.name : ''
     const file = noteFile(n)
     files.push({ name: file, size: n.size, open: () => getFile(s.storage, noteKey(s, n), notePath(n), n.size) })
-    return { kind: n.kind, about: about ?? '', file, mime: n.mime, size: n.size, duration_ms: n.duration_ms, sha256: n.sha256, beside: n.home ? { what: n.home.at, id: n.home.at === 'memory' || n.home.at === 'collection' ? n.home.of : null, field: n.home.field } : null, text: noteText(s, n)?.after ?? '', recorded_at: n.created_at }
+    return { id: n._id, kind: n.kind, about: about ?? '', file, mime: n.mime, size: n.size, duration_ms: n.duration_ms, sha256: n.sha256, beside: n.home ? { what: n.home.at, id: n.home.at === 'memory' || n.home.at === 'collection' ? n.home.of : null, field: n.home.field } : null, text: noteText(s, n)?.after ?? '', recorded_at: n.created_at }
   })
-  const loose = spokenNotes.filter((n) => !n.beside)
-  const saidAloud = loose.length ? `<h2>${t.notes}</h2><ul>${loose.map((n) => `<li>${html(t.noteOf[n.kind])}${n.about ? `: <b>${html(n.about)}</b>` : ''}${n.text ? `<br>${html(n.text)}` : ''}<audio controls preload="none" src="${link(n.file)}"></audio></li>`).join('')}</ul>` : ''
+  const saidAloud = (loose = spokenNotes.filter((n) => !placed.has(n.id))) => loose.length ? `<h2>${t.notes}</h2><ul>${loose.map((n) => `<li>${html(t.noteOf[n.kind])}${n.about ? `: <b>${html(n.about)}</b>` : ''}${n.text ? `<br>${html(n.text)}` : ''}<audio controls preload="none" src="${link(n.file)}"></audio></li>`).join('')}</ul>` : ''
 
   const wishes = await legacyOf(s, me)
   const json = {
@@ -218,7 +218,7 @@ async function gather(s: Member) {
     wishes: { ...wishes, keepers: wishes.keepers.map((k) => ({ name: k.name, contact: k.contact, answer: k.answer })) },
     stories, collections, spoken_notes: spokenNotes, conversations: circles.map((c) => ({ id: c._id, title: c.title, began_at: c.created_at, people: c.people.map((p) => nameOf(p.id)) })), questions, events: events.map((e) => ({ type: e.type, at: e.at, data: e.data })),
   }
-  const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length || greeted || photoGallery ? `<h2>${t.about}</h2>${said('self', me, 'name', 'full')}${photoGallery}${greeted}<ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}${x.id ? said('self', me, `line.${x.id}.text`, `line.${x.id}.when`) : ''}</li>`).join('')}</ul>` : ''}${family}${grouped}${saidAloud}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`
+  const page = `<!doctype html><html lang="${user.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style><h1>${t.of} ${user.language === 'ru' ? '«' : ''}${html(user.display_name)}${user.language === 'ru' ? '»' : ''}</h1><p class="hint">${t.made}: ${html(long(s.now()))}</p>${about.length || greeted || photoGallery ? `<h2>${t.about}</h2>${said('self', me, 'name', 'full')}${photoGallery}${greeted}<ul>${about.map((x) => `<li><small>${t.kinds[x.kind]}${x.when ? ` · ${html(x.when)}` : ''}</small><br>${html(x.text)}${x.id ? said('self', me, `line.${x.id}.text`, `line.${x.id}.when`) : ''}</li>`).join('')}</ul>` : ''}${family}${grouped}${saidAloud()}<h2>${t.stories}: ${stories.length}</h2>${parts.join('')}${listed(t.toMe, questions.to_me)}${listed(t.fromMe, questions.from_me)}</html>\n`
   const first: Entry[] = [
     { name: t.readme, data: Buffer.from(`\uFEFF${t.lines.join('\r\n')}\r\n`) },
     { name: t.page, data: Buffer.from(page) },

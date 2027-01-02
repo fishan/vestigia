@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
 import { AssistantFacts, AssistantPart, useAssistant } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
@@ -7,6 +7,7 @@ import { ThemeLinks, Themes } from './themes.tsx'
 import { Help } from './help.tsx'
 import { StoryLanguage } from './speech.tsx'
 import { applyDictated, DictateButton, intoEmpty, Notes, settleDictated, SpeakNote } from './notes.tsx'
+import { PlayAll, stepsOf } from './playAll.tsx'
 import { SaidBy, SaidHere } from './said.tsx'
 import { Donate } from './own.tsx'
 import { PhotoGallery } from './photo.tsx'
@@ -156,6 +157,15 @@ function Legend({ t, showWaiting = true }: { t: Text; showWaiting?: boolean }) {
   )
 }
 
+/** The questions and the answers as they follow one another, for listening to all of them in a row. */
+const Everything = ({ t, memory, onKnown }: { t: Text; memory: Memory; onKnown?: () => void }) => {
+  const steps = useMemo(() => stepsOf(memory.media, (f) => {
+    const who = f.question ? inferSpeaker(f.question, f.question_by) : null
+    return { who: who ?? (f.question_voice ? null : t.memories.entry.helperSpeaker), text: f.question ? questionBody(f.question, who) : t.people.spoken }
+  }), [memory.media, t])
+  return <PlayAll t={t} memory={memory.id} language={memory.language} steps={steps} onKnown={onKnown} />
+}
+
 /** The author has the texts from the assistant, together with the right to correct them. */
 function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKnown?: () => void; own?: { state: Assistant | null; onChange: (s: Assistant) => void } }) {
   const textOf = (media: string) => own?.state?.transcript.find((x) => x.media_id === media)
@@ -261,6 +271,9 @@ function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKn
   })
 }
 
+/** Who takes part. Where a name was said aloud, it can be heard. */
+const Names = ({ t, names, beside }: { t: Text; names: string[]; beside: string }) => names.map((x, i) => <span key={`${i} ${x}`}>{x}{i < names.length - 1 && ','} <SaidBy t={t} beside={beside} field="participant" text={x} /> </span>)
+
 /** Thanks without a word to type. Pressing the same one again takes it back. */
 export function Warmth({ t, memory, name }: { t: Text; memory: Pick<Memory, 'id' | 'sign'>; name: string }) {
   const [sign, setSign] = useState(memory.sign ?? null)
@@ -290,9 +303,10 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
       <h1>{nameOf(t, memory)} <SaidBy t={t} beside={`memory:${memory.id}`} field="title" /></h1>
       <p>{t.people.tells} <a className="link" href={`#/person/${owner.id}`}><b>{owner.name}</b></a><br />{day(language, memory.recorded_at)}{lasting(memory)}</p>
       {memory.participants && memory.participants.length > 0 && (
-        <p className="story-participants"><b>{t.memories.participantsShared}:</b> {memory.participants.map((p) => p.name).join(', ')}</p>
+        <p className="story-participants"><b>{t.memories.participantsShared}:</b> <Names t={t} beside={`memory:${memory.id}`} names={memory.participants.map((p) => p.name)} /></p>
       )}
       <Legend t={t} showWaiting={false} />
+      <Everything t={t} memory={memory} onKnown={heard} />
       <Recordings t={t} memory={memory} onKnown={heard} />
       {memory.photos && memory.photos.length > 0 && (
         <div className="story-photos-wrap">
@@ -352,10 +366,12 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
   useEffect(() => { loadMeta() }, [loadMeta])
 
   const current = memory.participants ?? []
-  const saveList = (next: Participant[]) => run(async () => {
+  const keepVoice = (name: string) => settleDictated((home) => `${home}|${name}`, (home) => home === `memory:${memory.id}:participant`)
+  const saveList = (next: Participant[], spoken?: string) => run(async () => {
     const clean = next.map((p) => ({ name: p.name.trim(), person_id: p.person_id ?? null, relative_id: p.relative_id ?? null })).filter((p) => p.name)
     const fresh = (await api<{ memory: Memory }>('GET', `/memories/${memory.id}`)).memory
     const updated = (await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, { version: fresh.version, participants: clean })).memory
+    if (spoken) keepVoice(spoken)
     onChange(updated)
   })
 
@@ -389,7 +405,8 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
       next.push(match ?? { name, person_id: null, relative_id: null })
     }
     setExtra('')
-    saveList(next)
+    // Several names said in one breath have one voice; it stands beside the first of them.
+    saveList(next, next.find((p) => sameName(p.name, parts[0]!))?.name.trim())
   }
 
   const customOnly = current.filter((p) => !candidates.some((c) => (c.person_id && p.person_id === c.person_id) || sameName(c.name, p.name)))
@@ -429,9 +446,9 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
           {t.memories.participantsAdd}
           <input maxLength={120} value={extra} placeholder={t.memories.participantsPlaceholder} onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom() } }} />
         </label>
-        <button type="button" className="quiet" style={{ alignSelf: 'flex-end' }} disabled={busy || !extra.trim()} onClick={() => { settleDictated(); addCustom() }}>{t.memories.participantsAddBtn}</button>
+        <button type="button" className="quiet" style={{ alignSelf: 'flex-end' }} disabled={busy || !extra.trim()} onClick={addCustom}>{t.memories.participantsAddBtn}</button>
       </div>
-      <DictateButton t={t} place="participant" compact hasText={Boolean(extra.trim())} onText={(w, m) => setExtra((prev) => applyDictated(prev, w, m).slice(0, 120))} />
+      <DictateButton t={t} place="participant" home={`memory:${memory.id}:participant`} compact hasText={Boolean(extra.trim())} onText={(w, m) => setExtra((prev) => applyDictated(prev, w, m).slice(0, 120))} />
       {closedParticipants.length > 0 && (
         <div className="part-open-box pastel pastel-mint">
           <p>{t.memories.participantsOpenOffer}</p>
@@ -484,12 +501,13 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
       <h1>{nameOf(t, memory)} <SaidBy t={t} beside={beside} field="title" /></h1>
       <p>{memory.when && <><b>{memory.when}</b> <SaidBy t={t} beside={beside} field="when" /><br /></>}{memory.when && `${t.life.recorded} `}{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
       {memory.participants && memory.participants.length > 0 && (
-        <p className="story-participants"><b>{t.memories.participantsHeader}:</b> {memory.participants.map((p) => p.name).join(', ')}</p>
+        <p className="story-participants"><b>{t.memories.participantsHeader}:</b> <Names t={t} beside={`memory:${memory.id}`} names={memory.participants.map((p) => p.name)} /></p>
       )}
-      <ThemeLinks t={t} themes={memory.themes ?? []} />
+      <ThemeLinks t={t} themes={memory.themes ?? []} beside={beside} />
       {memory.circle && <p><a className="quiet button" href={`#/circle/${memory.circle}`}>{t.circle.partOf}</a></p>}
       {memory.description && <p className="story-desc">{memory.description} <SaidBy t={t} beside={beside} field="description" /></p>}
       <Legend t={t} showWaiting />
+      <Everything t={t} memory={memory} />
       <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper }} />
       {waiting && <div className="entry-wrap"><p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p></div>}
       <div className="story-photos-wrap">

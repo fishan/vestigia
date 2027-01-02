@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Memory } from './api.ts'
 import { Problem, useAction } from './parts.tsx'
 import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { SaidBy } from './said.tsx'
 import type { Text } from './text.ts'
 
 export type Look = { text: string; show: 'all' | 'waiting' | 'open' | 'closed' | 'together' | 'loose' | 'unthemed'; sort: 'new' | 'old' | 'long'; theme: string }
@@ -12,9 +13,9 @@ export const looked = { last: EVERYTHING }
 export const sameTheme = (a: string, b: string) => a.toLowerCase().replaceAll('ё', 'е') === b.toLowerCase().replaceAll('ё', 'е')
 
 /** The themes of one story; each leads to all stories about the same. */
-export function ThemeLinks({ t, themes }: { t: Text; themes: string[] }) {
+export function ThemeLinks({ t, themes, beside }: { t: Text; themes: string[]; beside: string }) {
   return themes.length === 0 ? null : (
-    <p className="part-chips theme-links"><b>{t.themes.title}:</b>{themes.map((x) => <a key={x} className="part-chip" href="#/stories" onClick={() => { looked.last = { ...EVERYTHING, theme: x } }}>{x}</a>)}</p>
+    <p className="part-chips theme-links"><b>{t.themes.title}:</b>{themes.map((x) => <span key={x} className="with-voice"><a className="part-chip" href="#/stories" onClick={() => { looked.last = { ...EVERYTHING, theme: x } }}>{x}</a><SaidBy t={t} beside={beside} field="theme" text={x} /></span>)}</p>
   )
 }
 
@@ -33,10 +34,12 @@ export function Themes({ t, memory, texts = 0, onChange }: { t: Text; memory: st
   if (!known) return null
 
   const has = (list: string[], x: string) => list.some((y) => sameTheme(x, y))
-  const save = (next: string[]) => run(async () => {
+  const keepVoice = (name: string) => settleDictated((home) => `${home}|${name}`, (home) => home === `memory:${memory}:theme`)
+  const save = (next: string[], spoken?: string) => run(async () => {
     const { version } = (await api<{ memory: Memory }>('GET', `/memories/${memory}`)).memory
     const updated = (await api<{ memory: Memory }>('PATCH', `/memories/${memory}`, { version, themes: next })).memory
     setChosen(updated.themes ?? [])
+    if (spoken) keepVoice(spoken)
     onChange(updated)
   })
   const flip = (x: string) => save(has(chosen, x) ? chosen.filter((y) => !sameTheme(x, y)) : [...chosen, x])
@@ -47,7 +50,15 @@ export function Themes({ t, memory, texts = 0, onChange }: { t: Text; memory: st
       {list.map((x) => <button key={x} type="button" className={`part-chip${has(chosen, x) ? ' active' : ''}`} aria-pressed={has(chosen, x)} disabled={busy || (full && !has(chosen, x))} onClick={() => flip(x)}>{x}</button>)}
     </div>
   )
-  const add = () => { settleDictated(); const x = own.replace(/\s+/g, ' ').trim(); if (!x || full) return; setOwn(''); if (!has(chosen, x)) save([...chosen, known.choices.find((y) => sameTheme(x, y)) ?? x]) }
+  const add = () => {
+    const x = own.replace(/\s+/g, ' ').trim()
+    if (!x || full) return
+    setOwn('')
+    const already = chosen.find((y) => sameTheme(x, y))
+    if (already) return keepVoice(already)
+    const name = known.choices.find((y) => sameTheme(x, y)) ?? x
+    save([...chosen, name], name)
+  }
   return (
     <div className="section-sub themes">
       <h3>{t.themes.title}</h3>
@@ -60,7 +71,7 @@ export function Themes({ t, memory, texts = 0, onChange }: { t: Text; memory: st
             <label>{t.themes.own}<input name="theme" maxLength={40} value={own} placeholder={t.themes.example} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} /></label>
             <button type="button" className="quiet" disabled={busy || !own.trim()} onClick={add}>{t.themes.add}</button>
           </div>
-          <DictateButton t={t} place="theme" compact hasText={Boolean(own.trim())} onText={(w, m) => setOwn((prev) => applyDictated(prev, w, m).slice(0, 40))} />
+          <DictateButton t={t} place="theme" home={`memory:${memory}:theme`} compact hasText={Boolean(own.trim())} onText={(w, m) => setOwn((prev) => applyDictated(prev, w, m).slice(0, 40))} />
         </>
       )}
       <Problem>{error}</Problem>

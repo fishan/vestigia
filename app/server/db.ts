@@ -342,8 +342,11 @@ export type Note = {
   of: string
   /** For `dictate`: the page and the field where it was said, so that words which were not saved wait there. Never any content. */
   place?: string
-  /** For `dictate` that stays for good beside the text it was said for: a title, a caption, a card in the family tree. Counts towards the space of the person. */
-  home?: { at: 'memory' | 'collection' | 'self' | 'tree'; /** The story, the collection, or the person. */ of: string; field: string }
+  /**
+   * For `dictate` that stays for good beside the text it was said for: a title, a caption, a card in the family tree. Counts towards the space of the person.
+   * Themes, participants, and keepers have no ids of their own, so the words the voice belongs to are in `sealed`.
+   */
+  home?: { at: 'memory' | 'collection' | 'self' | 'tree' | 'circle' | 'legacy'; /** The story, the collection, the family conversation, or the person. */ of: string; field: string }
   mode: 'append' | 'replace'
   state: 'waiting' | 'written' | 'unclear' | 'kept'
   language: Speech
@@ -394,8 +397,8 @@ export type Chain = { _id: string; seq: number; hash: string }
 /** How often something happened in one hour, or since the beginning if there is no hour; see tally.ts. */
 export type Counter = { _id: string; name: string; hour: Date | null; count: number; ms: number; expires_at?: Date }
 export type Limit = { _id: string; count: number; expires_at: Date }
-/** Anonymous text-only feedback from closed-beta testers. Stores NO user_id and NO audio. */
-export type Feedback = { _id: string; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; at: Date }
+/** A message to the developer. It does not say who wrote it. While Vestigia is being developed, a dictated message keeps its voice, unless the person sends only the text. */
+export type Feedback = { _id: string; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; voice?: { mime: string; size: number; duration_ms: number; sha256: string; wrapped_key: string }; at: Date }
 /** Improvement proposals published by the developer for testers to vote on. `voters` holds one-way hashes only. */
 export type Idea = { _id: string; title: string; description: string; status: 'open' | 'working' | 'done'; voters: string[]; at: Date }
 /** In-app message sent by the developer to testers (zero emails). */

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { api, type Assistant, type Words } from './api.ts'
 import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
+import { SaidBy } from './said.tsx'
 import { clock } from './tell.tsx'
 import type { Text } from './text.ts'
 import { Player, type Recording } from './voice.tsx'
@@ -17,14 +18,16 @@ export function Recorded({ t, memory, file, words, onKnown, fix }: { t: Text; me
   const [draft, setDraft] = useState<{ version: number; texts: string[] } | null>(null)
   const top = useRef<HTMLDivElement>(null)
   const { busy, error, run } = useAction(t)
-  const said = words?.segments.filter((s) => s.text) ?? []
+  const said = words?.segments.map((s, i) => ({ ...s, i })).filter((s) => s.text) ?? []
+  const field = (i: number) => `words.${file.id}.${i}`
   const flip = () => { if (!open) onKnown?.(); else { setDraft(null); setAt(null) } setOpen(!open) }
   // The text has gone, and the person must not be left somewhere far below.
   const close = () => { flip(); requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'center' })) }
   useSought(`words.${file.id}`, () => { setOpen(true); setDraft((cur) => cur ?? { version: fix!.version, texts: words!.segments.map((s) => s.text) }) }, Boolean(fix && words))
   const save = () => run(async () => {
-    settleDictated()
-    fix!.onChange(await api<Assistant>('PUT', `/memories/${memory}/transcript`, { media_id: file.id, version: draft!.version, texts: draft!.texts }))
+    const next = await api<Assistant>('PUT', `/memories/${memory}/transcript`, { media_id: file.id, version: draft!.version, texts: draft!.texts })
+    settleDictated(undefined, (home) => home.includes(`:words.${file.id}.`))
+    fix!.onChange(next)
     setDraft(null)
   })
   return (
@@ -44,7 +47,7 @@ export function Recorded({ t, memory, file, words, onKnown, fix }: { t: Text; me
                     <div key={i}>
                       <textarea className="said" aria-label={`${t.assistant.passage} ${i + 1}`} maxLength={5000} rows={Math.ceil(text.length / 30) + 1} value={text}
                         onChange={(e) => setDraft({ ...draft, texts: draft.texts.map((x, n) => (n === i ? e.target.value : x)) })} />
-                      <DictateButton t={t} place={`words.${file.id}.${i}.passage`} hasText={Boolean(text.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => (cur ? { ...cur, texts: cur.texts.map((x, n) => (n === i ? applyDictated(x, w, m).slice(0, 5000) : x)) } : cur))} />
+                      <DictateButton t={t} place={`words.${file.id}.${i}.passage`} home={`memory:${memory}:${field(i)}`} hasText={Boolean(text.trim())} disabled={busy} onText={(w, m) => setDraft((cur) => (cur ? { ...cur, texts: cur.texts.map((x, n) => (n === i ? applyDictated(x, w, m).slice(0, 5000) : x)) } : cur))} />
                     </div>
                   ))}
                   <Problem>{error}</Problem>
@@ -55,7 +58,7 @@ export function Recorded({ t, memory, file, words, onKnown, fix }: { t: Text; me
                   {said.map((s) => (
                     <div key={s.start_ms} className="passage">
                       {file.kind === 'audio' && said.length > 1 && <button type="button" className="link" aria-label={`${t.listening.from} ${clock(s.start_ms)}`} onClick={() => setAt({ ms: s.start_ms })}>▶ {clock(s.start_ms)}</button>}
-                      <p className="said">{s.text}</p>
+                      <p className="said">{s.text} <SaidBy t={t} beside={`memory:${memory}`} field={field(s.i)} /></p>
                     </div>
                   ))}
                   {fix && <p><button type="button" className="link" onClick={() => setDraft({ version: fix.version, texts: words.segments.map((s) => s.text) })}>{t.assistant.fixWords}</button></p>}

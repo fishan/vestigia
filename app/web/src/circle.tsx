@@ -3,8 +3,9 @@ import { api, type Circle, type CirclePerson, type CircleReply, type Close, type
 import { Invite, useAssistant } from './assistant.tsx'
 import { Warmth } from './memories.tsx'
 import { FACES, Form, Problem, useAction } from './parts.tsx'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, sendSpoken, settleDictated } from './notes.tsx'
 import { AskAloud, useFresh } from './people.tsx'
+import { SaidBy } from './said.tsx'
 import { SpeechChoice } from './speech.tsx'
 import { SpaceLeft } from './space.tsx'
 import { useStories } from './stories.ts'
@@ -54,7 +55,7 @@ export function CirclesPage({ t }: { t: Text }) {
   const [title, setTitle] = useState('')
   const [people, setPeople] = useState<string[]>([])
   const { busy, error, run } = useAction(t)
-  const begin = () => run(async () => { settleDictated(); location.hash = at((await api<Circle>('POST', '/circles', { title, people })).id) })
+  const begin = () => run(async () => { const { id } = await api<Circle>('POST', '/circles', { title, people }); settleDictated((home) => home.replace('circle:new:', `circle:${id}:`)); location.hash = at(id) })
   return (
     <section>
       <h1>{t.circle.title}</h1>
@@ -68,7 +69,7 @@ export function CirclesPage({ t }: { t: Text }) {
               <div className="topic-parts">
                 <div className="topic-part pastel pastel-cream">
                   <label>{t.circle.about}<input name="title" required minLength={2} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-                  <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 120))} />
+                  <DictateButton t={t} place="title" home="circle:new:title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 120))} />
                   <h3>{t.people.ideasTitle}</h3>
                   <p className="part-chips">{t.circle.ideas.map((x) => <button key={x} type="button" className={`part-chip${title === x ? ' active' : ''}`} aria-pressed={title === x} onClick={() => setTitle(x)}>{x}</button>)}</p>
                 </div>
@@ -146,7 +147,7 @@ export function CirclePage({ t, language, id }: { t: Text; language: Language; i
   return (
     <section className="wide">
       <p className="circle-kind">{t.circle.one}</p>
-      <h1>{circle.title}</h1>
+      <h1>{circle.title} <SaidBy t={t} beside={`circle:${id}`} field="title" /></h1>
       <p className="circle-people">{circle.people.map((p) => <span key={p.id} className={`pastel tint-${p.tint}`}>{p.me ? t.circle.meHere : p.name}</span>)}</p>
       {circle.items.length === 0 && <p>{alone ? t.circle.alone : <>{circle.mine ? t.circle.firstMine : <><b>{circle.begun_by.name}</b> {t.circle.invites}</>} {t.circle.rule}</>}</p>}
       <Problem>{error}</Problem>
@@ -227,9 +228,9 @@ function Settings({ t, circle, onChange }: { t: Text; circle: Circle; onChange: 
       </section>
       {circle.mine && (
         <section className="story-section">
-          <Form onSubmit={() => run(async () => { settleDictated(); onChange(await api<Circle>('PATCH', `/circles/${circle.id}`, { title })) })}>
+          <Form onSubmit={() => run(async () => { const next = await api<Circle>('PATCH', `/circles/${circle.id}`, { title }); settleDictated(); onChange(next) })}>
             <label>{t.circle.about}<input name="title" required minLength={2} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-            <DictateButton t={t} place="title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 120))} />
+            <DictateButton t={t} place="title" home={`circle:${circle.id}:title`} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 120))} />
             <p className="row"><button className="main" disabled={busy || title.trim().length < 2 || title.trim() === circle.title}>{t.profile.save}</button></p>
           </Form>
         </section>
@@ -282,9 +283,9 @@ function Ask({ t, circle, first }: { t: Text; circle: Circle; first?: string }) 
               <AskAloud key={to} t={t} to={to} path={`/circles/${circle.id}/asks/voice`} onSent={done} />
             </section>
             <section className="page-block pastel pastel-cream">
-              <Form onSubmit={() => run(async () => { settleDictated(); await api('POST', `/circles/${circle.id}/asks`, { to, text }); done() })}>
+              <Form onSubmit={() => run(async () => { await sendSpoken('circle', (notes) => api('POST', `/circles/${circle.id}/asks`, { to, text, notes })); done() })}>
                 <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
-                <DictateButton t={t} place="text" hasText={Boolean(text.trim())} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+                <DictateButton t={t} place="text" home="send:circle:text" hasText={Boolean(text.trim())} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
                 <Problem>{error}</Problem>
                 <div className="big">
                   <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>

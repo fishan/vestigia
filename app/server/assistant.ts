@@ -15,7 +15,7 @@ import { record, userChain } from './events.ts'
 import { englishName, speechHere, understands, wordsOf, type Speech } from './ai/speech.ts'
 import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { askKey, askPath, LEADS_AWAY } from './people.ts'
-import { hearNote, notUnderstood } from './notes.ts'
+import { dropVoices, hearNote, notUnderstood } from './notes.ts'
 import { keyOf, openMemory, originalPath, participantsOf, partPath, questionOf } from './memories.ts'
 import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
@@ -701,6 +701,7 @@ export const assistantRoutes: Route[] = [
           return { id: known?.id ?? randomUUID(), kind: f.kind, value: f.value, note: f.note, source: same ? known.source : 'author', confirmed_by_author: true, quote: known?.quote ?? null }
         })
         await keepThoughts(s, tx, memory, { ...thoughts, facts }, { confirmed_at: s.now() })
+        await dropVoices(s, tx, { at: 'memory', of: memory._id }, (field) => field.startsWith('fact.') && !facts.some((f) => f.id === field.split('.')[1]))
         await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'FactsConfirmed', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { count: facts.length }, at: s.now() })
       })
       return stateOf(s, memory)

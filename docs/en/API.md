@@ -83,8 +83,8 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `POST /me/about/photos?caption&year&main` | U | Upload a profile photograph (JPEG, PNG, or WebP up to 2 MB, with `X-Part-SHA256`; the browser resizes and strips EXIF first; size counts toward `used_bytes` quota) |
 | `PATCH /me/about/photos/{photo}` | U | Update `caption`, `year`, or make the photograph the main portrait (`main: true`) |
 | `GET`, `DELETE /me/about/photos/{photo}` | U | Fetch or delete one of my profile photographs |
-| `POST /contact` | U | Blind “Write to us” form from the home page: delivers text only, without `user_id` |
-| `POST /feedback` | U, tester | Blind feedback from the closed test: `kind` (`bug` or `idea`), `text`, the section `place` without identifiers, and `device`; no `user_id` |
+| `POST /contact` | U | Blind “Write to us” form from the home page: `text`, `device`, and, if the message was dictated, `notes` (the ids of the dictations): their voice goes with the text. No `user_id` |
+| `POST /feedback` | U, tester | Blind feedback from the closed test: `kind` (`bug` or `idea`), `text`, the section `place` without identifiers, `device`, and `notes` as in `/contact`; no `user_id` |
 | `GET /ideas`, `POST /ideas/{id}/vote` | U, tester | Proposals for improvement and my vote; a second press takes the vote back |
 | `GET /tester/notices`, `POST /tester/notices/{id}/dismiss` | U, tester | Notices from the developer, and “read” |
 | `GET`, `PUT /me/tree` | U | The family tree, up to 300 people: `role`, `label`, `name`, `years`, `note`, graph links `parent_ids` / `partner_ids` / `sibling_ids`, and `person_ids` (account link among close people). When shown to another person, the server strips all foreign `person_ids` |
@@ -97,10 +97,10 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `GET /notes/{id}/voice` | O | Listen |
 | `POST /notes/{id}/again` | O | Try again |
 | `POST /notes/{id}/undo` | O | Bring the old text back, as long as the new one has not been changed by hand |
-| `PUT /notes/{id}/keep` | O | Leave it as a voice |
-| `PUT /notes/{id}/keep` for `dictate`: `{at, of?, field, replace?}` | O | Keep the voice beside the saved text: `memory` (`title`, `when`, `description`, `photo.<id>.caption`, `photo.<id>.year`), `collection` (`title`), `self` (`name`, `full`, `line.<id>.text`, `line.<id>.when`, photographs), `tree` (`<id>.name`, `years`, `label`, `note`). `replace` erases the earlier voice of this field. Counts towards the quota |
-| `GET /voices?at&of` | U | Voices beside texts, `id` and `field`. Heard by those who read the text itself: listeners of a story get only its title and the captions of photographs, the full name is heard only by the person; `404` for everybody else. The sound comes from `GET /notes/{id}/voice` |
-| `DELETE /notes/{id}` | O | The text is right, or the recording is not needed: only now the voice is erased |
+| `PUT /notes/{id}/keep` | O | The voice stays: beside the right text, or instead of a text |
+| `PUT /notes/{id}/keep` for `dictate`: `{at, of?, field, text?, replace?}` | O | Keep the voice beside the saved text: `memory` (`title`, `when`, `description`, `photo.<id>.caption`, `photo.<id>.year`, `fact.<id>.value`, `fact.<id>.relation`, `words.<recording>.<number of the passage>`, and also `theme` and `participant` with the words themselves in `text`), `circle` (`title`), `legacy` (`keeper`, `contact` with `text`), `collection` (`title`), `self` (`name`, `full`, `line.<id>.text`, `line.<id>.when`, photographs), `tree` (`<id>.name`, `years`, `label`, `note`). `replace` erases the earlier voice of this field. Counts towards the quota |
+| `GET /voices?at&of` | U | Voices beside texts: `id`, `field`, and `text` with themes, participants, and keepers. Heard by those who read the text itself: listeners of a story get its title, the captions of photographs, the participants, and the corrected text of recordings; the name of a conversation is heard by everyone in it, keepers only by the person, the full name is heard only by the person; `404` for everybody else. The sound comes from `GET /notes/{id}/voice` |
+| `DELETE /notes/{id}` | O | The recording is not needed: only now the voice is erased |
 | `GET /overview` | U | The first page: what my archive holds, how many close people I have and how many questions they have asked, a conversation that waits for me, and the totals of the project once there are at least 10 people |
 | `GET /life` | U | The timeline of a life: stories and lines about oneself in the order of years, stories without a time, people (also those who took part in a story), and places. Only what the author has written or confirmed |
 | `DELETE /me` | C | Delete the account |
@@ -131,7 +131,7 @@ Status: draft v0.1. Fields are described in [DATA_MODEL.md](DATA_MODEL.md), prot
 | `PUT /devices` | U | Send notifications to this device while I am signed in on it |
 | `DELETE /devices` | U | Stop sending them here |
 | `GET /asks` | U | Questions to me (`to_me` and answered `answered_to_me`) and from me (`from_me`) |
-| `POST /asks` | U | Ask someone close, if needed about a story they opened to me |
+| `POST /asks` | U | Ask someone close, if needed about a story they opened to me. `notes` are the ids of the dictations of this question: their voice goes with it, and several recordings are joined into one |
 | `POST /asks/voice?to&about&duration_ms` | U | Ask with the voice: the recording is the body, its SHA-256 is in `X-Part-SHA256`, up to two minutes in the application. The program writes the words down later |
 | `GET /asks/{id}` | U | One question on a page of its own: who, about what, and whether there is an answer; `recording` is the answer with its text (`words`) if I may hear it. The one who asked learns of it only after the story is opened to them |
 | `GET /asks/{id}/voice` | U | Hear the question; only the one who asked and the one who was asked, or everyone in the family conversation where it was asked |
@@ -199,7 +199,7 @@ One subject, and everyone answers with their own voice. A reply is an ordinary s
 | `PUT /circles/{id}/people/{person}` | O | Invite one more close person |
 | `DELETE /circles/{id}/people/{person}` | A | Leave; the one who began the conversation may also take somebody out. The replies of whoever has gone close to the others and stay in their own archive |
 | `PUT /circles/{id}/newcomers/{person}` | A | `open` what I said before to someone who came later, or keep it closed |
-| `POST /circles/{id}/asks` | A | Ask one person in the conversation (`to`, `text`); everyone sees the question and hears the answer |
+| `POST /circles/{id}/asks` | A | Ask one person in the conversation (`to`, `text`, `notes` as in `/asks`); everyone sees the question and hears the answer |
 | `POST /circles/{id}/asks/voice?to&duration_ms` | A | The same with the voice |
 
 Here A is anyone in the conversation, and O the one who began it. When they leave, the next person in the list takes over the inviting.
@@ -254,6 +254,7 @@ Here A is anyone in the conversation, and O the one who began it. When they leav
 | `PUT /admin/accounts/{id}/role` | Op | `participant` or `moderator` |
 | `PUT /admin/accounts/{id}/tester` | Op | Turn the tools of the closed test on or off: `tester` |
 | `GET /admin/feedback` | Op | Blind feedback, proposals, and notices |
+| `GET /admin/feedback/{id}/voice` | Op | Hear a message that its author dictated to the developer |
 | `PUT`, `DELETE /admin/feedback/{id}` | Op | Mark feedback as dealt with, or delete it |
 | `POST /admin/ideas`, `PUT`, `DELETE /admin/ideas/{id}` | Op | Publish, change, or remove a proposal |
 | `POST /admin/tester/notices`, `DELETE /admin/tester/notices/{id}` | Op | A notice for testers inside the application |

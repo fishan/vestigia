@@ -10,7 +10,7 @@ import type { Text } from './text.ts'
 import { Deck } from './voice.tsx'
 
 type Kind = 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'
-type Note = { id: string; kind: Kind; state: 'waiting' | 'written' | 'unclear' | 'kept'; duration_ms: number; text: string; back: boolean; /** Where it was dictated: `page|field`. */ place?: string | null }
+type Note = { id: string; kind: Kind; state: 'waiting' | 'written' | 'unclear' | 'kept'; duration_ms: number; text: string; /** Its words stand in the text already, and the voice stays beside them. */ done?: boolean; back: boolean; /** Where it was dictated: `page|field`. */ place?: string | null }
 const LOOK_MS = 2000
 
 const send = async (kind: Kind, of: string, mode: 'append' | 'replace', s: { sound: Blob; mime: string; duration_ms: number }, place?: string) =>
@@ -63,8 +63,11 @@ function useWords(t: Text, longest: number, onSpoken: (s: { sound: Blob; mime: s
   return { live, busy, start, panel }
 }
 
+/** The voice of a dictated line stays beside its text, goes together with a message to somebody, or is erased, because the words were only for the program. */
+type Fate = 'stays' | 'sent' | 'erased'
+const fateOf = (home?: string): Fate => (!home ? 'erased' : home.startsWith('send:') ? 'sent' : 'stays')
 /** One recording: what has become of it, and what can be done. The voice goes only when the person says so. */
-function NoteItem({ t, note, able, loose, onInsert, onOpen, astray, onChange, onWrite }: { t: Text; note: Note; able: boolean; /** Its text stands in no form, so together with the voice it would be gone. */ loose?: boolean; /** The field it was said for is right here. */ onInsert?: (words: string) => void; /** The field is on another page. */ onOpen?: () => void; /** That place could not be found, so the person decides here. */ astray?: boolean; onChange: (n: Note | null, before: Note) => void; onWrite?: () => void }) {
+function NoteItem({ t, note, able, loose, fate = 'stays', onInsert, onOpen, astray, onChange, onWrite }: { t: Text; note: Note; able: boolean; /** Its text stands in no form, so together with the voice it would be gone. */ loose?: boolean; /** What becomes of the voice of a dictated line when the form is saved. */ fate?: Fate; /** The field it was said for is right here. */ onInsert?: (words: string) => void; /** The field is on another page. */ onOpen?: () => void; /** That place could not be found, so the person decides here. */ astray?: boolean; onChange: (n: Note | null, before: Note) => void; onWrite?: () => void }) {
   const { busy, error, run } = useAction(t)
   const [leaving, setLeaving] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -75,12 +78,12 @@ function NoteItem({ t, note, able, loose, onInsert, onOpen, astray, onChange, on
   // Whoever decides far from the field forgets what the words were for. So it is decided there.
   const there = onOpen && !astray
   if (note.state === 'waiting') return <p className="person-note pending" role="status">{where && <><b>{where}</b><br /></>}{t.people.noteWriting}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>
-  const keep = note.kind !== 'dictate' && note.state !== 'kept' && <button type="button" className="quiet" disabled={busy} onClick={() => change('PUT', 'keep')}>{note.state === 'written' ? n.keepToo : n.keep}</button>
+  const keep = note.kind !== 'dictate' && note.state === 'unclear' && <button type="button" className="quiet" disabled={busy} onClick={() => change('PUT', 'keep')}>{n.keep}</button>
   return (
     <div className={`panel spoken-note ${note.state}`}>
       {where && <h3>{where}</h3>}
       {onOpen && <p className="row said-open"><button type="button" className="main" onClick={onOpen}>{n.openPlace}</button></p>}
-      <p role="status"><b>{onInsert && note.state === 'written' ? n.saidHere : n[note.state]}</b>{note.state !== 'kept' && <> {onInsert && note.state === 'written' ? n.saidHereLead : there ? (note.state === 'written' ? n.elsewhereLead : n.elsewhereUnclear) : astray ? n.astray : loose && note.state === 'written' ? n.looseLead : note.state === 'written' ? n.writtenLead : note.kind === 'dictate' ? n.unclearLine : n.unclearLead}</>}</p>
+      <p role="status"><b>{onInsert && note.state === 'written' ? n.saidHere : n[note.state]}</b>{note.state !== 'kept' && <> {onInsert && note.state === 'written' ? n.saidHereLead : there ? (note.state === 'written' ? n.elsewhereLead : n.elsewhereUnclear) : astray ? n.astray : loose && note.state === 'written' ? n.looseLead : note.state === 'written' ? (note.kind === 'dictate' ? n.writtenThen[fate] : n.writtenLead) : note.kind === 'dictate' ? n.unclearLine : n.unclearLead}</>}</p>
       {note.kind === 'dictate' && note.text && <p className="said">{note.text}</p>}
       <Deck t={t} src={`/api/v1/notes/${note.id}/voice`} ms={note.duration_ms} />
       {there ? null : leaving ? (
@@ -90,14 +93,14 @@ function NoteItem({ t, note, able, loose, onInsert, onOpen, astray, onChange, on
         </div>
       ) : (
         <p className="row">
-          {note.state === 'written' && !loose && <button type="button" className="main" disabled={busy} onClick={remove}>{n.right}</button>}
+          {note.state === 'written' && note.kind !== 'dictate' && <button type="button" className="main" disabled={busy} onClick={() => change('PUT', 'keep')}>{n.right}</button>}
           {note.state === 'written' && onInsert && <button type="button" className="main" disabled={busy} onClick={() => onInsert(note.text)}>{n.insert}</button>}
           {note.state === 'written' && loose && !onInsert && <button type="button" className={onOpen ? 'quiet' : 'main'} disabled={busy} onClick={() => run(async () => { await copyText(note.text); setCopied(true) })}>{copied ? n.copied : n.copy}</button>}
           {note.state === 'written' && note.back && <button type="button" className="quiet" disabled={busy} onClick={() => change('POST', 'undo')}>{n.undo}</button>}
-          {note.state !== 'written' && able && <button type="button" className={note.state === 'unclear' && !onOpen ? 'main' : 'quiet'} disabled={busy} onClick={() => change('POST', 'again')}>{note.state === 'unclear' ? n.again : n.toText}</button>}
+          {note.state !== 'written' && !note.done && able && <button type="button" className={note.state === 'unclear' && !onOpen ? 'main' : 'quiet'} disabled={busy} onClick={() => change('POST', 'again')}>{note.state === 'unclear' ? n.again : n.toText}</button>}
           {note.state === 'unclear' && onWrite && <button type="button" className="quiet" onClick={onWrite}>{n.write}</button>}
           {keep}
-          {(note.state !== 'written' || loose) && <button type="button" className="link" disabled={busy} onClick={() => setLeaving(true)}>{n.remove}</button>}
+          <button type="button" className="link" disabled={busy} onClick={() => setLeaving(true)}>{n.remove}</button>
         </p>
       )}
       <Problem>{error}</Problem>
@@ -174,7 +177,10 @@ const inForms = new Set<string>()
 /** Those that a field is showing by itself at the moment, and those that are settled. */
 const held = new Set<string>()
 const settled = new Set<string>()
-/** Where the voice of a dictated line stays once its text is saved: `tree::<id>.name`, `memory:<id>:title`. */
+/**
+ * Where the voice of a dictated line stays once its text is saved: `tree::<id>.name`, `memory:<id>:title`. Themes, participants, and keepers
+ * are known by their words: `memory:<id>:theme|Childhood`. `send:<form>:text` is a message, and the voice goes with it.
+ */
 type Keeping = { home?: string; /** The text was said anew instead of the old one. */ replace: boolean }
 const keeping = new Map<string, Keeping>()
 /** The fields on the screen, and the one the person wants to come to. */
@@ -220,17 +226,17 @@ const putLeft = (next: Note | null, old: Note) => {
 export const forgetLeft = () => { left = []; lost.clear(); keeping.clear(); forgetSaid(); askedAt = 0; sought = ''; clearTimeout(again); changed() }
 
 /** `self::photo.1.caption` is the field `photo.1.caption` beside `self:`. */
-const parted = (home: string) => { const at = home.indexOf(':', home.indexOf(':') + 1); return { beside: home.slice(0, at), field: home.slice(at + 1) } }
+const parted = (home: string) => { const at = home.indexOf(':', home.indexOf(':') + 1); const [field = '', text] = home.slice(at + 1).split(/\|(.*)/s); return { beside: home.slice(0, at), field, text } }
 /** One after another: a voice that replaces the old ones must not take away those that were said after it. */
 async function keepVoices(ids: string[], name: (home: string) => string = (x) => x) {
   for (const id of ids) {
     settled.add(id)
     const { home, replace } = keeping.get(id) ?? { replace: false }
     if (!home) { api('DELETE', `/notes/${id}`).catch(() => {}); continue }
-    const { beside, field } = parted(name(home))
+    const { beside, field, text } = parted(name(home))
     const [at, of] = beside.split(':')
     try {
-      await api('PUT', `/notes/${id}/keep`, { at, ...(of ? { of } : {}), field, replace })
+      await api('PUT', `/notes/${id}/keep`, { at, ...(of ? { of } : {}), field, ...(text ? { text: text.slice(0, 200) } : {}), replace })
       await loadSaid(beside)
     } catch {
       // It waits at its field again, and the person decides.
@@ -239,11 +245,11 @@ async function keepVoices(ids: string[], name: (home: string) => string = (x) =>
   }
   changed()
 }
-/** The form is saved: the person has read the text. The voice stays beside it, or goes if the text was only on its way somewhere. `name` gives the right name to what had none yet. */
-export const settleDictated = (name?: (home: string) => string) => {
-  const ids = [...inForms]
-  inForms.clear()
-  for (const id of ids) settled.add(id)
+/** The form is saved: the person has read the text. The voice stays beside it, or goes if the text was only on its way somewhere. `name` gives the right name to what had none yet.
+ * There may be other forms on the same page whose words are not saved yet; `only` says which fields belong to this one. */
+export const settleDictated = (name?: (home: string) => string, only: (home: string) => boolean = (home) => !/^send:|:(theme|participant|fact|words)\b/.test(home)) => {
+  const ids = [...inForms].filter((id) => only(keeping.get(id)?.home ?? ''))
+  for (const id of ids) { inForms.delete(id); settled.add(id) }
   changed()
   void keepVoices(ids, name)
 }
@@ -259,6 +265,18 @@ export function saidForStory() {
   }
   changed()
   return list
+}
+
+/** The voices of a message that is being written in the form of this name. */
+const spokenIn = (form: string) => [...inForms].filter((id) => keeping.get(id)?.home?.startsWith(`send:${form}:`))
+export const useSpokenIn = (form: string) => { useLeft(); return spokenIn(form).length > 0 }
+/** Sends a message together with its voices. They belong to the message afterwards; without `voice` they are erased, because the person wanted to send only the text. */
+export async function sendSpoken<R>(form: string, send: (notes: string[]) => Promise<R>, voice = true) {
+  const ids = spokenIn(form)
+  const reply = await send(voice ? ids : [])
+  for (const id of ids) { inForms.delete(id); if (voice) settled.add(id); else erase(id) }
+  changed()
+  return reply
 }
 
 /** The person said no: what is dictated in the form that is closing now waits for them and is not saved by itself. */
@@ -363,7 +381,7 @@ type Dictating = {
   compact?: boolean
   /** The field may go off the screen before the form is saved, and its text stays in the form. */
   stays?: boolean
-  /** Where the voice stays beside the text: `memory:<id>:title`. Without it the voice goes as soon as the form is saved. */
+  /** Where the voice stays beside the text: `memory:<id>:title`. Without it the words are only for the program, and the voice goes as soon as the form is saved. */
   home?: string
   /**
    * Saves this one field if the person leaves without an answer. Only for a field that was empty: nothing that was there before is changed by itself.
@@ -371,7 +389,7 @@ type Dictating = {
    */
   accept?: (words: string | undefined, said: SaidForStory[]) => Promise<unknown>
 }
-const isNew = (home: string) => /[:.]new[:.]/.test(home)
+const isNew = (home: string) => /[:.]new[:.-]/.test(home)
 /** Puts words into a field only if it is still empty. */
 export const intoEmpty = (now: string | null | undefined, words: string) => {
   if (!words) throw new Error('The person has taken the words out')
@@ -476,7 +494,9 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
     }, 1500)
     return () => clearInterval(timer)
   }, [note?.id, note?.state])
-  const voices = home && !isNew(home) ? <SaidHere t={t} {...parted(home)} /> : null
+  // What is being written may get another name on the way: a keeper is known by the name in the field.
+  useEffect(() => { for (const id of mine.current) { const k = keeping.get(id); if (k && k.home !== home) keeping.set(id, { ...k, home }) } }, [home])
+  const voices = home && fateOf(home) === 'stays' && !isNew(home) && !/:(theme|participant)$/.test(home) ? <SaidHere t={t} {...parted(home)} /> : null
   if (!canDictate) return compact ? voices : <p className="hint after">{t.notes.noDictation}</p>
   const speak = (how: 'append' | 'replace') => { if (!mine.current.size) wasEmpty.current = !hasText; mode.current = how; setMissed(false); void start() }
   const shown = note && !settled.has(note.id) ? note : null
@@ -500,7 +520,7 @@ function Dictate({ t, place, able, hasText = false, onText, disabled, compact = 
       ))}
       {panel}
       {missed && !live && <p className="hint after" role="status">{t.notes.searchMissed}</p>}
-      {shown && !live && <NoteItem t={t} note={shown} able={canDictate} onChange={(n, old) => { inForms.delete(old.id); if (!n) settled.add(old.id); setNote(n); changed() }} />}
+      {shown && !live && <NoteItem t={t} note={shown} able={canDictate} fate={fateOf(home)} onChange={(n, old) => { inForms.delete(old.id); if (!n) settled.add(old.id); setNote(n); changed() }} />}
       {!live && waitingHere(place).map((n) => <NoteItem key={n.id} t={t} note={n} able={canDictate} loose onInsert={insert(n)} onChange={putLeft} />)}
       {!live && voices}
     </div>

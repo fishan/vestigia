@@ -4,7 +4,9 @@ import type { Legacy } from './db.ts'
 import { record, userChain } from './events.ts'
 import { leaveReport, mustBeHere, reportFor } from './farewell.ts'
 import { ApiError, type Core, type Member, type Route } from './http.ts'
+import { removeErasedFiles } from './memories.ts'
 import { knock, tell, untell } from './news.ts'
+import { dropVoices } from './notes.ts'
 import { areClose, peopleOf } from './people.ts'
 import { newKey, open, openKey, seal } from './vault.ts'
 
@@ -79,12 +81,15 @@ async function write(s: Member) {
     const words: Words = { mode: body.mode, letter: body.letter, donations: body.donations, outside: body.keepers.map((k) => ('person' in k ? null : k)) }
     const keepers: Legacy['keepers'] = body.keepers.map((k) => ('person' in k ? known(k.person) ?? { person: k.person, answer: 'waiting' } : { person: null, answer: 'waiting' }))
     await s.db.legacies.replaceOne({ _id: me }, { keepers, collections: body.mode === 'selected_collections' ? body.collections : [], wrapped_key, sealed: seal(openKey(s.config.masterKey, me, wrapped_key), 'legacy', words), updated_at: at }, { upsert: true, session: tx })
+    const outside = body.keepers.flatMap((k) => ('person' in k ? [] : [k]))
+    await dropVoices(s, tx, { at: 'legacy', of: me }, (field, text) => !outside.some((k) => (field === 'keeper' ? k.name : k.contact) === text))
     for (const k of before) if (k.person && !near.includes(k.person)) await untell(s, tx, { to: k.person, from: me, kind: 'keeper' })
     for (const person of asked) await tell(s, tx, person, 'keeper', me)
     // How many keepers there are says nothing about who they are.
     await record(s.db, tx, { chain: userChain(me), type: 'LegacyChanged', actor: { kind: 'user', id: me }, subject: { kind: 'user', id: me }, data: { keepers: keepers.length }, at })
   })
   for (const person of asked) knock(s, person)
+  await removeErasedFiles(s)
   return legacyOf(s, me)
 }
 

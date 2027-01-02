@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Form, Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
-import { applyDictated, DictateButton, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, sendSpoken, useSpokenIn } from './notes.tsx'
 
 type TesterNotice = { id: string; text: string; at: string }
 type IdeaItem = { id: string; title: string; description: string; status: 'open' | 'working' | 'done'; votes: number; voted: boolean; at: string }
@@ -35,18 +35,27 @@ export function TesterNotices({ t, active }: { t: Text; active: boolean }) {
   )
 }
 
-/** Blind & anonymous feedback page: voice is transcribed to text and deleted immediately before sending. */
+/**
+ * While Vestigia is being developed, the developer also hears a dictated message. A voice can be recognised, so the person sees this
+ * before sending and can send only the text.
+ */
+export function SendVoice({ t, form, on, onChange }: { t: Text; form: string; on: boolean; onChange: (on: boolean) => void }) {
+  return useSpokenIn(form) && <label className="tick"><input type="checkbox" name="voice" checked={on} onChange={(e) => onChange(e.target.checked)} /><span>{t.feedback.withVoice}<small>{t.feedback.withVoiceHint}</small></span></label>
+}
+
+/** Feedback page: the message goes without the name of its author. */
 export function FeedbackPage({ t, able, from }: { t: Text; able: boolean; from?: string }) {
   const [kind, setKind] = useState<'bug' | 'idea'>('bug')
   const [text, setText] = useState('')
   const [sent, setSent] = useState(false)
+  const [voice, setVoice] = useState(true)
   const { busy, error, run } = useAction(t)
   const f = t.feedback
 
   const send = () => run(async () => {
     const device = window.matchMedia('(max-width: 48rem)').matches ? 'phone' : 'desktop'
-    await api('POST', '/feedback', { kind, text: text.trim(), place: from || 'home', device })
-    settleDictated()
+    await sendSpoken('feedback', (notes) => api('POST', '/feedback', { kind, text: text.trim(), place: from || 'home', device, notes }), voice)
+    setVoice(true)
     setText('')
     setSent(true)
   })
@@ -84,8 +93,9 @@ export function FeedbackPage({ t, able, from }: { t: Text; able: boolean; from?:
             <label>{f.textLabel}
               <textarea name="feedback" required minLength={5} maxLength={2000} rows={4} value={text} placeholder={f.textPlaceholder} onChange={(e) => setText(e.target.value)} />
             </label>
-            <DictateButton t={t} place="#/feedback|message" able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(words, mode) => setText((cur) => applyDictated(cur, words, mode))} />
+            <DictateButton t={t} place="#/feedback|message" home="send:feedback:text" able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(words, mode) => setText((cur) => applyDictated(cur, words, mode))} />
             <p className="hint after" style={{ marginBottom: '1rem' }}>{f.dictateHint}</p>
+            <SendVoice t={t} form="feedback" on={voice} onChange={setVoice} />
             <Problem>{error}</Problem>
             <div className="big">
               <button className="main" disabled={busy || text.trim().length < 5}>{f.send}</button>

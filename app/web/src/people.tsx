@@ -9,7 +9,7 @@ import { SharedCollections } from './life.tsx'
 import { AboutLines } from './own.tsx'
 import { Avatar, PhotoGallery } from './photo.tsx'
 import { FamilyTree } from './tree.tsx'
-import { applyDictated, DictateButton, Notes, settleDictated, SpeakNote } from './notes.tsx'
+import { applyDictated, DictateButton, Notes, sendSpoken, SpeakNote } from './notes.tsx'
 import { recordShort, type Spoken } from './recorder.ts'
 import { hashOf } from './stories.ts'
 import { Live, reason, Tell } from './tell.tsx'
@@ -864,7 +864,7 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
   }, [about])
   if (to === undefined) return null
   if (!to) return <section className="card"><Problem>{t.people.notClose}</Problem><a className="link" href="#/people">{t.people.title}</a></section>
-  const send = () => run(async () => { settleDictated(); await api('POST', '/asks', { to: person, text, about: about ?? null }); setText(''); setSent(true) })
+  const send = () => run(async () => { await sendSpoken('ask', (notes) => api('POST', '/asks', { to: person, text, about: about ?? null, notes })); setText(''); setSent(true) })
   const passages = story?.media.map((f) => ({
     id: f.id,
     question: f.question,
@@ -908,7 +908,7 @@ export function AskPage({ t, person, about, onDone }: { t: Text; person: string;
             <section className="page-block pastel pastel-cream">
               <Form onSubmit={send}>
                 <label>{t.people.orWrite}<textarea name="text" required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
-                <DictateButton t={t} place="text" hasText={Boolean(text.trim())} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
+                <DictateButton t={t} place="text" home="send:ask:text" hasText={Boolean(text.trim())} onText={(w, m) => setText((prev) => applyDictated(prev, w, m).slice(0, 2000))} />
                 <Problem>{error}</Problem>
                 <div className="big">
                   <button className={text.trim() ? 'main' : 'quiet'} disabled={busy || text.trim().length < 3}>{t.people.sendQuestion}</button>

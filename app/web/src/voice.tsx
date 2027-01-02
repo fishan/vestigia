@@ -59,17 +59,20 @@ function useTight(deck: React.RefObject<HTMLDivElement | null>, playing: boolean
  * (always full volume; loudness is controlled with the device buttons).
  */
 export function Deck({
-  t, src, ms = null, autoPlay, onPlay, onError, at, quiet = [], skipPauses = false, extra,
+  t, src, ms = null, autoPlay, onPlay, onEnded, onError, at, quiet = [], skipPauses = false, chained = false, extra,
 }: {
   t: Text
   src: string
   ms?: number | null
   autoPlay?: boolean
   onPlay?: () => void
+  onEnded?: () => void
   onError?: () => void
   at?: { ms: number } | null
   quiet?: [from_ms: number, to_ms: number][]
   skipPauses?: boolean
+  /** Each new sound begins by itself, because the person listens to several in a row. */
+  chained?: boolean
   extra?: React.ReactNode
 }) {
   const audio = useRef<HTMLAudioElement>(null)
@@ -84,6 +87,12 @@ export function Deck({
     setPlaying(false)
     setDuration(ms && ms > 0 ? ms / 1000 : 0)
   }, [src, ms])
+
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    if (chained) audio.current?.play().catch(() => {})
+  }, [src, chained])
 
   // Always full volume, and pause this deck if another deck on the page starts playing.
   useEffect(() => {
@@ -189,7 +198,7 @@ export function Deck({
         src={src}
         onPlay={handlePlay}
         onPause={() => setPlaying(false)}
-        onEnded={() => { setPlaying(false); setNow(0) }}
+        onEnded={() => { setPlaying(false); setNow(0); onEnded?.() }}
         onLoadedMetadata={syncDuration}
         onDurationChange={syncDuration}
         onTimeUpdate={onTimeUpdate}
@@ -263,6 +272,12 @@ export const originalOf = (memory: string, media: string) => `${voiceOf(memory, 
 export const AskVoice = ({ t, ask, ms = null, big }: { t: Text; ask: string; ms?: number | null; big?: boolean }) => <Voice t={t} src={`/api/v1/asks/${ask}/voice`} ms={ms} label={t.people.hearQuestion} big={big} />
 
 export type Recording = Pick<Memory['media'][number], 'id' | 'kind' | 'duration_ms' | 'listening'>
+
+/** The copy for listening where there is one; the original always remains to be played. */
+export const soundOf = Object.assign((memory: string, file: Recording) => ({
+  src: file.listening ? `${voiceOf(memory, file.id)}/listening` : voiceOf(memory, file.id), original: file.listening ? voiceOf(memory, file.id) : null,
+  ms: file.listening?.duration_ms ?? file.duration_ms ?? null, quiet: file.listening?.pauses ?? [],
+}), { /** Whether this person skips long pauses. */ skips: () => localStorage.getItem(WITH_PAUSES) !== 'yes' })
 
 /**
  * Plays a recording. In a long one a person can step back and forward without aiming at a thin line, and long pauses are

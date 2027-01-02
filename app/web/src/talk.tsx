@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type AskState, type Assistant, type Memory, type User } from './api.ts'
 import { useAssistant } from './assistant.tsx'
 import { Form, Named, Problem, useAction } from './parts.tsx'
-import { applyDictated, DictateButton, settleDictated, useSought } from './notes.tsx'
+import { applyDictated, DictateButton, saidForStory, settleDictated, useSought } from './notes.tsx'
+import { SaidBy } from './said.tsx'
 import { SpaceLeft } from './space.tsx'
-import { useStories } from './stories.ts'
+import { useStories, type SaidForStory } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import { useFresh } from './people.tsx'
 import { SpeechChoice } from './speech.tsx'
@@ -16,7 +17,7 @@ const WAKE_MS = 2 * 60_000
 const PRESENT_MS = 6 * 60_000
 const ALOUD = 'vestigia-aloud'
 /** Only a voice that lives on the device: others send the words to the company of the browser. */
-const voiceFor = (language: string) => ('speechSynthesis' in window ? speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(language)) : undefined)
+export const voiceFor = (language: string) => ('speechSynthesis' in window ? speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(language)) : undefined)
 
 function useAloud(language: string, question: string | undefined, quiet: boolean) {
   const [voice, setVoice] = useState(() => voiceFor(language))
@@ -41,12 +42,12 @@ function useAloud(language: string, question: string | undefined, quiet: boolean
   return { possible: Boolean(voice), on, turn: () => { if (on) localStorage.removeItem(ALOUD); else localStorage.setItem(ALOUD, '1'); setOn(!on) } }
 }
 
-type Start = { topic: string; question: string | null; ask: string | null }
+type Start = { topic: string; question: string | null; ask: string | null; /** The subject was said aloud, and it becomes the name of the story. */ said?: SaidForStory[] }
 
 /** The gentle way in: speak at once, name a subject, take a question from someone close, or ask for a suggestion. */
 function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text; user: User; onUser: (u: User) => void; busy: boolean; start: Start; onStart: (s: Start) => void; onSpeak: () => void }) {
   const [topic, setTopic] = useState(start.topic)
-  const [asked, setAsked] = useState<{ id: string; topic: string } | null>(null)
+  const [asked, setAsked] = useState<{ id: string; topic: string; said?: SaidForStory[] } | null>(null)
   const [before, setBefore] = useState<string[]>([])
   const [suggested, setSuggested] = useState('')
   const [close, setClose] = useState<AskState['to_me']>([])
@@ -60,17 +61,17 @@ function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text
       if (!current) return
       if (!r.question) { timer = setTimeout(look, 1000); return }
       setAsked(null)
-      if (asked.topic) onStart({ topic: asked.topic, question: r.question, ask: null })
+      if (asked.topic) onStart({ topic: asked.topic, question: r.question, ask: null, said: asked.said })
       else { setSuggested(r.question); setBefore((b) => [...b, r.question!].slice(-20)) }
     }, () => { if (current) timer = setTimeout(look, 3000) })
     let timer = setTimeout(look, 1000)
     return () => { current = false; clearTimeout(timer) }
   }, [asked])
-  const ask = (subject: string) => run(async () => {
+  const ask = (subject: string, said?: SaidForStory[]) => run(async () => {
     setSuggested('')
     // Whoever begins to speak without waiting keeps the subject all the same.
-    onStart({ topic: subject, question: null, ask: null })
-    setAsked({ id: (await api<{ id: string }>('POST', '/talk/topics', subject ? { topic: subject } : { before })).id, topic: subject })
+    onStart({ topic: subject, question: null, ask: null, said })
+    setAsked({ id: (await api<{ id: string }>('POST', '/talk/topics', subject ? { topic: subject } : { before })).id, topic: subject, said })
   })
   return (
     <>
@@ -86,9 +87,9 @@ function Beginning({ t, user, onUser, busy, start, onStart, onSpeak }: { t: Text
         </div>
       )}
       <Problem>{error}</Problem>
-      <Form onSubmit={() => { settleDictated(); ask(topic.trim()) }}>
+      <Form onSubmit={() => ask(topic.trim(), saidForStory())}>
         <label>{t.talk.topic}<input name="topic" maxLength={200} value={topic} placeholder={t.talk.topicExample} onChange={(e) => setTopic(e.target.value)} /></label>
-        <DictateButton t={t} place="topic" compact hasText={Boolean(topic.trim())} onText={(w, m) => setTopic((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+        <DictateButton t={t} place="topic" home="memory:new:title" compact hasText={Boolean(topic.trim())} onText={(w, m) => setTopic((prev) => applyDictated(prev, w, m).slice(0, 200))} />
         <p className="row"><button className="quiet" disabled={sending || Boolean(asked) || topic.trim().length < 2}>{t.talk.topicGo}</button>
           <button type="button" className="link" disabled={sending || Boolean(asked)} onClick={() => ask('')}>{before.length ? t.talk.suggestAgain : t.talk.suggest}</button></p>
       </Form>
@@ -113,25 +114,25 @@ function Subject({ t, memory, name, onChange }: { t: Text; memory: Memory; name:
   useSought('subject', () => setDraft((cur) => cur ?? shown))
   const { busy, error, run } = useAction(t)
   const save = () => run(async () => {
-    settleDictated()
     const title = draft!.trim()
     if (title && title !== memory.title) {
       const { memory: now } = await api<{ memory: Memory }>('GET', `/memories/${memory.id}`)
       onChange((await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, { version: now.version, title })).memory)
     }
+    settleDictated()
     setDraft(null)
   })
   if (draft !== null) {
     return (
       <Form onSubmit={save}>
         <label>{t.talk.subject}<input name="subject" maxLength={200} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
-        <DictateButton t={t} place="subject.title" compact hasText={Boolean(draft.trim())} onText={(w, m) => setDraft((prev) => applyDictated(prev ?? '', w, m).slice(0, 200))} />
+        <DictateButton t={t} place="subject.title" home={`memory:${memory.id}:title`} compact hasText={Boolean(draft.trim())} onText={(w, m) => setDraft((prev) => applyDictated(prev ?? '', w, m).slice(0, 200))} />
         <Problem>{error}</Problem>
         <p className="row"><button className="main" disabled={busy}>{t.profile.save}</button><button type="button" className="link" onClick={() => setDraft(null)}>{t.confirm.cancel}</button></p>
       </Form>
     )
   }
-  return shown ? <p className="subject">{t.talk.subject}: <b>{shown}</b> <button className="link" onClick={() => setDraft(shown)}>{t.talk.change}</button></p> : null
+  return shown ? <p className="subject">{t.talk.subject}: <b>{shown}</b> <SaidBy t={t} beside={`memory:${memory.id}`} field="title" /> <button className="link" onClick={() => setDraft(shown)}>{t.talk.change}</button></p> : null
 }
 
 /** A conversation: a question, an answer with the voice, and the next question about what has been told. It is kept as one story. */
@@ -188,7 +189,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
   const [later, setLater] = useState<string[]>([])
   const close = id ? asks?.to_me.findLast((a) => a.about?.id === id && !later.includes(a.id)) : undefined
   const question = close ? { id: close.id, text: close.text || t.people.spoken } : id ? state?.question : start.question ? { id: start.ask, text: start.question } : null
-  const speak = () => voice.start({ memory: id, question: question?.id ?? null, talk: id ? undefined : { opening: start.question, title: start.topic } })
+  const speak = () => voice.start({ memory: id, question: question?.id ?? null, talk: id ? undefined : { opening: start.question, title: start.topic }, said: id ? undefined : start.said })
   const aloud = useAloud(memory?.language ?? user.speech_language, talking && !sent && !close?.voice ? question?.text : undefined, Boolean(voice.recording))
   const count = memory?.media.length ?? 0
   useEffect(() => { present.current = Date.now() }, [Boolean(voice.recording), question?.text])

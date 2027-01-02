@@ -3,6 +3,7 @@ import { api, ApiFailure, type User } from './api.ts'
 import { adminTexts, type AdminText } from './adminText.ts'
 import { copyText, Form, Problem } from './parts.tsx'
 import type { Language, Text } from './text.ts'
+import { Deck } from './voice.tsx'
 import { Confirm, PROVIDER_NAMES, useGuarded } from './ways.tsx'
 
 /** The operator panel, docs/en/ADMIN.md. The server never sends names, titles, or words here, so there is nothing to hide on this page. */
@@ -221,7 +222,7 @@ function PeoplePart(p: P) {
 // ---- 3b. Closed-test anonymous feedback, published proposals, and in-app tester notices
 
 type AdminBoard = {
-  feedback: { id: string; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; at: string }[]
+  feedback: { id: string; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; voice: { duration_ms: number } | null; at: string }[]
   ideas: { id: string; title: string; description: string; status: 'open' | 'working' | 'done'; votes: number; at: string }[]
   notices: { id: string; text: string; at: string }[]
   open_count: number
@@ -262,6 +263,7 @@ function FeedbackPart(p: P) {
               <span>
                 <b>{x.kinds[f.kind]} · {x.statuses[f.status]}</b>
                 <span className="said">{f.text}</span>
+                {f.voice && <Deck t={t} src={`/api/v1/admin/feedback/${f.id}/voice`} ms={f.voice.duration_ms} />}
                 <small>{x.page}: #{f.place} · {x.devices[f.device]} · {moment(language, f.at)}</small>
               </span>
               <span className="row tight">

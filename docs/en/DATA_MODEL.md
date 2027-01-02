@@ -131,7 +131,7 @@ interface About {               // what a person tells about themselves; seen by
   updated_at: Time
 }
 interface TreeLink { _id: Id; user_id: Id; token_hash: string; hide_notes: boolean; created_at: Time; expires_at: Time }   // temporary read-only family tree link; token stored only as hash
-interface Feedback { _id: Id; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; at: Time }   // blind feedback with no user_id and no audio
+interface Feedback { _id: Id; kind: 'bug' | 'idea'; text: string; place: string; device: 'phone' | 'desktop'; status: 'new' | 'done' | 'promoted'; voice?: { mime: string; size: number; duration_ms: number; sha256: string; wrapped_key: string }; at: Time }   // a blind message with no user_id; there is a voice only if the author sent what they had dictated
 interface Idea { _id: Id; title: string; description: string; status: 'open' | 'working' | 'done'; voters: string[]; at: Time }   // improvement proposals; voters stores only server-keyed HMAC vote hashes
 interface TesterNote { _id: Id; text: string; at: Time; dismissed_by: Id[] }   // short notice from the developer to testers; `dismissed_by`: who has closed it
 interface Legacy {              // wishes for the archive in the future; only written down
@@ -271,7 +271,7 @@ interface Upload {
 }
 
 interface Note {   // words spoken instead of being typed. The voice stays until the person has agreed with the text, or for good if it is to remain a voice
-  _id: Id; owner_id: Id; kind: 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'; of: string; place?: string /* for `dictate`, the page and the field it was said for; never any content */; home?: { at: 'memory' | 'collection' | 'self' | 'tree'; of: Id; field: string } /* the voice stays beside the text for good and counts towards the quota */; mode: 'append' | 'replace'
+  _id: Id; owner_id: Id; kind: 'memory' | 'collection' | 'person' | 'legacy' | 'dictate'; of: string; place?: string /* for `dictate`, the page and the field it was said for; never any content */; home?: { at: 'memory' | 'collection' | 'self' | 'tree' | 'circle' | 'legacy'; of: Id; field: string } /* the voice stays beside the text for good and counts towards the quota */; mode: 'append' | 'replace'
   state: 'waiting' | 'written' | 'unclear' | 'kept'; language: string; mime: string; size: number; duration_ms: number; sha256: string
   wrapped_key: string; sealed: string | null; copies?: Record<string, { checked_at: Time; ok: boolean }>; created_at: Time; asked_at: Time
 }

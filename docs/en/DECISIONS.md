@@ -131,6 +131,9 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2027-01-02 | What to do with a dictation that was not saved is decided at the field it was said for. The list on “About me” has only the place and a button that leads there. A recording can be deleted from the list only when its place no longer opens |
 | 2027-01-02 | The voice of dictated titles, captions, lines about oneself, and cards of the family tree always stays beside the text. It is heard by those to whom the text is open. Whoever leaves the screen without an answer has the words saved if the field was empty |
 | 2027-01-02 | The downloaded archive also has the family tree as one large picture (SVG) with its links, photographs, and notes: it opens in any browser without Vestigia |
+| 2027-01-02 | The voice stays beside every dictated text: themes, participants, details, a corrected text of a recording, the name of a conversation, the name of a keeper. A question to someone close goes together with the voice. Only words for the program itself are erased: a search and a reminder for the secret name |
+| 2027-01-02 | While Vestigia is being developed, a dictated message to the developer comes with its voice. This is said before sending, and one tick leaves only the text. To be reconsidered before the public launch |
+| 2027-01-02 | “Listen to everything”: the story, the questions, and the answers sound one after another. A question without a voice is read aloud by the device itself, with its own voice and without the internet; if it cannot, the question stands on the screen long enough to be read |
 
 ## The name
 

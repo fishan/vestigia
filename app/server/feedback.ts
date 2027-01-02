@@ -1,8 +1,11 @@
 import { z } from 'zod'
 import { hmac, newId } from './crypto.ts'
 import type { Feedback, Idea, TesterNote } from './db.ts'
-import { ApiError, limit, type Member, type Route } from './http.ts'
+import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
+import { eraseNow, removeErasedFiles, sendRecording } from './memories.ts'
 import { staff } from './panel.ts'
+import { spokenIds, takeSpoken, unsend } from './sent.ts'
+import { newKey, openKey, putFile } from './vault.ts'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -32,8 +35,33 @@ const showIdea = (x: Idea, secret?: string, userId?: string) => ({
 })
 
 const showFeedback = (x: Feedback) => ({
-  id: x._id, kind: x.kind, text: x.text, place: x.place, device: x.device, status: x.status, at: x.at,
+  id: x._id, kind: x.kind, text: x.text, place: x.place, device: x.device, status: x.status, voice: x.voice ? { duration_ms: x.voice.duration_ms } : null, at: x.at,
 })
+
+export const feedbackPath = (x: Pick<Feedback, '_id'>) => `feedback/${x._id}`
+/**
+ * Keeps a message without the name of its author. While Vestigia is being developed, dictated words come with their voice: a tone
+ * and a pause tell the developer more than a text does. The person is told about it before sending and can send only the text.
+ * The recording leaves the account of the person, lies under a key of its own, and is erased together with the message.
+ */
+async function keepMessage(s: Member, message: Pick<Feedback, 'kind' | 'text' | 'place' | 'device'>, notes: string[]) {
+  const at = s.now()
+  const _id = newId(at.getTime())
+  const doc: Feedback = { _id, ...message, status: 'new', at }
+  const spoken = await takeSpoken(s, notes)
+  if (!spoken) { await s.db.feedbacks.insertOne(doc); return { ok: true } }
+  const wrapped_key = newKey(s.config.masterKey, _id)
+  const file = await putFile(s.storage, openKey(s.config.masterKey, _id, wrapped_key), feedbackPath(doc), (async function* () { yield spoken.sound })())
+  try {
+    await s.db.transaction(async (tx) => {
+      await s.db.feedbacks.insertOne({ ...doc, voice: { mime: spoken.mime, duration_ms: spoken.duration_ms, ...file, wrapped_key } }, { session: tx })
+      await spoken.gone(tx)
+    })
+  } catch (error) { await unsend(s, feedbackPath(doc)); throw error }
+  await removeErasedFiles(s)
+  return { ok: true }
+}
+
 
 const showNotice = (x: TesterNote) => ({ id: x._id, text: x.text, at: x.at })
 
@@ -52,7 +80,7 @@ async function adminBoard(s: Member) {
 }
 
 export const feedbackRoutes: Route[] = [
-  // ---- General member contact form (from the Home page "Write to us" block; blind & text-only, no emails)
+  // ---- General member contact form (from the Home page "Write to us" block; blind, no emails)
   {
     method: 'post', path: '/contact', who: 'member',
     async run(s) {
@@ -60,24 +88,14 @@ export const feedbackRoutes: Route[] = [
       const body = z.strictObject({
         text: z.string().trim().min(5).max(2000),
         device: z.enum(['phone', 'desktop']).default('desktop'),
+        notes: spokenIds,
       }).parse(s.req.body)
-      const at = s.now()
-      const doc: Feedback = {
-        _id: newId(at.getTime()),
-        kind: 'idea',
-        text: body.text,
-        place: 'contact',
-        device: body.device,
-        status: 'new',
-        at,
-      }
-      await s.db.feedbacks.insertOne(doc)
-      return { ok: true }
+      return keepMessage(s, { kind: 'idea', text: body.text, place: 'contact', device: body.device }, body.notes)
     },
   },
   // ---- Tester routes (anonymous feedback, improvement proposals, developer notices)
   {
-    // Blind & anonymous: stores ZERO user_id and ZERO audio (voice dictation transcribes and deletes audio before this).
+    // Blind: stores ZERO user_id. A voice comes along only if the message was dictated and the person agreed to send it.
     method: 'post', path: '/feedback', who: 'member',
     async run(s) {
       mustBeTester(s)
@@ -87,19 +105,9 @@ export const feedbackRoutes: Route[] = [
         text: z.string().trim().min(5).max(2000),
         place: z.string().max(120).default('home'),
         device: z.enum(['phone', 'desktop']).default('desktop'),
+        notes: spokenIds,
       }).parse(s.req.body)
-      const at = s.now()
-      const doc: Feedback = {
-        _id: newId(at.getTime()),
-        kind: body.kind,
-        text: body.text,
-        place: cleanPlace(body.place),
-        device: body.device,
-        status: 'new',
-        at,
-      }
-      await s.db.feedbacks.insertOne(doc)
-      return { ok: true }
+      return keepMessage(s, { kind: body.kind, text: body.text, place: cleanPlace(body.place), device: body.device }, body.notes)
     },
   },
   {
@@ -156,9 +164,19 @@ export const feedbackRoutes: Route[] = [
     if (!r.matchedCount) throw new ApiError('not_found', 'Not found.')
     return adminBoard(s)
   }),
+  // The only voice that can be heard in the panel: one that its author sent to the developer.
+  staff('get', '/feedback/:id/voice', 'admin', 'look', async (s) => {
+    const x = await s.db.feedbacks.findOne({ _id: z.uuid().parse(s.req.params.id) })
+    if (!x?.voice) throw new ApiError('not_found', 'Not found.')
+    await sendRecording(s, openKey(s.config.masterKey, x._id, x.voice.wrapped_key), feedbackPath(x), x.voice)
+  }),
   staff('delete', '/feedback/:id', 'admin', 'act', async (s) => {
     const _id = z.uuid().parse(s.req.params.id)
-    await s.db.feedbacks.deleteOne({ _id })
+    await s.db.transaction(async (tx) => {
+      const x = await s.db.feedbacks.findOneAndDelete({ _id }, { session: tx })
+      if (x?.voice) await eraseNow(s, tx, [feedbackPath(x)])
+    })
+    await removeErasedFiles(s)
     return adminBoard(s)
   }),
   staff('post', '/ideas', 'admin', 'act', async (s) => {

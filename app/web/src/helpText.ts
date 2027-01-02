@@ -63,6 +63,7 @@ export const helpEn: Help = {
     ],
     memory: [
       ['The voice and the text', 'The voice is the main thing, and it never changes. Press “Read in words” to see or correct the text written down by the assistant.'],
+      ['Listen to everything', 'If the story has questions or additions, press “Listen to everything”: the story, the questions, and the answers will follow one another by themselves. A question that was only written is read aloud by your device, if it can.'],
       ['What the colours mean', 'The story itself, answered questions from close people, assistant questions, and waiting questions each have their own colour shown in the legend at the top.'],
       ['Who may listen', 'Mark close people under “Who may listen”. They will hear the voice and see the text. Remove the mark, and the story closes for them.'],
       ['Story details', 'Under “Story details” you can change the title, year, description, themes, language, collections, and mark “Who else spoke in this story”. Under “Photographs for this story” you can attach up to 5 photographs with captions and years.'],
@@ -71,6 +72,7 @@ export const helpEn: Help = {
     heard: [
       ['Whose story this is', 'It belongs to the person who tells it and has opened it to you. That person may close it at any time.'],
       ['How to listen', 'Press “Play” (▶). If reading is easier for you, press “Read in words” under the player. If the author attached photographs under “Photographs for this story”, tap any photo to view it full-screen.'],
+      ['Listen to everything', 'If the story has questions or additions, press “Listen to everything”, and all parts will follow one another by themselves.'],
       ['Warmth and questions', 'The storyteller will see that you listened. Below the story you can “Thank the storyteller” or press “Ask about this story”.'],
     ],
     language: [
@@ -151,14 +153,14 @@ export const helpEn: Help = {
       ['Advanced and technical settings', 'At the bottom before account deletion, open “Advanced and technical settings” for “My own AI”, “Where you are signed in”, and “What happened in your account”.'],
     ],
     feedback: [
-      ['Is it anonymous?', 'Yes. Your message goes to the developer without your name, email, or stories.'],
-      ['You can dictate it', 'Press “Dictate”, check the text above, and press “Send anonymously”. The audio is deleted right away and only the text is sent.'],
+      ['What the developer sees', 'Your message goes without your name, email, or stories.'],
+      ['You can dictate it', 'Press “Dictate”, check the text above, and press “Send without my name”. While Vestigia is being developed, your voice goes with the text, and the developer may recognise you by it. Clear the tick “Send my voice too” to send only the text.'],
       ['What happens next', 'Bug reports are fixed directly, and ideas can be published on the “Improvement proposals” page so everyone in the test can vote on them.'],
     ],
     ideas: [
       ['What is on this page', 'Suggestions for making Vestigia easier and better, gathered during the closed test.'],
       ['How to vote', 'Press “I need this” on the ideas that matter most to you. Press again to take your vote back.'],
-      ['Have your own idea?', 'Send it anonymously through “Message the developer” at the bottom of any page.'],
+      ['Have your own idea?', 'Send it through “Message the developer” at the bottom of any page.'],
     ],
     chat: [
       ['What gets sent', 'Only the text of the stories you tick. Recordings of your voice always stay in Vestigia.'],
@@ -171,7 +173,7 @@ export const helpEn: Help = {
       ['If it was a mistake', 'You can withdraw your message right here at any time before verification.'],
     ],
     admin: [
-      ['The panel is blind', 'Only totals, health metrics, and anonymous items appear here: never names, emails, or story contents.'],
+      ['The panel is blind', 'Only totals, health metrics, and messages without names appear here: never emails or story contents. Only a message that its author dictated to the developer can be heard.'],
       ['Every action is logged', 'Account changes require a reason and are recorded both in the operator log and in the user’s own log.'],
     ],
   },
@@ -229,6 +231,7 @@ export const helpRu: Help = {
     ],
     memory: [
       ['Голос и текст', 'Главное здесь голос, и он не меняется никогда. Нажмите «Прочитать словами», чтобы увидеть или поправить текст, который записал помощник.'],
+      ['Прослушать всё', 'Если в рассказе есть вопросы или дополнения, нажмите «Прослушать всё»: рассказ, вопросы и ответы прозвучат друг за другом сами. Вопрос, который был только написан, прочитает вслух ваше устройство, если умеет.'],
       ['Что значат цвета', 'У самого рассказа, отвеченных вопросов близких, вопросов помощника и ждущих ответа свои цвета: подсказка стоит вверху страницы.'],
       ['Кто может слушать', 'Отметьте близких в разделе «Кто может слушать». Они услышат голос и увидят текст. Снимете отметку, и рассказ закроется.'],
       ['Детали рассказа', 'В блоке «Детали рассказа» меняются название, годы, описание, темы, язык, коллекции и отметка «Кто ещё участвовал в рассказе». В блоке «Фотографии к рассказу» можно приложить до 5 снимков с подписью и годом.'],
@@ -237,6 +240,7 @@ export const helpRu: Help = {
     heard: [
       ['Чей это рассказ', 'Он принадлежит тому, кто рассказывает и открыл его вам. Автор может закрыть его в любой день.'],
       ['Как слушать', 'Нажмите «Слушать» (▶). Если вам легче читать, нажмите «Прочитать словами» под плеером. Если автор приложил снимки в блоке «Фотографии к рассказу», нажмите на любое фото, чтобы открыть его крупно.'],
+      ['Прослушать всё', 'Если в рассказе есть вопросы или дополнения, нажмите «Прослушать всё», и все части прозвучат друг за другом сами.'],
       ['Благодарность и вопросы', 'Рассказчик увидит, что вы послушали. Ниже можно «Поблагодарить за рассказ» или нажать «Спросить об этом рассказе».'],
     ],
     language: [
@@ -271,7 +275,7 @@ export const helpRu: Help = {
     ],
     ask: [
       ['Спросить голосом', 'Нажмите «Спросить голосом», чтобы записать вопрос до двух минут. Перед отправкой его можно послушать, а программа переведёт его в текст.'],
-      ['Или написать', 'Можно ввести или надиктовать вопрос в блоке «Или напишите вопрос», либо выбрать готовый пример ниже.'],
+      ['Или написать', 'Можно ввести или надиктовать вопрос в блоке «Или напишите вопрос», либо выбрать готовый пример ниже. Если вопрос надиктован, близкий услышит и ваш голос.'],
       ['Когда придёт ответ', 'Человек ответит, когда ему будет удобно, и ответ появится на первой странице и в разделе «Близкие».'],
     ],
     question: [
@@ -317,14 +321,14 @@ export const helpRu: Help = {
       ['Дополнительные и технические настройки', 'Внизу перед удалением аккаунта скрыты «Моя нейросеть», «Где вы вошли» и «Что происходило в вашем аккаунте».'],
     ],
     feedback: [
-      ['Это точно анонимно?', 'Да. Ваше сообщение приходит разработчику без вашего имени, почты и рассказов.'],
-      ['Можно продиктовать', 'Нажмите «Продиктовать», проверьте текст и нажмите «Отправить анонимно». Голосовая запись сразу удаляется, разработчик получает только текст.'],
+      ['Что видит разработчик', 'Ваше сообщение приходит без вашего имени, почты и рассказов.'],
+      ['Можно продиктовать', 'Нажмите «Продиктовать», проверьте текст и нажмите «Отправить без имени». Пока идёт разработка, вместе с текстом уходит и ваш голос, по нему вас могут узнать. Снимите отметку «Отправить и мой голос», и уйдёт только текст.'],
       ['Что будет дальше', 'Ошибки исправляются сразу, а удачные идеи разработчик выносит на страницу «Предложения по улучшению», чтобы за них могли проголосовать все участники теста.'],
     ],
     ideas: [
       ['Что это за страница', 'Здесь собраны идеи, как сделать Vestigia удобнее и лучше во время закрытого теста.'],
       ['Как голосовать', 'Нажмите «Мне это нужно» на тех предложениях, которые важны именно вам. Повторное нажатие снимает голос.'],
-      ['Есть своя идея?', 'Пришлите её анонимно через кнопку «Сообщить разработчику» внизу любой страницы.'],
+      ['Есть своя идея?', 'Пришлите её через кнопку «Сообщить разработчику» внизу любой страницы.'],
     ],
     chat: [
       ['Что передаётся чату', 'Только текст тех рассказов, которые вы сами отметили. Записи вашего голоса всегда остаются в Vestigia.'],
@@ -337,7 +341,7 @@ export const helpRu: Help = {
       ['Если это ошибка', 'Отозвать своё сообщение можно прямо на этой странице в любой момент до подтверждения.'],
     ],
     admin: [
-      ['Панель слепая', 'Здесь видны только общие числа, состояние сервера и анонимные сообщения: без имён, почт и текстов рассказов.'],
+      ['Панель слепая', 'Здесь видны только общие числа, состояние сервера и сообщения без имён: ни почт, ни текстов рассказов. Послушать можно только сообщение, которое его автор сам надиктовал разработчику.'],
       ['Каждое действие записывается', 'Любое изменение аккаунта требует причины и попадает и в журнал панели, и в журнал самого пользователя.'],
     ],
   },
