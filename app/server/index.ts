@@ -1,6 +1,7 @@
 import { createApp } from './app.ts'
 import { readConfig } from './config.ts'
 import { openDb } from './db.ts'
+import { recount } from './fair.ts'
 import { chooseMailer } from './mail.ts'
 import { askAgain } from './farewell.ts'
 import { tidyUp } from './memories.ts'
@@ -14,6 +15,7 @@ import { counted } from './tally.ts'
 const config = readConfig(process.env)
 const db = await openDb(config)
 await untie(db, config.masterKey)
+await recount(db)
 const services = counted({ db, config, mailer: chooseMailer(config), providers: createProviders(config), push: createPush(config.secret), storage: localStorage(config.filesDir), now: () => new Date() })
 const server = createApp(services).listen({ port: config.port, host: config.host }, () => {
   console.log(`Vestigia server is listening on port ${config.port}`)

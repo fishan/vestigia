@@ -410,6 +410,21 @@ async function removeAccount(s: Member) {
     const memories = await s.db.memories.find({ owner_id: id }, { session: tx }).toArray()
     const uploads = await s.db.uploads.find({ owner_id: id }, { session: tx }).toArray()
     const media = await s.db.media.find({ owner_id: id, folder: { $exists: false } }, { session: tx, projection: { _id: 1 } }).toArray()
+    // One after another: a transaction does not take several requests at once.
+    const bondsCount = await s.db.bonds.countDocuments({ users: id }, { session: tx })
+    const usesCount = await s.db.uses.countDocuments({ user_id: id }, { session: tx })
+    const notesCount = await s.db.notes.countDocuments({ owner_id: id }, { session: tx })
+    const asksCount = await s.db.asks.countDocuments({ from: id }, { session: tx })
+    const onlyLookedIn =
+      !s.auth.user.blocked_at &&
+      s.auth.user.used_bytes === 0 &&
+      memories.length === 0 &&
+      uploads.length === 0 &&
+      media.length === 0 &&
+      bondsCount === 0 &&
+      usesCount === 0 &&
+      notesCount === 0 &&
+      asksCount === 0
     const paths = [...new Set([...memories.map((m) => `memories/${m._id}`), ...media.map((f) => `voices/${f._id}`), ...uploads.flatMap((u) => [`uploads/${u._id}`, `voices/${u._id}`])])]
     await dropNotes(s, tx, { owner_id: id })
     if (paths.length) await s.db.erasures.insertMany(paths.map((_id) => ({ _id })), { session: tx })
@@ -420,10 +435,12 @@ async function removeAccount(s: Member) {
     await removeReports(s, tx, id)
     await leaveEveryone(s, tx, id)
     await s.db.uses.deleteMany({ user_id: id }, { session: tx })
-    // Whoever only looked in may come back with the same invitation.
-    const returned = await s.db.invites.find({ for: id }, { session: tx }).toArray()
-    await s.db.issued.updateMany({ hash: { $in: returned.map((x) => x._id) } }, { $set: { used_at: null } }, { session: tx })
-    await s.db.invites.updateMany({ for: id }, { $set: { for: null } }, { session: tx })
+    // Only an unblocked account that never recorded, uploaded, or connected with anyone returns its invitation.
+    if (onlyLookedIn) {
+      const returned = await s.db.invites.find({ for: id }, { session: tx }).toArray()
+      await s.db.issued.updateMany({ hash: { $in: returned.map((x) => x._id) } }, { $set: { used_at: null } }, { session: tx })
+      await s.db.invites.updateMany({ for: id }, { $set: { for: null } }, { session: tx })
+    }
     await s.db.providerRequests.deleteMany({ user_id: id }, { session: tx })
     if (s.auth.user.email) {
       await s.db.codes.deleteMany({ email: s.auth.user.email }, { session: tx })

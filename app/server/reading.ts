@@ -4,7 +4,7 @@ import { heard, thoughtsOf } from './assistant.ts'
 import { newId, newToken, sha256 } from './crypto.ts'
 import type { Language, Memory, Reading } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, countAttempt, limit, type Core, type Member, type Route, type Services } from './http.ts'
+import { addressOf, ApiError, countAttempt, limit, type Core, type Member, type Route, type Services } from './http.ts'
 import { lineOf, questionOf, withText } from './recordings.ts'
 
 /**
@@ -166,6 +166,8 @@ export function createReading(s: Services) {
   router.get(['/read/:token', '/read/:token/:part'], async (req, res) => {
     // A plain page without scripts: that is all a chat can read.
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'Content-Security-Policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" })
+    const blank = (status: number) => void res.status(status).type('html').send(page('ru', 'Vestigia', `<p>${escape(SAY.ru.gone)}</p>\n<p>${escape(SAY.en.gone)}</p>`))
+    if ((await countAttempt(s, 'reading-ip', addressOf(req), 3_600_000)).count > 120) return blank(429)
     const token = String(req.params.token)
     const n = req.params.part === undefined ? 1 : Number(req.params.part)
     const reading = /^[\w-]{43}$/.test(token) ? await s.db.readings.findOne({ token_hash: sha256(token), expires_at: { $gt: s.now() } }) : null

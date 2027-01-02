@@ -4,6 +4,7 @@ import { plan } from './assistant.ts'
 import { newId, newToken, sha256 } from './crypto.ts'
 import type { About, AboutPhoto, TreeLink } from './db.ts'
 import { record, userChain } from './events.ts'
+import { countUse, sentToday } from './fair.ts'
 import { addressOf, ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { checkSent, onlySound, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { dropVoices } from './notes.ts'
@@ -402,19 +403,40 @@ export const aboutRoutes: Route[] = [
     method: 'post', path: '/me/about/greeting', who: 'member',
     async run(s) {
       const me = s.auth.user._id
+      await limit(s, 'about_greeting', me, 20, HOUR)
       const { duration_ms } = z.object({ duration_ms: z.coerce.number().int().min(300).max(2 * 60_000) }).parse(s.req.query)
       const mime = z.enum(TYPES.audio).parse(s.req.headers['content-type'])
       const sound = await readBody(s, MAX_GREETING)
       checkSent(s.req, sound)
       onlySound(sound)
+      if ((await sentToday(s, me)) + sound.length > s.config.dayBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+      const existing = await ensureAbout(s)
+      const preDelta = Math.max(0, sound.length - (existing.greeting?.size ?? 0))
+      if (preDelta > 0 && !(await s.db.users.countDocuments({ _id: me, $expr: { $lte: [{ $add: ['$used_bytes', preDelta] }, '$quota_bytes'] } }))) {
+        throw new ApiError('quota_exceeded', 'There is no space left.')
+      }
       if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
       // A new name every time: the old file may be on its way to the second copy, or out of it.
       const path = `about_greeting/${newId(s.now().getTime())}`
-      const file = await putFile(s.storage, aboutKey(s, await ensureAbout(s)), path, (async function* () { yield sound })())
+      const file = await putFile(s.storage, aboutKey(s, existing), path, (async function* () { yield sound })())
       const greeting = { path, mime, duration_ms, size: file.size, sha256: file.sha256 }
-      await s.db.transaction(async (tx) => {
-        await dropGreeting(s, tx, await s.db.abouts.findOneAndUpdate({ _id: me }, { $set: { greeting, updated_at: s.now() } }, { returnDocument: 'before', session: tx }))
-      })
+      try {
+        await s.db.transaction(async (tx) => {
+          const prev = await s.db.abouts.findOneAndUpdate({ _id: me }, { $set: { greeting, updated_at: s.now() } }, { returnDocument: 'before', session: tx })
+          const delta = file.size - (prev?.greeting?.size ?? 0)
+          if (delta > 0) {
+            const { matchedCount } = await s.db.users.updateOne({ _id: me, $expr: { $lte: [{ $add: ['$used_bytes', delta] }, '$quota_bytes'] } }, { $inc: { used_bytes: delta } }, { session: tx })
+            if (!matchedCount) throw new ApiError('quota_exceeded', 'There is no space left.')
+          } else if (delta < 0) {
+            await s.db.users.updateOne({ _id: me }, [{ $set: { used_bytes: { $max: [0, { $subtract: ['$used_bytes', -delta] }] } } }], { session: tx })
+          }
+          await countUse(s, tx, me, { sent: file.size })
+          await dropGreeting(s, tx, prev)
+        })
+      } catch (error) {
+        await s.storage.remove(path).catch(() => {})
+        throw error
+      }
       await removeErasedFiles(s)
       return { greeting: { duration_ms } }
     },
@@ -424,7 +446,11 @@ export const aboutRoutes: Route[] = [
     async run(s) {
       const me = s.auth.user._id
       await s.db.transaction(async (tx) => {
-        await dropGreeting(s, tx, await s.db.abouts.findOneAndUpdate({ _id: me }, { $set: { greeting: null, updated_at: s.now() } }, { returnDocument: 'before', session: tx }))
+        const prev = await s.db.abouts.findOneAndUpdate({ _id: me }, { $set: { greeting: null, updated_at: s.now() } }, { returnDocument: 'before', session: tx })
+        if (prev?.greeting?.size) {
+          await s.db.users.updateOne({ _id: me }, [{ $set: { used_bytes: { $max: [0, { $subtract: ['$used_bytes', prev.greeting.size] }] } } }], { session: tx })
+        }
+        await dropGreeting(s, tx, prev)
       })
       await removeErasedFiles(s)
       return { greeting: null }

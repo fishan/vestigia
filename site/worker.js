@@ -13,7 +13,7 @@ const line = (value, max) => String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim
 
 const escape = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 /** A table program would run a value that begins like a formula. */
-const cell = (v) => (/^[=+\-@]/.test(v) ? `'${v}` : v)
+const cell = (v) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v)
 const base64 = (v) => btoa(Array.from(new TextEncoder().encode(v), (b) => String.fromCharCode(b)).join(''))
 
 /** An application as a row of a table: to be copied from the letter into a spreadsheet, or opened as a file. */

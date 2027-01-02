@@ -6,6 +6,7 @@ import { hmac, newId, newToken, sha256 } from './crypto.ts'
 import { agentsFor, removeAgents } from './agents.ts'
 import type { Ask, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
+import { countUse, sentToday } from './fair.ts'
 import { addressOf, ApiError, limit, type Core, type Guest, type Member, type Route } from './http.ts'
 import { plan, textsOf } from './assistant.ts'
 import { dropNotes } from './notes.ts'
@@ -64,11 +65,17 @@ export const askWords = (s: Core, a: Ask) => open(askKey(s, a), 'ask', a.sealed)
 export async function dropAsks(s: Core, tx: ClientSession | undefined, which: Filter<Ask>) {
   const list = await s.db.asks.find(which, { session: tx }).toArray()
   if (!list.length) return 0
-  const spoken = list.filter((a) => a.voice).map((a) => a._id)
+  const spoken = list.filter((a) => a.voice)
   if (spoken.length) {
-    await s.db.erasures.bulkWrite(spoken.map((a) => ({ updateOne: { filter: { _id: `asks/${a}` }, update: { $set: { _id: `asks/${a}` } }, upsert: true } })), { session: tx })
-    await s.db.jobs.deleteMany({ memory_id: { $in: spoken }, kind: 'ask' }, { session: tx })
-    await s.db.media.updateMany({ 'stories.id': { $in: list.flatMap((a) => a.answer ?? []) }, 'question_voice.ask': { $in: spoken } }, { $unset: { question_voice: true } }, { session: tx })
+    const byOwner = new Map<string, number>()
+    for (const a of spoken) byOwner.set(a.from, (byOwner.get(a.from) ?? 0) + a.voice!.size)
+    for (const [owner, size] of byOwner) {
+      if (size > 0) await s.db.users.updateOne({ _id: owner }, [{ $set: { used_bytes: { $max: [0, { $subtract: ['$used_bytes', size] }] } } }], { session: tx })
+    }
+    const spokenIdsList = spoken.map((a) => a._id)
+    await s.db.erasures.bulkWrite(spokenIdsList.map((a) => ({ updateOne: { filter: { _id: `asks/${a}` }, update: { $set: { _id: `asks/${a}` } }, upsert: true } })), { session: tx })
+    await s.db.jobs.deleteMany({ memory_id: { $in: spokenIdsList }, kind: 'ask' }, { session: tx })
+    await s.db.media.updateMany({ 'stories.id': { $in: list.flatMap((a) => a.answer ?? []) }, 'question_voice.ask': { $in: spokenIdsList } }, { $unset: { question_voice: true } }, { session: tx })
   }
   return (await s.db.asks.deleteMany({ _id: { $in: list.map((a) => a._id) } }, { session: tx })).deletedCount
 }
@@ -96,16 +103,30 @@ export const LEADS_AWAY = /:\/\/|www\.|@|(?:\d[\s()+-]*){10,}/i
 
 /** A question asked with the voice: the recording is the raw body, and the header holds its SHA-256, so damage on the way is noticed at once. */
 export async function putSpokenAsk(s: Member, ask: Pick<Ask, 'to' | 'about' | 'circle'>, mime: string, duration_ms: number) {
+  const me = s.auth.user._id
   const sound = await readBody(s, MAX_VOICE)
   checkSent(s.req, sound)
   onlySound(sound)
+  if ((await sentToday(s, me)) + sound.length > s.config.dayBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+  const space = { _id: me, $expr: { $lte: [{ $add: ['$used_bytes', sound.length] }, '$quota_bytes'] } }
+  if (!(await s.db.users.countDocuments(space))) throw new ApiError('quota_exceeded', 'There is no space left.')
   if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
   const at = s.now()
   const _id = newId(at.getTime())
   const wrapped_key = newKey(s.config.masterKey, _id)
   const key = askKey(s, { _id, wrapped_key })
   const file = await putFile(s.storage, key, askPath({ _id }), (async function* () { yield sound })())
-  await s.db.asks.insertOne({ _id, from: s.auth.user._id, ...ask, answer: null, voice: { mime, duration_ms, ...file }, wrapped_key, sealed: seal(key, 'ask', ''), created_at: at })
+  try {
+    await s.db.transaction(async (tx) => {
+      const { matchedCount } = await s.db.users.updateOne({ _id: me, $expr: { $lte: [{ $add: ['$used_bytes', file.size] }, '$quota_bytes'] } }, { $inc: { used_bytes: file.size } }, { session: tx })
+      if (!matchedCount) throw new ApiError('quota_exceeded', 'There is no space left.')
+      await s.db.asks.insertOne({ _id, from: me, ...ask, answer: null, voice: { mime, duration_ms, ...file }, wrapped_key, sealed: seal(key, 'ask', ''), created_at: at }, { session: tx })
+      await countUse(s, tx, me, { sent: file.size })
+    })
+  } catch (error) {
+    await unsend(s, askPath({ _id }))
+    throw error
+  }
   return _id
 }
 
@@ -121,7 +142,12 @@ export async function putAsk(s: Core, ask: Pick<Ask, 'from' | 'to' | 'about' | '
   const { sound, mime, duration_ms, gone } = spoken
   const file = await putFile(s.storage, key, askPath({ _id }), (async function* () { yield sound })())
   try {
-    await s.db.transaction(async (tx) => { await s.db.asks.insertOne({ ...doc, voice: { mime, duration_ms, ...file } }, { session: tx }); await gone(tx) })
+    await s.db.transaction(async (tx) => {
+      await gone(tx)
+      const { matchedCount } = await s.db.users.updateOne({ _id: ask.from, $expr: { $lte: [{ $add: ['$used_bytes', file.size] }, '$quota_bytes'] } }, { $inc: { used_bytes: file.size } }, { session: tx })
+      if (!matchedCount) throw new ApiError('quota_exceeded', 'There is no space left.')
+      await s.db.asks.insertOne({ ...doc, voice: { mime, duration_ms, ...file } }, { session: tx })
+    })
   } catch (error) { await unsend(s, askPath({ _id })); throw error }
   return _id
 }

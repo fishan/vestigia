@@ -7,6 +7,7 @@ import { understands } from './ai/speech.ts'
 import { plan, thoughtsOf } from './assistant.ts'
 import { newId } from './crypto.ts'
 import type { Note } from './db.ts'
+import { countUse, sentToday } from './fair.ts'
 import { ApiError, isConfirmed, limit, type Core, type Member, type Route } from './http.ts'
 import { mustBeHere } from './farewell.ts'
 import { legacyOf, letterOf } from './legacy.ts'
@@ -77,12 +78,15 @@ export const notUnderstood = (s: Core, noteId: string, tx?: ClientSession) => s.
 export const tellOfForgotten = (s: Core) => s.db.notes.updateMany({ state: 'waiting', asked_at: { $lt: new Date(s.now().getTime() - DAY) } }, { $set: { state: 'unclear' } })
 
 export async function dropNotes(s: Core, tx: ClientSession | undefined, which: Filter<Note>) {
-  const gone = await s.db.notes.find(which, { session: tx, projection: { _id: 1, owner_id: 1, size: 1, home: 1 } }).toArray()
+  const gone = await s.db.notes.find(which, { session: tx, projection: { _id: 1, owner_id: 1, size: 1 } }).toArray()
   const ids = gone.map((n) => n._id)
   if (!ids.length) return
-  // Only those that stay for good take up the space of the person.
-  const size = gone.reduce((sum, n) => sum + (n.home ? n.size : 0), 0)
-  if (size) await s.db.users.updateOne({ _id: gone[0]!.owner_id }, { $inc: { used_bytes: -size } }, { session: tx })
+  // Refund space per owner (clamped to >= 0 for any pre-existing uncounted notes).
+  const byOwner = new Map<string, number>()
+  for (const n of gone) byOwner.set(n.owner_id, (byOwner.get(n.owner_id) ?? 0) + n.size)
+  for (const [owner, size] of byOwner) {
+    if (size > 0) await s.db.users.updateOne({ _id: owner }, [{ $set: { used_bytes: { $max: [0, { $subtract: ['$used_bytes', size] }] } } }], { session: tx })
+  }
   await s.db.notes.deleteMany({ _id: { $in: ids } }, { session: tx })
   await s.db.jobs.deleteMany({ memory_id: { $in: ids }, kind: 'dictate' }, { session: tx })
   await eraseNow(s, tx, ids.map((_id) => notePath({ _id })))
@@ -179,10 +183,7 @@ async function settle(s: Member, n: Note) {
   const sealed = WORDED.includes(field) ? { sealed: seal(noteKey(s, n), 'text', { before: '', after: text }) } : {}
   await s.db.transaction(async (tx) => {
     if (replace && !WORDED.includes(field)) await dropNotes(s, tx, { owner_id: me, 'home.at': to.at, ...(recordingOf(field) ? {} : { 'home.of': to.of }), 'home.field': field })
-    const { modifiedCount } = await s.db.notes.updateOne({ _id: n._id, home: { $exists: false } }, { $set: { state: 'kept', home: to, ...sealed }, $unset: { place: true } }, { session: tx })
-    if (!modifiedCount) return
-    const { matchedCount } = await s.db.users.updateOne({ _id: me, $expr: { $lte: [{ $add: ['$used_bytes', n.size] }, '$quota_bytes'] } }, { $inc: { used_bytes: n.size } }, { session: tx })
-    if (!matchedCount) throw new ApiError('quota_exceeded', 'There is no space left.')
+    await s.db.notes.updateOne({ _id: n._id, home: { $exists: false } }, { $set: { state: 'kept', home: to, ...sealed }, $unset: { place: true } }, { session: tx })
   })
   await removeErasedFiles(s)
   return { ...n, state: 'kept' as const, home: to, place: undefined }
@@ -247,6 +248,9 @@ export const noteRoutes: Route[] = [
       checkSent(s.req, sound)
       onlySound(sound)
       if ((await s.db.notes.countDocuments({ owner_id: me, home: { $exists: false } })) >= MAX_NOTES) throw new ApiError('too_many_notes', 'There are too many spoken notes. Please look through them first.')
+      if ((await sentToday(s, me)) + sound.length > s.config.dayBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
+      const space = { _id: me, $expr: { $lte: [{ $add: ['$used_bytes', sound.length] }, '$quota_bytes'] } }
+      if (!(await s.db.users.countDocuments(space))) throw new ApiError('quota_exceeded', 'There is no space left.')
       if ((await s.storage.free()) - sound.length < s.config.minFreeBytes) throw new ApiError('quota_exceeded', 'There is no space left.')
       const language = s.auth.user.speech_language ?? s.auth.user.language
       const able = understands(s, language)
@@ -258,7 +262,17 @@ export const noteRoutes: Route[] = [
         _id, owner_id: me, kind: x.kind, of, ...(place && x.kind === 'dictate' ? { place } : {}), mode, state: able ? 'waiting' : 'kept', language, mime, size: file.size, duration_ms,
         sha256: createHash('sha256').update(sound).digest('hex'), wrapped_key, sealed: null, created_at: s.now(), asked_at: s.now(),
       }
-      await s.db.notes.insertOne(n)
+      try {
+        await s.db.transaction(async (tx) => {
+          const { matchedCount } = await s.db.users.updateOne({ _id: me, $expr: { $lte: [{ $add: ['$used_bytes', file.size] }, '$quota_bytes'] } }, { $inc: { used_bytes: file.size } }, { session: tx })
+          if (!matchedCount) throw new ApiError('quota_exceeded', 'There is no space left.')
+          await s.db.notes.insertOne(n, { session: tx })
+          await countUse(s, tx, me, { sent: file.size })
+        })
+      } catch (error) {
+        await s.storage.remove(notePath({ _id })).catch(() => {})
+        throw error
+      }
       if (able) await plan(s, undefined, { _id, owner_id: me }, 'dictate', null, true)
       return { note: await show(s, n) }
     },

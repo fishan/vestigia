@@ -25,14 +25,14 @@ test('sends a message with the visitor as the reply address', async () => {
 })
 const application = { ...good, topic: 'application', country: 'Finland', languages: 'Suomi, English', roles: ['translator', 'lawyer'], time: 'hours', link: 'https://example.com', language: 'fi' }
 test('turns an application into a row of a table with the same columns in every language', async () => {
-  assert.equal((await post({ ...application, message: 'Hei! "Sauna"\n<b>ja</b> järvi', name: '=1+1' })).status, 200)
+  assert.equal((await post({ ...application, message: 'Hei! "Sauna"\n<b>ja</b> järvi', name: '=1+1', country: '@SUM(A1)', link: '-1+1' })).status, 200)
   const mail = JSON.parse(sent[0].options.body)
   assert.match(mail.subject, /application: =1\+1 \(lawyer, translator\)/)
   const csv = Buffer.from(mail.attachments[0].content, 'base64').toString('utf8')
   const [head, row] = csv.split('\r\n')
   assert.equal(head, '\uFEFF"date","name","email","country","languages","roles","time","link","message","site_language"')
   // Formulas do not run, quotes do not break the row, and letters stay whole.
-  assert.match(row, /^"\d{4}-\d\d-\d\d","'=1\+1","anna@example.com","Finland","Suomi, English","lawyer, translator","hours","https:\/\/example.com","Hei! ""Sauna""\n<b>ja<\/b> järvi","fi"$/)
+  assert.match(row, /^"\d{4}-\d\d-\d\d","'=1\+1","anna@example.com","'@SUM\(A1\)","Suomi, English","lawyer, translator","hours","'-1\+1","Hei! ""Sauna""\n<b>ja<\/b> järvi","fi"$/)
   assert.match(mail.html, /&lt;b&gt;ja&lt;\/b&gt; järvi/)
   assert.doesNotMatch(mail.html, /<b>/)
 })

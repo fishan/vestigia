@@ -257,7 +257,13 @@ export function createMcp(s: Services) {
     }
     const back = new URL(known.data.redirect_uri)
     const state = one.safeParse(req.query.state)
+    // Never turn an unapproved arbitrary HTTPS registration into an open redirector.
+    const trusted = client.expires_at === null || Boolean(companyOf(back.hostname)) || isLoopback(back.hostname)
     const refuse = (error: string) => {
+      if (!trusted) {
+        res.status(400).type('text').send('This sign-in request is not valid.')
+        return
+      }
       if (state.success) back.searchParams.set('state', state.data)
       back.searchParams.set('error', error)
       back.searchParams.set('iss', origin)
@@ -294,6 +300,7 @@ export function createMcp(s: Services) {
   }
 
   router.post('/oauth/token', express.urlencoded({ extended: false, limit: '32kb' }), express.json({ limit: '32kb' }), async (req, res) => {
+    await limit(s, 'oauth-token', addressOf(req), 120, 60 * MINUTE)
     const body = z.record(z.string(), z.string()).catch({}).parse(req.body ?? {})
     const invalid = () => fail(res, 400, 'invalid_grant', 'This permission is no longer valid.')
     if (!isOurs(body.resource)) return fail(res, 400, 'invalid_target', 'There is no such resource here.')
@@ -317,12 +324,18 @@ export function createMcp(s: Services) {
       const key = await s.db.agentKeys.findOne({ _id: sha256(body.refresh_token ?? ''), kind: 'refresh', expires_at: { $gt: now } })
       const agent = key && (await s.db.agents.findOne({ _id: key.agent_id, client_id: body.client_id ?? '', expires_at: null }))
       if (!key || !agent) return invalid()
-      if (key.used_at && now.getTime() - key.used_at.getTime() > GRACE_MS) {
-        // An old key has come back: one of the two who hold it is a thief.
+      await limit(s, 'oauth-token-agent', agent._id, 60, 60 * MINUTE)
+      const expiredGrace = Boolean(key.used_at && now.getTime() - key.used_at.getTime() > GRACE_MS)
+      // At most one retry is allowed within GRACE_MS (a lost response or two simultaneous requests); further replays revoke all keys.
+      const claimed = !expiredGrace && (await s.db.agentKeys.findOneAndUpdate(
+        { _id: key._id, $or: [{ used_at: null }, { reused: { $lt: 2 } }] },
+        { $inc: { reused: 1 }, ...(key.used_at ? {} : { $set: { used_at: now } }) },
+      ))
+      if (!claimed) {
+        // An old or repeatedly replayed refresh key has come back: one of the two who hold it is a thief.
         await s.db.agentKeys.deleteMany({ agent_id: agent._id })
         return invalid()
       }
-      await s.db.agentKeys.updateOne({ _id: key._id, used_at: null }, { $set: { used_at: now } })
       return giveKeys(res, agent)
     }
     fail(res, 400, 'unsupported_grant_type', 'Use authorization_code or refresh_token.')
@@ -338,7 +351,7 @@ export function createMcp(s: Services) {
 
   router.post('/mcp', async (req, res, next) => {
     const from = req.headers.origin
-    if (from !== undefined && from !== origin && !(URL.canParse(from) && companyOf(new URL(from).hostname))) return fail(res, 403, 'invalid_origin', 'This request came from another site.')
+    if (from !== undefined && from !== origin && !(URL.canParse(from) && new URL(from).protocol === 'https:' && companyOf(new URL(from).hostname))) return fail(res, 403, 'invalid_origin', 'This request came from another site.')
     const who = await whoCalls(req)
     if (!who) {
       res.set('WWW-Authenticate', `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="stories"`)

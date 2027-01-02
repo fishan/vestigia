@@ -44,7 +44,7 @@ import { circleRoutes } from '../server/circles.ts'
 import { collectionRoutes } from '../server/collections.ts'
 import { AGREEMENT_VERSION, TERMS_VERSION } from '../server/agreements.ts'
 import { askAgain, farewellRoutes, WAIT_MS } from '../server/farewell.ts'
-import { countUse } from '../server/fair.ts'
+import { countUse, recount } from '../server/fair.ts'
 import { legacyRoutes } from '../server/legacy.ts'
 import { lifeRoutes, yearsOf } from '../server/life.ts'
 import { newsRoutes } from '../server/news.ts'
@@ -3007,10 +3007,10 @@ test('a voice stays beside the text it was said for, and is heard by those who r
   assert.deepEqual(await hears(mary), [false, true, false, true, false, false, false, false])
   await removeErasedFiles(services)
   assert.deepEqual([noteFiles(), await used()], [3, before + size * 2 + Buffer.from('Наш дом').length])
-  // No space: nothing is lost, the words wait as before.
+  // No space: a new spoken note is refused before anything is written to disk.
   await db.users.updateOne({ _id: mary.id }, { $set: { quota_bytes: 1 } })
-  assert.equal((await keep({ at: 'self', field: 'name' })).r.body.error.code, 'quota_exceeded')
-  assert.equal((await get(mary, '/notes?kind=dictate')).items.length, 1)
+  const over = await sayNote(mary, 'kind=dictate', Buffer.from('Дом у Оки'))
+  assert.deepEqual([over.status, over.body.error.code, noteFiles()], [413, 'quota_exceeded', 3])
 })
 
 test('the voice also stays beside themes, participants, details, corrected passages, conversations, and keepers', async () => {
@@ -4468,6 +4468,28 @@ async function whole() {
   for await (const { name, doc } of db.everything(['limits', 'counters', 'sessions', 'uses'])) all.push(`${name} ${JSON.stringify(doc)}`)
   return all
 }
+
+test('the space of a person is counted from what really lies here, and comes back in full', async () => {
+  const { mary, peter, story } = await fullLife()
+  const photo = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(50)])
+  assert.equal((await fetch(`${base}/memories/${story.memory}/photos`, { method: 'POST', body: new Uint8Array(photo), headers: { Origin: ORIGIN, Cookie: mary.cookie, 'Content-Type': 'image/png', 'X-Part-SHA256': sha(photo) } })).status, 200)
+  const used = await usedBytes(mary.cookie)
+  assert.ok(used > story.whole.length)
+  assert.equal(await recount(db), 0, 'everything was counted as it came')
+  // As it was before voices of questions, greetings and dictations were counted.
+  await db.users.updateOne({ _id: mary.id }, { $set: { used_bytes: story.whole.length } })
+  await db.users.updateOne({ _id: peter.id }, { $inc: { used_bytes: 77 } })
+  assert.deepEqual([await recount(db), await recount(db)], [2, 0])
+  assert.equal(await usedBytes(mary.cookie), used)
+  // Nothing is given back twice, whatever is deleted.
+  await call('DELETE', '/me/about/greeting', {}, mary.cookie)
+  await call('DELETE', `/people/${peter.id}`, {}, mary.cookie)
+  await call('DELETE', `/memories/${story.memory}`, {}, mary.cookie)
+  clock += 15 * 24 * 3_600_000
+  await tidyUp(services)
+  assert.equal(await recount(db), 0)
+  assert.ok((await db.users.findOne({ _id: mary.id }))!.used_bytes < used)
+})
 
 test('nobody opens or changes what belongs to another, at any address', async () => {
   const { mary, peter, ids } = await fullLife()

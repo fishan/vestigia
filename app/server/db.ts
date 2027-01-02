@@ -283,7 +283,7 @@ export type AgentClient = { _id: string; name: string; redirect_uris: string[]; 
 /** Waits while the person signs in and decides. */
 export type AgentRequest = { _id: string; client_id: string; name: string; host: string; redirect_uri: string; state: string | null; challenge: string; expires_at: Date }
 /** One-time codes and keys; the id is the hash of the secret. */
-export type AgentKey = { _id: string; agent_id: string; kind: 'code' | 'access' | 'refresh'; used_at: Date | null; redirect_uri: string | null; challenge: string | null; expires_at: Date }
+export type AgentKey = { _id: string; agent_id: string; kind: 'code' | 'access' | 'refresh'; used_at: Date | null; reused?: number; redirect_uri: string | null; challenge: string | null; expires_at: Date }
 /** Something to talk about, before there is a story. The first question about it waits here for the page. */
 export type Topic = { _id: string; owner_id: string; language: Speech; wrapped_key: string; sealed: string; expires_at: Date }
 /** A secret link to the text of chosen stories, for a chat that a person talks with. */

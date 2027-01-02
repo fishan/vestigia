@@ -39,7 +39,7 @@ interface User {
     email: 'off' | 'important' | 'weekly'
   }
   quota_bytes: number
-  used_bytes: number
+  used_bytes: number           // всё, что хранится для человека: записи, фотографии, диктовки, голоса вопросов, приветствие; при запуске сервера считается заново
   listening_paused?: boolean    // set by the operator with a reason: recordings are kept, their text waits
   blocked_at?: Time | null      // set by the operator with a reason: only the archive can be taken away
   tester?: boolean              // доступ к инструментам закрытого теста (анонимный отзыв, идеи, объявления)

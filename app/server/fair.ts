@@ -1,4 +1,5 @@
 import type { ClientSession } from 'mongodb'
+import type { Db } from './db.ts'
 import type { Core } from './http.ts'
 import { keptElsewhere, lineOf } from './recordings.ts'
 
@@ -28,6 +29,27 @@ export async function countUse(s: Core, tx: ClientSession | undefined, userId: s
 }
 
 export const sentToday = async (s: Core, userId: string) => (await s.db.uses.findOne({ _id: `${userId}:${dayOf(s.now())}` }))?.sent ?? 0
+
+/**
+ * Counts the space of every person anew, from what really lies here. Voices of questions, greetings and dictations were once not counted,
+ * and deleting those would give back space that was never taken. Runs before the server opens, when nothing else changes the numbers.
+ */
+export async function recount(db: Db) {
+  const total = new Map<string, number>()
+  const add = (owner: string, ...files: ({ size: number } | null | undefined)[]) => total.set(owner, files.reduce((sum, f) => sum + (f?.size ?? 0), total.get(owner) ?? 0))
+  for await (const f of db.media.find({}, { projection: { owner_id: 1, size: 1 } })) add(f.owner_id, f)
+  for await (const u of db.uploads.find({}, { projection: { owner_id: 1, parts: 1 } })) add(u.owner_id, ...u.parts)
+  for await (const m of db.memories.find({ 'photos.0': { $exists: true } }, { projection: { owner_id: 1, photos: 1 } })) add(m.owner_id, ...m.photos!)
+  for await (const a of db.abouts.find({}, { projection: { greeting: 1, photos: 1 } })) add(a._id, a.greeting, ...(a.photos ?? []))
+  for await (const n of db.notes.find({}, { projection: { owner_id: 1, size: 1 } })) add(n.owner_id, n)
+  for await (const a of db.asks.find({ voice: { $exists: true } }, { projection: { from: 1, voice: 1 } })) add(a.from, a.voice)
+  let changed = 0
+  for await (const u of db.users.find({}, { projection: { used_bytes: 1 } })) {
+    const used_bytes = total.get(u._id) ?? 0
+    if (used_bytes !== u.used_bytes) changed += (await db.users.updateOne({ _id: u._id, used_bytes: u.used_bytes }, { $set: { used_bytes } })).modifiedCount
+  }
+  return changed
+}
 
 /** A story was deleted, or brought back, soon after it had become a text. */
 export async function countDropped(s: Core, tx: ClientSession, memory: { _id: string; owner_id: string; created_at: Date }, deletedAt: Date, back = false) {

@@ -39,7 +39,7 @@ interface User {
     email: 'off' | 'important' | 'weekly'
   }
   quota_bytes: number
-  used_bytes: number
+  used_bytes: number           // everything kept for the person: recordings, photographs, dictations, voices of questions, the greeting; counted anew when the server starts
   listening_paused?: boolean    // set by the operator with a reason: recordings are kept, their text waits
   blocked_at?: Time | null      // set by the operator with a reason: only the archive can be taken away
   tester?: boolean              // access to closed-test tools (anonymous feedback, ideas, notices)
