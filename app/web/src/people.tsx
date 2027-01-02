@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiFailure, type AskOne, type AskState, type Close, type Listener, type Memory, type Person, type PersonPage as Between, type User } from './api.ts'
+import { AnswerWays } from './branches.tsx'
 import { Qr } from './card.tsx'
 import { useAwake } from './awake.ts'
 import { copyText, FACES, Form, Problem, shareText, useAction, useHere } from './parts.tsx'
@@ -249,7 +250,7 @@ export function AskedYou({ t, video, all = false, limit, person, memory, changed
                     <Deck t={t} src={`/api/v1/asks/${q.id}/voice`} ms={q.voice.duration_ms} />
                   </>
                 )}
-                <div className="big entry-actions"><a className="speak-go button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
+                <AnswerWays t={t} ask={q} />
                 {dropping === q.id ? (
                   <div className="confirm-inline q-drop-row">
                     <p><b>{t.people.dropQuestionConfirm}</b></p>
@@ -287,7 +288,7 @@ export function AskedYou({ t, video, all = false, limit, person, memory, changed
           </div>
           <p className="question">{q.text || t.people.spoken}</p>
           {q.voice && <AskVoice t={t} ask={q.id} ms={q.voice.duration_ms} big />}
-          <div className="big"><a className="speak-go button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
+          <AnswerWays t={t} ask={q} />
           {dropping === q.id ? (
             <div className="confirm-inline q-drop-row">
               <p><b>{t.people.dropQuestionConfirm}</b></p>
@@ -827,7 +828,7 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
         <section className={ask.answered ? 'page-block pastel pastel-cream' : 'page-block pastel pastel-sky'}>
           <h2>{ask.answered ? t.people.theAnswer : t.people.waiting}</h2>
           {recording && <Recorded t={t} memory={answer!.id} file={recording} words={recording.words} onKnown={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
-          {!ask.answered && (mine ? <p>{t.people.waitingLead}</p> : <div className="big"><a className="speak-go button" href={`#/reply/${ask.id}`}>{t.assistant.answer}</a></div>)}
+          {!ask.answered && (mine ? <p>{t.people.waitingLead}</p> : <AnswerWays t={t} ask={ask} />)}
           {tale && <p style={{ marginTop: '0.9rem', marginBottom: 0 }}>{answer ? t.people.answerIn : t.people.questionAbout} <a className="link" href={`#/memory/${tale.id}`}>«{tale.title || t.memories.untitled}»</a></p>}
         </section>
       </div>
@@ -986,12 +987,12 @@ export function AskAloud({ t, to, about, path = '/asks/voice', onSent }: { t: Te
 }
 
 /** A question from someone close, answered by voice or on camera. */
-export function Reply({ t, user, onUser, id, video, onDone }: { t: Text; user: User; onUser: (u: User) => void; id: string; video: boolean; onDone: (memory?: string) => void }) {
+export function Reply({ t, user, onUser, id, video, branch, onDone }: { t: Text; user: User; onUser: (u: User) => void; id: string; video: boolean; /** The answer also begins a story of its own. */ branch: boolean; onDone: (memory?: string) => void }) {
   const [ask, setAsk] = useState<AskState['to_me'][number] | null | undefined>(undefined)
   useEffect(() => { api<AskState>('GET', '/asks').then((s) => setAsk(s.to_me.find((a) => a.id === id) ?? null), () => setAsk(null)) }, [id])
   if (ask === undefined) return null
   if (!ask) return <section className="card"><Problem>{t.people.noQuestion}</Problem><a className="link" href="#/memories">{t.memories.back}</a></section>
-  return <Tell t={t} user={user} onUser={onUser} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, aboutTitle: ask.about?.title, question: ask, from: ask.own ? undefined : { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
+  return <Tell t={t} user={user} onUser={onUser} kind={video ? 'video' : 'audio'} answer={{ memory: ask.about?.id, branch: branch && Boolean(ask.about), aboutTitle: ask.about?.title, question: ask, from: ask.own ? undefined : { ...ask.person, ai: Boolean(ask.ai) }, shared: Boolean(ask.about) || Boolean(ask.ai?.sees_new) }} onDone={onDone} />
 }
 
 // ---- Opening a story to someone

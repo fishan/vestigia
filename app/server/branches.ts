@@ -12,8 +12,8 @@ import { areClose } from './people.ts'
 import { linesOf } from './recordings.ts'
 import { newKey, openKey, seal } from './vault.ts'
 
-/** Another story in which the same recording is. `starts`: it begins with this recording. */
-export type Also = { id: string; title: string; recorded_at: Date; starts: boolean }
+/** Another story in which the same recording is. `starts`: it begins with this recording. The description is for the author alone, as everywhere. */
+export type Also = { id: string; title: string; description?: string; recorded_at: Date; starts: boolean }
 
 const MAX_LINKS = 100
 
@@ -35,7 +35,7 @@ export const linkedWith = async (s: Member, memory: Memory) => (await openOf(s, 
 export async function alsoIn(s: Member, memory: Memory, line: MediaFile[]): Promise<Map<string, Also[]>> {
   const others = await openOf(s, memory, [...new Set(line.flatMap((f) => f.stories.map((x) => x.id)))].filter((x) => x !== memory._id))
   const lines = await linesOf(s, others.map((m) => m._id))
-  return new Map(line.map((f) => [f._id, others.filter((m) => f.stories.some((x) => x.id === m._id)).map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, starts: lines.get(m._id)![0]?._id === f._id }))]))
+  return new Map(line.map((f) => [f._id, others.filter((m) => f.stories.some((x) => x.id === m._id)).map((m) => ({ id: m._id, title: m.title, ...(m.owner_id === s.auth.user._id ? { description: m.description } : {}), recorded_at: m.recorded_at, starts: lines.get(m._id)![0]?._id === f._id }))]))
 }
 
 /** A new story that begins with a recording of this one. Nothing is copied: the recording is in both from now on. */

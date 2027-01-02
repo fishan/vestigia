@@ -15,10 +15,10 @@ export type User = {
 export type Sign = 'heart' | 'hug' | 'smile' | 'flowers' | 'bravo' | 'thanks'
 export type Participant = { name: string; person_id?: string | null; relative_id?: string | null }
 export type StoryPhoto = { id: string; caption: string; year: string; size: number; created_at: string }
-/** `starts`: that story begins with this recording. */
-export type Also = { id: string; title: string; recorded_at: string; starts: boolean }
+/** `starts`: that story begins with this recording. The description is there only for the author. */
+export type Also = { id: string; title: string; description?: string; recorded_at: string; starts: boolean }
 /** A story that the author has linked with this one. */
-export type Linked = Omit<Also, 'starts'>
+export type Linked = Omit<Also, 'starts' | 'description'>
 export type Memory = {
   id: string
   status: 'draft' | 'saved' | 'deleted'

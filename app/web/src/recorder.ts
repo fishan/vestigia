@@ -113,7 +113,7 @@ export async function recordShort(longest: number, onEnd: (spoken: Spoken) => vo
 }
 
 /** `onEnd` is called if the recording stops by itself, for example when a phone call takes the microphone. */
-export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk' | 'circle' | 'hold' | 'description' | 'said'> & { title?: string }, onEnd: (story: Story | null, deviceFull: boolean) => void, wanted: () => boolean): Promise<Recording> {
+export async function record(kind: Kind, user: string, language: string, answer: Pick<Story, 'memory' | 'question' | 'talk' | 'circle' | 'hold' | 'description' | 'said' | 'branch' | 'link'> & { title?: string }, onEnd: (story: Story | null, deviceFull: boolean) => void, wanted: () => boolean): Promise<Recording> {
   const stream = await microphone(wanted, {
     audio: VOICE,
     video: kind === 'video' ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
@@ -125,7 +125,7 @@ export async function record(kind: Kind, user: string, language: string, answer:
     const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: VOICE_BITS, ...(kind === 'video' ? { videoBitsPerSecond: 2_500_000 } : {}) })
     let story: Story = {
       id: crypto.randomUUID(), client_id: crypto.randomUUID(), user, kind, mime: mimeType.split(';')[0]!, language,
-      recorded_at: new Date().toISOString(), duration_ms: 0, parts: 0, finished: false, title: '', ...answer,
+      recorded_at: new Date().toISOString(), duration_ms: 0, parts: 0, finished: false, ...answer, title: answer.title ?? '',
     }
     navigator.storage?.persist?.().catch(() => {})
     let unlock = () => {}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type Also, type Linked, type Memory, type User } from './api.ts'
 import { Help } from './help.tsx'
 import { day, nameOf } from './memories.tsx'
@@ -17,15 +17,47 @@ import { replacePage } from './way.ts'
 type Kind = 'branch' | 'root' | 'common'
 const kindOf = (x: Also, first: boolean): Kind => (x.starts ? 'branch' : first ? 'root' : 'common')
 
-/** Under one recording: where else it is. */
-export function Forks({ t, media, first }: { t: Text; media: Memory['media'][number]; first: boolean }) {
-  if (!media.also?.length) return null
-  return <div className="forks">{media.also.map((x) => <p key={x.id}>{t.branches.under[kindOf(x, first)]} <a href={`#/memory/${x.id}`}>«{nameOf(t, x)}»</a></p>)}</div>
+/** A recording that is in another story too stands in a frame of its own, with the name of that story over it. */
+export function AsStory({ t, media, first, children }: { t: Text; media: Memory['media'][number]; first: boolean; children: ReactNode }) {
+  const also = media.also ?? []
+  if (!also.length) return children
+  return (
+    <div className="as-story">
+      {also.map((x) => { const kind = kindOf(x, first); return (
+        <div key={x.id} className="as-story-name">
+          <p className="entry-tag">{t.branches.under[kind]}</p>
+          <h3><a href={`#/memory/${x.id}`}>{nameOf(t, x)}</a></h3>
+          {kind === 'branch' && x.description && <p>{x.description}</p>}
+        </div>
+      ) })}
+      {children}
+      {also.length === 1 && <p className="row"><a className="quiet button" href={`#/memory/${also[0]!.id}`}>{t.branches.open}</a></p>}
+    </div>
+  )
 }
 
-/** For the author, beside the button with the words. It only opens a page: a story is made by what the person does there. */
-export const BeginBranch = ({ t, memory, media }: { t: Text; memory: Memory; media: string }) =>
-  memory.media.length > 1 && <a className="speak-go button" href={`#/memory/${memory.id}/${media}`}>{t.branches.begin}</a>
+/**
+ * For the author, beside the button with the words. It only opens a page: a story is made by what the person does there.
+ * The first recording is the beginning of this very story, and one that already begins another needs no second.
+ */
+export const BeginBranch = ({ t, memory, media }: { t: Text; memory: Memory; media: Memory['media'][number] }) =>
+  media.id !== memory.media[0]?.id && !media.also?.some((x) => x.starts) && <a className="quiet button" href={`#/memory/${memory.id}/${media.id}`}>{t.branches.make}</a>
+
+/** Under all recordings of a story: another one, told from the beginning and linked with this. */
+export const TellAnother = ({ t, memory }: { t: Text; memory: Memory }) => (
+  <section className="page-block tell-another">
+    <p>{t.branches.anotherLead}</p>
+    <div className="big"><a className="speak-go button" href={`#/tell/audio/${memory.id}`}>{t.branches.another}</a></div>
+  </section>
+)
+
+/** A question about a story may be answered in it, or with a story of its own that begins with the answer. Any other answer is a new story anyway. */
+export const AnswerWays = ({ t, ask }: { t: Text; ask: { id: string; about: { id: string } | null } }) => (
+  <div className={ask.about ? 'side-by-side entry-actions' : 'big entry-actions'}>
+    <a className="speak-go button" href={`#/reply/${ask.id}`}>{t.assistant.answer}</a>
+    {ask.about && <a className="speak-go button" href={`#/reply/${ask.id}/new`}>{t.branches.answerNew}</a>}
+  </div>
+)
 
 const relatedTo = (memory: Memory) => {
   const all = new Map<string, Also & { kind: Kind }>()

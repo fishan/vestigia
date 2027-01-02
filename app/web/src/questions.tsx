@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, type AskState } from './api.ts'
+import { AnswerWays } from './branches.tsx'
 import { applyDictated, DictateButton } from './notes.tsx'
 import { Problem, useAction } from './parts.tsx'
 import { useFresh } from './people.tsx'
@@ -171,7 +172,7 @@ export function QuestionsPage({ t, language, video, initial }: { t: Text; langua
                   <p className="question">{q.text || t.people.spoken}</p>
                   <small style={{ marginBottom: '0.6rem' }}>{day(q.at)}</small>
                   {q.voice && <AskVoice t={t} ask={q.id} ms={q.voice.duration_ms} big />}
-                  <div className="big"><a className="speak-go button" href={`#/reply/${q.id}`}>{t.assistant.answer}</a></div>
+                  <AnswerWays t={t} ask={q} />
                   {dropping === q.id ? (
                     <div className="confirm-inline q-drop-row">
                       <p><b>{t.people.dropQuestionConfirm}</b></p>

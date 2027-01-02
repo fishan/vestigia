@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
 import { AssistantFacts, IntoWords, useAssistant, WrittenDown } from './assistant.tsx'
-import { BeginBranch, Forks, GoOnListening, NewBranch, Related, StaysIn } from './branches.tsx'
+import { AsStory, BeginBranch, GoOnListening, NewBranch, Related, StaysIn, TellAnother } from './branches.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { InCollections } from './life.tsx'
 import { ThemeLinks, Themes } from './themes.tsx'
@@ -175,18 +175,17 @@ function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKn
   return memory.media.map((f, i) => {
     const dur = f.listening?.duration_ms ?? f.duration_ms
     const durPart = dur ? ` · ${clock(dur)}` : ''
-    const recording = <>
+    const recording = <AsStory t={t} media={f} first={i === 0}>
       <Recorded
         t={t}
         memory={memory.id}
         file={f}
         words={own ? textOf(f.id) : f.words}
         onKnown={onKnown}
-        beside={own && <BeginBranch t={t} memory={memory} media={f.id} />}
+        beside={own && <BeginBranch t={t} memory={memory} media={f} />}
         fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }}
       />
-      <Forks t={t} media={f} first={i === 0} />
-    </>
+    </AsStory>
     const wrapClass = i === 0 ? 'entry-wrap first' : 'entry-wrap'
     const speaker = f.question ? inferSpeaker(f.question, f.question_by) : null
 
@@ -531,6 +530,7 @@ export function MemoryPage({ t, user, language, id, from, video, able, onLeave }
       <Legend t={t} showWaiting />
       <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper }} />
       {waiting && <div className="entry-wrap"><p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p></div>}
+      <TellAnother t={t} memory={memory} />
       <div className="story-photos-wrap">
         <PhotoGallery
           t={t}

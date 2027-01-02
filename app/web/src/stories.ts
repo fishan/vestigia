@@ -26,6 +26,10 @@ export type Story = {
   /** For an answer or an addition: the memory it belongs to, and the question. */
   memory?: string
   question?: string | null
+  /** The answer stays in the memory it belongs to and at the same time begins a story of its own, known by this number. */
+  branch?: string
+  /** A new story is linked with this one as soon as it is there. */
+  link?: string
   /** The family conversation in which it is a reply. */
   circle?: string
   /** The beginning of a conversation: the question it began with and its subject. */
@@ -79,7 +83,7 @@ async function forget(id: string, title: string, description = '', said = 0) {
   await change((stories, parts) => {
     const r = stories.get(id)
     r.onsuccess = () => {
-      if (r.result && (r.result.title !== title || (r.result.description ?? '') !== description || (r.result.said?.length ?? 0) > said)) { gone = false; return }
+      if (r.result && ((r.result.title ?? '') !== title || (r.result.description ?? '') !== description || (r.result.said?.length ?? 0) > said)) { gone = false; return }
       stories.delete(id)
       parts.delete(allOf(id))
     }
@@ -143,6 +147,7 @@ async function send(story: Story) {
   let saved: Memory | null = null
   let there = 0
   let size = 0
+  let media = ''
   if (!upload) {
     const created = story.memory ? null : await api<{ memory: Memory }>('POST', '/memories', { client_id: story.client_id, language: story.language, recorded_at: story.recorded_at, circle: story.circle }).catch((e) => {
       if (!story.circle || !(e instanceof ApiFailure) || e.code !== 'not_found') throw e
@@ -170,6 +175,7 @@ async function send(story: Story) {
         again = true
         return
       }
+      media = begun.id
       if (begun.done) {
         saved = (await api<{ memory: Memory }>('GET', `/memories/${to}`)).memory
         there = saved.media.find((m) => m.id === begun.id)?.size ?? 0
@@ -180,6 +186,7 @@ async function send(story: Story) {
     }
   }
   if (upload) {
+    media = upload.id
     // If anything goes wrong, the next attempt first asks the server what it has.
     open.delete(story.client_id)
     for (let n = 1; n <= story.parts; n++) {
@@ -205,6 +212,21 @@ async function send(story: Story) {
       return
     }
   }
+  // Both can be repeated: the same branch and the same link are not made twice.
+  if (story.branch && story.memory) {
+    const begun = await api<{ memory: Memory }>('POST', `/memories/${saved!.id}/branches`, { client_id: story.branch, media }).catch((e) => {
+      if (!(e instanceof ApiFailure) || e.code !== 'not_found') throw e
+      return null
+    })
+    if (!begun) {
+      // The old story was deleted in the meantime, so the new one stands on its own.
+      await update(story.id, { memory: undefined, branch: undefined, client_id: crypto.randomUUID() })
+      again = true
+      return
+    }
+    saved = begun.memory
+  }
+  if (story.link && !story.memory) await api('PUT', `/memories/${saved!.id}/links/${story.link}`, {}).catch((e) => { if (!(e instanceof ApiFailure) || !['not_found', 'too_many_links'].includes(e.code)) throw e })
   let title: string
   let description: string
   let said = 0

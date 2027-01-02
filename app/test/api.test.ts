@@ -2465,7 +2465,9 @@ test('a separate story grows out of an answer, and the answer stays where it was
   const made = (await begin(mary)).body.memory
   assert.equal((await begin(mary)).body.memory.id, made.id, 'a repeated request makes nothing new')
   assert.deepEqual([made.title, made.access.people, made.media.length, made.media[0].id, made.media[0].question, await usedBytes(mary.cookie)], ['', 1, 1, upload, 'Пётр: Как дед чинил лодку?', used])
-  await call('PATCH', `/memories/${made.id}`, { version: made.version, title: 'Дедова лодка' }, mary.cookie)
+  await call('PATCH', `/memories/${made.id}`, { version: made.version, title: 'Дедова лодка', description: 'Как он её чинил' }, mary.cookie)
+  const about = async (who: Someone) => (await get(who, `/memories/${from.memory}`)).memory.media[1].also[0].description
+  assert.deepEqual([await about(mary), await about(peter)], ['Как он её чинил', undefined], 'the description is for the author alone')
   const also = async (who: Someone, memory: string) => ((await get(who, `/memories/${memory}`)).memory.media as any[]).map((f) => f.also.map((x: any) => [x.title, x.starts]))
   assert.deepEqual([await also(mary, from.memory), await also(mary, made.id)], [[[], [['Дедова лодка', true]]], [[['', false]]]])
   assert.deepEqual([await also(peter, from.memory), await also(peter, made.id)], [[[], [['Дедова лодка', true]]], [[['', false]]]])

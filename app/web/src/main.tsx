@@ -460,8 +460,8 @@ function App() {
               : page.name === 'collection' ? <CollectionPage key={page.detail} able={user.features.understood} t={t} language={language} id={page.detail} />
               : page.name === 'question' ? <QuestionPage key={page.detail} t={t} language={language} id={page.detail} />
               : page.name === 'questions' ? <QuestionsPage t={t} language={language} video={user.features.video} initial={page.detail || undefined} />
-              : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
-              : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
+              : page.name === 'reply' ? <Reply key={page.detail + page.extra} branch={page.extra === 'new'} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
+              : page.name === 'tell' ? <Tell key={page.detail + page.extra} link={page.extra || undefined} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
               : page.name === 'memory' ? <MemoryPage key={page.detail + page.extra} from={page.extra} user={user} able={user.features.understood} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => finishAt('#/stories')} />
                 : page.name === 'memories' ? (

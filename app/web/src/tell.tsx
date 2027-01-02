@@ -83,7 +83,7 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
   }
   return {
     recording, paused, problem, busy, error,
-    start: (answer: { memory?: string; question: string | null; circle?: string; talk?: { opening: string | null; title: string }; hold?: boolean; title?: string; description?: string; said?: SaidForStory[] }) => run(async () => {
+    start: (answer: { memory?: string; question: string | null; circle?: string; talk?: { opening: string | null; title: string }; hold?: boolean; title?: string; description?: string; said?: SaidForStory[]; branch?: string; link?: string }) => run(async () => {
       setProblem('')
       try {
         const r = await record(kind, user.id, user.speech_language, answer, (story, deviceFull) => {
@@ -150,7 +150,8 @@ export function NameStory({ t, id, title: first = '', description: more = '', bu
   )
 }
 
-export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user: User; onUser: (u: User) => void; kind: Kind; answer?: { memory?: string; aboutTitle?: string; question: { id: string; text: string; voice?: { duration_ms: number } | null } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
+/** `answer.branch`: the answer stays where the question is and also begins a story of its own. `link`: the story from which the person has come to tell a new one. */
+export function Tell({ t, user, onUser, kind, answer, link, onDone }: { t: Text; user: User; onUser: (u: User) => void; kind: Kind; link?: string; answer?: { memory?: string; branch?: boolean; aboutTitle?: string; question: { id: string; text: string; voice?: { duration_ms: number } | null } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
   const [finished, setFinished] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -161,6 +162,10 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
   const [helper] = useAssistant(answer?.memory ? undefined : memory?.id)
   const [offered, setOffered] = useState<boolean | null>(null)
   const e = t.memories.entry
+  const own = !answer || answer.branch
+  const [near, setNear] = useState<Memory | null>(null)
+  useEffect(() => { if (link) api<{ memory: Memory }>('GET', `/memories/${link}`).then((r) => setNear(r.memory), () => {}) }, [link])
+  const leave = () => onDone(answer?.branch || link ? memory?.id ?? answer?.memory ?? link : helper?.allowed ? memory?.id : undefined)
 
   const questionCard = answer?.question ? (
     <section className="page-block pastel pastel-coral reply-card">
@@ -193,14 +198,14 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
           <section className="page-block pastel pastel-mint">
             <Problem>{problem}</Problem>
             <p role="status" className={here ? 'good' : ''} style={{ marginBottom: 0 }}>{here ? (answer?.shared || offered ? t.people.savedShared : t.tell.saved) : sending ? delayed(t, sending) : t.tell.sending}</p>
-            {answer?.memory && <div className="big" style={{ marginTop: '1rem' }}><button className="main" onClick={() => onDone(answer.memory)}>{t.assistant.toStory}</button></div>}
+            {answer?.memory && !own && <div className="big" style={{ marginTop: '1rem' }}><button className="main" onClick={() => onDone(answer.memory)}>{t.assistant.toStory}</button></div>}
           </section>
-          {!answer?.memory && (
+          {(own || !answer?.memory) && (
             <>
-              {memory && answer?.from && offered === null && <OfferToShare t={t} memory={memory.id} person={answer.from} onAnswer={setOffered} />}
-              {memory && (!answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { await naming.current?.(); onDone(memory.id) } }} />}
+              {memory && answer?.from && !own && offered === null && <OfferToShare t={t} memory={memory.id} person={answer.from} onAnswer={setOffered} />}
+              {memory && (own || !answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { await naming.current?.(); onDone(memory.id) } }} />}
               <section className="page-block pastel pastel-cream">
-                <NameStory t={t} id={finished} title={title} description={description} save={naming} button={t.tell.done} onDone={() => onDone(helper?.allowed ? memory?.id : undefined)} />
+                <NameStory t={t} id={finished} title={title} description={description} save={naming} button={t.tell.done} onDone={leave} />
               </section>
             </>
           )}
@@ -230,12 +235,13 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
 
   return (
     <section className="card tell-card">
-      <h1>{answer?.question ? (kind === 'video' ? t.people.onVideo : t.assistant.answer) : answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
+      <h1>{answer?.branch ? t.branches.answerNew : link ? t.branches.newTitle : answer?.question ? (kind === 'video' ? t.people.onVideo : t.assistant.answer) : answer?.memory ? t.assistant.more : kind === 'video' ? t.tell.video : t.tell.audio}</h1>
 
       <div className="page-blocks">
         {questionCard}
 
-        {!answer && (
+        {near && <section className="page-block pastel pastel-lavender"><p style={{ marginBottom: 0 }}>{t.branches.willLink} <b>«{near.title || t.memories.untitled}»</b>.</p></section>}
+        {own && (
           <section className="page-block pastel pastel-cream">
             <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
             <DictateButton t={t} place="title" home="memory:new:title" compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
@@ -254,7 +260,7 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
         <section className="page-block pastel pastel-mint">
           <div className="reply-notes">
             <p>{t.tell.lead}</p>
-            {answer?.shared && <p className="hint after">{t.people.addsToShared}</p>}
+            {answer?.branch ? <p>{t.branches.bothPlaces}</p> : answer?.shared && <p className="hint after">{t.people.addsToShared}</p>}
             <p className="hint after">{t.tell.together}</p>
           </div>
           <SpaceLeft t={t} />
@@ -264,18 +270,20 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
               className="speak-go"
               disabled={voice.busy}
               onClick={() => {
-                const said = answer ? [] : saidForStory()
+                const said = own ? saidForStory() : []
                 settleDictated()
                 start({
                   memory: answer?.memory,
                   question: answer?.question?.id ?? null,
-                  ...(answer ? {} : { title: title.trim() || undefined, description: description.trim() || undefined, said }),
+                  ...(answer?.branch ? { branch: crypto.randomUUID() } : {}),
+                  ...(link ? { link } : {}),
+                  ...(!own ? {} : { title: title.trim() || undefined, description: description.trim() || undefined, said }),
                 })
               }}
             >
               {t.tell.start}
             </button>
-            <button className="link" onClick={() => onDone(answer?.memory)}>{t.tell.back}</button>
+            <button className="link" onClick={() => onDone(answer?.memory ?? link)}>{t.tell.back}</button>
           </div>
         </section>
       </div>

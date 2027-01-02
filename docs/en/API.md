@@ -175,7 +175,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 | Request | Who | What it does |
 |---|---|---|
 | `GET /memories/{id}/assistant` | O | What it is doing, the question of the conversation (`null` outside it), facts, and the text |
-| `POST /memories/{id}/branches` | O | A new story that begins with a recording of this one (`media`, `client_id`). Nothing is copied: the recording is in both stories. The new one is open to the same close people. In `GET /memories/{id}` every recording has `also`: the other stories it is in, only those this person may hear |
+| `POST /memories/{id}/branches` | O | A new story that begins with a recording of this one (`media`, `client_id`). Nothing is copied: the recording is in both stories. The new one is open to the same close people. In `GET /memories/{id}` every recording has `also`: the other stories it is in, only those this person may hear; for the author with the description too |
 | `PUT` / `DELETE /memories/{id}/links/{memory}` | O | Link two ready stories, or remove the link. It is seen from both sides; the stories and who may hear them stay as they were. In `GET /memories/{id}` this is `linked`, again only the stories this person may hear |
 | `PUT /memories/{id}/consents` | O | Allow the voice to be written down in words, or stop it; `remember` covers new stories |
 | `GET`, `PUT /memories/{id}/donations` | O | Whether this story may serve `science` and `ai_training`: two separate answers, both `false` at first. If others are marked in the story, a tick is refused with `others_speak` |
