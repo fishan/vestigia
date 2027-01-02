@@ -43,6 +43,7 @@ const STATUS = {
   circle_full: 409,
   too_many_notes: 409,
   too_many_photos: 409,
+  too_many_links: 409,
   language_unknown: 409,
   too_early: 409,
   invite_used: 409,

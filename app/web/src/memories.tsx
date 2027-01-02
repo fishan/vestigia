@@ -548,7 +548,7 @@ export function MemoryPage({ t, user, language, id, from, video, able, onLeave }
       </div>
       <AskedYou t={t} video={video} memory={id} changed={latest} />
       <IntoWords t={t} memory={memory} state={helper} setState={setHelper} />
-      <Related t={t} language={language} memory={memory} />
+      <Related t={t} language={language} memory={memory} onChange={(linked) => setMemory((cur) => (cur ? { ...cur, linked } : cur))} />
 
       <div className="story-sections">
         <Listeners key={gathered} t={t} user={user} memory={memory.id} onChange={setShared} />

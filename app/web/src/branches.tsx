@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
-import { api, type Also, type Memory, type User } from './api.ts'
+import { useEffect, useRef, useState } from 'react'
+import { api, type Also, type Linked, type Memory, type User } from './api.ts'
 import { Help } from './help.tsx'
 import { day, nameOf } from './memories.tsx'
+import { applyDictated, DictateButton } from './notes.tsx'
 import { Problem, useAction } from './parts.tsx'
 import { placeStory, storyIsThere } from './stories.ts'
 import { Live, NameStory, useVoice } from './tell.tsx'
+import { search, type Item } from './shelf.tsx'
 import type { Language, Text } from './text.ts'
 import { replacePage } from './way.ts'
 
@@ -31,16 +33,87 @@ const relatedTo = (memory: Memory) => {
   return [...all.values()]
 }
 
-/** All stories that share a conversation with this one. */
-export function Related({ t, language, memory }: { t: Text; language: Language; memory: Memory }) {
-  const list = relatedTo(memory)
-  return list.length > 0 && (
+/** All stories that share a conversation with this one, and those the author has linked with it. Only the author gets `onChange`. */
+export function Related({ t, language, memory, onChange }: { t: Text; language: Language; memory: Memory; onChange?: (linked: Linked[]) => void }) {
+  const b = t.branches
+  const shared = relatedTo(memory)
+  const linked = (memory.linked ?? []).filter((x) => !shared.some((y) => y.id === x.id))
+  const [choosing, setChoosing] = useState(false)
+  const [done, setDone] = useState('')
+  const { busy, error, run } = useAction(t)
+  const change = (method: 'PUT' | 'DELETE', other: Pick<Linked, 'id' | 'title'>) => run(async () => {
+    setDone('')
+    onChange!((await api<{ memory: Memory }>(method, `/memories/${memory.id}/links/${other.id}`, {})).memory.linked ?? [])
+    setChoosing(false)
+    setDone(`${method === 'PUT' ? b.linkedNow : b.unlinkedNow} «${nameOf(t, other)}».`)
+  })
+  if (!onChange && !shared.length && !linked.length) return null
+  return (
     <section className="page-block related">
-      <h2>{t.branches.title}</h2>
+      <h2>{b.title}</h2>
+      {onChange && !shared.length && !linked.length && <p>{b.linkLead}</p>}
       <ul className="list">
-        {list.map((x) => <li key={x.id}><a href={`#/memory/${x.id}`}><b>{nameOf(t, x)}</b><small>{t.branches.kinds[x.kind]} · {day(language, x.recorded_at)}</small></a></li>)}
+        {shared.map((x) => <li key={x.id}><a href={`#/memory/${x.id}`}><b>{nameOf(t, x)}</b><small>{b.kinds[x.kind]} · {day(language, x.recorded_at)}</small></a></li>)}
+        {linked.map((x) => (
+          <li key={x.id}>
+            <a href={`#/memory/${x.id}`}><b>{nameOf(t, x)}</b><small>{b.kinds.linked} · {day(language, x.recorded_at)}</small></a>
+            {onChange && <button type="button" className="quiet small-btn" disabled={busy} onClick={() => change('DELETE', x)}>{b.unlink}</button>}
+          </li>
+        ))}
       </ul>
+      {done && <p className="good" role="status">{done}</p>}
+      <Problem>{error}</Problem>
+      {onChange && (choosing
+        ? <PickStory t={t} language={language} without={[memory.id, ...shared.map((x) => x.id), ...linked.map((x) => x.id)]} busy={busy} onPick={(x) => change('PUT', x)} onClose={() => setChoosing(false)} />
+        : <p className="row"><button type="button" className="quiet" onClick={() => { setDone(''); setChoosing(true) }}>{b.link}</button></p>)}
     </section>
+  )
+}
+
+/** The author's own stories to choose from. The search looks through everything that was said in them too. */
+function PickStory({ t, language, without, busy, onPick, onClose }: { t: Text; language: Language; without: string[]; busy: boolean; onPick: (x: Item) => void; onClose: () => void }) {
+  const b = t.branches
+  const [look, setLook] = useState('')
+  const [found, setFound] = useState<{ items: Item[]; next: number | null; look: string } | null>(null)
+  const { busy: looking, error, run } = useAction(t)
+  const latest = useRef(0)
+  const text = look.trim()
+  useEffect(() => {
+    // Only the answer to the last question is shown.
+    const mine = ++latest.current
+    const timer = setTimeout(() => run(async () => {
+      const r = await search({ text, limit: 50 })
+      if (latest.current === mine) setFound({ ...r, look: text })
+    }), found ? 350 : 0)
+    return () => clearTimeout(timer)
+  }, [text])
+  const more = () => run(async () => {
+    const mine = latest.current
+    const r = await search({ text: found!.look, limit: 50, skip: found!.next })
+    if (latest.current === mine) setFound((cur) => ({ ...r, look: cur!.look, items: [...cur!.items, ...r.items.filter((x) => !cur!.items.some((y) => y.id === x.id))] }))
+  })
+  const list = found?.items.filter((x) => !without.includes(x.id)) ?? []
+  const none = found && !list.length && found.next === null
+  return (
+    <div className="topic-part pastel pastel-sky pick-story">
+      <h3>{b.pick}</h3>
+      {!(none && !found.look) && <>
+        <label>{t.quick.findStory}<input type="search" maxLength={100} value={look} placeholder={t.shelf.example} onChange={(e) => setLook(e.target.value)} /></label>
+        <DictateButton t={t} place="link.search" compact hasText={Boolean(text)} onText={(w, m) => setLook((cur) => applyDictated(cur, w, m).slice(0, 100))} />
+      </>}
+      <Problem>{error}</Problem>
+      {none && <p role="status">{found.look ? t.shelf.nothing : b.noOthers}</p>}
+      <ul className="list memories rows quick-pick-list">
+        {list.map((x) => (
+          <li key={x.id} className="story-row pastel pastel-cream">
+            <span className="quick-pick-info"><b>{nameOf(t, x)}</b><small>{day(language, x.recorded_at)}</small>{x.found && <small>«{x.found}»</small>}</span>
+            <button type="button" className="quiet small-btn" disabled={busy} onClick={() => onPick(x)}>{b.linkThis}</button>
+          </li>
+        ))}
+      </ul>
+      {found && found.next !== null && <p className="row"><button type="button" className="quiet" disabled={looking} onClick={more}>{t.log.more}</button></p>}
+      <p className="links"><button type="button" className="link" onClick={onClose}>{t.confirm.cancel}</button></p>
+    </div>
   )
 }
 

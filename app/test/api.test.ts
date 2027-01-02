@@ -2502,6 +2502,47 @@ test('a separate story grows out of an answer, and the answer stays where it was
   for (const [, src] of page.matchAll(/src="([^"]+)"/g)) assert.ok(files.has(decodeURIComponent(src!)), src)
 })
 
+test('two ready stories are linked with each other, and a listener learns only of those open to them', async () => {
+  const { mary, peter } = await family()
+  const told = async () => { clock += 1000; return (await tell(mary.cookie)).memory }
+  const boat = await told(), river = await told(), secret = await told()
+  const his = (await tell(peter.cookie)).memory
+  for (const [id, title] of [[boat, 'Лодка'], [river, 'Река'], [secret, 'Тайна']] as const) await call('PATCH', `/memories/${id}`, { version: (await get(mary, `/memories/${id}`)).memory.version, title }, mary.cookie)
+  const link = (who: Someone, a: string, b: string, method = 'PUT') => call(method, `/memories/${a}/links/${b}`, {}, who.cookie)
+  const links = async (who: Someone, memory: string) => ((await get(who, `/memories/${memory}`)).memory.linked as any[]).map((x) => x.title)
+
+  const before = (await get(mary, `/memories/${boat}`)).memory
+  const made = await link(mary, boat, river)
+  assert.deepEqual([made.status, made.body.memory.linked.map((x: any) => x.id), made.body.memory.version], [200, [river], before.version], 'what is being written on the page is not disturbed')
+  assert.equal((await link(mary, river, boat)).status, 200, 'the same link from the other side')
+  assert.equal((await link(mary, boat, secret)).status, 200)
+  assert.deepEqual([await links(mary, boat), await links(mary, river), await links(mary, secret)], [['Река', 'Тайна'], ['Лодка'], ['Лодка']])
+  assert.equal(await db.events.countDocuments({ type: 'MemoryUpdated', 'subject.id': river, 'data.fields': 'linked' }), 1)
+  assert.deepEqual([(await link(mary, boat, boat)).status, (await link(mary, boat, his)).status, (await link(peter, his, boat)).status, (await link(mary, boat, randomUUID())).status], [400, 404, 404, 404])
+
+  // A link opens nothing and says nothing.
+  await share(mary, boat, peter)
+  assert.deepEqual(await links(peter, boat), [])
+  assert.equal((await call('GET', `/memories/${river}`, undefined, peter.cookie)).status, 404)
+  await share(mary, river, peter)
+  assert.deepEqual([await links(peter, boat), await links(peter, river)], [['Река'], ['Лодка']])
+
+  const files = unzip(Buffer.from(await (await fetch(`${base}/me/export`, { headers: { Cookie: mary.cookie } })).arrayBuffer()))
+  assert.match(files.get('OPEN ME.html')!.toString(), new RegExp(`Linked with the stories: <a href="#${river}">Река</a>, <a href="#${secret}">Тайна</a>`))
+
+  assert.deepEqual([(await link(mary, secret, boat, 'DELETE')).status, (await link(mary, secret, boat, 'DELETE')).status], [200, 200])
+  assert.deepEqual([await links(mary, boat), await links(mary, secret)], [['Река'], []])
+  // A deleted story is not shown, comes back with its links, and leaves none of them when it is erased.
+  await call('DELETE', `/memories/${river}`, undefined, mary.cookie)
+  assert.deepEqual(await links(mary, boat), [])
+  await call('POST', `/memories/${river}/restore`, {}, mary.cookie)
+  assert.deepEqual(await links(mary, boat), ['Река'])
+  await call('DELETE', `/memories/${river}`, undefined, mary.cookie)
+  clock += 15 * 24 * 3_600_000
+  await tidyUp(services)
+  assert.deepEqual((await db.memories.findOne({ _id: boat }))!.linked, [])
+})
+
 test('a recording may be in two stories, and stays until the last of them is erased', async () => {
   const { mary, peter } = await family()
   const first = await tell(mary.cookie)

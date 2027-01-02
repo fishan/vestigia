@@ -15,17 +15,25 @@ import { newKey, openKey, seal } from './vault.ts'
 /** Another story in which the same recording is. `starts`: it begins with this recording. */
 export type Also = { id: string; title: string; recorded_at: Date; starts: boolean }
 
-/** For every recording of a story: the other stories it is in, as far as this person may hear them. Of the rest nothing is said. */
-export async function alsoIn(s: Member, memory: Memory, line: MediaFile[]): Promise<Map<string, Also[]>> {
+const MAX_LINKS = 100
+
+/** The stories beside this one, as far as this person may hear them. Of the rest nothing is said, not even that they are there. */
+async function openOf(s: Member, memory: Memory, ids: string[]): Promise<Memory[]> {
+  if (!ids.length) return []
   const me = s.auth.user._id
-  const ids = [...new Set(line.flatMap((f) => f.stories.map((x) => x.id)))].filter((x) => x !== memory._id)
-  if (!ids.length) return new Map()
   const mine = memory.owner_id === me
-  let others = await s.db.memories.find({ _id: { $in: ids }, owner_id: memory.owner_id, status: 'saved', ...(mine ? {} : { 'access.people.id': me }) }).sort({ _id: 1 }).toArray()
-  if (!mine && others.length && !(await areClose(s, me, memory.owner_id))) {
-    const open = await Promise.all(others.map((m) => together(s, m.circle, me, memory.owner_id)))
-    others = others.filter((_, i) => open[i])
-  }
+  const others = await s.db.memories.find({ _id: { $in: ids }, owner_id: memory.owner_id, status: 'saved', ...(mine ? {} : { 'access.people.id': me }) }).sort({ _id: 1 }).toArray()
+  if (mine || !others.length || (await areClose(s, me, memory.owner_id))) return others
+  const open = await Promise.all(others.map((m) => together(s, m.circle, me, memory.owner_id)))
+  return others.filter((_, i) => open[i])
+}
+
+/** The stories that the author has linked with this one. */
+export const linkedWith = async (s: Member, memory: Memory) => (await openOf(s, memory, memory.linked ?? [])).map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at }))
+
+/** For every recording of a story: the other stories it is in. */
+export async function alsoIn(s: Member, memory: Memory, line: MediaFile[]): Promise<Map<string, Also[]>> {
+  const others = await openOf(s, memory, [...new Set(line.flatMap((f) => f.stories.map((x) => x.id)))].filter((x) => x !== memory._id))
   const lines = await linesOf(s, others.map((m) => m._id))
   return new Map(line.map((f) => [f._id, others.filter((m) => f.stories.some((x) => x.id === m._id)).map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, starts: lines.get(m._id)![0]?._id === f._id }))]))
 }
@@ -68,4 +76,28 @@ async function branch(s: Member) {
   return { memory: await showOne(s, memory) }
 }
 
-export const branchRoutes: Route[] = [{ method: 'post', path: '/memories/:id/branches', who: 'member', run: branch }]
+/** Two ready stories lead to each other. Neither is the main one, and who may hear them stays as it was. */
+async function link(s: Member, on: boolean) {
+  const memory = await openMemory(s, s.req.params.id)
+  const other = await openMemory(s, s.req.params.memory)
+  if (memory._id === other._id) throw new ApiError('invalid_request', 'A story cannot be linked with itself.')
+  const both = [memory, other]
+  if (both.every((m, i) => Boolean(m.linked?.includes(both[1 - i]!._id)) === on)) return { memory: await showOne(s, memory) }
+  if (on && both.some((m) => (m.linked?.length ?? 0) >= MAX_LINKS)) throw new ApiError('too_many_links', 'This story is already linked with very many others.')
+  await s.db.transaction(async (tx) => {
+    for (const [i, m] of both.entries()) {
+      const to = { linked: both[1 - i]!._id }
+      // The version stays: it guards the words of the story, and somebody may be writing them on the same page.
+      const { matchedCount } = await s.db.memories.updateOne({ _id: m._id, status: 'saved' }, on ? { $addToSet: to } : { $pull: to }, { session: tx })
+      if (!matchedCount) throw new ApiError('not_found', 'Not found.')
+      await record(s.db, tx, { chain: userChain(m.owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: m.owner_id }, subject: { kind: 'memory', id: m._id }, data: { fields: ['linked'] }, at: s.now() })
+    }
+  })
+  return { memory: await showOne(s, await openMemory(s, memory._id)) }
+}
+
+export const branchRoutes: Route[] = [
+  { method: 'post', path: '/memories/:id/branches', who: 'member', run: branch },
+  { method: 'put', path: '/memories/:id/links/:memory', who: 'member', run: (s) => link(s, true) },
+  { method: 'delete', path: '/memories/:id/links/:memory', who: 'member', run: (s) => link(s, false) },
+]

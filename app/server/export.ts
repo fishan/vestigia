@@ -20,7 +20,7 @@ import { zip, type Entry } from './zip.ts'
 const DAY = 24 * 3_600_000
 const SAY = {
   ru: {
-    title: 'Архив Vestigia', of: 'Архив', made: 'Скачан', page: 'ОТКРОЙТЕ МЕНЯ.html', stories: 'Рассказы', questions: 'Вопросы', about: 'О себе', untitled: 'Рассказ без названия', question: 'Вопрос', toMe: 'Вопросы вам', fromMe: 'Ваши вопросы', byVoice: 'вопрос голосом', text: 'рассказ.txt', also: 'Этот разговор есть и в рассказе', voice: 'голос', guess: 'записано программой, возможны ошибки',
+    title: 'Архив Vestigia', of: 'Архив', made: 'Скачан', page: 'ОТКРОЙТЕ МЕНЯ.html', stories: 'Рассказы', questions: 'Вопросы', about: 'О себе', untitled: 'Рассказ без названия', question: 'Вопрос', toMe: 'Вопросы вам', fromMe: 'Ваши вопросы', byVoice: 'вопрос голосом', text: 'рассказ.txt', also: 'Этот разговор есть и в рассказе', linked: 'Связан с рассказами', voice: 'голос', guess: 'записано программой, возможны ошибки',
     circle: 'Из совместного воспоминания', greeting: 'приветствие', photo: 'фото', tree: 'Древо рода', treePage: 'Большая картинка: нажмите, чтобы открыть её целиком', people: 'Близкие люди', together: 'В рассказе участвуют', themes: 'Темы', since: 'на связи с',
     notes: 'Заметки голосом', noteOf: { memory: 'О рассказе', collection: 'О коллекции', person: 'О близком человеке', legacy: 'Слова хранителю архива', dictate: 'Надиктованная строка' },
     collections: 'Коллекции', readme: 'ПРОЧТИТЕ.txt', broken: 'НЕ УДАЛОСЬ ПРОЧИТАТЬ.txt',
@@ -47,7 +47,7 @@ const SAY = {
     },
   },
   en: {
-    title: 'Vestigia archive', of: 'Archive of', made: 'Downloaded', page: 'OPEN ME.html', stories: 'Stories', questions: 'Questions', about: 'About me', untitled: 'Untitled story', question: 'Question', toMe: 'Questions to you', fromMe: 'Your questions', byVoice: 'asked with the voice', also: 'This conversation is also in the story', text: 'story.txt', voice: 'voice', guess: 'written down by a program, there may be mistakes',
+    title: 'Vestigia archive', of: 'Archive of', made: 'Downloaded', page: 'OPEN ME.html', stories: 'Stories', questions: 'Questions', about: 'About me', untitled: 'Untitled story', question: 'Question', toMe: 'Questions to you', fromMe: 'Your questions', byVoice: 'asked with the voice', also: 'This conversation is also in the story', linked: 'Linked with the stories', text: 'story.txt', voice: 'voice', guess: 'written down by a program, there may be mistakes',
     circle: 'From a shared memory', greeting: 'greeting', photo: 'photo', tree: 'Family tree', treePage: 'A large picture: press it to open the whole', people: 'People close to you', together: 'In this story', themes: 'Themes', since: 'connected since',
     notes: 'Spoken notes', noteOf: { memory: 'About a story', collection: 'About a collection', person: 'About someone close', legacy: 'Words for the keeper of the archive', dictate: 'A dictated line' },
     collections: 'Collections', readme: 'READ ME.txt', broken: 'COULD NOT BE READ.txt',
@@ -142,6 +142,7 @@ async function gather(s: Member) {
     const fresh = media.filter((f) => !voiceAt.has(f._id))
     for (const f of fresh) voiceAt.set(f._id, `${folder}/${t.voice}-${partIn(f, m._id)}.${extension(f.mime)}`)
     const path = (f: MediaFile) => voiceAt.get(f._id)!
+    const linked = memories.filter((x) => m.linked?.includes(x._id))
     const also = (f: MediaFile) => memories.filter((x) => x._id !== m._id && f.stories.some((y) => y.id === x._id))
     const wordsOf = (f: MediaFile) => texts.find((x) => x.media_id === f._id)?.segments.map((x) => x.text).join(' ') ?? ''
     files.push(...fresh.map((f) => ({ name: path(f), size: f.size, open: () => getFile(s.storage, mediaKey(s, f), originalPath(f), f.size) })))
@@ -156,14 +157,14 @@ async function gather(s: Member) {
     if (texts.length) files.push({ name: `${folder}/${t.text}`, data: Buffer.from(`\uFEFF${[title, ...(whenOf(s, m) ? [whenOf(s, m)] : []), long(m.recorded_at), ...together, ...media.flatMap((f) => [...(questionOf(s, f) ? [`\r\n${t.question}: ${questionOf(s, f)}`] : ['']), wordsOf(f)]), '', `(${t.guess})`].join('\r\n')}\r\n`) })
     const thoughts = thoughtsOf(s, m, insight)
     stories.push({
-      id: m._id, title: m.title, when: whenOf(s, m), description: m.description, participants, themes, conversation: circle?._id ?? null, language: m.language, recorded_at: m.recorded_at, created_at: m.created_at,
+      id: m._id, title: m.title, when: whenOf(s, m), description: m.description, participants, themes, linked: linked.map((x) => x._id), conversation: circle?._id ?? null, language: m.language, recorded_at: m.recorded_at, created_at: m.created_at,
       open_to: m.access.people?.map((p) => ({ name: nameOf(p.id), heard_at: p.heard_at })) ?? [], donated: donations, facts: thoughts.facts, photos: storyPhotos,
       recordings: media.map((f) => ({
         file: path(f), mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, f), also_in: also(f).map((x) => x._id),
         transcripts: transcripts.filter((x) => x.media_id === f._id).map((x) => ({ kind: x.kind, version: x.version, engine: x.engine, created_at: x.created_at, segments: open(mediaKey(s, f), x._id, x.sealed) })),
       })),
     })
-    parts.push(`<article id="${m._id}"><h3>${html(title)}</h3><small>${html([whenOf(s, m), long(m.recorded_at)].filter(Boolean).join(' · '))}</small>${said('memory', m._id, 'title', 'when')}${together.map((x) => `<p>${html(x)}</p>`).join('')}${said('memory', m._id, 'participant', 'theme', 'fact.*')}${m.description ? `<p>${html(m.description)}</p>` : ''}${said('memory', m._id, 'description')}${storyPhotosHtml}${media.map((f) => `${questionOf(s, f) ? `<p class="q">${html(questionOf(s, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>${said('memory', null, `words.${f._id}.*`)}${also(f).length ? `<p>${t.also}: ${also(f).map((x) => `<a href="#${x._id}">${html(x.title || t.untitled)}</a>`).join(', ')}</p>` : ''}`).join('')}</article>`)
+    parts.push(`<article id="${m._id}"><h3>${html(title)}</h3><small>${html([whenOf(s, m), long(m.recorded_at)].filter(Boolean).join(' · '))}</small>${said('memory', m._id, 'title', 'when')}${together.map((x) => `<p>${html(x)}</p>`).join('')}${said('memory', m._id, 'participant', 'theme', 'fact.*')}${m.description ? `<p>${html(m.description)}</p>` : ''}${said('memory', m._id, 'description')}${storyPhotosHtml}${media.map((f) => `${questionOf(s, f) ? `<p class="q">${html(questionOf(s, f)!)}</p>` : ''}<${f.kind} controls preload="none" src="${link(path(f))}"></${f.kind}><p>${html(wordsOf(f))}</p>${said('memory', null, `words.${f._id}.*`)}${also(f).length ? `<p>${t.also}: ${also(f).map((x) => `<a href="#${x._id}">${html(x.title || t.untitled)}</a>`).join(', ')}</p>` : ''}`).join('')}${linked.length ? `<p>${t.linked}: ${linked.map((x) => `<a href="#${x._id}">${html(x.title || t.untitled)}</a>`).join(', ')}</p>` : ''}</article>`)
   }
 
   const spoken = (a: Ask) => (a.voice ? `${t.questions}/${day(a.created_at)} ${a._id.slice(-6)}.${extension(a.voice.mime)}` : null)

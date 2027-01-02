@@ -176,6 +176,7 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 |---|---|---|
 | `GET /memories/{id}/assistant` | O | What it is doing, the question of the conversation (`null` outside it), facts, and the text |
 | `POST /memories/{id}/branches` | O | A new story that begins with a recording of this one (`media`, `client_id`). Nothing is copied: the recording is in both stories. The new one is open to the same close people. In `GET /memories/{id}` every recording has `also`: the other stories it is in, only those this person may hear |
+| `PUT` / `DELETE /memories/{id}/links/{memory}` | O | Link two ready stories, or remove the link. It is seen from both sides; the stories and who may hear them stay as they were. In `GET /memories/{id}` this is `linked`, again only the stories this person may hear |
 | `PUT /memories/{id}/consents` | O | Allow the voice to be written down in words, or stop it; `remember` covers new stories |
 | `GET`, `PUT /memories/{id}/donations` | O | Whether this story may serve `science` and `ai_training`: two separate answers, both `false` at first. If others are marked in the story, a tick is refused with `others_speak` |
 | `POST /memories/{id}/assistant/skip` | O | Another question in the conversation |
@@ -370,6 +371,7 @@ An AI may offer the link `/#question=…`. Vestigia shows this question, and the
 | 409 | `card_first` | There is no way back yet: the card number has not been kept |
 | 409 | `parts_missing` | Not all parts have arrived yet |
 | 409 | `too_many_photos` | There are already five photographs |
+| 409 | `too_many_links` | The story already has a hundred links |
 | 409 | `part_differs` | A different part with this number is already here |
 | 409 | `wrong_stage` | Not allowed at this stage of the initiative |
 | 413 | `quota_exceeded` | Not enough space |

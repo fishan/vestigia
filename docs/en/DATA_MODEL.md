@@ -185,6 +185,7 @@ interface Memory {
   themes_sealed?: string | null         // themes by which the author finds the story: string[]; seen only by the author; encrypted with the key of the memory
   photos?: MemoryPhoto[]        // up to 5 photographs of the story; seen by those to whom the story is open
   circle?: Id                   // the family conversation in which it is a reply
+  linked?: Id[]                 // stories of the same author linked with this one; written in both
   access: {
     level: 'private' | 'selected'
     people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists

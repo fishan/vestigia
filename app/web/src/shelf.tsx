@@ -11,7 +11,7 @@ import { clock } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { EVERYTHING, looked, sameTheme, Themes, type Look } from './themes.tsx'
 
-type Item = {
+export type Item = {
   id: string; title: string; description: string; when: string; recorded_at: string; circle: string | null
   kind: 'audio' | 'video'; recordings: number; duration_ms: number; size: number; participants: string[]
   questions: { waiting: number; close: number; assistant: number }
@@ -24,7 +24,7 @@ const KINDS = ['all', 'waiting', 'open', 'closed', 'together', 'loose', 'untheme
 const SORTS = ['new', 'old', 'long'] as const
 type Found = { total: number; voice_ms: number; counts: Record<Look['show'], number>; themes: { name: string; count: number }[]; next: number | null; items: Item[] }
 
-const search = (body: object) => api<Found>('POST', '/memories/search', body)
+export const search = (body: object) => api<Found>('POST', '/memories/search', body)
 
 /** What was looked for stands out in the words that were found. */
 function Marked({ text, look }: { text: string; look: string }) {

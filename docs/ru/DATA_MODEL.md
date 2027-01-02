@@ -185,6 +185,7 @@ interface Memory {
   themes_sealed?: string | null         // темы, по которым автор находит рассказ: string[]; видит только автор; зашифровано ключом воспоминания
   photos?: MemoryPhoto[]        // до 5 фотографий к рассказу; видят те же, кому открыт рассказ
   circle?: Id                   // семейная беседа, в которой это реплика
+  linked?: Id[]                 // рассказы того же автора, связанные с этим; записано в обоих
   access: {
     level: 'private' | 'selected'
     people: { id: Id; at: Time; heard_at: Time | null; sign?: Sign | null }[]   // works only while the bond exists

@@ -138,6 +138,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2027-01-02 | A story is created the moment “Create a new story” is pressed. Its title and description are saved by themselves as they are written or dictated, so nothing is lost when the person leaves the page |
 | 2027-01-02 | A story is a line of small conversations: a question, the voice that answers it, and its text. Such a conversation is not tied to one story: it has its own key, may be in several stories at once, none of which is the main one, and is erased only with the last of them. Nothing is copied. Linked stories and branches are built on this |
 | 2027-01-02 | “Begin a separate story” only opens a page. The story is made by the first thing the person does there: a recording, a title, or a description. A press by chance leaves nothing behind |
+| 2027-01-02 | The author links two ready stories by choosing the second from a list. No place in the recording has to be named, and there may be many links. A link opens nothing: whoever may hear only one of the stories does not learn of the other |
 
 ## The name
 

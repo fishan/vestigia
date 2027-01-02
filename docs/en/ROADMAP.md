@@ -76,6 +76,7 @@ Status: MVP complete (v1.0, closed trial active).
 - [x] Speech into text on our own side, in 25 European languages
 - [x] One fitting question at a time, answered by voice
 - [x] A separate story grows out of an answer or an addition; the two lead to each other, and the recording is kept once
+- [x] Ready stories are linked with each other by choosing from a list
 - [x] People, places, and dates found in the story and confirmed by the author
 - [x] The text of the story can be corrected; so can its language, and then the assistant listens to it once more
 - [x] A timeline of life by decades (with paired non-matching decade colours), milestones from the page about oneself, people (with a direct jump into the family tree), and places from the stories

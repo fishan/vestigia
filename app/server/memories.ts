@@ -4,7 +4,7 @@ import type { Request } from 'express'
 import { MongoServerError, type ClientSession } from 'mongodb'
 import { z } from 'zod'
 import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, textsOf, withdrawDonations, type Opening } from './assistant.ts'
-import { alsoIn } from './branches.ts'
+import { alsoIn, linkedWith } from './branches.ts'
 import { circleFor, circlesOf, enterCircle, together } from './circles.ts'
 import { newId, sha256 } from './crypto.ts'
 import { SPEECH, understands } from './ai/speech.ts'
@@ -150,11 +150,11 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   photos: memoryPhotosOf(s, m),
   media: media.map((f) => ({ question_by: askedBy(f, questionOf(s, f)), id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, f), question_voice: f.question_voice?.ask ?? null, listening: listeningOf(f) })),
 })
-/** With the other stories its recordings are in. */
+/** With the other stories its recordings are in, and those it is linked with. */
 export async function showOne(s: Member, m: Memory) {
   const line = await lineOf(s, m._id)
   const [{ media, ...rest }, also] = [show(s, m, line), await alsoIn(s, m, line)]
-  return { ...rest, media: media.map((f) => ({ ...f, also: also.get(f.id) ?? [] })) }
+  return { ...rest, linked: await linkedWith(s, m), media: media.map((f) => ({ ...f, also: also.get(f.id) ?? [] })) }
 }
 
 export const keyOf = (s: Core, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
@@ -330,6 +330,7 @@ export async function eraseMemory(s: Services, memory: Memory) {
     await s.db.insights.deleteOne({ _id: memory._id }, { session: tx })
     await dropAnswered(s, tx, memory._id)
     await s.db.collections.updateMany({ owner_id: memory.owner_id, memory_ids: memory._id }, { $pull: { memory_ids: memory._id } }, { session: tx })
+    await s.db.memories.updateMany({ owner_id: memory.owner_id, linked: memory._id }, { $pull: { linked: memory._id } }, { session: tx })
     await s.db.asks.updateMany({ about: memory._id }, { $set: { about: null } }, { session: tx })
     await s.db.users.updateOne({ _id: memory.owner_id }, { $inc: { used_bytes: -size } }, { session: tx })
     if (memory.status !== 'draft') await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'MemoryErased', actor: { kind: 'system', id: null }, subject: { kind: 'memory', id: memory._id }, at: s.now() })
@@ -470,8 +471,8 @@ export const memoryRoutes: Route[] = [
     async run(s) {
       const memory = await openToHear(s, s.req.params.id, ['saved', 'deleted'])
       if (memory.owner_id === s.auth.user._id) return { memory: await showOne(s, memory) }
-      const [[shared], words, also] = await Promise.all([showShared(s, [memory]), textsOf(s, memory), lineOf(s, memory._id).then((line) => alsoIn(s, memory, line))])
-      return { memory: { ...shared!, media: shared!.media.map((f) => ({ ...f, words: words.get(f.id) ?? null, also: also.get(f.id) ?? [] })) } }
+      const [[shared], words, also, linked] = await Promise.all([showShared(s, [memory]), textsOf(s, memory), lineOf(s, memory._id).then((line) => alsoIn(s, memory, line)), linkedWith(s, memory)])
+      return { memory: { ...shared!, linked, media: shared!.media.map((f) => ({ ...f, words: words.get(f.id) ?? null, also: also.get(f.id) ?? [] })) } }
     },
   },
   {

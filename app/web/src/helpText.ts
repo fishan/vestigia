@@ -70,6 +70,7 @@ export const helpEn: Help = {
       ['Continue', 'At the top, under “Continue this story”, you can add another voice part or press “Remember with the assistant”. The assistant works only in that conversation and never in the story itself.'],
       ['Edit quickly', 'The pencil beside the title leads down to “Story details”. The button under the date shows who can listen and leads to “Who may listen”.'],
       ['A story out of a story', 'If an answer or an addition has become a story of its own, press “Begin a separate story” under it and record something or give it a name: only then does the story appear. The conversation stays where it is and also begins the new story, which then goes its own way. Nothing is copied, and under “Linked stories” you can go from one to the other.'],
+      ['Link ready stories', 'If two stories are about the same thing, press “Link with another story” under “Linked stories”, find the second one by any word, and press “Link”. There may be as many links as you like, and the stories themselves do not change. Close people see a link only if both stories are open to them. “Remove the link” erases nothing.'],
       ['Delete', 'A deleted story can be restored for two weeks. A conversation that is also in another story stays there.'],
     ],
     heard: [
@@ -241,6 +242,7 @@ export const helpRu: Help = {
       ['Продолжить', 'Вверху, в блоке «Продолжить», можно дополнить рассказ или нажать «Вспомнить с помощником». Помощник работает только в этой беседе, в самом рассказе его нет.'],
       ['Быстро поправить', 'Карандаш рядом с названием ведёт вниз, к деталям рассказа. Кнопка под датой показывает, кому рассказ открыт, и ведёт к разделу «Кто может слушать».'],
       ['Рассказ из рассказа', 'Если ответ или дополнение превратились в целую историю, нажмите под ними «Начать отдельный рассказ» и что-нибудь запишите или дайте ему название: только тогда рассказ появится. Разговор останется на месте и станет началом нового рассказа, а дальше у того своя жизнь. Ничего не копируется, а в блоке «Связанные рассказы» можно перейти из одного в другой.'],
+      ['Связать готовые рассказы', 'Если два рассказа об одном и том же, нажмите в блоке «Связанные рассказы» кнопку «Связать с другим рассказом», найдите второй по любому слову и нажмите «Связать». Связей может быть сколько угодно, рассказы при этом не меняются. Близкие увидят связь, только если им открыты оба рассказа. Кнопка «Убрать связь» ничего не стирает.'],
       ['Удалить', 'Удалённый рассказ можно вернуть в течение двух недель. Разговор, который есть и в другом рассказе, там и останется.'],
     ],
     heard: [

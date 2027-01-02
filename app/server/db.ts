@@ -83,6 +83,8 @@ export type Memory = {
   access: { level: 'private'; people?: { id: string; at: Date; heard_at: Date | null; sign?: Sign | null }[] }
   /** The family conversation in which this story is a reply; see circles.ts. */
   circle?: string
+  /** Other stories of the same author that the author has linked with this one. It is written in both; see branches.ts. */
+  linked?: string[]
   wrapped_key: string
   version: number
   recorded_at: Date

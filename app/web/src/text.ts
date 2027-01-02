@@ -62,7 +62,8 @@ const en = {
   listening: { player: 'Recording player', play: 'Play', pause: 'Pause', stop: 'Stop', playing: 'Playing', paused: 'Paused', ready: 'Ready', position: 'Position in the recording', back: '10 seconds back', forward: '10 seconds forward', seconds: 'seconds', sec: 'sec', skip: 'Skip long pauses', from: 'Listen from' },
   branches: {
     begin: 'Begin a separate story', under: { branch: 'A story begins here:', root: 'This conversation is from the story', common: 'This conversation is also in the story' },
-    title: 'Linked stories', kinds: { branch: 'It has grown out of this story', root: 'This story has grown out of it', common: 'They share a conversation' },
+    title: 'Linked stories', kinds: { branch: 'It has grown out of this story', root: 'This story has grown out of it', common: 'They share a conversation', linked: 'Linked with this story' },
+    link: 'Link with another story', linkLead: 'If you have told about the same event or person elsewhere, link the two stories: from each one it will be possible to go to the other.', pick: 'Which story shall we link?', linkThis: 'Link', unlink: 'Remove the link', linkedNow: 'This story is now linked with', unlinkedNow: 'Both stories are in their places, and there is no link any more with', noOthers: 'There are no other stories to link yet.',
     newTitle: 'A new story', newLead: 'It will begin with a conversation from the story', newHow: 'The story will appear when you record something or give it a name. If you have changed your mind, simply go back: nothing will be left.', tell: 'Tell this story', tellLead: 'Press the green button and speak. In the old story everything stays as it was.', sameEars: 'The new story will be heard by the same people as the old one. You can change this on its page.',
     goOn: 'Listen to what has grown out of this story:', stays: 'What they share will stay in the stories',
   },
@@ -500,6 +501,7 @@ const en = {
   errors: {
     not_copied: 'The browser did not allow copying. Please select the text itself and copy it: press and hold it on a phone, or press Ctrl+C on a computer.',
     staff_only: 'This page is only for those who look after the server.', panel_closed: 'The panel has closed. Please open it again.', account_blocked: 'Your account is blocked. You can still download your archive: please reload the page.',
+    too_many_links: 'This story already has a hundred links. Please remove one of them first.',
     no_text: 'These stories have no text yet. Open a story and let it be written down in words.', invite_needed: 'For now new people come here only by invitation. Ask someone close who is already with us to send you one.', invite_used: 'This invitation has already been used or has expired. Please ask for a new one.', no_contacts: 'Please write the question without links, addresses, and phone numbers.', enough_questions: 'Several of your questions are already waiting. Please give this person a little time.',
     insecure: 'This address is not protected, so the browser does not allow the microphone and camera here. Please open the address that begins with https.',
     offline: 'There is no connection to the server. Check your internet and try again.', wrong_code: 'The code is wrong or has expired. Check it or ask for another one.',
@@ -579,7 +581,8 @@ const ru: Text = {
   listening: { player: 'Плеер записи', play: 'Слушать', pause: 'Пауза', stop: 'Стоп', playing: 'Звучит', paused: 'На паузе', ready: 'Готово', position: 'Место в записи', back: 'На 10 секунд назад', forward: 'На 10 секунд вперёд', seconds: 'секунд', sec: 'с', skip: 'Пропускать долгие паузы', from: 'Слушать с' },
   branches: {
     begin: 'Начать отдельный рассказ', under: { branch: 'Отсюда начинается рассказ', root: 'Этот разговор из рассказа', common: 'Этот разговор есть и в рассказе' },
-    title: 'Связанные рассказы', kinds: { branch: 'Вырос из этого рассказа', root: 'Из него вырос этот рассказ', common: 'У них есть общий разговор' },
+    title: 'Связанные рассказы', kinds: { branch: 'Вырос из этого рассказа', root: 'Из него вырос этот рассказ', common: 'У них есть общий разговор', linked: 'Связан с этим рассказом' },
+    link: 'Связать с другим рассказом', linkLead: 'Если вы уже рассказывали об этом же событии или человеке, свяжите два рассказа: из каждого можно будет перейти в другой.', pick: 'Какой рассказ связать?', linkThis: 'Связать', unlink: 'Убрать связь', linkedNow: 'Этот рассказ теперь связан с рассказом', unlinkedNow: 'Оба рассказа на месте, а связи больше нет с рассказом', noOthers: 'Других рассказов для связи пока нет.',
     newTitle: 'Новый рассказ', newLead: 'Он начнётся с разговора из рассказа', newHow: 'Рассказ появится, когда вы что-нибудь запишете или дадите ему название. Если передумали, просто вернитесь назад: ничего лишнего не останется.', tell: 'Расскажите эту историю', tellLead: 'Нажмите зелёную кнопку и говорите. В прежнем рассказе всё останется на месте.', sameEars: 'Новый рассказ услышат те же люди, что и прежний. Изменить это можно на его странице.',
     goOn: 'Послушайте, что выросло из этого рассказа:', stays: 'Общие разговоры останутся в рассказах',
   },
@@ -1017,6 +1020,7 @@ const ru: Text = {
   errors: {
     not_copied: 'Браузер не разрешил копирование. Выделите сам текст и скопируйте его: на телефоне нажмите и подержите, на компьютере нажмите Ctrl+C.',
     staff_only: 'Эта страница только для тех, кто следит за сервером.', panel_closed: 'Панель закрылась. Откройте её ещё раз.', account_blocked: 'Ваш аккаунт заблокирован. Архив по-прежнему можно скачать: обновите страницу.',
+    too_many_links: 'У этого рассказа уже сто связей. Сначала уберите одну из них.',
     no_text: 'У этих рассказов ещё нет текста. Откройте рассказ и разрешите записать его словами.', invite_needed: 'Пока новые люди приходят сюда только по приглашению. Попросите его у близкого человека, который уже с нами.', invite_used: 'Это приглашение уже использовано или устарело. Попросите новое.', no_contacts: 'Напишите вопрос без ссылок, адресов и номеров телефона.', enough_questions: 'Несколько ваших вопросов уже ждут ответа. Дайте человеку немного времени.',
     insecure: 'Этот адрес не защищён, поэтому браузер не даёт здесь микрофон и камеру. Откройте адрес, который начинается с https.',
     offline: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.', wrong_code: 'Код неверный или устарел. Проверьте его или запросите новый.',
