@@ -60,6 +60,12 @@ const en = {
     readsText: 'an AI, reads the text', wantsToRead: 'asked this question. Shall we open your answer to it?',
   },
   listening: { player: 'Recording player', play: 'Play', pause: 'Pause', stop: 'Stop', playing: 'Playing', paused: 'Paused', ready: 'Ready', position: 'Position in the recording', back: '10 seconds back', forward: '10 seconds forward', seconds: 'seconds', sec: 'sec', skip: 'Skip long pauses', from: 'Listen from' },
+  branches: {
+    begin: 'Begin a separate story from here', under: { branch: 'A story begins here:', root: 'This conversation is from the story', common: 'This conversation is also in the story' },
+    title: 'Linked stories', kinds: { branch: 'It has grown out of this story', root: 'This story has grown out of it', common: 'They share a conversation' },
+    newTitle: 'A new story', created: 'The new story has been created. It begins with this conversation, which also stays where it was.', sameEars: 'It can be heard by the same people as the story it has grown out of. You can change this on its page.',
+    goOn: 'Listen to what has grown out of this story:', stays: 'What they share will stay in the stories',
+  },
   playAll: { title: 'The whole story in a row', play: 'Listen to everything', again: 'Listen once more', lead: 'The story, the questions, and the answers will follow one another by themselves.', lasts: 'It lasts', done: 'You have listened to everything.', part: 'Part', of: 'of', next: 'Next', back: 'Previous', stop: 'Finish', kinds: { story: 'The story', addition: 'An addition', question: 'A question', answer: 'The answer' } },
   signs: { title: 'Thank the storyteller', hint: 'Only the storyteller will see it.', given: 'Passed on to', heart: 'With love', hug: 'A hug', smile: 'I am smiling', flowers: 'Flowers for you', bravo: 'I admire it', thanks: 'Thank you' },
   news: {
@@ -571,6 +577,12 @@ const ru: Text = {
     readsText: 'нейросеть, читает текст', wantsToRead: 'задаёт этот вопрос. Открыть ей ваш ответ?',
   },
   listening: { player: 'Плеер записи', play: 'Слушать', pause: 'Пауза', stop: 'Стоп', playing: 'Звучит', paused: 'На паузе', ready: 'Готово', position: 'Место в записи', back: 'На 10 секунд назад', forward: 'На 10 секунд вперёд', seconds: 'секунд', sec: 'с', skip: 'Пропускать долгие паузы', from: 'Слушать с' },
+  branches: {
+    begin: 'Начать отсюда отдельный рассказ', under: { branch: 'Отсюда начинается рассказ', root: 'Этот разговор из рассказа', common: 'Этот разговор есть и в рассказе' },
+    title: 'Связанные рассказы', kinds: { branch: 'Вырос из этого рассказа', root: 'Из него вырос этот рассказ', common: 'У них есть общий разговор' },
+    newTitle: 'Новый рассказ', created: 'Новый рассказ создан. Он начинается с этого разговора, а в прежнем рассказе всё осталось на месте.', sameEars: 'Он открыт тем же людям, что и рассказ, из которого вырос. Изменить это можно на его странице.',
+    goOn: 'Послушайте, что выросло из этого рассказа:', stays: 'Общие разговоры останутся в рассказах',
+  },
   playAll: { title: 'Весь рассказ подряд', play: 'Прослушать всё', again: 'Послушать ещё раз', lead: 'Рассказ, вопросы и ответы прозвучат друг за другом сами.', lasts: 'Это займёт', done: 'Вы прослушали всё.', part: 'Часть', of: 'из', next: 'Дальше', back: 'Назад', stop: 'Закончить', kinds: { story: 'Рассказ', addition: 'Дополнение', question: 'Вопрос', answer: 'Ответ' } },
   signs: { title: 'Поблагодарить за рассказ', hint: 'Это увидит только рассказчик.', given: 'Передано:', heart: 'С любовью', hug: 'Обнимаю', smile: 'Улыбаюсь', flowers: 'Дарю цветы', bravo: 'Восхищаюсь', thanks: 'Спасибо' },
   news: {

@@ -1,0 +1,71 @@
+import { MongoServerError } from 'mongodb'
+import { z } from 'zod'
+import { keepFromAgents } from './agents.ts'
+import { branchOff } from './assistant.ts'
+import { together } from './circles.ts'
+import { newId } from './crypto.ts'
+import type { MediaFile, Memory } from './db.ts'
+import { record, userChain } from './events.ts'
+import { ApiError, limit, type Member, type Route } from './http.ts'
+import { openMemory, participantsOf, showOne } from './memories.ts'
+import { areClose } from './people.ts'
+import { linesOf } from './recordings.ts'
+import { newKey, openKey, seal } from './vault.ts'
+
+/** Another story in which the same recording is. `starts`: it begins with this recording. */
+export type Also = { id: string; title: string; recorded_at: Date; starts: boolean }
+
+/** For every recording of a story: the other stories it is in, as far as this person may hear them. Of the rest nothing is said. */
+export async function alsoIn(s: Member, memory: Memory, line: MediaFile[]): Promise<Map<string, Also[]>> {
+  const me = s.auth.user._id
+  const ids = [...new Set(line.flatMap((f) => f.stories.map((x) => x.id)))].filter((x) => x !== memory._id)
+  if (!ids.length) return new Map()
+  const mine = memory.owner_id === me
+  let others = await s.db.memories.find({ _id: { $in: ids }, owner_id: memory.owner_id, status: 'saved', ...(mine ? {} : { 'access.people.id': me }) }).sort({ _id: 1 }).toArray()
+  if (!mine && others.length && !(await areClose(s, me, memory.owner_id))) {
+    const open = await Promise.all(others.map((m) => together(s, m.circle, me, memory.owner_id)))
+    others = others.filter((_, i) => open[i])
+  }
+  const lines = await linesOf(s, others.map((m) => m._id))
+  return new Map(line.map((f) => [f._id, others.filter((m) => f.stories.some((x) => x.id === m._id)).map((m) => ({ id: m._id, title: m.title, recorded_at: m.recorded_at, starts: lines.get(m._id)![0]?._id === f._id }))]))
+}
+
+/** A new story that begins with a recording of this one. Nothing is copied: the recording is in both from now on. */
+async function branch(s: Member) {
+  const body = z.strictObject({ client_id: z.uuid(), media: z.uuid() }).parse(s.req.body)
+  const from = await openMemory(s, s.req.params.id)
+  const file = await s.db.media.findOne({ _id: body.media, 'stories.id': from._id })
+  if (!file) throw new ApiError('not_found', 'Not found.')
+  const owner_id = from.owner_id
+  await limit(s, 'memory-new', owner_id, 1000, 24 * 3_600_000)
+  const at = s.now()
+  const _id = newId(at.getTime())
+  const wrapped_key = newKey(s.config.masterKey, _id)
+  // Whoever could hear the answer goes on hearing it. Those known only from a family conversation hear what is in that conversation.
+  const close = await Promise.all((from.access.people ?? []).map((p) => areClose(s, owner_id, p.id)))
+  const people = (from.access.people ?? []).filter((_, i) => close[i]).map((p) => ({ id: p.id, at, heard_at: p.heard_at && p.heard_at > file.created_at ? p.heard_at : null }))
+  const participants = participantsOf(s, from)
+  const memory: Memory = {
+    _id, owner_id, client_id: body.client_id, status: 'saved', title: '', description: '', language: from.language, access: { level: 'private', ...(people.length ? { people } : {}) }, wrapped_key, version: 1,
+    // Others speak in the recording wherever it is, so it cannot be given to science from here either.
+    ...(participants.length ? { participants_sealed: seal(openKey(s.config.masterKey, _id, wrapped_key), 'participants', participants) } : {}),
+    recorded_at: file.created_at, created_at: at, updated_at: at, deleted_at: null,
+  }
+  try {
+    await s.db.transaction(async (tx) => {
+      await s.db.memories.insertOne(memory, { session: tx })
+      const { matchedCount } = await s.db.media.updateOne({ _id: file._id, 'stories.id': from._id }, { $push: { stories: { id: _id, part: 1 } } }, { session: tx })
+      if (!matchedCount) throw new ApiError('not_found', 'Not found.')
+      await branchOff(s, tx, from, memory, file._id)
+      await keepFromAgents(s, tx, memory, from)
+      await record(s.db, tx, { chain: userChain(owner_id), type: 'MemoryCreated', actor: { kind: 'user', id: owner_id }, subject: { kind: 'memory', id: _id }, data: { from: from._id, sha256: file.sha256 }, at })
+    })
+  } catch (error) {
+    const same = error instanceof MongoServerError && error.code === 11000 && (await s.db.memories.findOne({ owner_id, client_id: body.client_id, status: 'saved' }))
+    if (!same) throw error
+    return { memory: await showOne(s, same) }
+  }
+  return { memory: await showOne(s, memory) }
+}
+
+export const branchRoutes: Route[] = [{ method: 'post', path: '/memories/:id/branches', who: 'member', run: branch }]

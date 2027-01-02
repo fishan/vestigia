@@ -1219,3 +1219,11 @@ a.part-chip { display: inline-flex; align-items: center; text-decoration: none; 
 .tester-page .page-block > :last-child { margin-bottom: 0; }
 .tester-page .said { margin: 0.2rem 0 0.9rem; }
 .play-all .deck { margin-bottom: 0.8rem; }
+.forks { margin-top: 1rem; }
+.forks p { margin: 0 0 0.6rem; font-size: 1.1rem; }
+.forks a { font-weight: 700; color: inherit; }
+.forks button, .forks .button { width: 100%; }
+.entry .forks .quiet { background: var(--paper); border: 2px solid var(--soft-sep); }
+.related { margin: 1.4rem 0; }
+.related .list a { display: block; }
+.related .list b { display: block; font-size: 1.2rem; }

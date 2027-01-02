@@ -12,6 +12,7 @@ import { mustBeHere } from './farewell.ts'
 import { legacyOf, letterOf } from './legacy.ts'
 import { checkSent, onlySound, eraseNow, openMemory, openToHear, participantsOf, readBody, removeErasedFiles, sendRecording, TYPES } from './memories.ts'
 import { areClose, bondNoteKey, pairOf } from './people.ts'
+import { lineOf } from './recordings.ts'
 import { themesOf } from './themes.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -128,6 +129,17 @@ async function reach(s: Member, at: Home['at'], of: string): Promise<{ owner: st
   // The full name is for the person alone.
   return { owner: of, open: (field) => field !== 'full' }
 }
+/** The text of a recording is the same in all its stories, and so are the voices of its corrections. */
+const recordingOf = (field: string) => (PASSAGE.test(field) ? field.split('.')[1]! : null)
+async function besideText(s: Member, { at, of, field }: Home) {
+  const recording = at === 'memory' ? recordingOf(field) : null
+  const places = recording ? ((await s.db.media.findOne({ _id: recording }))?.stories.map((x) => x.id) ?? []) : [of]
+  for (const place of places) {
+    const found = await reach(s, at, place).catch((e) => { if (e instanceof ApiError) return null; throw e })
+    if (found?.open(field)) return true
+  }
+  return false
+}
 /** A voice stays only beside something that is there and belongs to the person. */
 async function mustExist(s: Member, { at, of, field }: Home, text: string) {
   const me = s.auth.user._id
@@ -166,7 +178,7 @@ async function settle(s: Member, n: Note) {
   await mustExist(s, to, text)
   const sealed = WORDED.includes(field) ? { sealed: seal(noteKey(s, n), 'text', { before: '', after: text }) } : {}
   await s.db.transaction(async (tx) => {
-    if (replace && !WORDED.includes(field)) await dropNotes(s, tx, { 'home.at': to.at, 'home.of': to.of, 'home.field': field })
+    if (replace && !WORDED.includes(field)) await dropNotes(s, tx, { owner_id: me, 'home.at': to.at, ...(recordingOf(field) ? {} : { 'home.of': to.of }), 'home.field': field })
     const { modifiedCount } = await s.db.notes.updateOne({ _id: n._id, home: { $exists: false } }, { $set: { state: 'kept', home: to, ...sealed }, $unset: { place: true } }, { session: tx })
     if (!modifiedCount) return
     const { matchedCount } = await s.db.users.updateOne({ _id: me, $expr: { $lte: [{ $add: ['$used_bytes', n.size] }, '$quota_bytes'] } }, { $inc: { used_bytes: n.size } }, { session: tx })
@@ -258,7 +270,8 @@ export const noteRoutes: Route[] = [
       const x = home.parse(s.req.query)
       const of = x.of ?? s.auth.user._id
       const { owner, open } = await reach(s, x.at, of)
-      const list = await s.db.notes.find({ owner_id: owner, 'home.at': x.at, 'home.of': of }).sort({ _id: 1 }).toArray()
+      const shared = x.at === 'memory' ? (await lineOf(s, of)).filter((f) => f.stories.length > 1).map((f) => f._id) : []
+      const list = await s.db.notes.find({ owner_id: owner, 'home.at': x.at, $or: [{ 'home.of': of }, ...shared.map((f) => ({ 'home.field': { $regex: `^words\\.${f}\\.` } }))] }).sort({ _id: 1 }).toArray()
       return { items: list.filter((n) => open(n.home!.field)).map((n) => ({ id: n._id, field: n.home!.field, ...(WORDED.includes(n.home!.field) ? { text: wordsOf(s, n) } : {}), duration_ms: n.duration_ms })) }
     },
   },
@@ -269,7 +282,7 @@ export const noteRoutes: Route[] = [
       const me = s.auth.user._id
       const n = await s.db.notes.findOne({ _id: z.uuid().parse(s.req.params.id) })
       const mayHear = n && (n.owner_id === me || (n.kind === 'collection' && n.state === 'kept' && (await areClose(s, me, n.owner_id)) && (await s.db.collections.countDocuments({ _id: n.of, people: me }))))
-      if (!n || (!mayHear && !(n.home && (await reach(s, n.home.at, n.home.of)).open(n.home.field)))) throw missing()
+      if (!n || (!mayHear && !(n.home && (await besideText(s, n.home))))) throw missing()
       await sendRecording(s, noteKey(s, n), notePath(n), n)
     },
   },

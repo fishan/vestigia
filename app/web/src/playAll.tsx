@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import type { Memory } from './api.ts'
 import { useAwake } from './awake.ts'
@@ -27,7 +27,7 @@ const readingMs = (text: string) => Math.min(20_000, 2500 + text.length * 70)
  * One button for the whole story: the recordings follow one another without another touch. The same player serves them all,
  * because phones let a page go on playing only in the player that the person has started.
  */
-export function PlayAll({ t, memory, language, steps, onKnown }: { t: Text; memory: string; language: string; steps: Step[]; onKnown?: () => void }) {
+export function PlayAll({ t, memory, language, steps, onKnown, after }: { t: Text; memory: string; language: string; steps: Step[]; onKnown?: () => void; /** Shown when everything has been heard. */ after?: ReactNode }) {
   const [now, setNow] = useState<number | null>(null)
   const [silent, setSilent] = useState(false)
   const box = useRef<HTMLElement>(null)
@@ -92,6 +92,7 @@ export function PlayAll({ t, memory, language, steps, onKnown }: { t: Text; memo
         <h2>{e.title}</h2>
         <p className="play-all-lead" role="status">{now === null ? <>{e.lead}{total > 0 && <> {e.lasts} <b>{clock(total)}</b>.</>}</> : e.done}</p>
         <button type="button" className="deck-key play" onClick={begin}><Icon kind="play" />{now === null ? e.play : e.again}</button>
+        {now !== null && after}
       </section>
     )
   }

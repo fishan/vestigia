@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
 import { AssistantFacts, IntoWords, useAssistant, WrittenDown } from './assistant.tsx'
+import { Forks, GoOnListening, NewBranch, Related, StaysIn } from './branches.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { InCollections } from './life.tsx'
 import { ThemeLinks, Themes } from './themes.tsx'
@@ -163,7 +164,7 @@ const Everything = ({ t, memory, onKnown }: { t: Text; memory: Memory; onKnown?:
     const who = f.question ? inferSpeaker(f.question, f.question_by) : null
     return { who: who ?? (f.question_voice ? null : t.memories.entry.helperSpeaker), text: f.question ? questionBody(f.question, who) : t.people.spoken }
   }), [memory.media, t])
-  return <PlayAll t={t} memory={memory.id} language={memory.language} steps={steps} onKnown={onKnown} />
+  return <PlayAll t={t} memory={memory.id} language={memory.language} steps={steps} onKnown={onKnown} after={<GoOnListening t={t} memory={memory} />} />
 }
 
 /** The author has the texts from the assistant, together with the right to correct them. */
@@ -174,7 +175,7 @@ function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKn
   return memory.media.map((f, i) => {
     const dur = f.listening?.duration_ms ?? f.duration_ms
     const durPart = dur ? ` · ${clock(dur)}` : ''
-    const recording = (
+    const recording = <>
       <Recorded
         t={t}
         memory={memory.id}
@@ -183,7 +184,8 @@ function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKn
         onKnown={onKnown}
         fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }}
       />
-    )
+      <Forks t={t} memory={memory} media={f} first={i === 0} own={Boolean(own)} />
+    </>
     const wrapClass = i === 0 ? 'entry-wrap first' : 'entry-wrap'
     const speaker = f.question ? inferSpeaker(f.question, f.question_by) : null
 
@@ -321,6 +323,7 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
           />
         </div>
       )}
+      <Related t={t} language={language} memory={memory} />
       <p className="hint after heard-note">{t.people.heardHint}</p>
       <div className="story-sections">
         <section className="story-section">
@@ -469,7 +472,7 @@ function ParticipantsEditor({ t, memory, onChange, onShared }: { t: Text; memory
   )
 }
 
-export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t: Text; user: User; language: Language; id: string; video: boolean; able: boolean; onLeave: () => void }) {
+export function MemoryPage({ t, user, language, id, fresh, video, able, onLeave }: { t: Text; user: User; language: Language; id: string; /** It has just been begun from a conversation of another story. */ fresh: boolean; video: boolean; able: boolean; onLeave: () => void }) {
   const [memory, setMemory] = useState<Memory | null>(null)
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState('')
@@ -492,6 +495,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
   if (!memory || !file) return <section className="card"><Problem>{error}</Problem>{back}</section>
 
   if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
+  if (fresh) return <NewBranch t={t} memory={memory} />
 
   const save = () => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title, when, description })).memory); settleDictated(); setSaved(true) })
   const beside = `memory:${id}`
@@ -542,6 +546,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
       </div>
       <AskedYou t={t} video={video} memory={id} changed={latest} />
       <IntoWords t={t} memory={memory} state={helper} setState={setHelper} />
+      <Related t={t} language={language} memory={memory} />
 
       <div className="story-sections">
         <Listeners key={gathered} t={t} user={user} memory={memory.id} onChange={setShared} />
@@ -589,6 +594,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
         <section className="story-section story-danger">
           <h2>{t.memories.removeTitle}</h2>
           <p>{t.memories.removeHint}</p>
+          <StaysIn t={t} memory={memory} />
           {removing ? (
             <div className="confirm-inline">
               <p><b>{t.memories.removeConfirm}</b></p>

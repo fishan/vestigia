@@ -4,6 +4,7 @@ import type { Request } from 'express'
 import { MongoServerError, type ClientSession } from 'mongodb'
 import { z } from 'zod'
 import { afterRecording, allowListening, answerQuestion, beginTalk, followRecording, textsOf, withdrawDonations, type Opening } from './assistant.ts'
+import { alsoIn } from './branches.ts'
 import { circleFor, circlesOf, enterCircle, together } from './circles.ts'
 import { newId, sha256 } from './crypto.ts'
 import { SPEECH, understands } from './ai/speech.ts'
@@ -149,7 +150,12 @@ const show = (s: Core, m: Memory, media: MediaFile[]) => ({
   photos: memoryPhotosOf(s, m),
   media: media.map((f) => ({ question_by: askedBy(f, questionOf(s, f)), id: f._id, kind: f.kind, mime: f.mime, size: f.size, duration_ms: f.duration_ms, sha256: f.sha256, question: questionOf(s, f), question_voice: f.question_voice?.ask ?? null, listening: listeningOf(f) })),
 })
-const showOne = async (s: Services, m: Memory) => show(s, m, await lineOf(s, m._id))
+/** With the other stories its recordings are in. */
+export async function showOne(s: Member, m: Memory) {
+  const line = await lineOf(s, m._id)
+  const [{ media, ...rest }, also] = [show(s, m, line), await alsoIn(s, m, line)]
+  return { ...rest, media: media.map((f) => ({ ...f, also: also.get(f.id) ?? [] })) }
+}
 
 export const keyOf = (s: Core, m: Memory) => openKey(s.config.masterKey, m._id, m.wrapped_key)
 /** The file goes with the next cleaning, and from the second copy after it. */
@@ -464,8 +470,8 @@ export const memoryRoutes: Route[] = [
     async run(s) {
       const memory = await openToHear(s, s.req.params.id, ['saved', 'deleted'])
       if (memory.owner_id === s.auth.user._id) return { memory: await showOne(s, memory) }
-      const [[shared], words] = await Promise.all([showShared(s, [memory]), textsOf(s, memory)])
-      return { memory: { ...shared!, media: shared!.media.map((f) => ({ ...f, words: words.get(f.id) ?? null })) } }
+      const [[shared], words, also] = await Promise.all([showShared(s, [memory]), textsOf(s, memory), lineOf(s, memory._id).then((line) => alsoIn(s, memory, line))])
+      return { memory: { ...shared!, media: shared!.media.map((f) => ({ ...f, words: words.get(f.id) ?? null, also: also.get(f.id) ?? [] })) } }
     },
   },
   {

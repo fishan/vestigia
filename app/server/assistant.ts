@@ -42,6 +42,16 @@ async function setConsent(s: Core, tx: ClientSession, memory: Memory, granted: b
   await record(s.db, tx, { chain: userChain(memory.owner_id), type: 'ConsentChanged', actor: { kind: 'user', id: memory.owner_id }, subject: { kind: 'memory', id: memory._id }, data: { purposes: [...purposes], granted, text_version }, at })
 }
 
+/** A new story begins with a recording of another one. The answer about the text, and what the author has confirmed in this recording, go with it. */
+export async function branchOff(s: Core, tx: ClientSession, from: Memory, to: Memory, mediaId: string) {
+  const last = await s.db.consents.findOne({ memory_id: from._id, purpose: 'ai_transcription' }, { sort: { _id: -1 }, session: tx })
+  if (last) await setConsent(s, tx, to, last.granted, PURPOSES, last.text_version)
+  const insight = await s.db.insights.findOne({ _id: from._id }, { session: tx })
+  const facts = thoughtsOf(s, from, insight).facts.filter((f) => f.confirmed_by_author && f.quote?.media_id === mediaId)
+  if (facts.length) await keepThoughts(s, tx, to, { ...NO_THOUGHTS, facts }, { confirmed_at: insight!.confirmed_at })
+  if (last?.granted && understands(s, to.language)) await plan(s, tx, to, 'listen', mediaId)
+}
+
 /** One person cannot give away the voices of others, so a story where others speak serves neither science nor AI. */
 const onlyOwn = (s: Core, memory: Memory) => !participantsOf(s, memory).length
 export async function donationsOf(s: Core, memory: Memory) {

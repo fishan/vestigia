@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import express from 'express'
 import { createApi, type Services } from './http.ts'
 import { assistantRoutes } from './assistant.ts'
+import { branchRoutes } from './branches.ts'
 import { shelfRoutes } from './shelf.ts'
 import { themeRoutes } from './themes.ts'
 import { noteRoutes } from './notes.ts'
@@ -46,7 +47,7 @@ export function createApp(services: Services) {
       res.redirect(302, `${phoneOrigin}${req.originalUrl}`)
     })
   }
-  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...shelfRoutes, ...themeRoutes, ...noteRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...collectionRoutes, ...circleRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...exportRoutes, ...feedbackRoutes, ...adminRoutes]))
+  app.use('/api/v1', createApi(services, [...routes, ...memoryRoutes, ...branchRoutes, ...shelfRoutes, ...themeRoutes, ...noteRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...collectionRoutes, ...circleRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...exportRoutes, ...feedbackRoutes, ...adminRoutes]))
   app.use(createReading(services))
   app.use(createMcp(services))
 

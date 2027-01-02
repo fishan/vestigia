@@ -10,6 +10,7 @@ import { crc32 } from 'node:zlib'
 import { join } from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
 import { createApp } from '../server/app.ts'
+import { branchRoutes } from '../server/branches.ts'
 import { closeDoors, readNotice, tellEveryone } from '../server/alarm.ts'
 // @ts-expect-error The website is plain JavaScript.
 import { relay } from '../../site/worker.js'
@@ -57,7 +58,7 @@ import { startMongo } from '../scripts/mongo.ts'
 import { startProvider, type Person } from './provider.ts'
 
 const ORIGIN = 'http://localhost:5173'
-const routes = [...accountRoutes, ...memoryRoutes, ...shelfRoutes, ...noteRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...circleRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...adminRoutes]
+const routes = [...accountRoutes, ...memoryRoutes, ...branchRoutes, ...shelfRoutes, ...noteRoutes, ...assistantRoutes, ...peopleRoutes, ...newsRoutes, ...agentRoutes, ...readingRoutes, ...overviewRoutes, ...aboutRoutes, ...exportRoutes, ...collectionRoutes, ...circleRoutes, ...lifeRoutes, ...legacyRoutes, ...farewellRoutes, ...adminRoutes]
 const folder = mkdtempSync(join(tmpdir(), 'vestigia-test-'))
 const files = join(tmpdir(), `vestigia-files-${randomUUID()}`)
 let services: Services
@@ -2438,6 +2439,69 @@ test('recordings from before 2027 look and sound the same after they are untied 
   assert.deepEqual([allFiles().length, await db.media.countDocuments(), await db.transcripts.countDocuments()], [0, 0, 0])
 })
 
+test('a separate story grows out of an answer, and the answer stays where it was', async () => {
+  const { mary, peter } = await family()
+  const stranger = await named('x@example.com', 'Чужой')
+  const old = await connect(mary.cookie, { memories: [], fresh: false })
+  const from = await tell(mary.cookie)
+  await share(mary, from.memory, peter)
+  await allow(mary.cookie, from.memory)
+  await ask(peter, mary, 'Как дед чинил лодку?', from.memory)
+  clock += 1000
+  const { upload } = await answer(mary, (await get(mary, '/asks')).to_me[0].id, from.memory)
+  await work()
+  const known = (await assistant(mary.cookie, from.memory)).facts as any[]
+  await call('POST', `/memories/${from.memory}/confirm`, { facts: known }, mary.cookie)
+  clock += 1000
+  // An AI that is given only new stories must not get an old recording in a new one.
+  const agent = (await get(mary, '/agents')).items[0].id as string
+  await call('PUT', `/agents/${agent}`, { memories: [], fresh: true }, mary.cookie)
+  clock += 1000
+
+  const client_id = randomUUID()
+  const begin = (who: Someone, media = upload) => call('POST', `/memories/${from.memory}/branches`, { client_id, media }, who.cookie)
+  assert.deepEqual([(await begin(peter)).status, (await begin(stranger)).status, (await begin(mary, randomUUID())).status], [404, 404, 404], 'only the author begins stories')
+  const used = await usedBytes(mary.cookie)
+  const made = (await begin(mary)).body.memory
+  assert.equal((await begin(mary)).body.memory.id, made.id, 'a repeated request makes nothing new')
+  assert.deepEqual([made.title, made.access.people, made.media.length, made.media[0].id, made.media[0].question, await usedBytes(mary.cookie)], ['', 1, 1, upload, 'Пётр: Как дед чинил лодку?', used])
+  await call('PATCH', `/memories/${made.id}`, { version: made.version, title: 'Дедова лодка' }, mary.cookie)
+  const also = async (who: Someone, memory: string) => ((await get(who, `/memories/${memory}`)).memory.media as any[]).map((f) => f.also.map((x: any) => [x.title, x.starts]))
+  assert.deepEqual([await also(mary, from.memory), await also(mary, made.id)], [[[], [['Дедова лодка', true]]], [[['', false]]]])
+  assert.deepEqual([await also(peter, from.memory), await also(peter, made.id)], [[[], [['Дедова лодка', true]]], [[['', false]]]])
+  const state = await assistant(mary.cookie, made.id)
+  assert.deepEqual([state.allowed, state.transcript.length, state.facts.length, state.facts.every((f: any) => f.quote.media_id === upload)], [true, 1, known.filter((f) => f.quote?.media_id === upload).length, true])
+  assert.equal((await get(mary, `/memories/${made.id}`)).memory.recorded_at, (await db.media.findOne({ _id: upload }))!.created_at.toISOString())
+  assert.ok(!(await tool(old.access, 'list_stories')).text.includes(made.id))
+  clock += 1000
+  await tell(mary.cookie)
+  assert.match((await tool(old.access, 'list_stories')).text, /Stories opened to you: 1/, 'what is really new goes on being opened')
+
+  // Each goes its own way: what is added to one is not in the other.
+  const more = (await call('POST', `/memories/${made.id}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, mary.cookie)).body.id
+  await sendPart(mary.cookie, more, 1, Buffer.from('tar'))
+  await call('POST', `/uploads/${more}/complete`, { parts: 1, duration_ms: 3000 }, mary.cookie)
+  assert.deepEqual([(await get(mary, `/memories/${from.memory}`)).memory.media.length, (await get(mary, `/memories/${made.id}`)).memory.media.map((f: any) => f.id)], [2, [upload, more]])
+
+  // The voice of a correction is heard in both stories by those who may hear at least one of them.
+  const { id: note } = (await sayNote(mary, 'kind=dictate', Buffer.from('fix'))).body.note
+  await work(helpers({ said: ['Слова'] }))
+  assert.equal((await call('PUT', `/notes/${note}/keep`, { at: 'memory', of: made.id, field: `words.${upload}.0` }, mary.cookie)).status, 200)
+  await share(mary, made.id, peter, 'DELETE')
+  const voices = async (who: Someone, memory: string) => (await call('GET', `/voices?at=memory&of=${memory}`, undefined, who.cookie)).body.items?.map((x: any) => x.id) ?? null
+  const hears = async (who: Someone) => (await fetch(`${base}/notes/${note}/voice`, { headers: { Cookie: who.cookie } })).status
+  assert.deepEqual([await voices(mary, from.memory), await voices(mary, made.id), await voices(peter, from.memory), await voices(peter, made.id)], [[note], [note], [note], null])
+  assert.deepEqual([await hears(mary), await hears(peter), await hears(stranger)], [200, 200, 404])
+  assert.deepEqual(await also(peter, from.memory), [[], []], 'nothing is said about a story that is closed')
+
+  // In the archive there is one file, and the two stories lead to each other.
+  const files = unzip(Buffer.from(await (await fetch(`${base}/me/export`, { headers: { Cookie: mary.cookie } })).arrayBuffer()))
+  assert.equal([...files.values()].filter((f) => f.toString() === 'He was kind').length, 1)
+  const page = files.get('OPEN ME.html')!.toString()
+  for (const memory of [from.memory, made.id]) assert.ok(page.includes(`href="#${memory}"`))
+  for (const [, src] of page.matchAll(/src="([^"]+)"/g)) assert.ok(files.has(decodeURIComponent(src!)), src)
+})
+
 test('a recording may be in two stories, and stays until the last of them is erased', async () => {
   const { mary, peter } = await family()
   const first = await tell(mary.cookie)
@@ -4263,7 +4327,7 @@ test('nobody opens or changes what belongs to another, at any address', async ()
     'put /memories/:id/donations': { science: true, ai_training: true, version: AGREEMENT_VERSION }, 'post /memories/:id/assistant/skip': { question_id: randomUUID() }, 'post /memories/:id/confirm': { facts: [] },
     'put /memories/:id/transcript': { media_id: ids.media, version: 1, texts: [] }, 'patch /circles/:id': { title: 'Чужое' }, 'put /circles/:id/newcomers/:person': { open: true },
     'post /circles/:id/asks': { to: mary.id, text: 'Что было потом?' }, 'patch /collections/:id': { title: 'Чужое' }, 'patch /memories/:id': { version: 1, title: 'Чужое' },
-    'post /memories/:id/uploads': { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, 'post /uploads/:id/complete': { parts: 1, duration_ms: 3000 }, 'put /memories/:id/sign': { sign: 'heart' }, 'put /people/:person/note': { note: 'Чужое' },
+    'post /memories/:id/branches': { media: ids.media, client_id: randomUUID() }, 'post /memories/:id/uploads': { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, 'post /uploads/:id/complete': { parts: 1, duration_ms: 3000 }, 'put /memories/:id/sign': { sign: 'heart' }, 'put /people/:person/note': { note: 'Чужое' },
   }
   /** These agree to forget what is not there and tell nothing: the answer is the same for a made-up number. */
   const silent = ['delete /readings/:id', 'delete /asks/:id', 'delete /auth/sessions/:id', 'delete /friends/requests/:person', 'delete /agents/:id', 'delete /people/:person', 'delete /keeping/:person', 'delete /me/tree/links/:id']

@@ -15,6 +15,8 @@ export type User = {
 export type Sign = 'heart' | 'hug' | 'smile' | 'flowers' | 'bravo' | 'thanks'
 export type Participant = { name: string; person_id?: string | null; relative_id?: string | null }
 export type StoryPhoto = { id: string; caption: string; year: string; size: number; created_at: string }
+/** `starts`: that story begins with this recording. */
+export type Also = { id: string; title: string; recorded_at: string; starts: boolean }
 export type Memory = {
   id: string
   status: 'draft' | 'saved' | 'deleted'
@@ -44,7 +46,7 @@ export type Memory = {
   heard_at?: string | null
   sign?: Sign | null
   photos?: StoryPhoto[]
-  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The name at the beginning of the question. */ question_by?: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening; /** Only in a memory of someone else; the author has it from the assistant. */ words?: Words | null }[]
+  media: { id: string; kind: 'audio' | 'video'; mime: string; size: number; duration_ms: number | null; question: string | null; /** The name at the beginning of the question. */ question_by?: string | null; /** The question can also be heard. */ question_voice?: string | null; listening?: Listening; /** Only in a memory of someone else; the author has it from the assistant. */ words?: Words | null; /** Other stories with the same recording; only on the page of a story. */ also?: Also[] }[]
 }
 export type CirclePerson = { id: string; name: string; me: boolean; tint: number }
 type CircleQuestion = { id: string; from: CirclePerson; to: CirclePerson; text: string; voice: { duration_ms: number } | null }

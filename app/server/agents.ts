@@ -62,20 +62,26 @@ async function mine(s: Member) {
   return agent
 }
 
+/** Closing one story while new ones are open: from now on they are listed one by one. */
+async function without(s: Core, tx: ClientSession, agent: Agent, memoryId: string) {
+  const memories = agent.memories.filter((m) => m !== memoryId)
+  if (!agent.fresh_from || memoryId <= agent.fresh_from) return { memories, fresh_from: agent.fresh_from }
+  const later = await s.db.memories.find({ owner_id: agent.user_id, _id: { $gt: agent.fresh_from, $ne: memoryId } }, { projection: { _id: 1 }, session: tx }).toArray()
+  return { memories: [...new Set([...memories, ...later.map((m) => m._id)])], fresh_from: fromNowOn(s) }
+}
+/** A story that begins with an old recording is not news for an AI to which the recording was closed. */
+export async function keepFromAgents(s: Core, tx: ClientSession, memory: Memory, from: Memory) {
+  for (const agent of await s.db.agents.find({ user_id: memory.owner_id, fresh_from: { $type: 'string' } }, { session: tx }).toArray()) {
+    if (!seesMemory(agent, from._id) && seesMemory(agent, memory._id)) await s.db.agents.updateOne({ _id: agent._id }, { $set: await without(s, tx, agent, memory._id) }, { session: tx })
+  }
+}
+
 async function changeOne(s: Member, allow: boolean) {
   const agent = await mine(s)
   const memory = await openMemory(s, s.req.params.memory)
   await s.db.transaction(async (tx) => {
-    // Closing one story while new ones are open: from now on they are listed one by one.
-    let memories = agent.memories.filter((m) => m !== memory._id)
-    let fresh_from = agent.fresh_from
-    if (allow) memories.push(memory._id)
-    else if (fresh_from && memory._id > fresh_from) {
-      const later = await s.db.memories.find({ owner_id: agent.user_id, _id: { $gt: fresh_from, $ne: memory._id } }, { projection: { _id: 1 }, session: tx }).toArray()
-      memories = [...new Set([...memories, ...later.map((m) => m._id)])]
-      fresh_from = fromNowOn(s)
-    }
-    await s.db.agents.updateOne({ _id: agent._id }, { $set: { memories, fresh_from } }, { session: tx })
+    const change = allow ? { memories: [...agent.memories.filter((m) => m !== memory._id), memory._id] } : await without(s, tx, agent, memory._id)
+    await s.db.agents.updateOne({ _id: agent._id }, { $set: change }, { session: tx })
     await event(s, tx, allow ? 'AgentSees' : 'AgentSeesNot', agent, { memory: memory._id })
   })
   return { agents: await agentsFor(s, memory) }
