@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
 import { AssistantFacts, IntoWords, useAssistant, WrittenDown } from './assistant.tsx'
-import { AsStory, BeginBranch, GoOnListening, NewBranch, Related, StaysIn, TellAnother } from './branches.tsx'
+import { AsStory, BeginBranch, GoOnListening, NewBranch, OpenOther, Related, StaysIn, TakeOut, TellAnother } from './branches.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { InCollections } from './life.tsx'
 import { ThemeLinks, Themes } from './themes.tsx'
@@ -168,7 +168,7 @@ const Everything = ({ t, memory, onKnown }: { t: Text; memory: Memory; onKnown?:
 }
 
 /** The author has the texts from the assistant, together with the right to correct them. */
-function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKnown?: () => void; own?: { state: Assistant | null; onChange: (s: Assistant) => void } }) {
+function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKnown?: () => void; own?: { state: Assistant | null; onChange: (s: Assistant) => void; onMemory: (m: Memory) => void } }) {
   const textOf = (media: string) => own?.state?.transcript.find((x) => x.media_id === media)
   const e = t.memories.entry
   const owner = memory.owner
@@ -182,9 +182,10 @@ function Recordings({ t, memory, onKnown, own }: { t: Text; memory: Memory; onKn
         file={f}
         words={own ? textOf(f.id) : f.words}
         onKnown={onKnown}
-        beside={own && <BeginBranch t={t} memory={memory} media={f} />}
+        beside={f.also?.length ? <OpenOther t={t} media={f} /> : own && <BeginBranch t={t} memory={memory} media={f} />}
         fix={own && textOf(f.id) && { version: textOf(f.id)!.version, onChange: own.onChange }}
       />
+      {own && Boolean(f.also?.length) && <div className="as-story-more side-by-side"><BeginBranch t={t} memory={memory} media={f} /><TakeOut t={t} memory={memory} media={f} onChange={own.onMemory} /></div>}
     </AsStory>
     const wrapClass = i === 0 ? 'entry-wrap first' : 'entry-wrap'
     const speaker = f.question ? inferSpeaker(f.question, f.question_by) : null
@@ -496,7 +497,7 @@ export function MemoryPage({ t, user, language, id, from, video, able, onLeave }
 
   if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
   const begins = memory.media.find((f) => f.id === from)
-  if (begins) return <NewBranch t={t} user={user} memory={memory} media={begins} />
+  if (begins) return <NewBranch t={t} user={user} language={language} memory={memory} media={begins} />
 
   const save = () => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title, when, description })).memory); settleDictated(); setSaved(true) })
   const beside = `memory:${id}`
@@ -528,7 +529,7 @@ export function MemoryPage({ t, user, language, id, from, video, able, onLeave }
       </section>
       <Everything t={t} memory={memory} />
       <Legend t={t} showWaiting />
-      <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper }} />
+      <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper, onMemory: setMemory }} />
       {waiting && <div className="entry-wrap"><p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p></div>}
       <TellAnother t={t} memory={memory} />
       <div className="story-photos-wrap">

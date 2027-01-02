@@ -96,6 +96,22 @@ export async function afterRecording(s: Core, tx: ClientSession, memory: Memory,
   if (await agreed(s, memory._id, 'ai_transcription', tx)) await plan(s, tx, memory, 'listen', media._id, await inTalk(s, memory, tx))
 }
 
+/** A recording that is already known has been put into one more story. Its text goes with it and is not heard anew: this story may be in another language. */
+export async function takeIn(s: Core, tx: ClientSession, memory: Memory, media: MediaFile) {
+  if (!(await s.db.transcripts.countDocuments({ media_id: media._id }, { session: tx }))) return afterRecording(s, tx, memory, media)
+  if (understands(s, memory.language) && (await agreed(s, memory._id, 'ai_structuring', tx))) await plan(s, tx, memory, 'think', null, await inTalk(s, memory, tx))
+}
+/** A recording has left a story. What the story knew from it goes too. */
+export async function letOut(s: Core, tx: ClientSession, memory: Memory, mediaId: string) {
+  await s.db.jobs.deleteMany({ memory_id: memory._id, media_id: mediaId }, { session: tx })
+  const insight = await s.db.insights.findOne({ _id: memory._id }, { session: tx })
+  if (!insight) return
+  const thoughts = thoughtsOf(s, memory, insight)
+  const facts = thoughts.facts.filter((f) => f.quote?.media_id !== mediaId)
+  await keepThoughts(s, tx, memory, { ...thoughts, facts, notes: undefined })
+  await dropVoices(s, tx, { at: 'memory', of: memory._id }, (field) => field.startsWith('fact.') && !facts.some((f) => f.id === field.split('.')[1]))
+}
+
 /** What a conversation begins with, before there is a story. */
 export type Opening = { opening: string | null; title: string }
 export async function allowListening(s: Core, tx: ClientSession, memory: Memory) {

@@ -1229,11 +1229,14 @@ a.part-chip { display: inline-flex; align-items: center; text-decoration: none; 
 .as-story-name h3 { margin: 0 0 0.35rem; font-size: 1.35rem; line-height: 1.25; }
 .as-story-name h3 a { color: inherit; }
 .entry .as-story .beside { background: var(--lavender); }
-.as-story > .row { margin: 0.9rem 0 0; }
-.as-story > .row .button { width: 100%; justify-content: center; text-align: center; }
 .tell-another { margin-top: 1.8rem; }
 .side-by-side { display: flex; align-items: stretch; gap: 0.6rem; }
 .side-by-side > * { flex: 1 1 0; min-width: 0; min-height: 3.6rem; margin: 0; padding: 0.6rem 0.8rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 1.9rem; font-size: 1.1rem; line-height: 1.2; text-align: center; }
+.side-by-side.as-story-more { flex-wrap: wrap; margin-top: 0.6rem; }
+.side-by-side.as-story-more:empty { display: none; }
+.side-by-side > .confirm-inline { flex-basis: 100%; display: block; border-radius: 0.8rem; text-align: left; }
+.as-story .quiet { background: var(--paper); border: 2px solid var(--soft-sep); }
+.into-ready { margin-top: 1.2rem; }
 .entry .side-by-side .speak-go { background: #16794c; border: 2px solid #16794c; color: #fff; }
 .related { margin: 1.4rem 0; }
 .related .list a { display: block; text-decoration: none; }

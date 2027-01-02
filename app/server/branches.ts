@@ -1,15 +1,15 @@
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
 import { keepFromAgents } from './agents.ts'
-import { branchOff } from './assistant.ts'
+import { branchOff, letOut, takeIn, withdrawDonations } from './assistant.ts'
 import { together } from './circles.ts'
 import { newId } from './crypto.ts'
 import type { MediaFile, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
 import { ApiError, limit, type Member, type Route } from './http.ts'
-import { openMemory, participantsOf, showOne } from './memories.ts'
+import { keyOf, letGo, openMemory, participantsOf, showOne } from './memories.ts'
 import { areClose } from './people.ts'
-import { linesOf } from './recordings.ts'
+import { lineOf, linesOf, partIn } from './recordings.ts'
 import { newKey, openKey, seal } from './vault.ts'
 
 /** Another story in which the same recording is. `starts`: it begins with this recording. The description is for the author alone, as everywhere. */
@@ -96,7 +96,56 @@ async function link(s: Member, on: boolean) {
   return { memory: await showOne(s, await openMemory(s, memory._id)) }
 }
 
+/** A recording of one story takes its place at the end of another that is already there. It is in both from now on. */
+async function place(s: Member) {
+  const from = await openMemory(s, s.req.params.id)
+  const to = await openMemory(s, s.req.params.memory)
+  const file = await s.db.media.findOne({ _id: z.uuid().parse(s.req.params.media), 'stories.id': from._id })
+  if (!file) throw new ApiError('not_found', 'Not found.')
+  if (file.stories.some((x) => x.id === to._id)) return { memory: await showOne(s, to) }
+  const { owner_id } = to
+  await s.db.transaction(async (tx) => {
+    const now = await s.db.memories.findOne({ _id: to._id, status: 'saved' }, { session: tx })
+    if (!now) throw new ApiError('not_found', 'Not found.')
+    // Those who speak in the recording besides the author are named in this story too, so it can no longer be given to science.
+    const here = participantsOf(s, now)
+    const more = participantsOf(s, from).filter((p) => !here.some((x) => (p.person_id ? x.person_id === p.person_id : p.relative_id ? x.relative_id === p.relative_id : x.name === p.name)))
+    const participants = [...here, ...more].slice(0, 30)
+    const line = await lineOf(s, to._id, tx)
+    const { matchedCount } = await s.db.media.updateOne(
+      { _id: file._id, $and: [{ 'stories.id': from._id }, { 'stories.id': { $ne: to._id } }] },
+      { $push: { stories: { id: to._id, part: Math.max(0, ...line.map((f) => partIn(f, to._id))) + 1 } } }, { session: tx },
+    )
+    if (!matchedCount) throw new ApiError('not_found', 'Not found.')
+    await s.db.memories.updateOne({ _id: to._id }, { $set: { updated_at: s.now(), ...(more.length ? { participants_sealed: seal(keyOf(s, to), 'participants', participants) } : {}) }, $inc: { version: 1 } }, { session: tx })
+    if (more.length) await withdrawDonations(s, tx, to)
+    await takeIn(s, tx, now, file)
+    await record(s.db, tx, { chain: userChain(owner_id), type: 'MemoryExtended', actor: { kind: 'user', id: owner_id }, subject: { kind: 'memory', id: to._id }, data: { from: from._id, sha256: file.sha256 }, at: s.now() })
+  })
+  return { memory: await showOne(s, await openMemory(s, to._id)) }
+}
+
+/** Takes a recording out of one story. It must stay in another: this is not a way to erase a voice. */
+async function takeOut(s: Member) {
+  const memory = await openMemory(s, s.req.params.id)
+  const media = z.uuid().parse(s.req.params.media)
+  const { owner_id } = memory
+  await s.db.transaction(async (tx) => {
+    const line = await lineOf(s, memory._id, tx)
+    const file = line.find((f) => f._id === media)
+    if (!file) throw new ApiError('not_found', 'Not found.')
+    if (line.length < 2 || file.stories.length < 2) throw new ApiError('invalid_request', 'This recording is nowhere else.')
+    await letGo(s, tx, file, memory._id)
+    await letOut(s, tx, memory, media)
+    await s.db.memories.updateOne({ _id: memory._id }, { $set: { updated_at: s.now() }, $inc: { version: 1 } }, { session: tx })
+    await record(s.db, tx, { chain: userChain(owner_id), type: 'MemoryUpdated', actor: { kind: 'user', id: owner_id }, subject: { kind: 'memory', id: memory._id }, data: { fields: ['recordings'], sha256: file.sha256 }, at: s.now() })
+  })
+  return { memory: await showOne(s, await openMemory(s, memory._id)) }
+}
+
 export const branchRoutes: Route[] = [
+  { method: 'put', path: '/memories/:id/media/:media/stories/:memory', who: 'member', run: place },
+  { method: 'delete', path: '/memories/:id/media/:media', who: 'member', run: takeOut },
   { method: 'post', path: '/memories/:id/branches', who: 'member', run: branch },
   { method: 'put', path: '/memories/:id/links/:memory', who: 'member', run: (s) => link(s, true) },
   { method: 'delete', path: '/memories/:id/links/:memory', who: 'member', run: (s) => link(s, false) },

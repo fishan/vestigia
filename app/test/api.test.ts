@@ -1554,6 +1554,8 @@ test('a device is knocked on only while its owner is signed in there', async () 
   await ask(peter, mary)
   await soon(() => knocks.length === 2)
   assert.deepEqual(knocks.map((k) => k.split('/').at(-1)).sort(), ['gone', 'phone'])
+  // The one that is gone is forgotten only after its answer has come.
+  for (let n = 0; n < 100 && (await db.devices.countDocuments()) > 1; n++) await new Promise((r) => setTimeout(r, 20))
   assert.equal(await db.devices.countDocuments(), 1)
 
   // The same browser now belongs to another person.
@@ -2543,6 +2545,44 @@ test('two ready stories are linked with each other, and a listener learns only o
   clock += 15 * 24 * 3_600_000
   await tidyUp(services)
   assert.deepEqual((await db.memories.findOne({ _id: boat }))!.linked, [])
+})
+
+test('a ready answer takes its place in another ready story, and can be taken out again but never lost', async () => {
+  const { mary, peter } = await family()
+  const told = async () => { clock += 1000; return (await tell(mary.cookie)).memory }
+  const from = await told(), to = await told(), his = (await tell(peter.cookie)).memory
+  for (const memory of [from, to]) await allow(mary.cookie, memory)
+  await work()
+  await share(mary, from, peter)
+  await ask(peter, mary, 'Как дед чинил лодку?', from)
+  const { upload } = await answer(mary, (await get(mary, '/asks')).to_me[0].id, from)
+  await work()
+  const seen = async (who: Someone, memory: string) => (await get(who, `/memories/${memory}`)).memory
+  const put = (who: Someone, a: string, media: string, b: string) => call('PUT', `/memories/${a}/media/${media}/stories/${b}`, {}, who.cookie)
+  const out = (who: Someone, a: string, media = upload) => call('DELETE', `/memories/${a}/media/${media}`, {}, who.cookie)
+  assert.deepEqual([(await put(peter, from, upload, his)).status, (await put(mary, from, upload, his)).status, (await put(mary, to, upload, from)).status], [404, 404, 404])
+  assert.deepEqual([(await out(mary, from)).status, (await out(peter, from)).status], [400, 404], 'what is nowhere else is not taken out')
+
+  // Another voice sounds in the recording, so the story that gets it can no longer be given to science.
+  await call('PATCH', `/memories/${from}`, { version: (await seen(mary, from)).version, participants: [{ name: 'Ольга' }] }, mary.cookie)
+  await call('PUT', `/memories/${to}/donations`, { science: true, ai_training: false, version: AGREEMENT_VERSION }, mary.cookie)
+  const used = await usedBytes(mary.cookie)
+  const placed = await put(mary, from, upload, to)
+  assert.deepEqual([placed.status, placed.body.memory.media.at(-1).id, placed.body.memory.participants.map((p: any) => p.name)], [200, upload, ['Ольга']])
+  assert.equal((await put(mary, from, upload, to)).body.memory.media.length, 2, 'the same once more changes nothing')
+  assert.deepEqual([(await seen(mary, from)).media.length, await usedBytes(mary.cookie), (await get(mary, `/memories/${to}/donations`)).science], [2, used, false])
+  assert.deepEqual((await seen(mary, from)).media[1].also.map((x: any) => [x.id, x.starts]), [[to, false]])
+  const before = await db.transcripts.countDocuments()
+  await work()
+  assert.deepEqual([(await assistant(mary.cookie, to)).transcript.length, await db.transcripts.countDocuments()], [2, before], 'the text has come along and is not heard anew')
+  assert.equal((await call('GET', `/memories/${to}`, undefined, peter.cookie)).status, 404, 'the other story stays closed')
+
+  // The story it was told for may let it go; the question then leads to where the answer is.
+  assert.equal((await out(mary, from)).status, 200)
+  assert.deepEqual([(await seen(mary, from)).media.length, (await seen(mary, to)).media.map((f: any) => f.id).includes(upload), (await db.asks.findOne({}))!.answer, await usedBytes(mary.cookie)], [1, true, to, used])
+  assert.ok((await assistant(mary.cookie, from)).facts.every((f: any) => f.quote?.media_id !== upload))
+  assert.equal((await listen(mary.cookie, { memory: to, upload })).bytes.toString(), 'He was kind')
+  assert.equal((await out(mary, to)).status, 400, 'the last place is never left')
 })
 
 test('a recording may be in two stories, and stays until the last of them is erased', async () => {

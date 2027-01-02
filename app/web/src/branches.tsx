@@ -27,13 +27,34 @@ export function AsStory({ t, media, first, children }: { t: Text; media: Memory[
         <div key={x.id} className="as-story-name">
           <p className="entry-tag">{t.branches.under[kind]}</p>
           <h3><a href={`#/memory/${x.id}`}>{nameOf(t, x)}</a></h3>
-          {kind === 'branch' && x.description && <p>{x.description}</p>}
+          {kind !== 'root' && x.description && <p>{x.description}</p>}
         </div>
       ) })}
       {children}
-      {also.length === 1 && <p className="row"><a className="quiet button" href={`#/memory/${also[0]!.id}`}>{t.branches.open}</a></p>}
     </div>
   )
+}
+
+/** Beside the button with the words, for everyone: the way to the other story. If there are several, their names lead there. */
+export const OpenOther = ({ t, media }: { t: Text; media: Memory['media'][number] }) =>
+  media.also?.length === 1 && <a className="quiet button" href={`#/memory/${media.also[0]!.id}`}>{t.branches.open}</a>
+
+/** For the author: a recording that only shares its place with another story may leave this one. It stays there. */
+export function TakeOut({ t, memory, media, onChange }: { t: Text; memory: Memory; media: Memory['media'][number]; onChange: (m: Memory) => void }) {
+  const [asking, setAsking] = useState(false)
+  const { busy, error, run } = useAction(t)
+  const b = t.branches
+  if (!media.also?.length || media.id === memory.media[0]?.id || media.also.some((x) => x.starts)) return null
+  return asking ? (
+    <div className="confirm-inline">
+      <p><b>{b.outConfirm} {media.also.map((x) => `«${nameOf(t, x)}»`).join(', ')}.</b></p>
+      <p className="row">
+        <button type="button" className="main" disabled={busy} onClick={() => run(async () => onChange((await api<{ memory: Memory }>('DELETE', `/memories/${memory.id}/media/${media.id}`, {})).memory))}>{b.outYes}</button>
+        <button type="button" className="quiet" disabled={busy} onClick={() => setAsking(false)}>{t.confirm.cancel}</button>
+      </p>
+      <Problem>{error}</Problem>
+    </div>
+  ) : <button type="button" className="quiet" onClick={() => setAsking(true)}>{b.out}</button>
 }
 
 /**
@@ -96,14 +117,14 @@ export function Related({ t, language, memory, onChange }: { t: Text; language: 
       {done && <p className="good" role="status">{done}</p>}
       <Problem>{error}</Problem>
       {onChange && (choosing
-        ? <PickStory t={t} language={language} without={[memory.id, ...shared.map((x) => x.id), ...linked.map((x) => x.id)]} busy={busy} onPick={(x) => change('PUT', x)} onClose={() => setChoosing(false)} />
+        ? <PickStory t={t} language={language} title={b.pick} button={b.linkThis} without={[memory.id, ...shared.map((x) => x.id), ...linked.map((x) => x.id)]} busy={busy} onPick={(x) => change('PUT', x)} onClose={() => setChoosing(false)} />
         : <p className="row"><button type="button" className="quiet" onClick={() => { setDone(''); setChoosing(true) }}>{b.link}</button></p>)}
     </section>
   )
 }
 
 /** The author's own stories to choose from. The search looks through everything that was said in them too. */
-function PickStory({ t, language, without, busy, onPick, onClose }: { t: Text; language: Language; without: string[]; busy: boolean; onPick: (x: Item) => void; onClose: () => void }) {
+function PickStory({ t, language, title, button, without, busy, onPick, onClose }: { t: Text; language: Language; title: string; button: string; without: string[]; busy: boolean; onPick: (x: Item) => void; onClose: () => void }) {
   const b = t.branches
   const [look, setLook] = useState('')
   const [found, setFound] = useState<{ items: Item[]; next: number | null; look: string } | null>(null)
@@ -128,7 +149,7 @@ function PickStory({ t, language, without, busy, onPick, onClose }: { t: Text; l
   const none = found && !list.length && found.next === null
   return (
     <div className="topic-part pastel pastel-sky pick-story">
-      <h3>{b.pick}</h3>
+      <h3>{title}</h3>
       {!(none && !found.look) && <>
         <label>{t.quick.findStory}<input type="search" maxLength={100} value={look} placeholder={t.shelf.example} onChange={(e) => setLook(e.target.value)} /></label>
         <DictateButton t={t} place="link.search" compact hasText={Boolean(text)} onText={(w, m) => setLook((cur) => applyDictated(cur, w, m).slice(0, 100))} />
@@ -139,7 +160,7 @@ function PickStory({ t, language, without, busy, onPick, onClose }: { t: Text; l
         {list.map((x) => (
           <li key={x.id} className="story-row pastel pastel-cream">
             <span className="quick-pick-info"><b>{nameOf(t, x)}</b><small>{day(language, x.recorded_at)}</small>{x.found && <small>«{x.found}»</small>}</span>
-            <button type="button" className="quiet small-btn" disabled={busy} onClick={() => onPick(x)}>{b.linkThis}</button>
+            <button type="button" className="quiet small-btn" disabled={busy} onClick={() => onPick(x)}>{button}</button>
           </li>
         ))}
       </ul>
@@ -161,11 +182,36 @@ export function StaysIn({ t, memory }: { t: Text; memory: Memory }) {
   return list.length > 0 && <p>{t.branches.stays} {list.map((x) => `«${nameOf(t, x)}»`).join(', ')}.</p>
 }
 
+/** The other choice: the recording takes its place at the end of a story that is already there. Who will hear it is said before, not after. */
+function IntoReady({ t, language, memory, media }: { t: Text; language: Language; memory: Memory; media: Memory['media'][number] }) {
+  const b = t.branches
+  const [step, setStep] = useState<'idle' | 'pick' | Item>('idle')
+  const { busy, error, run } = useAction(t)
+  return (
+    <section className="page-block into-ready">
+      <h2>{b.readyTitle}</h2>
+      {step === 'idle' ? <><p>{b.readyLead}</p><p className="row"><button type="button" className="quiet" onClick={() => setStep('pick')}>{b.readyPick}</button></p></>
+        : step === 'pick' ? <PickStory t={t} language={language} title={b.readyWhich} button={b.readyThis} without={[memory.id, ...(media.also ?? []).map((x) => x.id)]} busy={busy} onPick={setStep} onClose={() => setStep('idle')} />
+        : (
+          <div className="confirm-inline">
+            <p><b>{b.readyConfirm} «{nameOf(t, step)}».</b></p>
+            {step.people.length > 0 && <p>{b.readyHeard} <b>{step.people.map((p) => p.name).join(', ')}</b>.</p>}
+            <p className="row">
+              <button type="button" className="main" disabled={busy} onClick={() => run(async () => { await api('PUT', `/memories/${memory.id}/media/${media.id}/stories/${step.id}`, {}); replacePage(`#/memory/${step.id}`) })}>{b.readyYes}</button>
+              <button type="button" className="quiet" disabled={busy} onClick={() => setStep('pick')}>{t.confirm.cancel}</button>
+            </p>
+          </div>
+        )}
+      <Problem>{error}</Problem>
+    </section>
+  )
+}
+
 /**
  * The beginning of a story that grows out of a conversation. Whoever has come here by chance goes back and leaves nothing behind:
  * the story is made by the first thing the person does for it, a recording or a word of its name.
  */
-export function NewBranch({ t, user, memory, media }: { t: Text; user: User; memory: Memory; media: Memory['media'][number] }) {
+export function NewBranch({ t, user, language, memory, media }: { t: Text; user: User; language: Language; memory: Memory; media: Memory['media'][number] }) {
   const b = t.branches
   // The same request after a lost answer does not make a second story.
   const key = useRef(crypto.randomUUID())
@@ -213,6 +259,7 @@ export function NewBranch({ t, user, memory, media }: { t: Text; user: User; mem
         <NameStory t={t} id={key.current} first={make} save={naming} button={t.quick.saveNew} onDone={() => { void open() }} />
       </section>
       {Boolean(memory.access?.people) && <p>{b.sameEars}</p>}
+      {!recording && !said && <IntoReady t={t} language={language} memory={memory} media={media} />}
     </section>
   )
 }

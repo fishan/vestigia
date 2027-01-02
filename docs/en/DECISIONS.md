@@ -139,6 +139,7 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2027-01-02 | A story is a line of small conversations: a question, the voice that answers it, and its text. Such a conversation is not tied to one story: it has its own key, may be in several stories at once, none of which is the main one, and is erased only with the last of them. Nothing is copied. Linked stories and branches are built on this |
 | 2027-01-02 | “Make it a separate story” only opens a page. The story is made by the first thing the person does there: a recording, a title, or a description. A press by chance leaves nothing behind |
 | 2027-01-02 | A new story begins in three ways: from a ready answer (“Make it a separate story”), at once with the answer to a question (“Answer with a new story”), and from the beginning under all the recordings (“Begin a new story”, linked with this one at once). In the first two the recording stays in its place, in a frame with the title and the description of the new story |
+| 2027-01-02 | A ready answer can also be put into another ready story. The people who will hear it there are named beforehand. A recording can be taken out of a story only if it stays in another |
 | 2027-01-02 | The author links two ready stories by choosing the second from a list. No place in the recording has to be named, and there may be many links. A link opens nothing: whoever may hear only one of the stories does not learn of the other |
 
 ## The name

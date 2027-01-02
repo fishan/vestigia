@@ -344,8 +344,8 @@ export async function eraseMemory(s: Services, memory: Memory) {
   })
 }
 
-/** A recording leaves a story that is being erased. What belongs to the recording goes on with it: the question it answers and the voice of the corrections. */
-async function letGo(s: Services, tx: ClientSession, f: MediaFile, memoryId: string) {
+/** A recording leaves a story. What belongs to the recording goes on with it: the question it answers and the voice of the corrections. */
+export async function letGo(s: Core, tx: ClientSession, f: MediaFile, memoryId: string) {
   const next = f.stories.find((x) => x.id !== memoryId)!.id
   await s.db.media.updateOne({ _id: f._id }, { $pull: { stories: { id: memoryId } } }, { session: tx })
   const ask = f.ask ?? f.question_voice?.ask
