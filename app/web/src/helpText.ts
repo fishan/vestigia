@@ -120,7 +120,7 @@ export const helpEn: Help = {
     question: [
       ['What is on this page', 'The question at the top (with its voice player if asked aloud) and the answer below it.'],
       ['If there is no answer yet', 'If you asked it, you can wait or press “Put the question away”. If it was asked to you, press “Answer with your voice”.'],
-      ['The whole story', 'When answered, the link below takes you to the full story in the archive.'],
+      ['The whole story', '“Open the whole story” beside “Read in words” leads to the story where the answer is. While there is no answer, it leads to the story the question is about.'],
     ],
     questions: [
       ['Two tabs', 'Switch between “Questions for me” and “My questions” at the top. Coloured badges show how many new questions or new answers await you.'],
@@ -295,7 +295,7 @@ export const helpRu: Help = {
     question: [
       ['Что на этой странице', 'Сам вопрос сверху (сразу с плеером, если он задан голосом) и ответ на него ниже.'],
       ['Если ответа пока нет', 'Если спрашивали вы, можно подождать или нажать «Убрать вопрос». Если вопрос задали вам, нажмите «Ответить голосом».'],
-      ['Весь рассказ', 'Когда ответ готов, ссылка внизу ведёт на полную страницу рассказа в архиве.'],
+      ['Весь рассказ', '«Открыть весь рассказ» рядом с «Прочитать словами» ведёт в рассказ, где стоит ответ. Пока ответа нет, кнопка ведёт в рассказ, о котором спросили.'],
     ],
     questions: [
       ['Две вкладки', 'Переключайтесь между «Вопросы ко мне» и «Мои вопросы» вверху страницы. Цветные бейджи сразу показывают, сколько новых вопросов или ответов ждут вас.'],

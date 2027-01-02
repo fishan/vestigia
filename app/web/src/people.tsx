@@ -805,6 +805,7 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
   const home = ask.own || ask.ai ? '#/people' : `#/person/${person.id}`
   const tale = answer ?? ask.about
   const e = t.memories.entry
+  const toTale = tale && <a className="quiet button" href={`#/memory/${tale.id}`}>{t.people.openWhole}</a>
   const askedDay = new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(ask.at))
   return (
     <section className="card wide">
@@ -827,9 +828,10 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
 
         <section className={ask.answered ? 'page-block pastel pastel-cream' : 'page-block pastel pastel-sky'}>
           <h2>{ask.answered ? t.people.theAnswer : t.people.waiting}</h2>
-          {recording && <Recorded t={t} memory={answer!.id} file={recording} words={recording.words} onKnown={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
+          {tale && <p>{answer ? t.people.answerIn : t.people.questionAbout} <b>«{tale.title || t.memories.untitled}»</b></p>}
+          {recording && <Recorded t={t} memory={answer!.id} file={recording} words={recording.words} beside={toTale} onKnown={() => { if (mine) api('POST', `/memories/${answer!.id}/heard`).catch(() => {}) }} />}
           {!ask.answered && (mine ? <p>{t.people.waitingLead}</p> : <AnswerWays t={t} ask={ask} />)}
-          {tale && <p style={{ marginTop: '0.9rem', marginBottom: 0 }}>{answer ? t.people.answerIn : t.people.questionAbout} <a className="link" href={`#/memory/${tale.id}`}>«{tale.title || t.memories.untitled}»</a></p>}
+          {toTale && !recording && <div className="side-by-side to-tale">{toTale}</div>}
         </section>
       </div>
       <Problem>{error}</Problem>

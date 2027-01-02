@@ -1232,6 +1232,8 @@ a.part-chip { display: inline-flex; align-items: center; text-decoration: none; 
 .tell-another { margin-top: 1.8rem; }
 .side-by-side { display: flex; align-items: stretch; gap: 0.6rem; }
 .side-by-side > * { flex: 1 1 0; min-width: 0; min-height: 3.6rem; margin: 0; padding: 0.6rem 0.8rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 1.9rem; font-size: 1.1rem; line-height: 1.2; text-align: center; }
+.to-tale { margin-top: 0.8rem; }
+.pastel-cream > .words { margin-bottom: 0; }
 .side-by-side.as-story-more { flex-wrap: wrap; margin-top: 0.6rem; }
 .side-by-side.as-story-more:empty { display: none; }
 .side-by-side > .confirm-inline { flex-basis: 100%; display: block; border-radius: 0.8rem; text-align: left; }
