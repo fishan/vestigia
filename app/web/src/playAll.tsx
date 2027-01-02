@@ -5,7 +5,7 @@ import { useAwake } from './awake.ts'
 import { voiceFor } from './talk.tsx'
 import { clock } from './tell.tsx'
 import type { Text } from './text.ts'
-import { Deck, PLAY_EVENT, soundOf } from './voice.tsx'
+import { Deck, Icon, PLAY_EVENT, soundOf } from './voice.tsx'
 
 type Step = { key: string; kind: 'story' | 'addition' | 'question' | 'answer'; who: string | null; /** What is asked. */ text: string; /** A question that was only written has no sound. */ src: string | null; ms: number | null; file: Memory['media'][number] | null }
 
@@ -88,15 +88,16 @@ export function PlayAll({ t, memory, language, steps, onKnown }: { t: Text; memo
   if (steps.length < 2) return null
   if (!step) {
     return (
-      <div className="play-all-go">
-        <div className="big"><button type="button" className="speak-go" onClick={begin}>▶ {now === null ? e.play : e.again}</button></div>
-        <p className="hint under-big">{now === null ? <>{e.lead}{total > 0 && ` · ${clock(total)}`}</> : e.done}</p>
-      </div>
+      <section className="page-block pastel pastel-lavender play-all">
+        <h2>{e.title}</h2>
+        <p className="play-all-lead" role="status">{now === null ? <>{e.lead}{total > 0 && <> {e.lasts} <b>{clock(total)}</b>.</>}</> : e.done}</p>
+        <button type="button" className="deck-key play" onClick={begin}><Icon kind="play" />{now === null ? e.play : e.again}</button>
+      </section>
     )
   }
   const useOriginal = playing.original && broken.includes(playing.src)
   return (
-    <section ref={box} className="page-block pastel pastel-sky play-all">
+    <section ref={box} className="page-block pastel pastel-lavender play-all">
       <div role="status">
         <p className="sub-kicker">{e.part} {now! + 1} {e.of} {steps.length}</p>
         <h2>{e.kinds[step.kind]}{step.who && ` · ${step.who}`}</h2>
@@ -109,7 +110,7 @@ export function PlayAll({ t, memory, language, steps, onKnown }: { t: Text; memo
           onError={() => { if (written) return; if (playing.original && !useOriginal) setBroken([...broken, playing.src]); else next() }} />
       </div>
       <p className="row">
-        {written && <button type="button" className="main" onClick={() => setSilent(!silent)}>{silent ? t.listening.play : t.listening.pause}</button>}
+        {written && <button type="button" className="deck-key play" onClick={() => setSilent(!silent)}><Icon kind={silent ? 'play' : 'pause'} />{silent ? t.listening.play : t.listening.pause}</button>}
         {now! > 0 && <button type="button" className="quiet" onClick={() => { setSilent(false); setNow(now! - 1) }}>{e.back}</button>}
         {now! < steps.length - 1 && <button type="button" className="quiet" onClick={() => { setSilent(false); next() }}>{e.next}</button>}
         <button type="button" className="link" onClick={end}>{e.stop}</button>

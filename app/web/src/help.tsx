@@ -34,7 +34,7 @@ export function Help({ t, topic, showBack = false }: { t: Text; topic: Topic; sh
 /** Which explanation belongs to a page. The page of a story chooses for itself: it knows whose story it is. */
 const PAGES: Record<string, Topic | null> = {
   tell: 'tell', answer: 'answer', reply: 'reply', talk: 'talk', memories: 'memories', stories: 'stories', memory: null, circles: 'circles', circle: 'circle', people: 'people', person: 'person',
-  ask: 'ask', question: 'question', questions: 'questions', about: 'about', life: 'life', collections: 'collections', collection: 'collections', legacy: 'legacy', settings: 'settings', feedback: 'feedback', ideas: 'ideas', chat: 'chat', farewell: 'farewell', admin: 'admin',
+  ask: 'ask', question: 'question', questions: 'questions', about: 'about', life: 'life', collections: 'collections', collection: 'collections', legacy: 'legacy', settings: 'settings', feedback: 'feedback', ideas: 'ideas', /* The page is an explanation itself. */ tester: null, chat: 'chat', farewell: 'farewell', admin: 'admin',
 }
 export function helpFor(page: string, extra = ''): Topic | null {
   if (page === 'circle' && extra) return extra.startsWith('ask') ? 'ask' : extra === 'tell' ? 'answer' : 'reply'

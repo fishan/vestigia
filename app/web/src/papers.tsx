@@ -71,8 +71,8 @@ export function Foot({ t, language, tester = false, place = '' }: { t: Text; lan
       {tester && (
         <div className="beta-bar" role="region" aria-label={t.feedback.reportBtn}>
           <span className="beta-bar-note">{t.feedback.barNote}</span>
+          <a className="quiet button small-btn" href="#/tester">{t.feedback.tester.title}</a>
           <a className="quiet button small-btn" href={`#/feedback${from}`}>{t.feedback.reportBtn}</a>
-          <a className="quiet button small-btn" href="#/ideas">{t.feedback.ideasBtn}</a>
         </div>
       )}
       <footer>

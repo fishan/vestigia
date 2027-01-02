@@ -93,6 +93,7 @@ export function FeedbackPage({ t, able, from }: { t: Text; able: boolean; from?:
             <label>{f.textLabel}
               <textarea name="feedback" required minLength={5} maxLength={2000} rows={4} value={text} placeholder={f.textPlaceholder} onChange={(e) => setText(e.target.value)} />
             </label>
+            <p className="hint after">{f.tips}</p>
             <DictateButton t={t} place="#/feedback|message" home="send:feedback:text" able={able} hasText={Boolean(text.trim())} disabled={busy} onText={(words, mode) => setText((cur) => applyDictated(cur, words, mode))} />
             <p className="hint after" style={{ marginBottom: '1rem' }}>{f.dictateHint}</p>
             <SendVoice t={t} form="feedback" on={voice} onChange={setVoice} />
@@ -104,9 +105,51 @@ export function FeedbackPage({ t, able, from }: { t: Text; able: boolean; from?:
         </section>
       </div>
       <p className="row links">
+        <a className="link" href="#/tester">{f.howTo}</a>
         <a className="link" href="#/ideas">{f.toIdeas}</a>
         <a className="link" href="#/">{t.home.first}</a>
       </p>
+    </section>
+  )
+}
+
+/** Everything a tester needs to know, in one place: how to write a message that can be understood, and what becomes of it. */
+export function TesterPage({ t }: { t: Text }) {
+  const f = t.feedback
+  const x = f.tester
+  return (
+    <section className="card wide tester-page">
+      <h1>{x.title}</h1>
+      <p className="lead">{x.lead}</p>
+      <div className="page-blocks">
+        <section className="page-block pastel pastel-cream">
+          <h2>{x.how}</h2>
+          <ol className="tester-steps">{x.steps.map(([name, words]) => <li key={name}><b>{name}.</b> {words}</li>)}</ol>
+        </section>
+        <section className="page-block pastel pastel-mint">
+          <h2>{x.example}</h2>
+          <b>{x.unclear}:</b>
+          <p className="said">{x.unclearText}</p>
+          <b>{x.clear}:</b>
+          <p className="said">{x.clearText}</p>
+        </section>
+        <section className="page-block pastel pastel-coral">
+          <h2>{x.first}</h2>
+          <ul>{x.important.map((words) => <li key={words}>{words}</li>)}</ul>
+          <p>{x.small}</p>
+        </section>
+        <section className="page-block pastel pastel-sky">
+          <h2>{x.sees}</h2>
+          <p>{f.anonymous}</p>
+          <p>{x.noReply}</p>
+        </section>
+        <section className="page-block pastel pastel-lavender">
+          <h2>{x.next}</h2>
+          <p>{x.nextLead}</p>
+          <p className="row"><a className="quiet button" href="#/ideas">{f.ideasBtn}</a></p>
+        </section>
+      </div>
+      <div className="big later"><a className="main button" href="#/feedback/tester">{f.reportBtn}</a></div>
     </section>
   )
 }
@@ -154,6 +197,7 @@ export function IdeasPage({ t }: { t: Text }) {
       </div>
       <p className="row links">
         <a className="quiet button" href="#/feedback/ideas">{f.reportBtn}</a>
+        <a className="link" href="#/tester">{f.howTo}</a>
         <a className="link" href="#/">{t.home.first}</a>
       </p>
     </section>

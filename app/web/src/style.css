@@ -1197,7 +1197,14 @@ a.part-chip { display: inline-flex; align-items: center; text-decoration: none; 
 .project-links-grid .link-card:hover h4 span:first-child { text-decoration: underline; }
 .project-go { font-size: 1.25rem; line-height: 1; color: var(--quiet); flex: none; }
 .with-voice { display: inline-flex; align-items: center; gap: 0.35rem; }
-.play-all-go { margin: 0.4rem 0 1.4rem; }
 .play-all { margin: 0.4rem 0 1.4rem; padding-top: 1rem; }
-.play-all h2 { margin-top: 0; }
+.play-all h2 { margin: 0 0 0.5rem; }
+.play-all-lead { margin: 0 0 1rem; font-size: 1.15rem; line-height: 1.45; }
+.play-all > .deck-key, .play-all .row .deck-key { flex-direction: row; gap: 0.6rem; min-height: 3.6rem; padding: 0.7rem 1.6rem; font-size: 1.2rem; }
+.play-all > .deck-key { width: 100%; max-width: 30rem; margin-bottom: 0.4rem; }
+.tester-steps { display: grid; gap: 1rem; margin: 0; padding-left: 1.6rem; }
+.tester-steps li::marker { font-weight: 700; }
+.tester-page p, .tester-page li { font-size: 1.1rem; line-height: 1.5; }
+.tester-page .page-block > :last-child { margin-bottom: 0; }
+.tester-page .said { margin: 0.2rem 0 0.9rem; }
 .play-all .deck { margin-bottom: 0.8rem; }

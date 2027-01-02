@@ -60,7 +60,7 @@ const en = {
     readsText: 'an AI, reads the text', wantsToRead: 'asked this question. Shall we open your answer to it?',
   },
   listening: { player: 'Recording player', play: 'Play', pause: 'Pause', stop: 'Stop', playing: 'Playing', paused: 'Paused', ready: 'Ready', position: 'Position in the recording', back: '10 seconds back', forward: '10 seconds forward', seconds: 'seconds', sec: 'sec', skip: 'Skip long pauses', from: 'Listen from' },
-  playAll: { play: 'Listen to everything', again: 'Listen once more', lead: 'The story, the questions, and the answers one after another', done: 'You have listened to everything.', part: 'Part', of: 'of', next: 'Next', back: 'Previous', stop: 'Finish', kinds: { story: 'The story', addition: 'An addition', question: 'A question', answer: 'The answer' } },
+  playAll: { title: 'The whole story in a row', play: 'Listen to everything', again: 'Listen once more', lead: 'The story, the questions, and the answers will follow one another by themselves.', lasts: 'It lasts', done: 'You have listened to everything.', part: 'Part', of: 'of', next: 'Next', back: 'Previous', stop: 'Finish', kinds: { story: 'The story', addition: 'An addition', question: 'A question', answer: 'The answer' } },
   signs: { title: 'Thank the storyteller', hint: 'Only the storyteller will see it.', given: 'Passed on to', heart: 'With love', hug: 'A hug', smile: 'I am smiling', flowers: 'Flowers for you', bravo: 'I admire it', thanks: 'Thank you' },
   news: {
     title: 'News from close people', good: 'Good', look: 'Look', toCheck: 'Open the documents',
@@ -427,6 +427,21 @@ const en = {
     vote: 'I need this', voted: 'You supported this',
     statuses: { open: 'Gathering votes', working: 'In progress', done: 'Done' },
     noticeTitle: 'Message from the developer', noticeGotIt: 'Got it',
+    tips: 'What you were doing, what happened, and what you expected. One message about one thing.', howTo: 'How to write a clear message',
+    tester: {
+      title: 'You are a tester', lead: 'You are one of the first to try Vestigia. Use it as you normally would, and if something is in the way or confusing, tell us about it.',
+      how: 'How to write a message',
+      steps: [
+        ['Write at once', 'While you remember the details. At the bottom of the page where it happened, press “Message the developer”: the developer will see which page it was.'],
+        ['One message about one thing', 'If you have noticed three things, send three short messages. Then none of them gets lost.'],
+        ['Tell it in order', 'What you were doing, what happened, and what you expected. Add whether it was a phone or a computer, and which one.'],
+        ['Write or dictate', 'Check the text before sending and choose what it is: an error or a suggestion.'],
+      ],
+      example: 'An example', unclear: 'Hard to understand', unclearText: 'Nothing works.', clear: 'Easy to understand', clearText: 'I was recording a story and pressed the button to finish, but the story is not in the list. I expected to see it at once. The phone is a Samsung.',
+      first: 'What to tell about first', important: ['A recording, a text, or a photograph is gone.', 'You see something of another person, or someone sees what you have not opened to them.', 'You cannot sign in, record, or listen.', 'It is not clear what to press.'], small: 'Small things matter too: a word that is hard to understand, a button that is hard to hit.',
+      sees: 'What the developer sees', noReply: 'The developer does not know who wrote the message and cannot answer you. If you need an answer, add how to reach you.',
+      next: 'What happens next', nextLead: 'The developer corrects errors, and good ideas appear among the improvement proposals. Look there before you send an idea: if it is there already, support it with one touch.',
+    },
   },
   fonts: {
     title: 'Font', lead: 'Choose the font that is easiest on your eyes. It changes right away on this device.',
@@ -556,7 +571,7 @@ const ru: Text = {
     readsText: 'нейросеть, читает текст', wantsToRead: 'задаёт этот вопрос. Открыть ей ваш ответ?',
   },
   listening: { player: 'Плеер записи', play: 'Слушать', pause: 'Пауза', stop: 'Стоп', playing: 'Звучит', paused: 'На паузе', ready: 'Готово', position: 'Место в записи', back: 'На 10 секунд назад', forward: 'На 10 секунд вперёд', seconds: 'секунд', sec: 'с', skip: 'Пропускать долгие паузы', from: 'Слушать с' },
-  playAll: { play: 'Прослушать всё', again: 'Послушать ещё раз', lead: 'Рассказ, вопросы и ответы друг за другом', done: 'Вы прослушали всё.', part: 'Часть', of: 'из', next: 'Дальше', back: 'Назад', stop: 'Закончить', kinds: { story: 'Рассказ', addition: 'Дополнение', question: 'Вопрос', answer: 'Ответ' } },
+  playAll: { title: 'Весь рассказ подряд', play: 'Прослушать всё', again: 'Послушать ещё раз', lead: 'Рассказ, вопросы и ответы прозвучат друг за другом сами.', lasts: 'Это займёт', done: 'Вы прослушали всё.', part: 'Часть', of: 'из', next: 'Дальше', back: 'Назад', stop: 'Закончить', kinds: { story: 'Рассказ', addition: 'Дополнение', question: 'Вопрос', answer: 'Ответ' } },
   signs: { title: 'Поблагодарить за рассказ', hint: 'Это увидит только рассказчик.', given: 'Передано:', heart: 'С любовью', hug: 'Обнимаю', smile: 'Улыбаюсь', flowers: 'Дарю цветы', bravo: 'Восхищаюсь', thanks: 'Спасибо' },
   news: {
     title: 'Новое от близких', good: 'Хорошо', look: 'Посмотреть', toCheck: 'Перейти к документам',
@@ -923,6 +938,21 @@ const ru: Text = {
     vote: 'Мне это нужно', voted: 'Вы поддержали',
     statuses: { open: 'Собираем голоса', working: 'Уже делаем', done: 'Сделано' },
     noticeTitle: 'Сообщение от разработчика', noticeGotIt: 'Понятно',
+    tips: 'Что вы делали, что получилось и чего вы ждали. Одно сообщение об одном.', howTo: 'Как написать понятный отзыв',
+    tester: {
+      title: 'Вы тестер', lead: 'Вы пробуете Vestigia одними из первых. Пользуйтесь ею как обычно, а если что-то мешает или непонятно, расскажите нам.',
+      how: 'Как написать отзыв',
+      steps: [
+        ['Пишите сразу', 'Пока помните подробности. Внизу той страницы, где это случилось, нажмите «Сообщить разработчику»: он увидит, какая это страница.'],
+        ['Одно сообщение об одном', 'Если заметили три вещи, отправьте три коротких сообщения. Так ни одна не потеряется.'],
+        ['Расскажите по порядку', 'Что вы делали, что получилось и чего вы ждали. Добавьте, телефон это или компьютер и какой.'],
+        ['Напишите или продиктуйте', 'Перед отправкой проверьте текст и выберите, что это: ошибка или предложение.'],
+      ],
+      example: 'Пример', unclear: 'Трудно понять', unclearText: 'Ничего не работает.', clear: 'Легко понять', clearText: 'Записываю рассказ, нажимаю «Закончить», а в списке его нет. Думаю, он должен появиться сразу. Телефон Samsung.',
+      first: 'О чём сообщать в первую очередь', important: ['Пропала запись, текст или фотография.', 'Видно чужое, или кто-то видит то, что вы ему не открывали.', 'Не получается войти, записать или послушать.', 'Непонятно, что нажимать.'], small: 'Мелочи тоже важны: непонятное слово или кнопка, в которую трудно попасть.',
+      sees: 'Что видит разработчик', noReply: 'Разработчик не знает, кто написал, и не сможет вам ответить. Если нужен ответ, добавьте, как с вами связаться.',
+      next: 'Что будет дальше', nextLead: 'Ошибки разработчик исправляет, а удачные идеи появляются среди предложений по улучшению. Загляните туда, прежде чем отправить идею: если она там уже есть, поддержите её одним нажатием.',
+    },
   },
   fonts: {
     title: 'Шрифт', lead: 'Выберите шрифт, который приятнее для ваших глаз. Он сразу изменится на этом устройстве.',

@@ -8,7 +8,7 @@ const WITH_PAUSES = 'vestigia-with-pauses'
 /** Whatever begins to play stops the others. */
 export const PLAY_EVENT = 'vestigia-deck-play'
 
-const Icon = ({ kind }: { kind: 'play' | 'pause' | 'stop' | 'back' | 'forward' }) => (
+export const Icon = ({ kind }: { kind: 'play' | 'pause' | 'stop' | 'back' | 'forward' }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className="deck-icon">
     {kind === 'play' && <path fill="currentColor" d="M7 5.5v13l11.5-6.5z" />}
     {kind === 'pause' && <path fill="currentColor" d="M6.5 5.5h4v13h-4zm7 0h4v13h-4z" />}

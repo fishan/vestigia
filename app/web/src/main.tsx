@@ -14,7 +14,7 @@ import { Help, helpFor } from './help.tsx'
 import { Menu, ThemeSwitch } from './menu.tsx'
 import { LegacyPage } from './legacy.tsx'
 import { AreYouWell, FarewellPage, type Reported } from './farewell.tsx'
-import { FeedbackPage, IdeasPage, TesterNotices } from './feedback.tsx'
+import { FeedbackPage, IdeasPage, TesterNotices, TesterPage } from './feedback.tsx'
 import { AboutPage, TakeAll } from './own.tsx'
 import { PublicTreePage } from './tree.tsx'
 import { Foot, isPaper, PaperPage, siteOf } from './papers.tsx'
@@ -436,6 +436,7 @@ function App() {
               : page.name === 'circle' ? (page.extra ? <CirclePart key={page.detail + page.extra} t={t} user={user} onUser={setUser} id={page.detail} part={page.extra} /> : <CirclePage key={page.detail} t={t} language={language} id={page.detail} />)
               : page.name === 'about' ? <AboutPage t={t} user={user} onUser={setUser} language={language} initialTab={page.detail === 'life' || page.detail === 'tree' ? page.detail : undefined} focusTreeId={page.detail === 'tree' && page.extra ? page.extra : undefined} />
               : page.name === 'feedback' && user.features.tester ? <FeedbackPage t={t} able={user.features.understood} from={page.detail || undefined} />
+              : page.name === 'tester' && user.features.tester ? <TesterPage t={t} />
               : page.name === 'ideas' && user.features.tester ? <IdeasPage t={t} />
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} user={user} language={language} memory={page.detail || undefined} />
