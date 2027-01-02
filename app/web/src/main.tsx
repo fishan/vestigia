@@ -32,6 +32,7 @@ import { SpaceSetting } from './space.tsx'
 import { TalkPage } from './talk.tsx'
 import { Answer, Tell } from './tell.tsx'
 import { texts, type Language, type Text } from './text.ts'
+import { finishAt, startWay } from './way.ts'
 import { Confirm, ProviderButtons, useGuarded, Ways } from './ways.tsx'
 
 /** Only a few people ever need it, so the others do not load it. */
@@ -50,13 +51,22 @@ takeQuestionFromAddress()
 // These answers concern the ways to sign in, so the person returns to the page they came from.
 if (['linked', 'linked_elsewhere', 'confirmed', 'other_account'].includes(arrived ?? '')) history.replaceState(null, '', (arrived === 'confirmed' && sessionStorage.getItem('confirming')) || '#/settings')
 sessionStorage.removeItem('confirming')
+startWay()
 
 /** The page is kept in the address, so the Back button of the phone works as people expect. */
 function usePage() {
   const [page, setPage] = useState(location.hash)
   useEffect(() => {
     // A link such as an invitation opened in a page that is already here is taken from the address on loading.
-    const change = () => { if (/^#\w+=/.test(location.hash)) return location.reload(); setPage(location.hash); scrollTo(0, 0) }
+    let before = location.hash
+    const change = () => {
+      if (/^#\w+=/.test(location.hash)) return location.reload()
+      // The parts of these two pages are only tabs: the page stays where it is under the finger.
+      const [was, is] = [before, location.hash].map((x) => x.split('/')[1])
+      before = location.hash
+      setPage(before)
+      if (was !== is || !['about', 'questions'].includes(is ?? '')) scrollTo(0, 0)
+    }
     addEventListener('hashchange', change)
     return () => removeEventListener('hashchange', change)
   }, [])
@@ -64,7 +74,7 @@ function usePage() {
   return { name, detail, extra }
 }
 const goHome = () => { location.hash = '#/' }
-const goTo = (memory?: string) => { location.hash = memory ? `#/memory/${memory}` : '#/' }
+const goTo = (memory?: string) => finishAt(memory ? `#/memory/${memory}` : '#/')
 
 function SignIn({ t, language, joining, onDone, onCard }: { t: Text; language: Language; joining: boolean; onDone: (u: User, outcome?: string) => void; onCard: (card: CardSecrets) => void }) {
   const [email, setEmail] = useState('')
@@ -440,7 +450,7 @@ function App() {
               : page.name === 'ideas' && user.features.tester ? <IdeasPage t={t} />
               : page.name === 'talk' ? <TalkPage key={page.detail} t={t} user={user} onUser={setUser} id={page.detail || undefined} />
               : page.name === 'chat' ? <ChatPage key={page.detail} t={t} user={user} language={language} memory={page.detail || undefined} />
-              : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => { location.hash = page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}` }} />
+              : page.name === 'ask' ? <AskPage key={page.detail + page.extra} t={t} person={page.detail} about={page.extra || undefined} onDone={() => finishAt(page.extra ? `#/memory/${page.extra}` : `#/person/${page.detail}`)} />
               : page.name === 'farewell' ? <FarewellPage key={page.detail} t={t} user={user} language={language} person={page.detail} />
               : page.name === 'admin' && user.features.panel ? <Suspense><AdminPage t={t} user={user} language={language} part={page.detail} waiting={news.items.filter((n) => n.kind === 'check').length} onDecided={() => news.seen([])} /></Suspense>
               : page.name === 'legacy' ? <LegacyPage t={t} user={user} />
@@ -453,7 +463,7 @@ function App() {
               : page.name === 'reply' ? <Reply key={page.detail} t={t} user={user} onUser={setUser} id={page.detail} video={user.features.video && page.extra === 'video'} onDone={goTo} />
               : page.name === 'tell' ? <Tell key={page.detail} t={t} user={user} onUser={setUser} kind={user.features.video && page.detail === 'video' ? 'video' : 'audio' satisfies Kind} onDone={goTo} />
               : page.name === 'answer' ? <Answer key={page.detail} t={t} user={user} onUser={setUser} memory={page.detail} onDone={goTo} />
-              : page.name === 'memory' ? <MemoryPage key={page.detail} user={user} able={user.features.understood} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => { location.hash = '#/stories' }} />
+              : page.name === 'memory' ? <MemoryPage key={page.detail} user={user} able={user.features.understood} t={t} language={language} id={page.detail} video={user.features.video} onLeave={() => finishAt('#/stories')} />
                 : page.name === 'memories' ? (
                   <>
                     <h1>{t.home.archive}</h1>

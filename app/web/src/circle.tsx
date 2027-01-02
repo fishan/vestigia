@@ -12,6 +12,7 @@ import { useStories } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { AskVoice } from './voice.tsx'
+import { finishAt } from './way.ts'
 import { Recorded } from './words.tsx'
 
 /** A family conversation: one subject, and everyone answers with their own voice when it suits them. */
@@ -240,7 +241,7 @@ function Settings({ t, circle, onChange }: { t: Text; circle: Circle; onChange: 
         <p>{t.circle.leaveLead}</p>
         {leaving ? (
           <div className="confirm-inline"><p className="row">
-            <button className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/circles/${circle.id}/people/${me.id}`); location.hash = '#/circles' })}>{t.circle.leaveYes}</button>
+            <button className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/circles/${circle.id}/people/${me.id}`); finishAt('#/circles') })}>{t.circle.leaveYes}</button>
             <button className="quiet" onClick={() => setLeaving(false)}>{t.confirm.cancel}</button>
           </p></div>
         ) : <button className="quiet" onClick={() => setLeaving(true)}>{t.circle.leave}</button>}
@@ -266,7 +267,7 @@ function Ask({ t, circle, first }: { t: Text; circle: Circle; first?: string }) 
   const [to, setTo] = useState(others.find((p) => p.id === first)?.id ?? (others.length === 1 ? others[0]!.id : ''))
   const [text, setText] = useState('')
   const { busy, error, run } = useAction(t)
-  const done = () => { location.hash = at(circle.id) }
+  const done = () => finishAt(at(circle.id))
   return (
     <section className="card tell-card">
       <h1>{t.people.askTitle}</h1>

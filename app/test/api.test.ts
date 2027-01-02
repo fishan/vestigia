@@ -1035,9 +1035,8 @@ test('four digits confirm the owner, with few attempts and only in their own acc
 
 const SAID = ['Меня зовут Мария, я родилась в 1948 году в деревне Сосновка.', 'Мой отец Иван Петрович работал плотником.', 'Самое первое, что я помню, это бабушкин сад.']
 const spoken = (texts = SAID): Segment[] => texts.map((text, i) => ({ start_ms: i * 5000, end_ms: i * 5000 + 4000, text }))
-const GARDEN = 'Что ещё росло в саду? Кто за ним ухаживал?'
 /** Stand-ins for the models: they say what the test tells them and remember what they were given. */
-function helpers(options: { said?: string[]; question?: string; facts?: object; next?: string[]; note?: (last: string) => string; during?: () => Promise<unknown>; fail?: boolean; awake?: boolean } = {}) {
+function helpers(options: { said?: string[]; facts?: object; next?: string[]; note?: (last: string) => string; during?: () => Promise<unknown>; fail?: boolean; awake?: boolean } = {}) {
   const got = { sound: [] as Buffer[], since: [] as (Since | undefined)[], spoken: [] as string[], texts: [] as string[], tasks: [] as string[], turns: [] as string[][], noted: [] as string[][] }
   return {
     got,
@@ -1061,7 +1060,6 @@ function helpers(options: { said?: string[]; question?: string; facts?: object; 
     }, async answer(task: string, text: string, form: any) {
       got.tasks.push(task)
       got.texts.push(text)
-      if (form.properties.question) return { question: options.question ?? GARDEN }
       return options.facts ?? {
         title: '«Бабушкин сад»', places: [{ name: 'Сосновка', quote: 'в деревне Сосновка' }], dates: [{ when: '1948', quote: 'я родилась в 1948 году' }],
         people: [{ name: 'Иван Петрович', relation: 'отец', quote: 'Мой отец Иван Петрович' }, { name: 'Пётр', relation: 'брат', quote: 'мой брат Пётр' }],
@@ -1085,7 +1083,7 @@ test('the assistant hears nothing until it is allowed to', async () => {
   await work(h)
   assert.ok(h.got.sound[0]!.equals(story.whole))
   const state = await assistant(cookie, story.memory)
-  assert.deepEqual([state.state, state.title, state.question.text, state.transcript[0].segments.length], ['idle', 'Бабушкин сад', GARDEN, 3])
+  assert.deepEqual([state.state, state.title, state.question, state.transcript[0].segments.length], ['idle', 'Бабушкин сад', null, 3], 'the assistant asks only in a conversation')
   assert.deepEqual(state.facts.map((f: any) => [f.kind, f.value, f.note, f.source, f.confirmed_by_author]), [['person', 'Иван Петрович', 'отец', 'ai', false], ['place', 'Сосновка', '', 'ai', false], ['date', '1948', '', 'ai', false]])
   assert.equal(state.facts[0].quote.start_ms, 5000)
 })
@@ -1110,11 +1108,12 @@ test('things that were not said are thrown away', () => {
   assert.deepEqual(facts.map((f) => [f.value, f.note]), [['Иван Петрович', ''], ['Мария', ''], ['1948 год', ''], ['1966', '']])
 })
 
-test('an answer is recorded into the same memory, and there are three questions at most', async () => {
-  const { cookie } = await signIn()
+test('an answer is recorded into the same memory', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const { cookie } = mary
   const story = await tell(cookie)
-  await allow(cookie, story.memory)
-  await work(helpers({ question: 'Каким человеком был ваш отец?' }))
+  await call('PUT', `/memories/${story.memory}/talk`, { on: true }, cookie)
+  await work(helpers({ next: ['Каким человеком был ваш отец?'] }))
   const { question } = await assistant(cookie, story.memory)
   const client_id = randomUUID()
   const begin = () => call('POST', `/memories/${story.memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id, question_id: question.id }, cookie)
@@ -1124,39 +1123,24 @@ test('an answer is recorded into the same memory, and there are three questions 
   assert.deepEqual(done.body.memory.media.map((m: any) => m.question), [null, 'Каким человеком был ваш отец?'])
   assert.deepEqual([(await begin()).body.done, (await begin()).body.id], [true, upload])
   assert.equal((await assistant(cookie, story.memory)).question, null)
-
-  const h = await work()
-  assert.equal(h.got.sound.length, 1)
-  assert.doesNotMatch(h.got.texts[0]!, /был ваш отец/)
-  const heard = [question.text]
-  for (let q; (q = (await assistant(cookie, story.memory)).question); await work()) {
-    heard.push(q.text)
-    await call('POST', `/memories/${story.memory}/assistant/skip`, { question_id: q.id }, cookie)
-  }
-  assert.deepEqual([heard.length, new Set(heard).size], [3, 3])
 })
 
-test('"that is all" ends the questions', async () => {
-  const { cookie } = await signIn()
+test('a story has no questions of the assistant, also after the conversation and for those asked earlier', async () => {
+  const mary = await named('mary@example.com', 'Мария')
+  const { cookie } = mary
   const story = await tell(cookie)
   await allow(cookie, story.memory)
-  await work()
-  const q = (await assistant(cookie, story.memory)).question
-  await call('POST', `/memories/${story.memory}/assistant/skip`, { question_id: q.id, enough: true }, cookie)
-  await allow(cookie, story.memory)
+  const h = await work()
+  assert.deepEqual([(await assistant(cookie, story.memory)).question, h.got.turns.length], [null, 0])
+  await call('PUT', `/memories/${story.memory}/talk`, { on: true }, cookie)
+  await work(helpers({ next: ['Кто сажал яблони?'] }))
+  assert.equal((await assistant(cookie, story.memory)).question.text, 'Кто сажал яблони?')
+  await call('PUT', `/memories/${story.memory}/talk`, { on: false }, cookie)
   await work()
   assert.equal((await assistant(cookie, story.memory)).question, null)
 })
 
-test('only questions written by people are asked, and only about what was said', async () => {
-  const { cookie } = await signIn()
-  for (const h of [helpers({ question: 'Выдуманный вопрос?' }), { ...helpers(), mind: null }]) {
-    const story = await tell(cookie)
-    await allow(cookie, story.memory)
-    await work(h as ReturnType<typeof helpers>)
-    const state = await assistant(cookie, story.memory)
-    assert.deepEqual([state.question.text, state.state], [GARDEN, 'idle'])
-  }
+test('questions written by people are only about what was said', () => {
   assert.deepEqual(fitting('ru', 'Мы писали друг другу. Он садился у лесопилки.', []), QUESTIONS.ru.filter(([clues]) => !clues).map(([, ask]) => ask))
   assert.deepEqual(fitting('ru', 'Мой отец любил море, а ёлку мы ставили сами.', ['Каким вам запомнилось море?']), ['Как в вашей семье готовились к праздникам?', 'Каким человеком был ваш отец?'])
   assert.deepEqual(fitting('en', 'My sister and I flew over the seaweed on New Year\'s Eve.', []), ['How did your family get ready for celebrations?', 'What did you like to do together with your sister?'])
@@ -2280,16 +2264,13 @@ test('what the model says is shown only if it is a short response with one quest
 test('a conversation keeps to its subject', async () => {
   const turns = turnsOf('ru', [{ question: 'Кто сажал сад?', text: 'Бабушка.' }], ['Что росло?', 'Кто поливал?'], 'Бабушкин сад').map((x) => x.content)
   assert.deepEqual(turns, ['Здравствуйте. Мой рассказ называется «Бабушкин сад».', 'Кто сажал сад?', 'Бабушка.', 'Что росло?', TALK.ru.again, 'Кто поливал?', TALK.ru.other])
-  // A question left from before the conversation is replaced by one about the story as a whole.
   const mary = await named('mary@example.com', 'Мария')
   const { memory } = await tell(mary.cookie)
   await allow(mary.cookie, memory)
   await work()
-  const old = (await assistant(mary.cookie, memory)).question.text
   assert.equal((await call('PUT', `/memories/${memory}/talk`, { on: true }, mary.cookie)).body.question, null)
   await work(helpers({ next: ['Хорошо', 'Синяя скамейка под яблоней. Кто на ней сидел по вечерам?'] }))
   const now = (await assistant(mary.cookie, memory)).question.text
-  assert.notEqual(now, old)
   assert.equal(now, 'Синяя скамейка под яблоней. Кто на ней сидел по вечерам?', 'the second try counts')
   // Leaving and resuming a conversation without answering must not turn old questions into fake "change topic" skips.
   await call('PUT', `/memories/${memory}/talk`, { on: false }, mary.cookie)

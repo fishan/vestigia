@@ -7,6 +7,7 @@ import { fillStory } from './memories.tsx'
 import { SaidBy } from './said.tsx'
 import { clock } from './tell.tsx'
 import type { Language, Text } from './text.ts'
+import { finishAt } from './way.ts'
 
 const day = (language: Language, at: string) => new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(new Date(at))
 const called = (t: Text, m: { title: string }) => m.title || t.memories.untitled
@@ -400,7 +401,7 @@ export function CollectionPage({ t, language, id, able }: { t: Text; language: L
                 <div className="confirm-inline">
                   <p><b>{t.collections.removeConfirm}</b></p>
                   <p className="row">
-                    <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/collections/${id}`); location.hash = '#/collections' })}>{t.collections.removeFinal}</button>
+                    <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/collections/${id}`); finishAt('#/collections') })}>{t.collections.removeFinal}</button>
                     <button type="button" className="quiet" disabled={busy} onClick={() => setLeaving(false)}>{t.confirm.cancel}</button>
                   </p>
                 </div>

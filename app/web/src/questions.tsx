@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api, type AskState } from './api.ts'
 import { applyDictated, DictateButton } from './notes.tsx'
 import { Problem, useAction } from './parts.tsx'
@@ -12,7 +12,8 @@ type Filter = 'all' | 'waiting' | 'answered' | 'fresh'
 /** Dedicated archive page for all incoming and outgoing questions, with tabs, search, filters, and new-event badges. */
 export function QuestionsPage({ t, language, video, initial }: { t: Text; language: Language; video: boolean; initial?: string }) {
   const [asks, setAsks] = useFresh<AskState>('/asks')
-  const [tab, setTab] = useState<Tab>(initial === 'from-me' ? 'from-me' : 'to-me')
+  // In the address, so that the way back leads to the same questions.
+  const tab: Tab = initial === 'from-me' ? 'from-me' : 'to-me'
   const [filter, setFilter] = useState<Filter>('all')
   const [who, setWho] = useState('')
   const [query, setQuery] = useState('')
@@ -20,12 +21,8 @@ export function QuestionsPage({ t, language, video, initial }: { t: Text; langua
   const { busy, error, run } = useAction(t)
   const qp = t.questionsPage
 
-  useEffect(() => {
-    if (initial === 'from-me' || initial === 'to-me') setTab(initial)
-  }, [initial])
-
   const switchTab = (next: Tab) => {
-    setTab(next)
+    location.hash = `#/questions/${next}`
     setFilter('all')
     setWho('')
     setDropping(null)

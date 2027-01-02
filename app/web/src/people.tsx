@@ -16,6 +16,7 @@ import { Live, reason, Tell } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { Circles } from './circle.tsx'
 import { AskVoice, Deck } from './voice.tsx'
+import { finishAt } from './way.ts'
 import { Recorded } from './words.tsx'
 
 // ---- An invitation that has just been opened
@@ -772,7 +773,7 @@ export function PersonPage({ t, language, id, video, able }: { t: Text; language
             <div className="confirm-inline">
               <p>{t.people.partLead}</p>
               <p className="row">
-                <button className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/people/${id}`); location.hash = '#/people' })}>{t.people.partFinal}</button>
+                <button className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/people/${id}`); finishAt('#/people') })}>{t.people.partFinal}</button>
                 <button className="quiet" onClick={() => setLeaving(false)}>{t.confirm.cancel}</button>
               </p>
             </div>
@@ -835,7 +836,7 @@ export function QuestionPage({ t, language, id }: { t: Text; language: Language;
         <div className="confirm-inline">
           <p><b>{t.people.dropQuestionConfirm}</b></p>
           <p className="row">
-            <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/asks/${ask.id}`); location.hash = home })}>{t.people.dropQuestionYes}</button>
+            <button type="button" className="danger" disabled={busy} onClick={() => run(async () => { await api('DELETE', `/asks/${ask.id}`); finishAt(home) })}>{t.people.dropQuestionYes}</button>
             <button type="button" className="quiet" onClick={() => setDropping(false)}>{t.confirm.cancel}</button>
           </p>
         </div>
@@ -1024,7 +1025,7 @@ export function Listeners({ t, user, memory, onChange }: { t: Text; user: User; 
   if (!people) return null
   const change = (p: Listener) => run(async () => put((await allow(memory, p.id, !p.open)).people))
   return (
-    <section className="story-section">
+    <section className="story-section" id="who-hears">
       <h2>{t.people.whoHears}</h2>
       {people.length > 0 && <p>{t.people.textToo}</p>}
       {people.length === 0 && <p>{t.people.onlyYou} <a className="link" href="#/people">{t.people.invite}</a></p>}

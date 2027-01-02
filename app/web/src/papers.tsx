@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Language, Text } from './text.ts'
+import { goBack } from './way.ts'
 
 /** The documents of the project, read here and not on another site. The same files stand on vestigia.men. */
 const PAPERS = {
@@ -57,7 +58,7 @@ export function PaperPage({ t, name, language }: { t: Text; name: PaperName; lan
   return (
     <article className="paper-text">
       <PaperText text={text} language={language} />
-      <p className="links"><button className="link" onClick={() => (history.length > 1 ? history.back() : (location.hash = '#/'))}>{t.papers.back}</button></p>
+      <p className="links"><button className="link" onClick={goBack}>{t.papers.back}</button></p>
     </article>
   )
 }

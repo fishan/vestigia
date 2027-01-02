@@ -1,24 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Topic } from './helpText.ts'
+import { goBack } from './way.ts'
 import type { Text } from './text.ts'
+
+/** Leads to the page that was on the screen before. */
+export const BackButton = ({ t }: { t: Text }) => <button type="button" className="back-button" onClick={goBack}><span aria-hidden="true">«</span>{t.papers.back}</button>
 
 /** The page explains itself in place: nobody is led to another window, and nothing opens until it is asked for. */
 export function Help({ t, topic, showBack = false }: { t: Text; topic: Topic; showBack?: boolean }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => setOpen(false), [topic])
-  const goBack = () => {
-    if (history.length > 1) history.back()
-    else location.hash = '#/'
-  }
   return (
     <div className="help">
       <div className="help-bar">
-        {showBack && (
-          <button type="button" className="back-button" onClick={goBack}>
-            <span aria-hidden="true">«</span>{t.papers.back}
-          </button>
-        )}
+        {showBack && <BackButton t={t} />}
         <button ref={button} type="button" className="help-button" aria-expanded={open} onClick={() => setOpen(!open)}><span aria-hidden="true">?</span>{t.help.title}</button>
       </div>
       {open && (

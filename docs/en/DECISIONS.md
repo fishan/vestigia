@@ -134,6 +134,8 @@ Items marked "tentative" were voiced as suggestions, not as final decisions.
 | 2027-01-02 | The voice stays beside every dictated text: themes, participants, details, a corrected text of a recording, the name of a conversation, the name of a keeper. A question to someone close goes together with the voice. Only words for the program itself are erased: a search and a reminder for the secret name |
 | 2027-01-02 | While Vestigia is being developed, a dictated message to the developer comes with its voice. This is said before sending, and one tick leaves only the text. To be reconsidered before the public launch |
 | 2027-01-02 | “Listen to everything”: the story, the questions, and the answers sound one after another. A question without a voice is read aloud by the device itself, with its own voice and without the internet; if it cannot, the question stands on the screen long enough to be read |
+| 2027-01-02 | The assistant works only in a conversation with it. In a story itself it asks nothing and is not called: there a program only turns the voice into text, if the person has allowed it |
+| 2027-01-02 | A story is created the moment “Create a new story” is pressed. Its title and description are saved by themselves as they are written or dictated, so nothing is lost when the person leaves the page |
 
 ## The name
 

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { api, type Memory, type User } from './api.ts'
 import { day, nameOf } from './memories.tsx'
-import { applyDictated, DictateButton, saidForStory, settleDictated } from './notes.tsx'
-import { Form, Problem, useAction } from './parts.tsx'
+import { applyDictated, DictateButton } from './notes.tsx'
+import { Problem, useAction } from './parts.tsx'
 import { SpaceLeft } from './space.tsx'
 import { discardStory, placeStory, readStoryBlob, useStories } from './stories.ts'
-import { delayed, Live, useVoice } from './tell.tsx'
+import { delayed, Live, NameStory, useVoice } from './tell.tsx'
 import type { Language, Text } from './text.ts'
 import { Deck } from './voice.tsx'
 
-type Step = 'idle' | 'choose' | 'new' | 'existing'
+type Step = 'idle' | 'choose' | 'existing'
 type Placed = { id: string; mode: 'new' | 'existing'; memoryId?: string; storyTitle?: string }
 
 /**
@@ -21,8 +21,8 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
   const { stories, arrived, problem: sendingProblem } = useStories()
   const [draftId, setDraftId] = useState<string | null>(null)
   const [step, setStep] = useState<Step>('idle')
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
+  /** A story that has just been created from a recording and may get its name now. */
+  const [naming, setNaming] = useState<string | null>(null)
   const [discarding, setDiscarding] = useState(false)
   const [list, setList] = useState<Memory[] | null>(null)
   const [search, setSearch] = useState('')
@@ -72,21 +72,19 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
   const beginNow = () => {
     setPlaced(null)
     setDiscarding(false)
-    setTitle('')
-    setDescription('')
+    setNaming(null)
     setStep('idle')
     start({ question: null, hold: true })
   }
 
-  const saveNew = () => run(async () => {
+  /** The story is there from this moment, even if the person goes away at once. Its name and description are added to it. */
+  const createNew = () => run(async () => {
     if (!held) return
-    const said = saidForStory()
-    settleDictated()
     const id = held.id
-    await placeStory(id, { title, description, said })
+    await placeStory(id, {})
     setDraftId(null)
     setStep('idle')
-    setPlaced({ id, mode: 'new' })
+    setNaming(id)
   })
 
   const saveExisting = (target: Memory) => run(async () => {
@@ -121,37 +119,21 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
     )
   }
 
-  // 2. Step-by-step placement for a finished recording
+  // 2. The story has been created, and only its name is missing
+  if (naming) {
+    return (
+      <section className="page-block pastel pastel-cream quick-start">
+        <h2>{q.newTitle}</h2>
+        <p className="good" role="status">{arrived[naming] ? q.created : sendingProblem ? delayed(t, sendingProblem) : q.creating}</p>
+        <p>{q.newLead}</p>
+        <NameStory key={naming} t={t} id={naming} button={q.saveNew} onDone={() => { setPlaced({ id: naming, mode: 'new' }); setNaming(null) }} />
+      </section>
+    )
+  }
+
+  // 3. Where a finished recording goes
   if (held) {
     const activeStep: Step = step === 'idle' ? 'choose' : step
-
-    if (activeStep === 'new') {
-      return (
-        <section className="page-block pastel pastel-cream quick-start">
-          <h2>{q.newTitle}</h2>
-          <p>{q.newLead}</p>
-          <Form onSubmit={saveNew}>
-            <label>
-              {t.tell.name}
-              <input name="quick-title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} />
-            </label>
-            <DictateButton t={t} place="quick.title" home="memory:new:title" stays compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
-            <label>
-              {t.memories.aboutStory}
-              <textarea name="quick-desc" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} />
-            </label>
-            <DictateButton t={t} place="quick.description" home="memory:new:description" stays able={user.features.understood} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m))} />
-            <Problem>{error}</Problem>
-            <div className="big">
-              <button type="submit" className="speak-go" disabled={busy}>{q.saveNew}</button>
-            </div>
-            <p className="links">
-              <button type="button" className="link" disabled={busy} onClick={() => setStep('choose')}>{q.back}</button>
-            </p>
-          </Form>
-        </section>
-      )
-    }
 
     if (activeStep === 'existing') {
       const needle = search.trim().toLowerCase()
@@ -166,7 +148,7 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
             <>
               <p>{q.noStories}</p>
               <div className="big">
-                <button type="button" className="speak-go" onClick={() => setStep('new')}>{q.asNew}</button>
+                <button type="button" className="speak-go" disabled={busy} onClick={createNew}>{q.asNew}</button>
               </div>
             </>
           ) : (
@@ -208,7 +190,7 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
         <Problem>{problem || voice.error || error}</Problem>
         {previewUrl && <Deck t={t} src={previewUrl} ms={held.duration_ms} />}
         <div className="big quick-choices">
-          <button type="button" className="speak-go" disabled={busy} onClick={() => { setTitle(''); setDescription(''); setStep('new') }}>{q.asNew}</button>
+          <button type="button" className="speak-go" disabled={busy} onClick={createNew}>{q.asNew}</button>
           <button type="button" className="quiet" disabled={busy} onClick={() => { setSearch(''); setStep('existing') }}>{q.asAdd}</button>
         </div>
         {discarding ? (
@@ -228,7 +210,7 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
     )
   }
 
-  // 3. Just saved: show confirmation and link to open the story
+  // 4. Just saved: show confirmation and link to open the story
   if (placed) {
     const doneMemory = arrived[placed.id]
     const targetId = doneMemory?.id ?? placed.memoryId
@@ -249,7 +231,7 @@ export function QuickRecord({ t, user, language }: { t: Text; user: User; langua
     )
   }
 
-  // 4. Default idle state: one big green button to start immediately
+  // 5. Default idle state: one big green button to start immediately
   return (
     <section className="page-block pastel pastel-mint quick-start">
       <h2>{q.title}</h2>

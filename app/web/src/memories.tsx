@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type Assistant, type Close, type Listener, type Memory, type Participant, type Relative, type Sign, type User } from './api.ts'
-import { AssistantFacts, AssistantPart, useAssistant } from './assistant.tsx'
+import { AssistantFacts, IntoWords, useAssistant, WrittenDown } from './assistant.tsx'
 import { AskedAbout, AskedYou, Listeners, useFresh } from './people.tsx'
 import { InCollections } from './life.tsx'
 import { ThemeLinks, Themes } from './themes.tsx'
@@ -337,6 +337,9 @@ function Heard({ t, language, memory, owner }: { t: Text; language: Language; me
 }
 
 const DESC_MAX_MS = 2 * 60_000
+const Pencil = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19zM14 6l4 4" /></svg>
+/** Leads down to a part of the same page. */
+const lookAt = (part: string) => document.getElementById(part)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
 
 /** For a field that was dictated and left without an answer. What has been written there meanwhile stays. */
 export async function fillStory(id: string, field: 'title' | 'when', words: string) {
@@ -490,7 +493,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
 
   if (memory.owner) return <Heard t={t} language={language} memory={memory} owner={memory.owner} />
 
-  const save = (name = title) => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title: name, when, description })).memory); settleDictated(); setSaved(true) })
+  const save = () => run(async () => { put((await api<{ memory: Memory }>('PATCH', `/memories/${id}`, { version: memory.version, title, when, description })).memory); settleDictated(); setSaved(true) })
   const beside = `memory:${id}`
   const write = () => { const field = document.querySelector<HTMLTextAreaElement>('[name=description]'); field?.focus(); field?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
   const waiting = stories.some((s) => s.memory === id)
@@ -498,16 +501,28 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
   return (
     <section className="card wide">
       <Help t={t} topic="memory" showBack />
-      <h1>{nameOf(t, memory)} <SaidBy t={t} beside={beside} field="title" /></h1>
-      <p>{memory.when && <><b>{memory.when}</b> <SaidBy t={t} beside={beside} field="when" /><br /></>}{memory.when && `${t.life.recorded} `}{day(language, memory.recorded_at)}{lasting(memory)}<br />{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYou}</p>
+      <div className="title-row">
+        <h1>{nameOf(t, memory)} <SaidBy t={t} beside={beside} field="title" /></h1>
+        <button type="button" className="pencil" aria-label={t.memories.edit} title={t.memories.edit} onClick={() => lookAt('story-details')}><Pencil /></button>
+      </div>
+      <p>{memory.when && <><b>{memory.when}</b> <SaidBy t={t} beside={beside} field="when" /><br /></>}{memory.when && `${t.life.recorded} `}{day(language, memory.recorded_at)}{lasting(memory)}</p>
+      <p><button type="button" className="quiet small-btn" onClick={() => lookAt('who-hears')}>{shared ? `${t.people.openTo}: ${shared}` : t.memories.onlyYouShort} <span aria-hidden="true">›</span></button></p>
       {memory.participants && memory.participants.length > 0 && (
         <p className="story-participants"><b>{t.memories.participantsHeader}:</b> <Names t={t} beside={`memory:${memory.id}`} names={memory.participants.map((p) => p.name)} /></p>
       )}
       <ThemeLinks t={t} themes={memory.themes ?? []} beside={beside} />
       {memory.circle && <p><a className="quiet button" href={`#/circle/${memory.circle}`}>{t.circle.partOf}</a></p>}
       {memory.description && <p className="story-desc">{memory.description} <SaidBy t={t} beside={beside} field="description" /></p>}
-      <Legend t={t} showWaiting />
+      <section className="page-block go-on">
+        <h2>{t.memories.continueTitle}</h2>
+        <p>{t.memories.continueLead}</p>
+        <div className="go-on-ways">
+          <a className="choice-btn speak-go" href={`#/answer/${id}`}>{t.assistant.more}</a>
+          <a className="choice-btn talk" href={`#/talk/${id}`}>{t.talk.aboutStory}</a>
+        </div>
+      </section>
       <Everything t={t} memory={memory} />
+      <Legend t={t} showWaiting />
       <Recordings t={t} memory={memory} own={{ state: helper, onChange: setHelper }} />
       {waiting && <div className="entry-wrap"><p className="panel" role="status">{problem ? delayed(t, problem) : t.tell.sending}</p></div>}
       <div className="story-photos-wrap">
@@ -525,14 +540,13 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
           onChange={(next) => setMemory((cur) => (cur ? { ...cur, photos: next } : cur))}
         />
       </div>
-      {/* Those who are close come before the assistant. */}
       <AskedYou t={t} video={video} memory={id} changed={latest} />
-      <AssistantPart t={t} memory={memory} state={helper} setState={setHelper} onName={save} />
+      <IntoWords t={t} memory={memory} state={helper} setState={setHelper} />
 
       <div className="story-sections">
         <Listeners key={gathered} t={t} user={user} memory={memory.id} onChange={setShared} />
 
-        <section className="story-section">
+        <section className="story-section" id="story-details">
           <h2>{t.memories.entry.detailsTitle}</h2>
           <div className="topic-part details pastel pastel-cream">
           <Form onSubmit={() => save()}>
@@ -549,6 +563,7 @@ export function MemoryPage({ t, user, language, id, video, able, onLeave }: { t:
             <p className="row"><button className="main" disabled={busy || !dirty}>{t.profile.save}</button> <span role="status">{saved ? t.profile.saved : ''}</span></p>
           </Form>
           <Themes t={t} memory={memory.id} texts={helper?.transcript.length} onChange={setMemory} />
+          <WrittenDown t={t} memory={memory.id} state={helper} setState={setHelper} />
           <StoryLanguage t={t} user={user} memory={memory} onChange={(m, a) => { setMemory(m); setHelper(a) }} />
           <ParticipantsEditor t={t} memory={memory} onChange={setMemory} onShared={() => setGathered((n) => n + 1)} />
           <InCollections t={t} memory={memory.id} onChange={() => setGathered((n) => n + 1)} />

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Invite, useAssistant } from './assistant.tsx'
-import { api, type Assistant, type Memory, type User } from './api.ts'
+import { api, type Memory, type User } from './api.ts'
 import { Form, Problem, useAction, useHere } from './parts.tsx'
-import { applyDictated, DictateButton, intoEmpty, saidForStory, settleDictated } from './notes.tsx'
+import { applyDictated, DictateButton, saidForStory, settleDictated } from './notes.tsx'
 import { NotNeeded, record, type Recording } from './recorder.ts'
 import { useAwake } from './awake.ts'
 import { OfferToShare } from './people.tsx'
@@ -102,12 +102,58 @@ export function useVoice(t: Text, user: User, kind: Kind, onStory: (id: string) 
   }
 }
 
+/**
+ * The name and the description of a story that is already there. What is typed or dictated is saved by itself, also when the person
+ * simply goes away, so the button only says that they are ready. `save` is for those who lead the person on before that.
+ */
+export function NameStory({ t, id, title: first = '', description: more = '', button, save, onDone }: { t: Text; id: string; title?: string; description?: string; button: string; save?: React.RefObject<(() => Promise<unknown>) | null>; onDone: () => void }) {
+  const [title, setTitle] = useState(first)
+  const [description, setDescription] = useState(more)
+  const { busy, error, run } = useAction(t)
+  const now = useRef({ title, description })
+  now.current = { title: title.trim(), description: description.trim() }
+  // What was written before the recording has gone with it.
+  const kept = useRef({ title: first.trim(), description: more.trim() })
+  const keep = async (said: SaidForStory[] = []) => {
+    const { title, description } = now.current
+    const before = kept.current
+    const fresh = { title: title === before.title ? '' : title, description: description === before.description ? '' : description }
+    if (!fresh.title && !fresh.description && !said.length) return
+    kept.current = { title, description }
+    try { await nameStory(id, fresh.title, fresh.description, said) } catch (e) { kept.current = before; throw e }
+  }
+  const finish = () => { const said = saidForStory(); settleDictated(); return keep(said) }
+  const last = useRef(finish)
+  last.current = finish
+  useEffect(() => {
+    if (save) save.current = () => last.current()
+    return () => { last.current().catch(() => {}) }
+  }, [])
+  useEffect(() => {
+    const timer = setTimeout(() => { keep().catch(() => {}) }, 1000)
+    return () => clearTimeout(timer)
+  }, [title, description])
+  return (
+    <Form onSubmit={() => run(async () => { await finish(); onDone() })}>
+      <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
+      <DictateButton t={t} place="title" home="memory:new:title" accept={(w, said) => nameStory(id, (w ?? now.current.title).slice(0, 200), '', said)} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
+      <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
+      <DictateButton t={t} place="description" home="memory:new:description" accept={(w, said) => nameStory(id, '', (w ?? now.current.description).slice(0, 5000), said)} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
+      <p className="hint after" style={{ marginBottom: '1rem' }}>{t.tell.nameHint}</p>
+      <Problem>{error}</Problem>
+      <div className="big">
+        <button className="main" disabled={busy}>{button}</button>
+      </div>
+    </Form>
+  )
+}
+
 export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user: User; onUser: (u: User) => void; kind: Kind; answer?: { memory?: string; aboutTitle?: string; question: { id: string; text: string; voice?: { duration_ms: number } | null } | null; from?: { id: string; name: string; ai: boolean }; shared: boolean }; onDone: (memory?: string) => void }) {
   const [finished, setFinished] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const { recording, paused, problem, start, stop, pause, ...voice } = useVoice(t, user, kind, setFinished)
-  const { busy, error, run } = useAction(t)
+  const naming = useRef<(() => Promise<unknown>) | null>(null)
   const { arrived, problem: sending } = useStories()
   const memory = finished ? arrived[finished] : undefined
   const [helper] = useAssistant(answer?.memory ? undefined : memory?.id)
@@ -138,7 +184,6 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
 
   if (finished) {
     const here = Boolean(memory)
-    const name = () => { const said = saidForStory(); settleDictated(); return nameStory(finished, title.trim(), description.trim(), said) }
     return (
       <section className="card tell-card">
         <h1>{t.tell.thanks}</h1>
@@ -151,19 +196,9 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
           {!answer?.memory && (
             <>
               {memory && answer?.from && offered === null && <OfferToShare t={t} memory={memory.id} person={answer.from} onAnswer={setOffered} />}
-              {memory && (!answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { await name(); onDone(memory.id) } }} />}
+              {memory && (!answer?.from || offered !== null) && helper?.available && !helper.asked_before && <Invite t={t} memory={memory.id} onAnswer={async (s) => { if (s.allowed) { await naming.current?.(); onDone(memory.id) } }} />}
               <section className="page-block pastel pastel-cream">
-                <Form onSubmit={() => run(async () => { await name(); onDone(helper?.allowed ? memory?.id : undefined) })}>
-                  <label>{t.tell.name}<input name="title" maxLength={200} value={title} placeholder={t.tell.nameExample} onChange={(e) => setTitle(e.target.value)} /></label>
-                  <DictateButton t={t} place="title" home="memory:new:title" accept={async (w, said) => nameStory(finished, intoEmpty('', (w ?? title).trim()), '', said)} compact hasText={Boolean(title.trim())} onText={(w, m) => setTitle((prev) => applyDictated(prev, w, m).slice(0, 200))} />
-                  <label>{t.memories.aboutStory}<textarea name="description" maxLength={5000} rows={3} value={description} placeholder={t.memories.aboutStoryPlaceholder} onChange={(e) => setDescription(e.target.value)} /></label>
-                  <DictateButton t={t} place="description" home="memory:new:description" accept={async (w, said) => nameStory(finished, '', intoEmpty('', (w ?? description).trim()), said)} hasText={Boolean(description.trim())} onText={(w, m) => setDescription((prev) => applyDictated(prev, w, m).slice(0, 5000))} />
-                  <p className="hint after" style={{ marginBottom: '1rem' }}>{t.tell.nameHint}</p>
-                  <Problem>{error}</Problem>
-                  <div className="big">
-                    <button className="main" disabled={busy}>{t.tell.done}</button>
-                  </div>
-                </Form>
+                <NameStory t={t} id={finished} title={title} description={description} save={naming} button={t.tell.done} onDone={() => onDone(helper?.allowed ? memory?.id : undefined)} />
               </section>
             </>
           )}
@@ -246,13 +281,12 @@ export function Tell({ t, user, onUser, kind, answer, onDone }: { t: Text; user:
   )
 }
 
-/** An answer to the question of the assistant, or simply an addition to the story. */
+/** An addition to the story. The questions of the assistant are only in a conversation with it. */
 export function Answer({ t, user, onUser, memory, onDone }: { t: Text; user: User; onUser: (u: User) => void; memory: string; onDone: (memory?: string) => void }) {
-  const [state, setState] = useState<{ question: { id: string; text: string } | null; shared: boolean } | null>(null)
-  // The question stays on the screen as it was when the person came here.
+  const [state, setState] = useState<{ question: null; shared: boolean } | null>(null)
   useEffect(() => {
-    Promise.all([api<Assistant>('GET', `/memories/${memory}/assistant`), api<{ memory: Memory }>('GET', `/memories/${memory}`)])
-      .then(([s, m]) => setState({ question: s.question, shared: Boolean(m.memory.access?.people) }), () => setState({ question: null, shared: false }))
+    api<{ memory: Memory }>('GET', `/memories/${memory}`)
+      .then((m) => setState({ question: null, shared: Boolean(m.memory.access?.people) }), () => setState({ question: null, shared: false }))
   }, [memory])
   return !state ? null : <Tell t={t} user={user} onUser={onUser} kind="audio" answer={{ memory, ...state }} onDone={onDone} />
 }

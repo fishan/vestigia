@@ -287,9 +287,15 @@ export async function readStoryBlob(id: string, parts: number, mime: string) {
   return chunks.length ? new Blob(chunks, { type: mime }) : null
 }
 
-/** Works both before and after the story has reached the archive. */
-export async function nameStory(id: string, title: string, description = '', said: SaidForStory[] = []) {
-  if (!title && !description) return
+let naming: Promise<unknown> = Promise.resolve()
+/** Works both before and after the story has reached the archive. One after another: two at once would be a conflict. */
+export function nameStory(id: string, title: string, description = '', said: SaidForStory[] = []) {
+  const done = naming.then(() => giveName(id, title, description, said))
+  naming = done.catch(() => {})
+  return done
+}
+async function giveName(id: string, title: string, description: string, said: SaidForStory[]) {
+  if (!title && !description && !said.length) return
   const edit: Partial<Story> = {}
   if (title) edit.title = title
   if (description) edit.description = description
@@ -303,7 +309,7 @@ export async function nameStory(id: string, title: string, description = '', sai
     const patch: { version: number; title?: string; description?: string } = { version: memory.version }
     if (title) patch.title = title
     if (description) patch.description = description
-    show({ arrived: { ...state.arrived, [id]: (await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, patch)).memory } })
+    if (title || description) show({ arrived: { ...state.arrived, [id]: (await api<{ memory: Memory }>('PATCH', `/memories/${memory.id}`, patch)).memory } })
     await keepSaid(memory.id, said)
   }
 }

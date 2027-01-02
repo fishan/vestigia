@@ -49,7 +49,9 @@ type Tab = 'profile' | 'life' | 'tree'
 
 /** Unified "About me" hub: visiting card + 4 life chapters + Timeline of life + Family tree, without crowding the top menu. */
 export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }: { t: Text; user: User; onUser: (u: User) => void; language: Language; initialTab?: Tab; focusTreeId?: string }) {
-  const [tab, setTab] = useState<Tab>(initialTab ?? 'profile')
+  // The part is in the address: whoever opens a story from the timeline comes back to the timeline.
+  const tab: Tab = initialTab ?? 'profile'
+  const setTab = (next: Tab) => { location.hash = next === 'profile' ? '#/about' : `#/about/${next}` }
   const [treeFocusId, setTreeFocusId] = useState<string | undefined>(focusTreeId)
   const [about, setAbout] = useState<About | null>(null)
   const [tree, setTree] = useState<Relative[]>([])
@@ -68,7 +70,6 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
   const { busy, error, run } = useAction(t)
 
   useEffect(() => {
-    if (initialTab) setTab(initialTab)
     if (focusTreeId) setTreeFocusId(focusTreeId)
   }, [initialTab, focusTreeId])
 
@@ -95,7 +96,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
 
   // Words dictated here and not saved lead back to the form they were said for.
   const soughtPage = useSoughtPage()
-  useEffect(() => { if (/^#\/about(\/|$)/.test(soughtPage)) { setTab(soughtPage === '#/about/tree' ? 'tree' : soughtPage === '#/about/life' ? 'life' : 'profile'); setPreview(false) } }, [soughtPage])
+  useEffect(() => { if (/^#\/about(\/|$)/.test(soughtPage)) setPreview(false) }, [soughtPage])
   useSought('#/about|self', () => setEditName(true))
   useSought('#/about|line', ([chapter, kind]) => setOpen((cur) => cur ?? { at: about!.items.length, chapter: chapter!, line: { kind: kind as AboutLine['kind'], text: '', when: '', id: crypto.randomUUID() } }), about !== null)
   useEffect(() => () => liveGreeting?.stop(), [liveGreeting])
@@ -209,7 +210,7 @@ export function AboutPage({ t, user, onUser, language, initialTab, focusTreeId }
         </button>
       </div>
 
-      {tab === 'life' && <LifeView t={t} language={language} showAboutHint={false} onShowInTree={(relId) => { setTreeFocusId(relId); setTab('tree') }} />}
+      {tab === 'life' && <LifeView t={t} language={language} showAboutHint={false} onShowInTree={(relId) => { location.hash = `#/about/tree/${relId}` }} />}
       {tab === 'tree' && <FamilyTree t={t} user={user} ownerAvatar={myAvatarUrl} focusId={treeFocusId} />}
 
       {tab === 'profile' && (

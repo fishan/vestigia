@@ -5,6 +5,7 @@ import { Form, Named, Problem, useAction } from './parts.tsx'
 import { applyDictated, DictateButton, saidForStory, settleDictated, useSought } from './notes.tsx'
 import { SaidBy } from './said.tsx'
 import { SpaceLeft } from './space.tsx'
+import { finishAt, replacePage } from './way.ts'
 import { useStories, type SaidForStory } from './stories.ts'
 import { delayed, Live, useVoice } from './tell.tsx'
 import { useFresh } from './people.tsx'
@@ -170,7 +171,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
       } else {
         // The first answer has become a story: from now on the conversation has an address, and can be continued later.
         if (!(await api<Assistant>('GET', `/memories/${came.id}/assistant`)).talk) await api('PUT', `/memories/${came.id}/talk`, { on: true })
-        location.replace(`#/talk/${came.id}`)
+        replacePage(`#/talk/${came.id}`)
       }
     })
   }, [came])
@@ -196,7 +197,7 @@ export function TalkPage({ t, user, onUser, id }: { t: Text; user: User; onUser:
   useEffect(() => { if (id && talking) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [question?.text, sent, count, Boolean(voice.recording), state?.state])
 
   const change = (method: 'PUT' | 'POST', path: string, body: object) => run(async () => setState(await api<Assistant>(method, `/memories/${id}/${path}`, body)))
-  const finish = () => run(async () => { leaving.current = true; await api('PUT', `/memories/${id}/talk`, { on: false }); location.hash = `#/memory/${id}` })
+  const finish = () => run(async () => { leaving.current = true; await api('PUT', `/memories/${id}/talk`, { on: false }); finishAt(`#/memory/${id}`) })
   const elsewhere = <p className="hint after later">{t.talk.elsewhere} <a className="link" href={id ? `#/chat/${id}` : '#/chat'}>{t.chat.title}</a></p>
 
   if (id ? state?.available === false : available === false) return <section><h1>{t.talk.title}</h1><p className="lead">{(memory?.language ?? user.speech_language) === 'und' ? t.speech.noTalk : t.talk.impossible}</p>{!id && <SpeechChoice t={t} user={user} onUser={(u) => { onUser(u); location.reload() }} />}<p className="row"><a className="main button" href={id ? `#/answer/${id}` : '#/tell/audio'}>{t.memories.byVoice}</a></p>{elsewhere}</section>

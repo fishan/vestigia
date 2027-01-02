@@ -174,10 +174,10 @@ People cannot be searched for. Links, addresses, and long numbers are refused in
 
 | Request | Who | What it does |
 |---|---|---|
-| `GET /memories/{id}/assistant` | O | What it is doing, one question, a suggested title, facts, and the text |
-| `PUT /memories/{id}/consents` | O | Allow the assistant to listen or tell it to stop; `remember` covers new stories |
+| `GET /memories/{id}/assistant` | O | What it is doing, the question of the conversation (`null` outside it), facts, and the text |
+| `PUT /memories/{id}/consents` | O | Allow the voice to be written down in words, or stop it; `remember` covers new stories |
 | `GET`, `PUT /memories/{id}/donations` | O | Whether this story may serve `science` and `ai_training`: two separate answers, both `false` at first. If others are marked in the story, a tick is refused with `others_speak` |
-| `POST /memories/{id}/assistant/skip` | O | Another question, or no more questions |
+| `POST /memories/{id}/assistant/skip` | O | Another question in the conversation |
 | `POST /talk` | U | Someone has come to talk: the models get ready |
 | `POST /talk/topics` | U | Name a `topic`, or ask to suggest one (`before`: suggestions already seen). Returns `id` |
 | `GET /talk/topics/{id}` | U | The first `question` about it, or `null` while the assistant is thinking. Kept encrypted for a day |
@@ -272,7 +272,7 @@ Every `/admin/*` request that changes something needs a `reason` in its body (fo
 2. The device records and stores the parts locally while sending them.
    If the device goes silent for a day, the server saves the story from the parts it has.
 3. `complete` compares hashes. Only after a match may the device erase its copy.
-4. If there is consent, transcription starts. The assistant asks at most one question at a time.
+4. If there is consent, transcription starts. The assistant asks questions only in a conversation, one at a time.
 5. `structure` suggests facts marked `source: "ai"`.
 6. The person corrects them and calls `confirm`.
 7. Access stays `private` until the person changes it.

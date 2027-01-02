@@ -114,8 +114,8 @@ export function AssistantFacts({ t, state, memory, onChange }: { t: Text; state:
   )
 }
 
-/** On the story page: keeps transcription and the "Continue" block, without pushing AI questions or "thinking" onto the story. */
-export function AssistantPart({ t, memory, state, setState, onName }: { t: Text; memory: Memory; state: Assistant | null; setState: (s: Assistant) => void; onName: (title: string) => void }) {
+/** On the story page: the voice is turned into text. The assistant itself works only in a conversation and is not called from here. */
+export function IntoWords({ t, memory, state, setState }: { t: Text; memory: Memory; state: Assistant | null; setState: (s: Assistant) => void }) {
   const { busy, error, run } = useAction(t)
   const send = useCallback((work: () => Promise<Assistant>) => run(async () => setState(await work())), [run, setState])
   return (
@@ -134,40 +134,18 @@ export function AssistantPart({ t, memory, state, setState, onName }: { t: Text;
         </div>
       )}
       <Problem>{error}</Problem>
-      {state && !memory.title && state.title && (
-        <div className="entry-wrap">
-          <div className="panel"><p>{t.assistant.name}</p><button type="button" className="provider" onClick={() => onName(state.title)}>{state.title}</button></div>
-        </div>
-      )}
-
-      <div className="entry-wrap">
-        <section className="page-block">
-          <h2>{t.memories.continueTitle}</h2>
-          <div className="sub-grid">
-            <div className="sub-card pastel pastel-cream">
-              <h3>{t.assistant.more}</h3>
-              <p>{t.memories.addMoreLead}</p>
-              <div className="sub-actions">
-                <a className="choice-btn voice" href={`#/answer/${memory.id}`}>{t.assistant.more}</a>
-              </div>
-            </div>
-            <div className="sub-card pastel pastel-sky">
-              <h3>{t.talk.aboutStory}</h3>
-              <p>{t.memories.talkMoreLead}</p>
-              <div className="sub-actions">
-                <a className="choice-btn talk" href={`#/talk/${memory.id}`}>{t.memories.talkGo}</a>
-              </div>
-            </div>
-          </div>
-          {state?.available && state.asked_before && (
-            <p className="links">
-              {state.allowed
-                ? <button type="button" className="link" disabled={busy} onClick={() => send(() => consent(memory.id, false))}>{t.assistant.stop}</button>
-                : <button type="button" className="link" disabled={busy} onClick={() => send(() => consent(memory.id, true))}>{t.assistant.call}</button>}
-            </p>
-          )}
-        </section>
-      </div>
     </>
   )
+}
+
+/** Among the details of a story: whether its voice is turned into text. The answer can be changed on any day. */
+export function WrittenDown({ t, memory, state, setState }: { t: Text; memory: string; state: Assistant | null; setState: (s: Assistant) => void }) {
+  const { busy, error, run } = useAction(t)
+  return state?.available && state.asked_before ? (
+    <div className="section-sub">
+      <h3>{t.assistant.words}</h3>
+      <label className="tick"><input type="checkbox" name="written" checked={state.allowed} disabled={busy} onChange={(e) => { const on = e.target.checked; run(async () => setState(await consent(memory, on))) }} /><span>{t.assistant.write}<small>{t.assistant.writeHint}</small></span></label>
+      <Problem>{error}</Problem>
+    </div>
+  ) : null
 }

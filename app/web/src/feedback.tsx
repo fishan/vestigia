@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
+import { BackButton } from './help.tsx'
 import { Form, Problem, useAction } from './parts.tsx'
 import type { Text } from './text.ts'
 import { applyDictated, DictateButton, sendSpoken, useSpokenIn } from './notes.tsx'
@@ -119,6 +120,7 @@ export function TesterPage({ t }: { t: Text }) {
   const x = f.tester
   return (
     <section className="card wide tester-page">
+      <div className="help"><div className="help-bar"><BackButton t={t} /></div></div>
       <h1>{x.title}</h1>
       <p className="lead">{x.lead}</p>
       <div className="page-blocks">

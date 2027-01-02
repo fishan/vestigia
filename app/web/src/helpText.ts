@@ -29,7 +29,7 @@ export const helpEn: Help = {
     tell: [
       ['Title and description', 'You may write or dictate “What shall we call it?” and “What this story is about” before recording, or leave them empty and fill them in later.'],
       ['How to record', 'Press “Start recording” and speak. You can pause and continue at any time. When you have said everything, press “Finish”.'],
-      ['Language of the story', 'Check “Language of the story” before starting so the assistant writes your words down accurately.'],
+      ['Language of the story', 'Check “Language of the story” before starting so that your words are written down accurately.'],
       ['Where the story goes', 'Into your private archive. Only you hear it, until you open it to close people.'],
     ],
     answer: [
@@ -62,12 +62,14 @@ export const helpEn: Help = {
       ['Everything in one place', 'Each card shows length, questions, and listeners, and lets you open, add a voice part, or change access without leaving the list.'],
     ],
     memory: [
-      ['The voice and the text', 'The voice is the main thing, and it never changes. Press “Read in words” to see or correct the text written down by the assistant.'],
+      ['The voice and the text', 'The voice is the main thing, and it never changes. Press “Read in words” to see or correct the text written down by the program.'],
       ['Listen to everything', 'If the story has questions or additions, press “Listen to everything”: the story, the questions, and the answers will follow one another by themselves. A question that was only written is read aloud by your device, if it can.'],
       ['What the colours mean', 'The story itself, answered questions from close people, assistant questions, and waiting questions each have their own colour shown in the legend at the top.'],
       ['Who may listen', 'Mark close people under “Who may listen”. They will hear the voice and see the text. Remove the mark, and the story closes for them.'],
       ['Story details', 'Under “Story details” you can change the title, year, description, themes, language, collections, and mark “Who else spoke in this story”. Under “Photographs for this story” you can attach up to 5 photographs with captions and years.'],
-      ['Continue or delete', 'Under “Continue this story” you can add another voice part or talk with the assistant. A deleted story can be restored for two weeks.'],
+      ['Continue', 'At the top, under “Continue this story”, you can add another voice part or press “Remember with the assistant”. The assistant works only in that conversation and never in the story itself.'],
+      ['Edit quickly', 'The pencil beside the title leads down to “Story details”. The button under the date shows who can listen and leads to “Who may listen”.'],
+      ['Delete', 'A deleted story can be restored for two weeks.'],
     ],
     heard: [
       ['Whose story this is', 'It belongs to the person who tells it and has opened it to you. That person may close it at any time.'],
@@ -76,9 +78,9 @@ export const helpEn: Help = {
       ['Warmth and questions', 'The storyteller will see that you listened. Below the story you can “Thank the storyteller” or press “Ask about this story”.'],
     ],
     language: [
-      ['What happens', 'The assistant listens to the story again in the language you have chosen, if you have let it listen. The old text stays until the new one is ready.'],
+      ['What happens', 'The program listens to the story again in the language you have chosen, if you have let it write your words down. The old text stays until the new one is ready.'],
       ['What does not change', 'Your voice, the texts you have corrected, and the names, places, and dates you have confirmed.'],
-      ['What goes away', 'The guesses of the assistant that you have not confirmed, and its unanswered question. It will think of them anew.'],
+      ['What goes away', 'Names, places, and years that the program has noted and you have not confirmed. It will look for them anew.'],
       ['If you choose “Another language”', 'The story stays as a voice, and close people hear it as before. The text a program wrote is removed, because it could not understand the words. The one you have corrected stays.'],
       ['Can I change it back?', 'Yes, on any day and as many times as you need.'],
     ],
@@ -144,7 +146,7 @@ export const helpEn: Help = {
       ['Can I change my mind?', 'Yes, on any day. Only your last saved wishes count.'],
     ],
     settings: [
-      ['Language and assistant', 'At the top under “Language and assistant”, set the language of the pages, the language you tell stories in, assistant settings, and letters. Your name is edited on “About me”.'],
+      ['Language and text', 'At the top under “Language and text”, set the language of the pages, the language you tell stories in, whether new stories are written down in words, and letters. Your name is edited on “About me”.'],
       ['Appearance', 'Under “Appearance”, pick one of six colour themes, text size, or press “Choose another font”. Changes apply immediately on this device.'],
       ['Ways to sign in', 'Keep at least two ways under “Ways to sign in” so you never lose access to your archive.'],
       ['Archive in the future', 'Under “The archive in the future: who inherits your memories”, choose a keeper and record your wishes for the future.'],
@@ -197,7 +199,7 @@ export const helpRu: Help = {
     tell: [
       ['Название и описание', 'До начала записи можно написать или надиктовать «Как его назовём?» и «О чём этот рассказ», а можно оставить пустым и заполнить потом.'],
       ['Как записать', 'Нажмите «Начать запись» и говорите. Можно ставить паузу и продолжать. Когда всё сказано, нажмите «Закончить».'],
-      ['Язык рассказа', 'Проверьте «Язык рассказа» перед началом, чтобы помощник правильно записал ваши слова.'],
+      ['Язык рассказа', 'Проверьте «Язык рассказа» перед началом, чтобы ваши слова записались правильно.'],
       ['Куда попадёт рассказ', 'В ваш личный архив. Его слышите только вы, пока не откроете близким.'],
     ],
     answer: [
@@ -230,12 +232,14 @@ export const helpRu: Help = {
       ['Всё под рукой', 'В каждой карточке видны длительность, вопросы и слушатели: можно сразу открыть рассказ, дополнить голосом или изменить доступ.'],
     ],
     memory: [
-      ['Голос и текст', 'Главное здесь голос, и он не меняется никогда. Нажмите «Прочитать словами», чтобы увидеть или поправить текст, который записал помощник.'],
+      ['Голос и текст', 'Главное здесь голос, и он не меняется никогда. Нажмите «Прочитать словами», чтобы увидеть или поправить текст, который записала программа.'],
       ['Прослушать всё', 'Если в рассказе есть вопросы или дополнения, нажмите «Прослушать всё»: рассказ, вопросы и ответы прозвучат друг за другом сами. Вопрос, который был только написан, прочитает вслух ваше устройство, если умеет.'],
       ['Что значат цвета', 'У самого рассказа, отвеченных вопросов близких, вопросов помощника и ждущих ответа свои цвета: подсказка стоит вверху страницы.'],
       ['Кто может слушать', 'Отметьте близких в разделе «Кто может слушать». Они услышат голос и увидят текст. Снимете отметку, и рассказ закроется.'],
       ['Детали рассказа', 'В блоке «Детали рассказа» меняются название, годы, описание, темы, язык, коллекции и отметка «Кто ещё участвовал в рассказе». В блоке «Фотографии к рассказу» можно приложить до 5 снимков с подписью и годом.'],
-      ['Продолжить или удалить', 'В блоке «Продолжить» можно дополнить рассказ или побеседовать с помощником. Удалённый рассказ можно вернуть в течение двух недель.'],
+      ['Продолжить', 'Вверху, в блоке «Продолжить», можно дополнить рассказ или нажать «Вспомнить с помощником». Помощник работает только в этой беседе, в самом рассказе его нет.'],
+      ['Быстро поправить', 'Карандаш рядом с названием ведёт вниз, к деталям рассказа. Кнопка под датой показывает, кому рассказ открыт, и ведёт к разделу «Кто может слушать».'],
+      ['Удалить', 'Удалённый рассказ можно вернуть в течение двух недель.'],
     ],
     heard: [
       ['Чей это рассказ', 'Он принадлежит тому, кто рассказывает и открыл его вам. Автор может закрыть его в любой день.'],
@@ -244,9 +248,9 @@ export const helpRu: Help = {
       ['Благодарность и вопросы', 'Рассказчик увидит, что вы послушали. Ниже можно «Поблагодарить за рассказ» или нажать «Спросить об этом рассказе».'],
     ],
     language: [
-      ['Что произойдёт', 'Помощник послушает рассказ заново, уже на выбранном языке, если вы разрешили ему слушать. Прежний текст останется, пока не готов новый.'],
+      ['Что произойдёт', 'Программа послушает рассказ заново, уже на выбранном языке, если вы разрешили записывать его словами. Прежний текст останется, пока не готов новый.'],
       ['Что не изменится', 'Ваш голос, тексты, которые вы исправили, а также имена, места и даты, которые вы подтвердили.'],
-      ['Что исчезнет', 'Догадки помощника, которых вы не подтвердили, и его вопрос без ответа. Он подумает над ними заново.'],
+      ['Что исчезнет', 'Имена, места и годы, которые отметила программа, а вы не подтвердили. Она поищет их заново.'],
       ['Если выбрать «Другой язык»', 'Рассказ останется голосом, и близкие услышат его, как и раньше. Текст, который записала программа, уберётся: слов этого языка она не поняла. Исправленный вами останется.'],
       ['Можно ли вернуть как было?', 'Да, язык можно изменить в любой день и сколько угодно раз.'],
     ],
@@ -312,7 +316,7 @@ export const helpRu: Help = {
       ['Можно ли передумать?', 'Да, в любой день. Действуют только последние сохранённые пожелания.'],
     ],
     settings: [
-      ['Язык и помощник', 'Вверху в блоке «Язык и помощник» задаются язык страниц, язык рассказов, настройки помощника и письма сообщества. Ваше имя меняется на странице «О себе».'],
+      ['Язык и текст', 'Вверху в блоке «Язык и текст» задаются язык страниц, язык рассказов, записывать ли новые рассказы словами, и письма сообщества. Ваше имя меняется на странице «О себе».'],
       ['Внешний вид', 'В блоке «Внешний вид» выбираются одна из шести цветовых тем, размер текста или кнопка «Выбрать другой шрифт». Всё меняется сразу на этом устройстве.'],
       ['Способы входа', 'Лучше иметь хотя бы два способа в блоке «Способы входа», чтобы никогда не потерять доступ к архиву.'],
       ['Архив на будущее', 'В блоке «Архив на будущее: кому передать воспоминания» можно выбрать хранителя архива и записать пожелания на будущее.'],
