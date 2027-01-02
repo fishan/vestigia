@@ -96,7 +96,7 @@ export const helpEn: Help = {
       ['Whose recordings they are', 'Each person owns their own recordings. Everything you say stays in your archive, and only you can delete it.'],
     ],
     circle: [
-      ['How to take part', 'Press “Add my voice” to tell what you remember, or “Ask somebody” to ask a participant a question.'],
+      ['How to take part', 'Press “Tell what I remember” to add your own story, or “Ask somebody” to ask a participant a question.'],
       ['Questions', 'Everyone in the shared memory sees the question and hears the answer.'],
       ['If someone joins later', 'What you said before opens to a newcomer only if you agree.'],
       ['If you leave', 'Your recordings stay in your archive, and the others will no longer hear them here.'],
@@ -265,13 +265,13 @@ export const helpRu: Help = {
       ['Можно ли вернуть как было?', 'Да, язык можно изменить в любой день и сколько угодно раз.'],
     ],
     circles: [
-      ['Что это такое', 'Одна тема на нескольких близких. Каждый добавляет свой голос, когда ему удобно, собираться одновременно не нужно.'],
+      ['Что это такое', 'Одна тема на нескольких близких. Каждый рассказывает своё, когда ему удобно, собираться одновременно не нужно.'],
       ['Как начать', 'Напишите или надиктуйте «О чём хочется вспомнить вместе?», отметьте близких и нажмите «Вспоминать вместе».'],
       ['Кто это слышит', 'Только приглашённые участники, и все они слышат друг друга.'],
       ['Чьи это записи', 'Того, кто говорит. Сказанное вами хранится в вашем архиве, и удалить его можете только вы.'],
     ],
     circle: [
-      ['Как участвовать', 'Нажмите «Добавить свой голос», чтобы рассказать своё, или «Задать вопрос», чтобы спросить кого-то из участников.'],
+      ['Как участвовать', 'Нажмите «Рассказать своё воспоминание», а если хочется спросить кого-то из участников, «Задать вопрос».'],
       ['Вопросы', 'Вопрос видят все участники, и ответ слышат тоже все.'],
       ['Если кто-то придёт позже', 'Сказанное вами раньше откроется новому участнику, только если вы согласны.'],
       ['Если выйти', 'Ваши записи останутся в вашем архиве, но другие больше не смогут их слушать здесь.'],
