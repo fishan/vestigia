@@ -9,6 +9,7 @@ import { Live, NameStory, useVoice } from './tell.tsx'
 import { search, type Item } from './shelf.tsx'
 import type { Language, Text } from './text.ts'
 import { replacePage } from './way.ts'
+import { Confirm, useGuarded } from './ways.tsx'
 
 /**
  * A story is a line of small conversations, and one conversation may be in several stories. Here are the ways between them
@@ -183,23 +184,31 @@ export function StaysIn({ t, memory }: { t: Text; memory: Memory }) {
 }
 
 /** The other choice: the recording takes its place at the end of a story that is already there. Who will hear it is said before, not after. */
-function IntoReady({ t, language, memory, media }: { t: Text; language: Language; memory: Memory; media: Memory['media'][number] }) {
+function IntoReady({ t, user, language, memory, media }: { t: Text; user: User; language: Language; memory: Memory; media: Memory['media'][number] }) {
   const b = t.branches
   const [step, setStep] = useState<'idle' | 'pick' | Item>('idle')
-  const { busy, error, run } = useAction(t)
+  const { busy, error, run, pending, forget } = useGuarded(t)
+  // Who will hear and read it there is asked from the server at this moment.
+  const [seen, setSeen] = useState<{ people: string[]; agents: string[]; links: number; withdrawn: boolean } | null>(null)
+  const at = (to: string) => `/memories/${memory.id}/media/${media.id}/stories/${to}`
+  const choose = (x: Item) => run(async () => { setSeen(await api('GET', at(x.id))); setStep(x) })
   return (
     <section className="page-block into-ready">
       <h2>{b.readyTitle}</h2>
       {step === 'idle' ? <><p>{b.readyLead}</p><p className="row"><button type="button" className="quiet" onClick={() => setStep('pick')}>{b.readyPick}</button></p></>
-        : step === 'pick' ? <PickStory t={t} language={language} title={b.readyWhich} button={b.readyThis} without={[memory.id, ...(media.also ?? []).map((x) => x.id)]} busy={busy} onPick={setStep} onClose={() => setStep('idle')} />
+        : step === 'pick' ? <PickStory t={t} language={language} title={b.readyWhich} button={b.readyThis} without={[memory.id, ...(media.also ?? []).map((x) => x.id)]} busy={busy} onPick={choose} onClose={() => setStep('idle')} />
         : (
           <div className="confirm-inline">
             <p><b>{b.readyConfirm} «{nameOf(t, step)}».</b></p>
-            {step.people.length > 0 && <p>{b.readyHeard} <b>{step.people.map((p) => p.name).join(', ')}</b>.</p>}
+            {Boolean(seen?.people.length) && <p>{media.question ? b.readyHeardAsked : b.readyHeard} <b>{seen!.people.join(', ')}</b>.</p>}
+            {Boolean(seen?.agents.length) && <p>{b.readyRead} <b>{seen!.agents.join(', ')}</b>.</p>}
+            {Boolean(seen?.links) && <p>{b.readyLinks}</p>}
+            {seen?.withdrawn && <p>{b.readyWithdrawn}</p>}
             <p className="row">
-              <button type="button" className="main" disabled={busy} onClick={() => run(async () => { await api('PUT', `/memories/${memory.id}/media/${media.id}/stories/${step.id}`, {}); replacePage(`#/memory/${step.id}`) })}>{b.readyYes}</button>
+              <button type="button" className="main" disabled={busy} onClick={() => run(async () => { await api('PUT', at(step.id), {}); replacePage(`#/memory/${step.id}`) })}>{b.readyYes}</button>
               <button type="button" className="quiet" disabled={busy} onClick={() => setStep('pick')}>{t.confirm.cancel}</button>
             </p>
+            {pending && <Confirm t={t} user={user} onDone={() => run(pending.work)} onCancel={forget} onLost={() => {}} />}
           </div>
         )}
       <Problem>{error}</Problem>
@@ -259,7 +268,7 @@ export function NewBranch({ t, user, language, memory, media }: { t: Text; user:
         <NameStory t={t} id={key.current} first={make} save={naming} button={t.quick.saveNew} onDone={() => { void open() }} />
       </section>
       {Boolean(memory.access?.people) && <p>{b.sameEars}</p>}
-      {!recording && !said && <IntoReady t={t} language={language} memory={memory} media={media} />}
+      {!recording && !said && <IntoReady t={t} user={user} language={language} memory={memory} media={media} />}
     </section>
   )
 }

@@ -2585,6 +2585,74 @@ test('a ready answer takes its place in another ready story, and can be taken ou
   assert.equal((await out(mary, to)).status, 400, 'the last place is never left')
 })
 
+test('a recording in several stories opens nothing unseen: neither for an AI, nor by a link, nor for science', async () => {
+  const { mary, peter } = await family()
+  const told = async () => { clock += 1000; return tell(mary.cookie) }
+  const from = await told(), to = await told()
+  const more = async (memory: string) => {
+    const id = (await call('POST', `/memories/${memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, mary.cookie)).body.id as string
+    await sendPart(mary.cookie, id, 1, Buffer.from('tar'))
+    await call('POST', `/uploads/${id}/complete`, { parts: 1, duration_ms: 3000 }, mary.cookie)
+    return id
+  }
+  const upload = await more(from.memory)
+  for (const m of [from, to]) await allow(mary.cookie, m.memory)
+  await work()
+  await share(mary, to.memory, peter)
+  const ai = await connect(mary.cookie, { memories: [to.memory], fresh: false })
+  const at = `/memories/${from.memory}/media/${upload}/stories/${to.memory}`
+  assert.equal((await call('POST', '/readings', { memories: [to.memory] }, mary.cookie)).status, 200)
+  const donate = (memory: string, science: boolean) => call('PUT', `/memories/${memory}/donations`, { science, ai_training: false, version: AGREEMENT_VERSION }, mary.cookie)
+  const given = async (memory: string) => (await get(mary, `/memories/${memory}/donations`)).science
+  await donate(to.memory, true)
+
+  const seen = await get(mary, at)
+  assert.deepEqual([seen.people, seen.agents.length, seen.links, seen.withdrawn], [['Пётр'], 1, 1, true])
+  // An hour later an open telephone is not enough to give the text to an AI or to whoever has the link.
+  clock += 3_600_000
+  assert.equal((await call('PUT', at, {}, mary.cookie)).body.error.code, 'confirmation_required')
+  assert.equal((await get(mary, `/memories/${to.memory}`)).memory.media.length, 1)
+  await db.sessions.updateMany({ user_id: mary.id }, { $set: { confirmed_at: new Date(clock) } })
+  assert.equal((await call('PUT', at, {}, mary.cookie)).status, 200)
+  assert.equal(await given(to.memory), false, 'what was not given to science does not get there by another way')
+  assert.ok(ai.access)
+
+  // Whoever is named in one of the stories is protected in all of them.
+  await donate(from.memory, true)
+  await donate(to.memory, true)
+  assert.deepEqual([await given(from.memory), await given(to.memory)], [true, true])
+  await call('PATCH', `/memories/${from.memory}`, { version: (await get(mary, `/memories/${from.memory}`)).memory.version, participants: [{ name: 'Ольга' }] }, mary.cookie)
+  assert.deepEqual([await given(from.memory), await given(to.memory), (await donate(to.memory, true)).body.error.code], [false, false, 'others_speak'])
+  assert.equal((await db.consents.find({ memory_id: to.memory, purpose: 'science' }).sort({ _id: -1 }).limit(1).toArray())[0]!.granted, false)
+})
+
+test('a voice is not lost through a story that is already deleted, and its text keeps its language', async () => {
+  const { mary } = await family()
+  const told = async () => { clock += 1000; return tell(mary.cookie) }
+  const from = await told(), to = await told()
+  const upload = from.upload
+  await allow(mary.cookie, from.memory)
+  await work()
+  const id = (await call('POST', `/memories/${from.memory}/uploads`, { kind: 'audio', mime: 'audio/webm', client_id: randomUUID() }, mary.cookie)).body.id as string
+  await sendPart(mary.cookie, id, 1, Buffer.from('tar'))
+  await call('POST', `/uploads/${id}/complete`, { parts: 1, duration_ms: 3000 }, mary.cookie)
+  await work()
+  assert.equal((await call('PUT', `/memories/${from.memory}/media/${upload}/stories/${to.memory}`, {}, mary.cookie)).status, 200)
+  const texts = () => db.transcripts.find({ media_id: upload }).toArray()
+  const before = await texts()
+  assert.equal(before.length, 1)
+  await allow(mary.cookie, to.memory)
+  await call('PUT', `/memories/${to.memory}/language`, { language: 'en' }, mary.cookie)
+  await work()
+  assert.deepEqual(await texts(), before, 'the other story is still in the language in which it was heard')
+
+  const out = () => call('DELETE', `/memories/${from.memory}/media/${upload}`, {}, mary.cookie)
+  await call('DELETE', `/memories/${to.memory}`, {}, mary.cookie)
+  assert.equal((await out()).status, 400, 'the other story will be erased, and the voice would go with it')
+  await call('POST', `/memories/${to.memory}/restore`, {}, mary.cookie)
+  assert.equal((await out()).status, 200)
+})
+
 test('a recording may be in two stories, and stays until the last of them is erased', async () => {
   const { mary, peter } = await family()
   const first = await tell(mary.cookie)

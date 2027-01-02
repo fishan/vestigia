@@ -1,6 +1,6 @@
 import type { ClientSession } from 'mongodb'
 import type { Core } from './http.ts'
-import { lineOf } from './recordings.ts'
+import { keptElsewhere, lineOf } from './recordings.ts'
 
 /**
  * Nobody sees a counter of minutes here, and an ordinary person never meets these limits. They stop those who would use the service
@@ -32,8 +32,10 @@ export const sentToday = async (s: Core, userId: string) => (await s.db.uses.fin
 /** A story was deleted, or brought back, soon after it had become a text. */
 export async function countDropped(s: Core, tx: ClientSession, memory: { _id: string; owner_id: string; created_at: Date }, deletedAt: Date, back = false) {
   if (deletedAt.getTime() - memory.created_at.getTime() > SOON_MS) return
-  // What stays in another story is not dropped.
-  const line = (await lineOf(s, memory._id, tx)).filter((f) => f.stories.length === 1)
+  // What stays in another story is not dropped. A deleted one does not count: it would be a way around.
+  const all = await lineOf(s, memory._id, tx)
+  const elsewhere = await keptElsewhere(s, all, memory._id, tx)
+  const line = all.filter((f) => !elsewhere.get(f._id)!.length)
   if (!(await s.db.transcripts.countDocuments({ media_id: { $in: line.map((f) => f._id) } }, { session: tx }))) return
   const size = line.reduce((sum, f) => sum + f.size, 0)
   await countUse(s, tx, memory.owner_id, { dropped: back ? -size : size })

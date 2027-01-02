@@ -17,7 +17,7 @@ import { mishap } from './mishap.ts'
 import { knock, tell, untell } from './news.ts'
 import { dropNotes, dropVoices, tellOfForgotten } from './notes.ts'
 import { answerAsk, areClose, dropAnswered } from './people.ts'
-import { lineOf, linesOf, listeningPath, mediaKey, originalPath, partIn, pathsOf, questionOf } from './recordings.ts'
+import { keptElsewhere, lineOf, linesOf, listeningPath, mediaKey, originalPath, partIn, pathsOf, questionOf } from './recordings.ts'
 import { themesInput, themesOf } from './themes.ts'
 import { getFile, newKey, open, openKey, putFile, seal } from './vault.ts'
 
@@ -346,7 +346,8 @@ export async function eraseMemory(s: Services, memory: Memory) {
 
 /** A recording leaves a story. What belongs to the recording goes on with it: the question it answers and the voice of the corrections. */
 export async function letGo(s: Core, tx: ClientSession, f: MediaFile, memoryId: string) {
-  const next = f.stories.find((x) => x.id !== memoryId)!.id
+  // Rather a story that is there than one that has been deleted.
+  const next = (await keptElsewhere(s, [f], memoryId, tx)).get(f._id)![0]?._id ?? f.stories.find((x) => x.id !== memoryId)!.id
   await s.db.media.updateOne({ _id: f._id }, { $pull: { stories: { id: memoryId } } }, { session: tx })
   const ask = f.ask ?? f.question_voice?.ask
   if (ask) await s.db.asks.updateOne({ _id: ask, answer: memoryId }, { $set: { answer: next } }, { session: tx })

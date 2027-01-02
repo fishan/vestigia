@@ -16,7 +16,7 @@ import { ApiError, limit, type Core, type Member, type Route } from './http.ts'
 import { askKey, askPath, LEADS_AWAY } from './people.ts'
 import { dropVoices, hearNote, notUnderstood } from './notes.ts'
 import { keyOf, openMemory, participantsOf, partPath } from './memories.ts'
-import { lineOf, mediaKey, originalPath, questionOf } from './recordings.ts'
+import { keptElsewhere, lineOf, mediaKey, originalPath, questionOf, withShared } from './recordings.ts'
 import { getFile, newKey, open, openKey, seal } from './vault.ts'
 
 const MINUTE = 60_000
@@ -52,16 +52,25 @@ export async function branchOff(s: Core, tx: ClientSession, from: Memory, to: Me
   if (last?.granted && understands(s, to.language)) await plan(s, tx, to, 'listen', mediaId)
 }
 
-/** One person cannot give away the voices of others, so a story where others speak serves neither science nor AI. */
-const onlyOwn = (s: Core, memory: Memory) => !participantsOf(s, memory).length
+/** One person cannot give away the voices of others, so a story where others speak serves neither science nor AI. They may be named in another story with the same recording. */
+const onlyOwn = async (s: Core, memory: Memory, tx?: ClientSession) =>
+  !participantsOf(s, memory).length && !(await s.db.memories.find({ _id: { $in: await withShared(s, memory._id, tx) } }, { session: tx }).toArray()).some((m) => participantsOf(s, m).length)
 export async function donationsOf(s: Core, memory: Memory) {
-  const own = onlyOwn(s, memory)
+  const own = await onlyOwn(s, memory)
   return { science: own && (await agreed(s, memory._id, 'science')), ai_training: own && (await agreed(s, memory._id, 'ai_training')) }
 }
-/** Others are named in the story, so what was allowed before is taken back. */
+/** Others are named in the story, so what was allowed before is taken back, also for the stories with which it shares a recording. */
 export async function withdrawDonations(s: Core, tx: ClientSession, memory: Memory) {
-  for (const purpose of DONATIONS) if (await agreed(s, memory._id, purpose, tx)) await setConsent(s, tx, memory, false, [purpose], AGREEMENT_VERSION)
+  for (const m of await s.db.memories.find({ _id: { $in: await withShared(s, memory._id, tx) } }, { session: tx }).toArray())
+    for (const purpose of DONATIONS) if (await agreed(s, m._id, purpose, tx)) await setConsent(s, tx, m, false, [purpose], AGREEMENT_VERSION)
 }
+/** What is allowed for `to` and not for `from`: a recording of the one must not be given away by coming into the other. */
+export async function notMeantFor(s: Core, from: Memory, to: Memory, tx?: ClientSession) {
+  const found: (typeof DONATIONS)[number][] = []
+  for (const purpose of DONATIONS) if ((await agreed(s, to._id, purpose, tx)) && !(await agreed(s, from._id, purpose, tx))) found.push(purpose)
+  return found
+}
+export const takeBack = (s: Core, tx: ClientSession, memory: Memory, purposes: (typeof DONATIONS)[number][]) => setConsent(s, tx, memory, false, purposes, AGREEMENT_VERSION)
 
 // ---- Work to do
 
@@ -622,6 +631,10 @@ export const assistantRoutes: Route[] = [
         }
         const media = await lineOf(s, now._id, tx)
         const corrected = await s.db.transcripts.distinct('media_id', { media_id: { $in: media.map((m) => m._id) }, kind: 'corrected' }, { session: tx })
+        // The text is one for all stories of a recording. Where another story still has the language in which it was heard, it stays as it is.
+        const elsewhere = await keptElsewhere(s, media, now._id, tx)
+        for (const t of await s.db.transcripts.find({ media_id: { $in: media.map((m) => m._id) } }, { projection: { media_id: 1, language: 1 }, session: tx }).toArray())
+          if (!corrected.includes(t.media_id) && elsewhere.get(t.media_id)?.some((m) => m.language !== language && m.language === t.language)) corrected.push(t.media_id)
         // Nobody here knows this language, so what a machine wrote down was not understood either. The voice is untouched.
         if (!understands(s, language)) await s.db.transcripts.deleteMany({ kind: 'machine', media_id: { $in: media.map((m) => m._id).filter((m) => !corrected.includes(m)) } }, { session: tx })
         else if (await agreed(s, now._id, 'ai_transcription', tx)) for (const m of media) if (!corrected.includes(m._id)) await plan(s, tx, now, 'listen', m._id, true)
@@ -664,7 +677,7 @@ export const assistantRoutes: Route[] = [
       // `version` is of the agreement that was on the screen. To say "no" nothing has to be read.
       const body = z.strictObject({ science: z.boolean(), ai_training: z.boolean(), version: z.string().max(20).optional() }).parse(s.req.body)
       const memory = await openMemory(s, s.req.params.id)
-      if ((body.science || body.ai_training) && !onlyOwn(s, memory)) throw new ApiError('others_speak', 'Others speak in this story, so it is not given to science or AI.')
+      if ((body.science || body.ai_training) && !(await onlyOwn(s, memory))) throw new ApiError('others_speak', 'Others speak in this story, so it is not given to science or AI.')
       await s.db.transaction(async (tx) => {
         for (const purpose of DONATIONS) {
           if (body[purpose] === (await agreed(s, memory._id, purpose, tx))) continue

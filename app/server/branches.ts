@@ -1,21 +1,26 @@
 import { MongoServerError } from 'mongodb'
 import { z } from 'zod'
-import { keepFromAgents } from './agents.ts'
-import { branchOff, letOut, takeIn, withdrawDonations } from './assistant.ts'
+import { keepFromAgents, readersOf } from './agents.ts'
+import { branchOff, donationsOf, letOut, notMeantFor, takeBack, takeIn, withdrawDonations } from './assistant.ts'
 import { together } from './circles.ts'
 import { newId } from './crypto.ts'
 import type { MediaFile, Memory } from './db.ts'
 import { record, userChain } from './events.ts'
-import { ApiError, limit, type Member, type Route } from './http.ts'
+import { mustBeHere } from './farewell.ts'
+import { ApiError, isConfirmed, limit, type Member, type Route } from './http.ts'
 import { keyOf, letGo, openMemory, participantsOf, showOne } from './memories.ts'
 import { areClose } from './people.ts'
-import { lineOf, linesOf, partIn } from './recordings.ts'
+import { keptElsewhere, lineOf, linesOf, partIn } from './recordings.ts'
 import { newKey, openKey, seal } from './vault.ts'
 
 /** Another story in which the same recording is. `starts`: it begins with this recording. The description is for the author alone, as everywhere. */
 export type Also = { id: string; title: string; description?: string; recorded_at: Date; starts: boolean }
 
 const MAX_LINKS = 100
+/** In how many stories one recording may be. */
+const MAX_PLACES = 100
+/** Every change is written into the log of the person, which only grows. */
+const often = (s: Member) => limit(s, 'threads', s.auth.user._id, 1000, 24 * 3_600_000)
 
 /** The stories beside this one, as far as this person may hear them. Of the rest nothing is said, not even that they are there. */
 async function openOf(s: Member, memory: Memory, ids: string[]): Promise<Memory[]> {
@@ -84,6 +89,7 @@ async function link(s: Member, on: boolean) {
   const both = [memory, other]
   if (both.every((m, i) => Boolean(m.linked?.includes(both[1 - i]!._id)) === on)) return { memory: await showOne(s, memory) }
   if (on && both.some((m) => (m.linked?.length ?? 0) >= MAX_LINKS)) throw new ApiError('too_many_links', 'This story is already linked with very many others.')
+  await often(s)
   await s.db.transaction(async (tx) => {
     for (const [i, m] of both.entries()) {
       const to = { linked: both[1 - i]!._id }
@@ -96,14 +102,34 @@ async function link(s: Member, on: boolean) {
   return { memory: await showOne(s, await openMemory(s, memory._id)) }
 }
 
-/** A recording of one story takes its place at the end of another that is already there. It is in both from now on. */
-async function place(s: Member) {
+/** The recording and the two stories, all of them the author's own. */
+async function places(s: Member) {
   const from = await openMemory(s, s.req.params.id)
   const to = await openMemory(s, s.req.params.memory)
   const file = await s.db.media.findOne({ _id: z.uuid().parse(s.req.params.media), 'stories.id': from._id })
   if (!file) throw new ApiError('not_found', 'Not found.')
-  if (file.stories.some((x) => x.id === to._id)) return { memory: await showOne(s, to) }
+  return { from, to, file, there: file.stories.some((x) => x.id === to._id) }
+}
+/** Who will hear and read the recording in the other story, and what that story will no longer be given for. Asked before, so that nothing opens unseen. */
+async function foresee(s: Member) {
+  const { from, to } = await places(s)
+  const people = await s.db.users.find({ _id: { $in: (to.access.people ?? []).map((p) => p.id) } }, { projection: { display_name: 1 } }).toArray()
+  const others = [from, to].some((m) => participantsOf(s, m).length)
+  const withdrawn = others ? (await donated(s, to)) || (await donated(s, from)) : (await notMeantFor(s, from, to)).length > 0
+  return { people: people.map((p) => p.display_name), ...(await readersOf(s, from, to)), withdrawn }
+}
+const donated = async (s: Member, m: Memory) => Object.values(await donationsOf(s, m)).some(Boolean)
+
+/** A recording of one story takes its place at the end of another that is already there. It is in both from now on. */
+async function place(s: Member) {
+  const { from, to, file, there } = await places(s)
+  if (there) return { memory: await showOne(s, to) }
   const { owner_id } = to
+  // The same as for opening a story to an AI or making a link: whoever picks up an open telephone must not do it.
+  const readers = await readersOf(s, from, to)
+  if ((readers.agents.length || readers.links) && !isConfirmed(s)) throw new ApiError('confirmation_required', 'Please confirm that it is you.')
+  if (file.stories.length >= MAX_PLACES) throw new ApiError('too_many_links', 'This recording is already in very many stories.')
+  await often(s)
   await s.db.transaction(async (tx) => {
     const now = await s.db.memories.findOne({ _id: to._id, status: 'saved' }, { session: tx })
     if (!now) throw new ApiError('not_found', 'Not found.')
@@ -118,7 +144,9 @@ async function place(s: Member) {
     )
     if (!matchedCount) throw new ApiError('not_found', 'Not found.')
     await s.db.memories.updateOne({ _id: to._id }, { $set: { updated_at: s.now(), ...(more.length ? { participants_sealed: seal(keyOf(s, to), 'participants', participants) } : {}) }, $inc: { version: 1 } }, { session: tx })
-    if (more.length) await withdrawDonations(s, tx, to)
+    const notMeant = await notMeantFor(s, from, to, tx)
+    if (notMeant.length) await takeBack(s, tx, to, notMeant)
+    if (participants.length) await withdrawDonations(s, tx, to)
     await takeIn(s, tx, now, file)
     await record(s.db, tx, { chain: userChain(owner_id), type: 'MemoryExtended', actor: { kind: 'user', id: owner_id }, subject: { kind: 'memory', id: to._id }, data: { from: from._id, sha256: file.sha256 }, at: s.now() })
   })
@@ -128,13 +156,16 @@ async function place(s: Member) {
 /** Takes a recording out of one story. It must stay in another: this is not a way to erase a voice. */
 async function takeOut(s: Member) {
   const memory = await openMemory(s, s.req.params.id)
+  await mustBeHere(s)
   const media = z.uuid().parse(s.req.params.media)
   const { owner_id } = memory
+  await often(s)
   await s.db.transaction(async (tx) => {
     const line = await lineOf(s, memory._id, tx)
     const file = line.find((f) => f._id === media)
     if (!file) throw new ApiError('not_found', 'Not found.')
-    if (line.length < 2 || file.stories.length < 2) throw new ApiError('invalid_request', 'This recording is nowhere else.')
+    // A deleted story will be erased, so a recording that is only there would be lost with it.
+    if (line.length < 2 || !(await keptElsewhere(s, [file], memory._id, tx)).get(media)!.length) throw new ApiError('invalid_request', 'This recording is nowhere else.')
     await letGo(s, tx, file, memory._id)
     await letOut(s, tx, memory, media)
     await s.db.memories.updateOne({ _id: memory._id }, { $set: { updated_at: s.now() }, $inc: { version: 1 } }, { session: tx })
@@ -144,6 +175,7 @@ async function takeOut(s: Member) {
 }
 
 export const branchRoutes: Route[] = [
+  { method: 'get', path: '/memories/:id/media/:media/stories/:memory', who: 'member', run: foresee },
   { method: 'put', path: '/memories/:id/media/:media/stories/:memory', who: 'member', run: place },
   { method: 'delete', path: '/memories/:id/media/:media', who: 'member', run: takeOut },
   { method: 'post', path: '/memories/:id/branches', who: 'member', run: branch },

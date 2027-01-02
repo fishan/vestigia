@@ -33,6 +33,14 @@ export async function linesOf(s: Pick<Core, 'db'>, memoryIds: string[], tx?: Cli
   return lines
 }
 export const lineOf = async (s: Pick<Core, 'db'>, memoryId: string, tx?: ClientSession) => (await linesOf(s, [memoryId], tx)).get(memoryId)!
+/** The stories that share at least one recording with this one, and this one. */
+export const withShared = async (s: Pick<Core, 'db'>, memoryId: string, tx?: ClientSession) => [...new Set([memoryId, ...(await lineOf(s, memoryId, tx)).flatMap((f) => f.stories.map((x) => x.id))])]
+/** Which of these recordings stand in another story that is not deleted. */
+export async function keptElsewhere(s: Pick<Core, 'db'>, line: MediaFile[], memoryId: string, tx?: ClientSession) {
+  const others = line.flatMap((f) => f.stories.map((x) => x.id)).filter((x) => x !== memoryId)
+  const saved = others.length ? await s.db.memories.find({ _id: { $in: others }, status: 'saved' }, { projection: { language: 1 }, session: tx }).toArray() : []
+  return new Map(line.map((f) => [f._id, saved.filter((m) => f.stories.some((x) => x.id === m._id))]))
+}
 /** Which of these stories have a text. */
 export async function withText(s: Pick<Core, 'db'>, memoryIds: string[]) {
   const lines = await linesOf(s, memoryIds)

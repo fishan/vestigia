@@ -76,6 +76,13 @@ export async function keepFromAgents(s: Core, tx: ClientSession, memory: Memory,
   }
 }
 
+/** To whom a recording would be opened by being put from one story into another: the AIs that read only the second, and the links that lead to it. */
+export async function readersOf(s: Core, from: Memory, to: Memory) {
+  const agents = (await liveAgents(s, to.owner_id)).filter((a) => seesMemory(a, to._id) && !seesMemory(a, from._id)).map((a) => a.name)
+  const links = await s.db.readings.countDocuments({ user_id: to.owner_id, expires_at: { $gt: s.now() }, $and: [{ memories: to._id }, { memories: { $ne: from._id } }] })
+  return { agents, links }
+}
+
 async function changeOne(s: Member, allow: boolean) {
   const agent = await mine(s)
   const memory = await openMemory(s, s.req.params.memory)
